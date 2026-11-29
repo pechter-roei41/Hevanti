@@ -53,9 +53,9 @@ select:hover{border-color:var(--accent)}
 .note{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;min-height:19px}
 .note svg{flex:none;color:var(--muted)}
 .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kinds button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 4px;font-size:15px;font-weight:600;cursor:pointer;min-height:42px;line-height:1.25}
+.kinds button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 2px;font-size:14px;font-weight:600;cursor:pointer;min-height:42px;line-height:1.25}   /* one line in every state: "חיה באנגלית" in bold wrapped into two lines and pushed the window into a scroll (29.11.2026) */
 .kinds button:hover{border-color:var(--accent)}
-.kinds button[aria-checked="true"]{background:var(--accent-soft);color:var(--fg);border-color:var(--accent);font-weight:800}   /* the chosen one is the soft green with ink, never a second solid green */
+.kinds button[aria-checked="true"]{background:var(--accent-soft);color:var(--fg);border-color:var(--accent);font-weight:700}   /* the chosen one is the soft green with ink, never a second solid green */
 .go{width:100%;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:0 14px;height:48px;font-size:18px;font-weight:800;cursor:pointer}
 .go:hover{filter:brightness(1.06)}
 .go:disabled{opacity:.6;cursor:default}

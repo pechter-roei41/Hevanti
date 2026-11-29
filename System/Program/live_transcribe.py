@@ -5746,7 +5746,7 @@ MINI_SIZE = (380, 460)   # small: it stays in a corner of the screen
 QUICK_HTML = os.path.join(SCRIPT_DIR, "quick.html")   # the quick-start window (F1): a small window in the middle of the screen when Hevanti opens
 QUICK_TITLE = "הבנתי · חלון התחלה מהירה"   # its page's title (found by an exact match; the app-window watcher takes it as the app's window too)
 QUICK_STOP_S = 10   # a lecture stopped this many seconds after it started transcribing (or sooner) is almost empty: the student is asked whether to delete it. One number for the app and the small window (both read it from /api/app)
-QUICK_SIZE = (380, 470)   # (96-dpi pixels, the title bar included)
+QUICK_SIZE = (380, 500)   # (96-dpi pixels, the title bar included)
 _MINI_LOCK = threading.Lock()
 
 
