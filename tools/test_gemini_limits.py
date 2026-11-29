@@ -32,6 +32,7 @@ BEHAVE = {}        # model -> "ok" | "503" | "429" | "stall"
 LOG = []           # the models that got a streamed question, in order
 LIST_DELAY = [0.0]  # seconds the list of models takes
 PROBE_DELAY = [0.0]  # seconds a one-word probe question takes
+STALL = [3.5]       # seconds a model that "thinks" takes to start
 
 
 def sse(*chunks):
@@ -76,7 +77,7 @@ class Fake(BaseHTTPRequestHandler):
         if mode == "429":
             return self._reply(429, quota_body())
         if mode == "stall":
-            time.sleep(3.5)
+            time.sleep(STALL[0])
         self._reply(200, sse({"candidates": [{"content": {"parts": [{"text": "תשובה "}]}}]},
                              {"candidates": [{"content": {"parts": [{"text": "מלאה"}]}, "finishReason": "STOP"}]}), "text/event-stream")
 
@@ -133,6 +134,7 @@ def reset(cached=True):
     BEHAVE.clear()
     del LOG[:]
     LIST_DELAY[0] = PROBE_DELAY[0] = 0.0
+    STALL[0] = 3.5
     reader.cool.clear()
     L.probe_cache_drop()
     if cached:
@@ -167,6 +169,7 @@ reset(cached=False)
 saved = (L.GEMINI_START_S, L.GEMINI_LIVE_DEADLINE_S)
 L.GEMINI_START_S, L.GEMINI_LIVE_DEADLINE_S = 15, 5.0
 PROBE_DELAY[0] = 1.5
+STALL[0] = 8.0   # (far longer than what is left of the total, so a slow computer cannot let it answer in time)
 BEHAVE[MODELS[0]] = "stall"
 code, body, sec = ask()
 L.GEMINI_START_S, L.GEMINI_LIVE_DEADLINE_S = saved
