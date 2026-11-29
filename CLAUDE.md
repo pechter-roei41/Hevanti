@@ -27,6 +27,35 @@ Read before larger changes:
 - Update the private `TASKS.md` and `DECISIONS.md` (see the first list above) as before: they are the project's memory, only not in the repository.
 - Pushing is Roei's call; open a PR, do not merge or force-push without asking.
 
+## Before and after every change
+
+Before any change to code (except fixing a wording or a comment), write to Roei in plain Hebrew, with no technical terms:
+1. What changes, in one sentence.
+2. What else may be affected. Find it, do not guess: search every place that uses the function, variable, CSS class or `/api/` address that changes, in all of `live_transcribe.py`, `app.html`, `mini.html`, `quick.html`, `player.html`, `ask.js`, `hevanti_mcp.py`.
+3. Which existing tests cover it, and which are missing.
+4. What cannot be checked without Windows.
+5. Whether it touches a protected area (next section).
+
+Then wait for Roei's approval, and only then change.
+
+After the change: run the relevant tests, then every test that runs on Linux. Report each item of the list as checked and passed, checked and failed, or cannot be checked here. If something breaks, fix it or revert it; never go on to the next change with something broken.
+
+One change at a time. A request with several things is split into separate changes, each with its own list.
+
+## Protected areas
+
+Touch a protected area only after Roei's explicit approval that names the area. If a request cannot be done without touching one, stop and say so before changing anything. In the code, the main functions and classes of each area carry the comment `# PROTECTED(<area>): see CLAUDE.md` (a comment only; keep it when editing, and add it to new main code in an area).
+
+1. **settings**: saving the settings and the key: `save_settings`, the `.bak` and `.corrupt` files, DPAPI, `SecretError`.
+2. **privacy-gate**: the privacy gate of the server: `127.0.0.1`, `X-BZM`, the cookie from `?bzm=`, `AppServer._gate`.
+3. **marks**: ★, Ctrl+Alt+M, `MARK_LEAD_S`, `yt_mark`.
+4. **floating-window**: the floating window and the round button: `mini.html`, `show_open_app_window`, `_button_keeps_running`.
+5. **audio**: sound capture and the sound queue: WASAPI loopback, `AudioQueue`, `SILENCE_RMS`, `QUIET_RMS`.
+6. **screenshots**: `ScreenWatcher`, `SlideJudge`, finding the window (DWM), painting windows grey, `pick_lecture_monitor`.
+7. **models**: the pinned models and versions: `MODEL_PINS`, `requirements.txt`, the SHA-256 checks.
+8. **gemini-limits**: `GEMINI_LIVE_MODELS`, `PROBE_LIVE_S`, the waiting times.
+9. **release**: the version number and the release process.
+
 ## Principles (do not break without asking Roei)
 
 - **Settings and the key are saved whole or not at all.** `save_settings` writes a temporary file, then replaces, under one lock; a damaged `settings.json` is kept as `.corrupt` and the last good `.bak` is used, never read as "no settings" quietly. On Windows a key that cannot be encrypted (DPAPI) is **not saved** (`SecretError`, "לא הצלחתי להצפין את המפתח"); never add a quiet fall back to plain text.
@@ -122,6 +151,12 @@ python tools/test_course_ai.py
 `test_modals.py` (every dialog works with the keyboard), `test_home_modes.py` (the four states of the home page: which one shows, one green and one shadow each, 320 px, the side column under the main card) and `test_review_222.py` (the saved course at home when `/api/app` or `/api/library` answers late, the top bar at 390 px, settings details) run with the browser tests. `tools/scan_secrets.py` looks for a real key in the tracked files (CI). The packages of the installer are pinned with SHA-256 in `System/requirements.txt` (update it with `tools/pin_requirements.py`, then test); the downloads in `get_python.ps1`, `install_ocr.ps1` and `release.yml` are checked by SHA-256 too, and the release runs every test before it builds.
 
 `tools/review_design.py` is a measurement review (overflow at narrow widths and at larger text, click targets under 24 px, controls with no name, focus rings, text contrast from the real colours; made-up data, changes nothing): run it before a design round.
+
+Added on 29.11.2026 (they run on Linux and Windows in CI; need `playwright` and Chromium, `python -m playwright install --with-deps chromium`; elsewhere set `HEVANTI_TEST_CHROMIUM`):
+- `test_api_smoke.py`: every GET under `/api` that the pages use answers 200 with valid JSON for a browser with the right cookie, 403 without it; a POST without `X-BZM` is refused.
+- `test_pages_console.py`: opens every screen (home in its four states, my courses, a course page, a saved lecture, the guide, every settings tab, `/mini`, the quick-start window, the player) and fails on a JavaScript error or a failed request (requests to other sites are blocked and ignored).
+- `test_visual.py`: a picture of every screen of the previous test, light and dark, at 1280 and 390 px, compared with `tools/snapshots/` (difference over about 0.5% of the pixels fails; the difference picture is saved in `tools/snapshots/diff/`, and CI uploads it). `--update` rewrites the saved pictures. A picture with no saved one only warns. The pictures must be made on Linux in CI, not on a Windows computer: run the workflow `snapshots` by hand (Actions, Run workflow), download its artifact `snapshots`, put the files in `tools/snapshots/` and commit them.
+- **An intended design change = run `--update`, and attach the pictures from before and after to the PR.**
 
 Not in CI, run by hand on Windows: `test_mini_place.py` (opens a real window, needs Edge or Chrome), `test_quick_draft.py` (needs the Whisper model and a 60 s Hebrew clip), `bench_transcribe.py` (is transcription fast enough for live on this computer: below 1 means yes), `smoke_server.py` and `smoke_install.ps1` (an installed copy).
 

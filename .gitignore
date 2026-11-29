@@ -27,3 +27,6 @@ System/loading_stuck.txt
 
 # results of tools/lag-test (a real lecture is played and heard there)
 tools/lag-test/results/
+
+# the pictures of test_visual.py that differ (made by a failing run)
+tools/snapshots/diff/

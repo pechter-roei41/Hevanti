@@ -1,0 +1,29 @@
+# Makes the saved pictures of tools/test_visual.py. Run by hand: Actions -> snapshots -> Run workflow.
+# The pictures must be drawn on the same system that compares them (Linux, in CI), not on a Windows computer, so this is where they are made.
+# When it ends, open the run, download the result file "snapshots", put the .png files in tools/snapshots/ and commit them.
+name: snapshots
+on:
+  workflow_dispatch:
+  pull_request:               # (a manual run needs the file on main; until it is there, a change to this file in a PR runs it)
+    paths: [".github/workflows/snapshots.yml"]
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install numpy pillow playwright==1.64.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Draw every screen again and save the pictures
+        run: python tools/test_visual.py --update
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: tools/snapshots/*.png
+          if-no-files-found: error
