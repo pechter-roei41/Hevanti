@@ -37,7 +37,7 @@ except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
 # PROTECTED(release): see CLAUDE.md
-VERSION = "2.25"
+VERSION = "2.26"
 VERSION_DATE = "29.11.2026"
 PRODUCT = "הבנתי"
 RELEASES_URL = "https://github.com/pechter-roei41/hevanti/releases/latest"
