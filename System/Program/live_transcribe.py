@@ -4558,7 +4558,12 @@ def quiet_sound_warning(state, level, seconds, now):
 def yt_mark(pos_s, kind):
     """A ★ in a YouTube lecture: (the second of the video, the line for the transcript file, the text) - the line has the video's own time, like
     the other lines of that file, and the course page lists it with what was said just before."""
-    pos = int(max(0.0, float(pos_s or 0.0)))
+    import math
+    try:
+        v = float(pos_s or 0.0)
+    except (TypeError, ValueError):
+        v = 0.0
+    pos = int(max(0.0, v)) if math.isfinite(v) else 0   # (a time that is not a number - infinity, nan, words - is the start of the video, never an error)
     text = f"[סימון: {kind}]"
     return pos, f"[{hms(pos)}] {text}", text
 

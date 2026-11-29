@@ -106,7 +106,13 @@ check("a YouTube mark: the second of the video (rounded down), a line in the fil
 for bad in (None, -5, "", 0, float("nan")):
     check(f"a YouTube mark with the time {bad!r}: the start of the video, not an error", L.yt_mark(bad, "חשוב")[0] == 0, L.yt_mark(bad, "חשוב"))
 check("an hour and more is written as hours", L.yt_mark(3725, "חשוב")[1] == "[01:02:05] [סימון: חשוב]", L.yt_mark(3725, "חשוב"))
-# (a time of infinity makes yt_mark raise OverflowError: not asserted here, noted in TASKS.md; yt_mark is a protected area)
+for bad in (float("inf"), float("-inf"), "abc", "nan", [], {}):
+    try:
+        got = L.yt_mark(bad, "חשוב")
+    except Exception as ex:   # (it used to raise OverflowError for infinity)
+        got = type(ex).__name__
+    check(f"a YouTube mark with the time {bad!r}: the start of the video, never an error", got == (0, "[00:00:00] [סימון: חשוב]", "[סימון: חשוב]"), got)
+check("a time given as text still works", L.yt_mark("76.8", "חשוב")[0] == 76, L.yt_mark("76.8", "חשוב"))
 
 d = os.path.join(L.LIB_DIR, "חדוא 1", "2026-11-11 12-00 הרצאה")
 with open(os.path.join(d, "2026-11-11 12-00 הרצאה.txt"), "a", encoding="utf-8") as f:
