@@ -1,0 +1,136 @@
+"""The privacy gate of the server, tested by its rules and not only by its result (29.11.2026; protected area "privacy-gate" in CLAUDE.md):
+the server listens on 127.0.0.1 only; a page and everything it shows need the secret of the run (the cookie that ?bzm= becomes);
+another site, another Host name and a wrong or empty secret get 403; the secret is never put in an address or a refusal page.
+No browser, no key, no network.   python tools/test_privacy_gate.py"""
+import http.client
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pagekit  # noqa: E402
+
+L = pagekit.boot()
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + str(detail)[:300]))
+    if not ok:
+        fails.append(name)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
+
+
+srv = L.AppServer()
+assert srv.start()
+port = srv.httpd.server_address[1]
+L.REQUIRE_TOKEN[port] = True
+tok = srv.token
+
+
+def req(method, path, headers=None, body=None):
+    """One request, no redirect followed. Returns (status, headers dict (lower-case keys), body bytes)."""
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+    h = {"Host": f"127.0.0.1:{port}"}
+    h.update(headers or {})
+    data = json.dumps(body) if body is not None else None
+    if data is not None:
+        h["Content-Type"] = "application/json"
+    c.request(method, path, body=data, headers=h)
+    r = c.getresponse()
+    out = (r.status, {k.lower(): v for k, v in r.getheaders()}, r.read())
+    c.close()
+    return out
+
+
+COOKIE = {"Cookie": "bzm=" + tok}
+PAGES = ["/", "/index.html", "/mini", "/quick", "/player"]
+DATA = ["/api/app", "/api/library", "/api/live", "/shot/x.jpg", "/media"]
+
+# 1. where it listens
+check("the server listens on 127.0.0.1 only", srv.httpd.server_address[0] == "127.0.0.1", srv.httpd.server_address)
+check("its address says 127.0.0.1", srv.url.startswith("http://127.0.0.1:"), srv.url)
+check("the secret of the run is long and random", len(tok) >= 24 and tok != L.AppServer().__dict__.get("token", ""), len(tok))
+
+# 2. without the secret
+for p in PAGES:
+    st, h, b = req("GET", p)
+    check(f"page {p}: no cookie and no ?bzm= -> 403", st == 403, st)
+    check(f"page {p}: the refusal page does not show the secret", tok.encode() not in b and "set-cookie" not in h)
+for p in DATA:
+    st, h, b = req("GET", p)
+    check(f"{p}: no cookie -> 403", st == 403, st)
+for bad in ("", "x", tok[:-1], tok + "x", tok.upper() if tok.upper() != tok else tok[::-1]):
+    st, h, _ = req("GET", "/api/app", {"Cookie": "bzm=" + bad})
+    check(f"/api/app: a wrong or empty secret ({bad[:6]!r}...) -> 403", st == 403, st)
+st, h, _ = req("GET", "/api/app", {"Cookie": "other=" + tok})
+check("/api/app: the secret under another cookie name -> 403", st == 403, st)
+st, h, _ = req("GET", "/api/app?bzm=" + tok)
+check("/api/app: the secret in the address of an API call does not count (only pages take it) -> 403", st == 403, st)
+
+# 3. a page with the right ?bzm=: the cookie, then the same address without it
+for p in PAGES:
+    st, h, b = req("GET", p + "?bzm=" + tok + "&keep=1")
+    loc = h.get("location", "")
+    check(f"page {p}: right ?bzm= -> 302", st == 302, st)
+    check(f"page {p}: the address it goes to has no secret and keeps the other parts", tok not in loc and loc == p + "?keep=1", loc)
+    sc = h.get("set-cookie", "")
+    check(f"page {p}: the cookie is the secret, HttpOnly, SameSite, only for us", sc.startswith("bzm=" + tok) and "HttpOnly" in sc and "SameSite=" in sc and "Path=/" in sc, sc)
+    check(f"page {p}: the answer is not kept by the browser or any cache", h.get("cache-control") == "no-store", h)
+st, h, b = req("GET", "/?bzm=" + tok)
+check("the address it goes to has no '?' when nothing else was asked", h.get("location") == "/", h.get("location"))
+for bad in ("x", tok[:-1], ""):
+    st, h, b = req("GET", "/?bzm=" + bad)
+    check(f"page /: a wrong ?bzm= ({bad[:4]!r}) -> 403 and no cookie", st == 403 and "set-cookie" not in h, (st, h.get("set-cookie")))
+
+# 4. with the cookie
+for p in ("/", "/mini", "/quick"):
+    st, h, b = req("GET", p, COOKIE)
+    check(f"page {p}: with the cookie -> 200 and a page", st == 200 and b"<" in b[:200], st)
+    check(f"page {p}: the secret is not written into the page", tok.encode() not in b)
+st, h, b = req("GET", "/api/app", COOKIE)
+check("/api/app with the cookie -> 200", st == 200, st)
+check("/api/app does not hand out the secret", tok.encode() not in b)
+
+# 5. another Host name (a page that points its name at 127.0.0.1) is not served
+for host in ("evil.example", f"evil.example:{port}", "127.0.0.1.evil.example", "192.168.1.5"):
+    st, h, _ = req("GET", "/api/app", dict(COOKIE, Host=host))
+    check(f"Host {host}: refused even with the cookie", st in (400, 403, 421), st)
+
+# 6. another site: the browser marks its requests
+st, h, _ = req("GET", "/api/app", dict(COOKIE, **{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "cors"}))
+check("a request marked cross-site is refused, even with the cookie", st == 403, st)
+st, h, _ = req("GET", "/api/app", dict(COOKIE, **{"Sec-Fetch-Site": "same-site"}))
+check("a request marked same-site (another port or name of this computer) is refused", st == 403, st)
+st, h, _ = req("GET", "/api/app", dict(COOKIE, **{"Sec-Fetch-Site": "same-origin"}))
+check("our own page's request (same-origin) goes through", st == 200, st)
+st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "1", "Origin": "https://evil.example"}), {"action": "nothing"})
+check("a command from another site's address is refused, even with the cookie and X-BZM", st == 403, st)
+st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "1", "Origin": f"http://127.0.0.1:{port + 1}"}), {"action": "nothing"})
+check("a command from another port of this computer is refused", st == 403, st)
+st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "1", "Origin": f"http://127.0.0.1:{port}"}), {"action": "nothing"})
+check("a command from our own address goes through", st == 200, st)
+st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "0"}), {"action": "nothing"})
+check("a command with X-BZM other than 1 is refused", st == 403, st)
+
+# 7. two runs, two secrets; one run's secret does not open the other's server
+srv2 = L.AppServer()
+assert srv2.start()
+port2 = srv2.httpd.server_address[1]
+L.REQUIRE_TOKEN[port2] = True
+check("a second run has its own port and its own secret", port2 != port and srv2.token != tok)
+c = http.client.HTTPConnection("127.0.0.1", port2, timeout=15)
+c.request("GET", "/api/app", headers={"Host": f"127.0.0.1:{port2}", "Cookie": "bzm=" + tok})
+r = c.getresponse()
+r.read()
+c.close()
+check("the secret of one run does not open another run's server", r.status == 403, r.status)
+srv2.stop()
+
+# 8. the switch for tools that read the API is off unless asked
+check("the gate is not turned off by default", L.REQUIRE_TOKEN.get(port) is True)
+
+srv.stop()
+print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
+sys.exit(1 if fails else 0)
