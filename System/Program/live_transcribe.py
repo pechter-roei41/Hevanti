@@ -1232,6 +1232,12 @@ def set_window_icon():
                         hwnds.append(m)
                 except Exception:
                     pass
+                try:   # the quick-start window too: left alone, the browser paints its own small blocky favicon in the title bar
+                    q = _find_quick(_mini_user32())
+                    if q:
+                        hwnds.append(q)
+                except Exception:
+                    pass
                 for h in hwnds:
                     if h not in seen:
                         seen.add(h)
@@ -8867,6 +8873,8 @@ class App:
                             QUICK_READY.set()   # (the window is already up and drawn)
                             if d.get("minimize_app"):   # (started from the app: it steps aside here too)
                                 threading.Thread(target=_minimize_app_then_front_quick, daemon=True).start()
+                            else:   # (from the small window: the quick-start window may sit minimized on the taskbar: it is restored and brought up)
+                                threading.Thread(target=_front_quick_window, daemon=True).start()
                             return {"ok": True, "opened": False, "already": True}
                     except Exception:
                         pass
