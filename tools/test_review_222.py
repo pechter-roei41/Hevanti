@@ -146,10 +146,8 @@ with sync_playwright() as p:
     # ---- the star in the small window without a lecture ----
     pg = page("/mini")
     pg.wait_for_timeout(500)
-    pg.click("#markImp")
-    pg.wait_for_timeout(600)
-    toast = pg.evaluate("(() => { const t = document.querySelector('#toast'); return [t.classList.contains('on'), t.textContent] })()")
-    check("small window: the star with no lecture shows a message", toast[0] and len(toast[1].strip()) > 5, toast)
+    star = pg.evaluate("(() => { const s = document.querySelector('#markImp'); return [s.disabled, s.title] })()")   # (since 29.11.2026 the star is off with no lecture, and says why)
+    check("small window: the star with no lecture is off and says why", star[0] and "אין הרצאה" in star[1], star)
     pg.context.close()
     b.close()
 
