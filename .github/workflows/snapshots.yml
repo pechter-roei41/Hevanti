@@ -4,6 +4,8 @@
 name: snapshots
 on:
   workflow_dispatch:
+  pull_request:               # (a manual run needs the file on main; until it is there, a change to this file in a PR runs it)
+    paths: [".github/workflows/snapshots.yml"]
 jobs:
   make:
     runs-on: ubuntu-latest

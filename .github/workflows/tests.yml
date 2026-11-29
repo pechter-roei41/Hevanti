@@ -44,7 +44,7 @@ jobs:
       - name: Playwright (the browser tests run on Windows, where Edge is installed)
         if: runner.os == 'Windows'
         run: python -m pip install playwright
-      - name: Playwright and Chromium (Linux: the pages are opened by the three tests of 29.11.2026; the same version builds the saved pictures)
+      - name: Playwright and Chromium on Linux (the same version builds the saved pictures)
         if: runner.os == 'Linux'
         run: |
           python -m pip install playwright==1.64.1
