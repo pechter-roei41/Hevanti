@@ -3,7 +3,7 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Unreleased
+## 2.25 (29.11.2026)
 
 - **Demo video, 40 s:** `teaser.mp4` in the app and on the site (`site/assets/`) now ends with the saved lecture: the home page lists
   the marks, and one opens in the transcript a moment before, on its yellow line. 35 s → 40 s, 1920x1080, no audio, 5.5 MB. The first 25 s and the
