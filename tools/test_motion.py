@@ -277,8 +277,17 @@ with sync_playwright() as p:
     def hold_ask(route):
         held.append(route)
 
+    def live_app(route):   # the ask box of the small window is there only while a lecture runs (with none it shows "התחל הרצאה")
+        resp = route.fetch()
+        d = resp.json()
+        d["session"] = {"kind": "live", "done": False, "course": "פיזיקה", "started": 1, "ready": True}
+        route.fulfill(response=resp, body=json.dumps(d))
+
     def waiting_page(motion="no-preference", scheme="light", still=False):
         pg = page(motion=motion, scheme=scheme, path="/mini")
+        pg.route("**/api/app*", live_app)
+        pg.reload()
+        pg.wait_for_selector(".askp button.here", state="visible", timeout=10000)
         if still:
             pg.evaluate("document.documentElement.classList.add('a-still')")
         del held[:]
