@@ -82,9 +82,9 @@
 .askp .convwrap .followbar{padding-top:2px}
 /* before the first question: what one can ask */
 .askp .empty{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;text-align:center;padding:12px 8px}   /* (min-height:0 and scrolling: a short window never lets the example questions run over the question box - 26.11.2026) */
-@container (max-height: 250px){ .askp .empty svg{display:none} }
-@container (max-height: 205px){ .askp .empty p{display:none} }
-@container (max-height: 160px){ .askp .empty .ex button:nth-child(2){display:none} }
+/* a short window makes everything smaller, but the picture, the line and both example questions stay (nothing is hidden; the area scrolls if it must) */
+@container (max-height: 270px){ .askp .empty{gap:5px;padding:6px 8px} .askp .empty svg{width:32px;height:32px} .askp .empty b{font-size:calc(16px * var(--tx, 1))} .askp .empty .ex{gap:6px;margin-top:2px} .askp .empty .ex button{padding:6px 12px} }
+@container (max-height: 215px){ .askp .empty{gap:3px;padding:4px 8px} .askp .empty svg{width:24px;height:24px} .askp .empty p{font-size:calc(13px * var(--tx, 1))} .askp .empty .ex{gap:4px} .askp .empty .ex button{padding:4px 10px} }
 .askp .empty svg{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .askp .empty b{font-size:calc(17px * var(--tx, 1));line-height:1.4}
 .askp .empty p{margin:0;color:var(--muted);font-size:calc(14px * var(--tx, 1))}
