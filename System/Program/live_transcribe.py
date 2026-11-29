@@ -6061,6 +6061,8 @@ MINI_UI = {"opening_until": 0.0, "closing_until": 0.0}   # the button turns to a
 def _mini_visible(u):
     """True while the small window is on the screen (not hidden, not minimized)."""
     try:
+        if MINI_UI.get("prewarming"):   # (the window is being made in the background, off the screen: it is not "open" yet, and the button must not turn to an X for it - seen when Hevanti was opened from the ZIP, 29.11.2026)
+            return False
         hwnd = _find_mini(u)
         return bool(hwnd and hwnd != MINI_UI.get("prewarmed") and u.IsWindowVisible(hwnd) and not u.IsIconic(hwnd))   # (a window waiting off the screen is not "open")
     except Exception:
@@ -6321,15 +6323,19 @@ def prewarm_mini():
             prof = mini_profile_dir()
             os.makedirs(prof, exist_ok=True)
             args = [exe, "--app=" + APP.link("mini"), f"--window-size={MINI_SIZE[0]},{MINI_SIZE[1]}", "--window-position=-32000,-32000"]
-            _MINI_PROC["proc"] = subprocess.Popen(args + ["--user-data-dir=" + prof, "--no-first-run",
-                                                           "--no-default-browser-check", "--disable-extensions", "--disable-sync"])
-            end = time.monotonic() + 20
-            while time.monotonic() < end:
-                time.sleep(0.1)
-                hwnd = _find_mini(u)
-                if hwnd:
-                    MINI_UI["prewarmed"] = hwnd   # (kept off the screen, NOT hidden: a hidden browser window did not paint again when it was shown. toggle_mini treats it like a window that was just made)
-                    return True
+            MINI_UI["prewarming"] = True
+            try:
+                _MINI_PROC["proc"] = subprocess.Popen(args + ["--user-data-dir=" + prof, "--no-first-run",
+                                                               "--no-default-browser-check", "--disable-extensions", "--disable-sync"])
+                end = time.monotonic() + 20
+                while time.monotonic() < end:
+                    time.sleep(0.1)
+                    hwnd = _find_mini(u)
+                    if hwnd:
+                        MINI_UI["prewarmed"] = hwnd   # (kept off the screen, NOT hidden: a hidden browser window did not paint again when it was shown. toggle_mini treats it like a window that was just made)
+                        return True
+            finally:
+                MINI_UI["prewarming"] = False   # (found, or given up: from here the window is judged as before)
         return False
     except Exception:
         save_error("prewarm the small window")

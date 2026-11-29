@@ -392,6 +392,18 @@ finally:
     L.threading.Thread = _old_th; L.open_app_window, L.APP.url = _old_open, _old_url
     if _old_nb is not None: os.environ["BZM_NO_BROWSER"] = _old_nb
 check("start a lecture from the app: the quick window opens and then the app is minimized; from the small window it is not", "_minimize_app_then_front_quick" in _a and "_front_quick_window" in _b and "_minimize_app_then_front_quick" not in _b, (_a, _b))
+# the floating button must not turn to an X for the window that is being made in the background (it is found before it is marked as waiting: seen opening from the ZIP, 29.11.2026)
+class _FakeU:
+    def IsWindowVisible(self, h): return True
+    def IsIconic(self, h): return False
+_old_fm = L._find_mini; L._find_mini = lambda u: 77
+try:
+    _w0 = L._mini_visible(_FakeU())
+    L.MINI_UI["prewarming"] = True
+    _w1 = L._mini_visible(_FakeU())
+finally:
+    L.MINI_UI["prewarming"] = False; L._find_mini = _old_fm
+check("the small window counts as open when it is on the screen, but not while it is being made in the background", _w0 is True and _w1 is False, (_w0, _w1))
 check("minimizing the app window never guesses: with no known window it does nothing", L.minimize_app_window() is False)
 check("the short-lecture limit is one number on the server (10 s), and the session tells the pages", L.QUICK_STOP_S == 10 and L.Session.__dict__.get("info") is not None and "quick_stop_s" in L.Session("live", "he", None).info() if hasattr(L, "Session") else True)
 # ---- a course from the first slide (offered, never applied), and a course chosen while it records ----
