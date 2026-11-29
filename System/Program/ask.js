@@ -103,10 +103,10 @@
 .askp .basis .bl{display:grid;gap:2px;min-width:0}
 .askp .basis .bl span{overflow-wrap:anywhere}
 .askp .alt-box{margin-top:6px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:var(--fg)}
-.askp .conv{gap:12px;padding-block:4px}
-.askp .qa{display:grid;gap:6px;background:none;border:0;padding:0}
+.askp .conv{gap:12px;padding-block:4px;grid-template-columns:minmax(0,1fr);overflow-x:hidden}   /* a long line wraps; the window never scrolls sideways */
+.askp .qa{display:grid;gap:6px;background:none;border:0;padding:0;grid-template-columns:minmax(0,1fr)}
 .askp .qa .q{justify-self:start;max-width:min(88%,34ch);white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:7px 13px;border-radius:16px;background:var(--accent-soft);color:var(--fg);font-weight:600;font-size:calc(14.5px * var(--tx, 1));line-height:1.5}
-.askp .qa .a{justify-self:end;max-width:96%;padding:8px 13px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.askp .qa .a{justify-self:end;max-width:96%;min-width:0;overflow-wrap:anywhere;padding:8px 13px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
 .askp{--sk:#74907C;--sk-shine:#DCEBDF}   /* the waiting lines: Board Green Line and the light that crosses them (DESIGN.md) */
 html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 @media (prefers-color-scheme: dark){html:not([data-theme="light"]) .askp{--sk:#587562;--sk-shine:#7F9E8B}}
@@ -179,6 +179,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // the AI sometimes puts several times in one bracket ("[08:48:55, 08:51:07]" or a range "[08:48:55-08:51:07]"): each one becomes its own chip
     text = String(text).replace(/\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:[,;،]|[-–—]|עד|ו)\s*\d{1,2}:\d{2}(?::\d{2})?)+)\]/g,
       (_, inner) => inner.match(/\d{1,2}:\d{2}(?::\d{2})?/g).map(t => "[" + t + "]").join(" "));
+    // a time that the AI put before the full stop of a sentence goes after it: "...נאמר [00:20:44]." -> "...נאמר. [00:20:44]"
+    text = text.replace(/((?:[ \t]*\[\d{1,2}:\d{2}(?::\d{2})?\])+)[ \t]*([.!?])(?=\s|$)/g, "$2$1");
     text = text.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]/g, m => m.replace(/\n+/g, " "));   // a formula over several lines is one
     for (let line of text.split("\n")) {
       const p = doc.createElement("div"); p.dir = "auto";

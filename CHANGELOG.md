@@ -5,6 +5,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Answers:** a long line wraps instead of making the answers area scroll sideways, and a source time chip goes after the full stop of its sentence, not before it.
 - **Floating window, short window:** before the first question the example questions no longer run over the question box when the window is
   short or the text is large. The empty state now shrinks with the free height (a size container on `.convwrap`: the question mark goes first,
   then the small line, then the second example) and scrolls as a last resort (`min-height: 0`, `justify-content: safe center`). A test in
