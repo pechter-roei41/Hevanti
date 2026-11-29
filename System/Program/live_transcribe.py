@@ -8566,7 +8566,7 @@ class VideoSlides(threading.Thread):
 # The black window stays open, minimized: while it is on the taskbar the tool is running, and closing
 # it stops everything. Only this computer can open the page.
 APP_HTML = os.path.join(SCRIPT_DIR, "app.html")
-TEASER_VIDEO = os.path.join(SCRIPT_DIR, "media", "teaser.mp4")   # the half-minute video above it
+TEASER_VIDEO = os.path.join(SCRIPT_DIR, "media", "teaser.mp4")   # the 40-second video above it
 FONT_FILES = ("SecularOne-Regular.ttf", "Assistant-Variable.ttf")   # the app's fonts (System/Program/fonts, SIL OFL)
 KATEX_JS = os.path.join(SCRIPT_DIR, "katex", "katex.min.js")   # draws the formulas in the answers (MIT, see katex\LICENSE.txt)
 ASK_JS = os.path.join(SCRIPT_DIR, "ask.js")  # the "ask the AI" box (app + player)
