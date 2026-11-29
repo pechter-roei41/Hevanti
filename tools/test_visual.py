@@ -28,7 +28,7 @@ CHANNEL = 24           # a pixel is "different" when a colour channel moves by m
 if not sys.platform.startswith("linux") and not os.environ.get("VISUAL_ANY"):
     print("SKIP the saved pictures are made on Linux (CI); VISUAL_ANY=1 compares here anyway")
     sys.exit(0)
-STILL = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}"
+STILL = "#verTop,#ver{visibility:hidden!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}"
 L = pagekit.boot()
 fails, warns, updated = [], [], 0
 
