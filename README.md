@@ -28,7 +28,7 @@ Everything else supports these two.
 - **Connect your own AI:** a small MCP server lets Claude for desktop, ChatGPT (Codex) or Gemini (`agy`) read the lecture themselves ("what is he saying now?"). Optional cloud sync copies transcripts to your own Google Drive or OneDrive for AIs that cannot read your computer.
 - **Keeping up:** on a computer with no graphics card, a Hebrew lecture is written in longer pieces (20-28 seconds instead of 10-18: Whisper always works on a 30-second window, so a longer piece costs about 40% less work for the same words, measured on a laptop) and the quick draft covers what was said since the last piece; English and YouTube keep the short pieces. When the transcript is behind what is being said (on a graphics card: over 10 seconds; with no graphics card: more than a whole piece and a few seconds, since a wait of about half a piece is normal there), the floating window says so, at the left of the "what did I miss" row ("מאחר ב־N שניות", with a clock; pointing at it says the answer does not include the last seconds yet). On a computer too slow for the lecture, sound that has waited more than about five minutes is skipped (Hevanti says how many seconds) so the transcript goes on from now instead of falling further behind.
 - **Accessibility:** text and interface size, reading spacing, high contrast, no motion, screen-reader announcements, a keyboard-friendly floating window; the recording player follows the same settings, and its transcript lines and marks work with the keyboard; tabs move with the arrow keys.
-- **How to use:** a half-minute silent video inside the app (the "איך משתמשים?" button). What changed in each version: [`System/VERSION.txt`](System/VERSION.txt).
+- **How to use:** a 40-second silent video inside the app (the "איך משתמשים?" button). What changed in each version: [`System/VERSION.txt`](System/VERSION.txt).
 
 ## Download and install
 
@@ -55,7 +55,7 @@ The full policy is [PRIVACY.md](PRIVACY.md) and the terms of use are [TERMS.md](
 | `System/Program/player.html` | The player for recorded lectures |
 | `System/Program/mini.html` | The small always-on-top question window (Ctrl+Alt+Q) |
 | `System/Program/quick.html` | The quick-start window: course, kind of lecture, "Start" (opens in the middle of the screen when Hevanti starts) |
-| `System/Program/media/teaser.mp4` | A half-minute silent video at the top of the how-to page (the floating window over a full-screen lecture, a question, "what did I miss", a ★ and the marked lecture; 35 s, 1920x1080, lecture by Dvir Ross, CC BY, credited on the page, the lecturer's face blurred). Also on the website. |
+| `System/Program/media/teaser.mp4` | A 40-second silent video at the top of the how-to page (the floating window over a full-screen lecture, a question, "what did I miss", a ★, then the marks waiting on the home page and one opened in the transcript; 1920x1080, lecture by Dvir Ross, CC BY, credited on the page, the lecturer's face blurred). Also on the website. |
 | `System/Program/fonts/` | The two fonts of the app, Secular One and Assistant (SIL Open Font License, the licences are in the folder) |
 | `System/Program/katex/` | [KaTeX](https://katex.org) (MIT), draws the formulas in the answers |
 | `System/Program/ask.js` | The "ask AI" box |

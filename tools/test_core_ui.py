@@ -810,7 +810,7 @@ with sync_playwright() as p:
                     overflow: document.documentElement.scrollWidth > window.innerWidth, table2cols: Math.abs(dt.top - dd.top) < 12 && dt.left !== dd.left, oldVideo: document.querySelectorAll('#howChapters, .howvid').length}; }""")
         check(f"guide, {theme}: the running text is 60 to 80 characters a line (about 70)", r["per"] and min(r["per"]) >= 60 and max(r["per"]) <= 80, r)
         check(f"guide, {theme}: the text column is narrower than it was (720px)", r["guide"] < 640, r)
-        check(f"guide, {theme}: the half-minute video is the only one and keeps its size (16:9)", r["video"][0] > 500 and abs(r["video"][0] / r["video"][1] - 16 / 9) < 0.05 and r["videos"] == 1 and r["oldVideo"] == 0, r)
+        check(f"guide, {theme}: the 40-second video is the only one and keeps its size (16:9)", r["video"][0] > 500 and abs(r["video"][0] / r["video"][1] - 16 / 9) < 0.05 and r["videos"] == 1 and r["oldVideo"] == 0, r)
         check(f"guide, {theme}: the 'something is wrong' table keeps its two columns, and nothing overflows sideways", r["table2cols"] and not r["overflow"], r)
         check(f"guide, {theme}: no script errors", gd.errs == [], gd.errs)
         gd.context.close()
