@@ -117,6 +117,8 @@ jobs:
         run: python tools/test_review_p2.py
       - name: Findings of the review of 22.11.2026 (P1) - the landing page menu stays hidden, the profile-kill helper spares a window opened during its pause
         run: python tools/test_review_1122.py
+      - name: The landing page "after the lecture" section - wording, three tabs with the mouse and the arrows, pictures at a fixed size, no sideways scroll, contrast
+        run: python tools/test_landing_after.py
       - name: The floating button logs its errors and recovers from a stuck turn (the guards are in place)
         run: python tools/test_button_freeze.py
       - name: A rename that fails on a path over 260 characters keeps the lecture (Windows)

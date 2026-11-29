@@ -50,6 +50,16 @@
 }
 @media (prefers-reduced-motion: reduce){#markBtn{animation:none!important}}
 [hidden]{display:none!important}
+.after-fig{max-width:560px}
+.after-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.after-tabs [role=tab]{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #6E6650;background:transparent;color:#1A2A23;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.after-tabs [role=tab]:hover{background:#E0D7BF}
+.after-tabs [role=tab][aria-selected=true]{background:#0D1B16;border-color:#0D1B16;color:#F5F0E3;font-weight:800}
+.after-tabs [role=tab]:focus-visible,.after-panel:focus-visible{outline:3px solid #0D1B16;outline-offset:3px}
+.after-panel img{display:block;width:100%;height:auto;aspect-ratio:394/354}
+@media (prefers-reduced-motion: no-preference){.after-panel img{animation:afade .25s cubic-bezier(0.2,0.8,0.2,1)}}
+@keyframes afade{from{opacity:0}}
+@media (max-width:640px){.after-tabs{gap:6px}.after-tabs [role=tab]{padding:0 13px;font-size:15px}}
 @font-face{font-family:"Secular One";src:url(assets/SecularOne-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:"Assistant";src:url(assets/Assistant-Variable.ttf) format("truetype");font-weight:200 800;font-display:swap}
 body{margin:0}
@@ -324,14 +334,20 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:96px 24px;display:flex;flex-wrap:wrap;gap:44px 64px;align-items:center">
 <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:18px">
 <h2 id="h-after" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">ואחרי ההרצאה, לפני המבחן</h2>
-<p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">כל ההרצאות של קורס נשמרות יחד: התמלול, תמונות השקפים והרגעים שסימנתם ב-★, כל אחד עם מה שנאמר רגע לפניו. נסו בדוגמה: לחצו על כוכב ליד שורה.</p>
+<p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">בסוף כל הרצאה מחכים שלושה כפתורים: סיכום ההרצאה, מבחן דמה ודף נוסחאות, מתוך מה שנאמר בה בפועל. סימנתם ★? יש גם הסבר לכל רגע שסימנתם.</p>
 <ul style="margin:0;padding:0 22px 0 0;display:flex;flex-direction:column;gap:10px;color:#33433B;font-size:18px">
-<li>סיכום, מבחן לדוגמה ודף נוסחאות, לכל קורס בנפרד</li>
+<li>סיכום ההרצאה, מבחן דמה ודף נוסחאות, לכל הרצאה</li>
+<li>הסבר לרגעים שסימנתם ב-★</li>
 <li>חיפוש בכל מה שנאמר בקורס</li>
 <li>אפשר לחבר את אפליקציית ה-AI שלך לתיקיית הקורסים, והיא תקרא את ההרצאה בעצמה</li>
 </ul>
 </div>
-<div style="flex:1.1 1 460px;min-width:0">
+<div class="after-fig" style="flex:1.1 1 460px;min-width:0;display:flex;flex-direction:column;gap:14px">
+<div class="after-tabs" role="tablist" aria-label="מה מחכה אחרי ההרצאה">
+<button type="button" role="tab" id="atab-formulas" aria-controls="apanel-formulas" aria-selected="true">דף נוסחאות</button>
+<button type="button" role="tab" id="atab-exam" aria-controls="apanel-exam" aria-selected="false" tabindex="-1">מבחן דמה</button>
+<button type="button" role="tab" id="atab-summary" aria-controls="apanel-summary" aria-selected="false" tabindex="-1">סיכום ההרצאה</button>
+</div>
 <div style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:20px;overflow:hidden;transform:rotate(0.8deg);box-shadow:0 30px 50px -28px rgba(13,27,22,0.45)">
 <div aria-hidden="true" style="display:flex;justify-content:space-around;padding:10px 24px 0;background:#0D1B16;height:28px;box-sizing:border-box">
 <span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
@@ -341,11 +357,11 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
 <span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
 </div>
-<div style="padding:16px 22px 10px;font-family:'Secular One',Assistant,sans-serif;font-size:20px;line-height:1.3">חשבון אינפיניטסימלי 2 · תמלול</div>
-<div style="padding:4px 12px 18px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,#EFE9D8 55px,#EFE9D8 56px)">
-<span id="linesMount" style="display:contents"></span>
+<div class="after-panel" role="tabpanel" id="apanel-formulas" aria-labelledby="atab-formulas" tabindex="0"><img src="assets/after-formulas.webp" width="394" height="354" decoding="async" alt="צילום מסך של דף נוסחאות שהבנתי יצרה מההרצאה: הכותרת &quot;משוואה דיפרנציאלית כללית מסדר ראשון&quot;, הנוסחאות dy/dx = f(x,y) ו-dy/dx = f(x)·g(y), וליד המשפטים הזמנים בהרצאה שמהם הם נלקחו."></div>
+<div class="after-panel" role="tabpanel" id="apanel-exam" aria-labelledby="atab-exam" tabindex="0" hidden><img src="assets/after-exam.webp" width="394" height="354" decoding="async" loading="lazy" alt="צילום מסך של מבחן דמה שהבנתי יצרה מההרצאה: שלוש השאלות הראשונות, מהקלה לקשה, למשל לפתור את dy/dx = 2x ולמצוא את הפתרון הפרטי של dy/dx = y·x עם y(0) = 2."></div>
+<div class="after-panel" role="tabpanel" id="apanel-summary" aria-labelledby="atab-summary" tabindex="0" hidden><img src="assets/after-summary.webp" width="394" height="354" decoding="async" loading="lazy" alt="צילום מסך של סיכום ההרצאה שהבנתי יצרה: שלושת שלבי הפתרון של משוואה דיפרנציאלית מסדר ראשון (הפרדת משתנים, אינטגרציה לשני האגפים, הצבת תנאי התחלה), כל שלב עם הזמן שלו בהרצאה."></div>
 </div>
-</div>
+<p style="margin:6px 4px 0;font-size:14px;line-height:1.5;color:#4F5D55">צילום מסך אמיתי מהבנתי, מתוך הרצאה של דביר רוס (CC BY). התוכן נוצר ב-Gemini.</p>
 </div>
 </div>
 </section>
@@ -468,14 +484,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </div>
 <script>
 (function(){
-  var marks={l5:true}, ans='none', now=false;
-  var raw=[
-    {id:'l1',time:'12:36',text:'נעבור עכשיו להגדרה של גבול של פונקציה בנקודה.'},
-    {id:'l2',time:'12:38',text:'אומרים שהגבול של f ב-a הוא L אם לכל אפסילון חיובי יש דלתא מתאימה.'},
-    {id:'l3',time:'12:41',text:'כלומר, כשמתקרבים ל-a, הערכים של f מתקרבים ל-L.'},
-    {id:'l4',time:'12:43',text:'שימו לב: לא משנה מה קורה בנקודה a עצמה.'},
-    {id:'l5',time:'12:46',text:'זה בדיוק מה שיהיה במבחן.'}
-  ];
+  var ans='none', now=false;
   var pillDefs=[{k:'3',label:'3 דק׳'},{k:'7',label:'7 דק׳'},{k:'15',label:'15 דק׳'}];
   var answers={
     q:{t:'דלתא ואפסילון הם שני ״שטחי ביטחון״ בהגדרת הגבול: אפסילון הוא כמה קרוב ל-L רוצים להיות, ודלתא היא כמה קרוב ל-a צריך להישאר כדי להבטיח את זה.',s:'מבוסס על 12:38'},
@@ -483,21 +492,6 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     '7':{t:'ב-7 הדקות האחרונות: עברו להגדרת הגבול בנקודה, הוסבר הקשר בין אפסילון לדלתא, והודגש שהערך בנקודה עצמה לא חשוב.',s:'מבוסס על 12:38 עד 12:46'},
     '15':{t:'ב-15 הדקות האחרונות: סיום הנושא הקודם, מעבר להגדרת הגבול, הסבר על הקשר בין אפסילון לדלתא, ודגש למבחן.',s:'מבוסס על 12:31 עד 12:46'}
   };
-  var STAR='M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z';
-  function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
-  function renderLines(){
-    var h='';
-    raw.forEach(function(l){
-      var m=!!marks[l.id];
-      var label=m?('מסומנת, '+l.time+'. לחצו כדי להסיר את הסימון'):('סמן את הרגע '+l.time);
-      h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:6px;margin-bottom:2px;background:'+(m?'#FFE680':'transparent')+'">'
-       +'<span dir="ltr" style="font-family:Consolas,\'Cascadia Mono\',ui-monospace,monospace;font-size:13px;line-height:1.4;color:#55635A;min-width:40px;text-align:left">'+l.time+'</span>'
-       +'<span style="flex:1;min-width:0;font-size:16px;line-height:1.5">'+esc(l.text)+'</span>'
-       +'<button type="button" data-id="'+l.id+'" aria-pressed="'+m+'" aria-label="'+esc(label)+'" style="width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">'
-       +'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR+'" fill="'+(m?'#FFD93D':'none')+'" stroke="'+(m?'#0D1B16':'#55635A')+'" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>';
-    });
-    document.getElementById('linesMount').innerHTML=h;
-  }
   function renderPills(){
     var h='';
     pillDefs.forEach(function(p){
@@ -540,11 +534,6 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     else if(e.key==='Tab'){closeMenu(false);}
   });
   document.addEventListener('click',function(e){if(!menu.hidden&&!menu.contains(e.target)&&!menuBtn.contains(e.target))closeMenu(false);});
-  document.getElementById('linesMount').addEventListener('click',function(e){
-    var b=e.target.closest('button[data-id]'); if(!b) return;
-    marks[b.dataset.id]=!marks[b.dataset.id]; renderLines();
-    var again=document.querySelector('#linesMount button[data-id="'+b.dataset.id+'"]'); if(again) again.focus();
-  });
   document.getElementById('pillsMount').addEventListener('click',function(e){
     var b=e.target.closest('button[data-k]'); if(!b) return;
     ans=b.dataset.k; renderPills(); renderAns();
@@ -558,7 +547,31 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     clearTimeout(toastTimer); toastTimer=setTimeout(function(){toastEl.classList.remove('on');now=false;renderNow();},1800);
   }
   document.getElementById('markBtn').addEventListener('click',function(){now=true;renderNow();markToast();});
-  renderLines();renderPills();renderAns();renderNow();
+  renderPills();renderAns();renderNow();
+})();
+// "after the lecture": three tabs, each shows one real screenshot. Arrows move between them (right-to-left: left is the next one).
+(function(){
+  var list=document.querySelector('.after-tabs'); if(!list) return;
+  var tabs=Array.prototype.slice.call(list.querySelectorAll('[role=tab]'));
+  function pick(t,focus){
+    tabs.forEach(function(x){
+      var on=x===t;
+      x.setAttribute('aria-selected',String(on)); x.tabIndex=on?0:-1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden=!on;
+    });
+    if(focus) t.focus();
+  }
+  tabs.forEach(function(t){t.addEventListener('click',function(){pick(t,false);});});
+  list.addEventListener('keydown',function(e){
+    var i=tabs.indexOf(document.activeElement); if(i<0) return;
+    var n=tabs.length, j=null;
+    if(e.key==='ArrowLeft') j=(i+1)%n;
+    else if(e.key==='ArrowRight') j=(i-1+n)%n;
+    else if(e.key==='Home') j=0;
+    else if(e.key==='End') j=n-1;
+    if(j===null) return;
+    e.preventDefault(); pick(tabs[j],true);
+  });
 })();
 </script>
 <div class="sticky" role="region" aria-label="הורדה">
