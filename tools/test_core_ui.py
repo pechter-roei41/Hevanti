@@ -191,6 +191,33 @@ with sync_playwright() as p:
     pg.evaluate("document.documentElement.dataset.theme = ''")
     check("sources: a page that cannot open the transcript (the floating window): chips, not buttons", r["noGo"][0] == 0 and r["noGo"][1] == 1, r)
 
+    # ---- how an answer is drawn: lines taken from real Gemini answers (29.11.2026) ----
+    pg.wait_for_function("!!window.katex", timeout=10000)
+    a = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, [
+        "### 1. משוואה דיפרנציאלית",
+        "* $y$ - פונקציה נעלמת (המשתנה התלוי).",
+        "* $\\frac{dy}{dx}$ - הנגזרת של $y$ לפי $x$ (השינוי הקטן ב-$y$ ביחס לשינוי הקטן ב-$x$).",
+        "---",
+        "2. **אל תשכחו את קבוע האינטגרציה ($C$):** לאחר האינטגרציה מוסיפים קבוע.",
+        "סתם ** אחד בלי בן זוג",
+        "* $x$ is the independent variable.",
+        "[09:13:56] $y(x_0) = y_0$ כדי למצוא את $C$."].join("\n"));
+      const rows = [...box.children];
+      const r = {cls: rows.map(e => e.className), dir: rows.map(e => e.dir), text: rows.map(e => e.textContent)};
+      const b = rows[4].querySelector('b');
+      r.bold = b ? [b.textContent.includes('אל תשכחו'), !!b.querySelector('.mx'), b.textContent.includes('):')] : null;
+      r.hr = getComputedStyle(rows[3]).borderTopWidth + ' ' + getComputedStyle(rows[3]).borderTopStyle;
+      r.aligned = rows[1].getBoundingClientRect().right - rows[1].querySelector('.mx').getBoundingClientRect().right;
+      t.remove(); return r; }""")
+    check("answer: '---' is a thin divider line, not text", a["cls"][3] == "hr" and a["text"][3] == "" and a["hr"] == "1px solid", a)
+    check("answer: **bold** that holds a formula is bold, with no stars shown", a["bold"] == [True, True, True] and "**" not in a["text"][4], a)
+    check("answer: a single ** with no partner stays as text", "**" in a["text"][5], a)
+    check("answer: a Hebrew line that starts with a formula is right to left", a["dir"][1] == "rtl" and a["dir"][2] == "rtl" and a["dir"][7] == "rtl", a)
+    check("answer: ...and its formula is at the right edge (the line is not laid out left to right)", 0 <= a["aligned"] < 40, a)
+    check("answer: an English line stays left to right, a heading takes its words' direction", a["dir"][6] == "ltr" and a["dir"][0] == "rtl", a)
+
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")
     L.create_course("פיזיקה")
