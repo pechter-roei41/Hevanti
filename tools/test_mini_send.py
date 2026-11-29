@@ -137,6 +137,14 @@ with sync_playwright() as p:
     check("'עוד פרטים' and 'תן דוגמה' are inside the answer area, after the last answer", pg.evaluate("""() => { const c = document.querySelector('.conv'), f = c.querySelector('.followbar');
         return !!f && c.lastElementChild === f && f.previousElementSibling.classList.contains('qa') && !f.hidden && [...f.querySelectorAll('button')].every(x => !x.hidden); }"""))
     check("...and not in a fixed row above the box", pg.evaluate("document.querySelectorAll('.followbar').length") == 1)
+
+    # a long line wraps (the window never scrolls sideways), and a time goes after the full stop of its sentence (27.11.2026)
+    r = pg.evaluate("""() => { const c = document.querySelector('.conv'), q = document.createElement('div'), a = document.createElement('div');
+        q.className = 'qa'; a.className = 'a'; q.appendChild(a); c.insertBefore(q, c.firstChild);
+        BZMAsk.render(document, a, "הוא הסביר את זה [00:20:44]. ואז עוד [00:21:00] [00:22:10]!\\n- " + "x".repeat(120) + " " + "https://example.com/" + "a".repeat(150), null);
+        const o = {txt: [...a.children][0].textContent, sw: c.scrollWidth, cw: c.clientWidth}; q.remove(); return o; }""")
+    check("a very long line wraps: no sideways scroll in the answers area", r["sw"] <= r["cw"] + 1, r)
+    check("a time is placed after the full stop, not before it", r["txt"] == "הוא הסביר את זה. 00:20:44 ואז עוד! 00:21:00 00:22:10", r["txt"])
     check("the answer area takes the height that was freed (down to the writing box)", pg.evaluate("""() => { const c = document.querySelector('.conv').getBoundingClientRect(), i = document.querySelector('.inbox').getBoundingClientRect();
         return i.top - c.bottom < 16 && c.height > 300; }"""))
     check("the new answer is shown from its start (the question is at the top of the area)", pg.evaluate("""() => { const c = document.querySelector('.conv'), q = [...c.querySelectorAll('.qa')].pop(); return Math.abs(q.getBoundingClientRect().top - c.getBoundingClientRect().top) < 12; }"""))
