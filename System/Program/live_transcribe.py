@@ -8897,7 +8897,8 @@ class App:
                 if os.name == "nt":
                     try:
                         if _find_quick(_mini_user32()):
-                            if d.get("if_closed"):   # ("התחל הרצאה" in the small window with nothing running): the quick-start window is already open, so nothing else happens; the small window has only gone back to the round button
+                            if d.get("if_closed"):   # ("התחל הרצאה" in the small window with nothing running): the quick-start window is already open, so no second one opens; the small window has gone back to the round button, and the quick-start window is brought up (it may sit minimized on the taskbar)
+                                threading.Thread(target=_front_quick_window, daemon=True).start()
                                 return {"ok": True, "opened": False, "already": True}
                             QUICK_READY.set()   # (the window is already up and drawn)
                             if d.get("minimize_app"):   # (started from the app: it steps aside here too)

@@ -5,6 +5,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Floating button:** it no longer turns to an X for a moment when Hevanti opens (the small window waiting off the screen was mistaken for an open one while it was being made).
 - **Quick-start window:** choosing "live in English" no longer makes the window scroll (the bold label wrapped into two lines); the three kind buttons stay one line and the window is 30 px taller.
 - **Floating window, before the first question:** in an ordinary window the picture and the line "or press one of these questions" are no longer hidden; a short window makes them smaller instead, and only a very short one scrolls.
 
