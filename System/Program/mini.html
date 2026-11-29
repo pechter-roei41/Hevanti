@@ -63,6 +63,8 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 /* the ★ is drawn in the highlighter (the only yellow), with a caution-ink outline: the yellow alone is too light on a sheet by day */
 #markImp svg{width:19px;height:19px;fill:var(--mark);stroke:var(--warn-fg);stroke-width:1.3;stroke-linejoin:round}
 #markImp.done svg{fill:var(--warn-fg)}
+#markImp:disabled{cursor:default}   /* no lecture: nothing to mark, the star is "off" (an outline in the muted ink) */
+#markImp:disabled svg{fill:none;stroke:var(--muted);stroke-width:1.8}
 /* "⋯": the menu of the less-used things (to the app, stop, close Hevanti); open, it has the green edge */
 #menuBtn svg{width:18px;height:18px;fill:currentColor}
 #menuBtn[aria-expanded="true"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -99,7 +101,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #sug span{flex:1 1 150px}
 #sug button{border:1px solid var(--accent);background:none;color:var(--accent);border-radius:999px;padding:4px 14px;min-height:36px;cursor:pointer;font-size:14px;font-weight:600}
 #sug button:hover{background:var(--accent-soft)}
-#note{margin:8px 10px 0;padding:6px 10px;border-radius:10px;background:var(--sunk);color:var(--muted);font-size:14px;line-height:1.45}
+#idle{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:16px 14px 14px}   /* no lecture: a quiet note in the middle, the buttons at the bottom */
+.idleMid{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 8px}
+.idleIcon{width:64px;height:64px;border-radius:50%;background:var(--sunk);color:var(--muted);display:grid;place-items:center;margin-bottom:8px}
+.idleIcon svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.idleMid b{font-size:18px;line-height:1.35;color:var(--fg)}
+.idleMid p{margin:0;font-size:14px;line-height:1.45;color:var(--muted)}
+.idleBtns{flex:none;display:flex;flex-direction:column;gap:10px}
+@media (max-height:300px){.idleIcon{display:none}}
+.idlebtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:48px;border:1.5px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:12px;padding:8px 14px;font-size:16px;font-weight:700;cursor:pointer}
+.idlebtn:hover{background:var(--accent-soft)}
+.idlebtn.solid{background:var(--accent);color:var(--accent-ink)}   /* the one solid green control of this screen */
+.idlebtn.solid:hover{background:var(--accent);filter:brightness(1.08)}
+.idlebtn svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .miss button{padding:4px 14px;min-height:36px}   /* a trackpad in a dark lecture hall: 36 px high, 8 px apart, so 7 is not pressed for 3 */
 #box{flex:1;min-height:0;padding:8px 10px 10px}
 #box.askp{display:flex;flex-direction:column;height:100%;gap:8px}
@@ -130,7 +144,7 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
 </head>
 <body>
 <header>
-  <span id="lec">אין עכשיו הרצאה פעילה</span>
+  <span id="lec">אין הרצאה פעילה</span>
   <button class="hb" id="markImp" type="button" title="סימון ★ של הרגע הזה (Ctrl+Alt+M)" aria-label="סימון ★ של הרגע הזה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z"/></svg></button>
   <button class="hb" id="menuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="עוד פעולות" title="עוד פעולות"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
   <div id="menu" role="menu" aria-label="עוד פעולות" hidden>
@@ -151,7 +165,17 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
   <button type="button" id="savedOpen">פתיחת ההרצאה באפליקציה</button><button type="button" id="savedClose">סגירה</button>
 </div>
 <div id="sug" role="status" hidden><span id="sugText"></span><button type="button" id="sugYes">להעביר</button><button type="button" id="sugNo">לא עכשיו</button></div>
-<div id="note" hidden>אין עכשיו הרצאה פעילה. מתחילים הרצאה או פותחים הקלטה באפליקציה, ואז אפשר לשאול כאן.</div>
+<div id="idle" hidden>
+  <div class="idleMid">
+    <div class="idleIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M4.5 4.5l15 15"/></svg></div>
+    <b>אין הרצאה פעילה כרגע</b>
+    <p>כשתתחיל הרצאה, אפשר יהיה לשאול כאן על כל מה שנאמר.</p>
+  </div>
+  <div class="idleBtns">
+  <button type="button" class="idlebtn solid" id="idleStart">התחל הרצאה<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+  <button type="button" class="idlebtn" id="idleLast" hidden>מעבר על ההרצאה האחרונה<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5v4h4M12 7.5V12l3 2"/></svg></button>
+  </div>
+</div>
 <div class="miss" id="miss" role="group" aria-label="מה פספסתי" hidden>
   <span>מה פספסתי:</span>
   <button type="button" data-m="3" title="סיכום של 3 הדקות האחרונות">3 דק׳</button>
@@ -285,9 +309,43 @@ function drawSaved(s) {   // the lecture this window saw running is saved: a car
   if (show) {
     $("#saved").dataset.f = sv.f;
     $("#savedInfo").textContent = (sv.course && sv.course !== "ללא קורס" ? "בקורס \"" + sv.course + "\", " : "") + heN(sv.minutes, "דקה אחת", "שתי דקות", "דקות") + ", " + sv.slides + (sv.slides === 1 ? " שקף" : " שקפים") + ".";
-    $("#note").hidden = true; $("#miss").hidden = true; $("#sug").hidden = true; $("#box").hidden = true;
+    $("#miss").hidden = true; $("#sug").hidden = true; $("#box").hidden = true;
   } else { $("#box").hidden = false; }
 }
+// No lecture running: a solid "התחל הרצאה" (the quick-start window) and, when there is one, "מעבר על ההרצאה האחרונה" (the app, on that lecture).
+// Above them, in the middle, a quiet note that no lecture is running; the ★ is "off" (there is nothing to mark).
+let lastLec = null, lastLecAt = 0;
+const post = b => fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify(b)});
+async function loadLast() {
+  if (Date.now() - lastLecAt < 30000) return;
+  lastLecAt = Date.now();
+  try { const it = ((await getJson("/api/library")).items || [])[0]; lastLec = it ? {f: it.f, title: it.title || "", course: it.course || ""} : null; } catch (e) {}
+  drawIdle(true);
+}
+function drawIdle(startNew) {
+  const on = !!startNew && $("#saved").hidden && $("#short").hidden;   // (the card of a lecture just saved takes the place)
+  $("#idle").hidden = !on;
+  if (on) {
+    loadLast();
+    const b = $("#idleLast"); b.hidden = !lastLec;
+    if (lastLec) { b.title = lastLec.title + (lastLec.course && lastLec.course !== "ללא קורס" ? " · " + lastLec.course : ""); b.setAttribute("aria-label", "מעבר על ההרצאה האחרונה: " + b.title); }
+    $("#box").hidden = true;
+  } else { lastLecAt = 0; }
+  const star = $("#markImp"), off = !!startNew;   // (no lecture: the star is off; it comes back the moment a lecture runs)
+  if (star.disabled !== off) {
+    star.disabled = off;
+    star.title = off ? "אין הרצאה לסמן" : "סימון ★ של הרגע הזה (Ctrl+Alt+M)";
+    star.setAttribute("aria-label", off ? "סימון ★ (אין הרצאה פעילה)" : "סימון ★ של הרגע הזה");
+  }
+}
+$("#idleStart").addEventListener("click", () => {   // the quick-start window opens (or, if it is already open, nothing happens); this window goes back to the round button either way
+  post({action: "quick_new", if_closed: true}).catch(() => {});
+});
+$("#idleLast").addEventListener("click", async () => {
+  if (!lastLec) return;
+  try { await post({action: "open_lecture", f: lastLec.f}); } catch (e) {}
+  hide();
+});
 $("#sugYes").addEventListener("click", async () => {   // the lecture moves to that course when it is stopped and saved
   const c = $("#sug").dataset.course; $("#sug").hidden = true;
   let r; try { r = await (await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "set_lecture_course", course: c})})).json(); } catch (e) { r = {ok: false}; }
@@ -349,9 +407,9 @@ async function pollApp() {
     live = !!(s && !s.done && (s.kind === "live" || s.kind === "rec"));   // a live lecture, a video, or a recording being watched
     // "הרצאה חיה - <the course>", e.g. "הרצאה חיה - מכניקת מוצקים"
     const kind = live ? (s.kind === "rec" ? "הרצאה מוקלטת" : s.yt ? "סרטון יוטיוב" : "הרצאה חיה") : "";
-    setLec(live ? kind + (s.course && s.course !== "ללא קורס" ? " - " + s.course : "") + (s.ready ? "" : " · מתחילה...") : "אין עכשיו הרצאה פעילה");   // (the button is there from the first second; the transcript starts when the model has loaded)
+    setLec(live ? kind + (s.course && s.course !== "ללא קורס" ? " - " + s.course : "") + (s.ready ? "" : " · מתחילה...") : "אין הרצאה פעילה");   // (the button is there from the first second; the transcript starts when the model has loaded)
     kind0 = s ? s.kind : "";
-    $("#note").hidden = live; document.body.classList.toggle("on", live);
+    document.body.classList.toggle("on", live);
     if (live) { sawLive = true; if (!s.stopping) discardedHere = false; }
     curS = s;
     const key = s && !s.done ? s.started + "|" + s.kind : "";   // a new lecture starts a new conversation (the window stays open from lecture to lecture)
@@ -371,6 +429,7 @@ async function pollApp() {
     if (sg) { $("#sugText").textContent = "נראה שזה הקורס \"" + sg.course + "\" (לפי השקף הראשון). להעביר?"; $("#sug").dataset.course = sg.course; }
     $("#miss").hidden = !live;
     drawSaved(s);
+    drawIdle(startNew);
     if (window.BZMAsk) {
       BZMAsk.setConnected(d.connect); BZMAsk.setApps(d.ai_apps);
       BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external));
