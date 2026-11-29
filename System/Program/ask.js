@@ -81,9 +81,9 @@
 .askp .convwrap .followbar{padding-top:2px}
 /* before the first question: what one can ask */
 .askp .empty{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;text-align:center;padding:12px 8px}   /* (min-height:0 and scrolling: a short window never lets the example questions run over the question box - 26.11.2026) */
-@container (max-height: 330px){ .askp .empty svg{display:none} }
-@container (max-height: 270px){ .askp .empty p{display:none} }
-@container (max-height: 200px){ .askp .empty .ex button:nth-child(2){display:none} }
+@container (max-height: 250px){ .askp .empty svg{display:none} }
+@container (max-height: 205px){ .askp .empty p{display:none} }
+@container (max-height: 160px){ .askp .empty .ex button:nth-child(2){display:none} }
 .askp .empty svg{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .askp .empty b{font-size:calc(17px * var(--tx, 1));line-height:1.4}
 .askp .empty p{margin:0;color:var(--muted);font-size:calc(14px * var(--tx, 1))}
