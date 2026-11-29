@@ -1,0 +1,99 @@
+"""The files a release is made of (29.11.2026; protected area "release" in CLAUDE.md): one version number everywhere it is written, and
+the downloads of the installers pinned by SHA-256 in the same way in every place that makes them (get_python.ps1, install_ocr.ps1,
+release.yml). Reads files only: no network, nothing is built.   python tools/test_release_files.py"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + str(detail)[:400]))
+    if not ok:
+        fails.append(name)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
+
+
+def txt(*p):
+    with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
+        return f.read()
+
+
+py = txt("System", "Program", "live_transcribe.py")
+ver = re.search(r'^VERSION = "([^"]+)"', py, re.M).group(1)
+vdate = re.search(r'^VERSION_DATE = "([^"]+)"', py, re.M).group(1)
+vt = txt("System", "VERSION.txt")
+iss = txt("installer", "hevanti.iss")
+rel = txt(".github", "workflows", "release.yml")
+gp = txt("System", "get_python.ps1")
+ocr = txt("System", "install_ocr.ps1")
+
+# 1. one version number
+check("the version is written like 2.24 (numbers and a dot)", re.fullmatch(r"\d+\.\d+", ver), ver)
+d, m, y = vdate.split(".")
+check("the date of the version is a real date, written day.month.year", len(y) == 4 and 1 <= int(m) <= 12 and 1 <= int(d) <= 31, vdate)
+check("installer/hevanti.iss: AppVersion is the version", re.search(r'#define AppVersion "([^"]+)"', iss).group(1) == ver, re.search(r'#define AppVersion "([^"]+)"', iss).group(1))
+check("installer/hevanti.iss: the comment line names the version", f"/DAppVersion={ver} " in iss)
+check("System/VERSION.txt: the title line is the version", txt("System", "VERSION.txt").splitlines()[0].endswith(f"גרסה {ver}"), vt.splitlines()[0])
+check("System/VERSION.txt: the date is the date of the version", vt.splitlines()[2].strip() == f"תאריך: {y}-{m}-{d}", vt.splitlines()[2])
+heads = re.findall(r"^מה חדש ב-(\d+\.\d+)$", vt, re.M)
+check("System/VERSION.txt: the newest 'what's new' block is this version", heads and heads[0] == ver, heads[:3])
+check("System/VERSION.txt: the blocks are newest first, no version twice",
+      heads == sorted(heads, key=lambda v: [int(x) for x in v.split(".")], reverse=True) and len(heads) == len(set(heads)), heads[:6])
+check("README.txt names the version", f"גרסה {ver}" in txt("README.txt"))
+vtl = re.search(r"Hevanti-Setup\.exe` (\d+\.\d+) on VirusTotal", txt("README.md"))
+check("README.md: the virus scan line is for this version or an earlier one (it is written only after a new scan), never a later one",
+      vtl and [int(x) for x in vtl.group(1).split(".")] <= [int(x) for x in ver.split(".")], vtl and vtl.group(1))
+check("the release builds the installer with the version of live_transcribe.py (not a number of its own)",
+      "'^VERSION = \"(.+)\"'" in rel and "/DAppVersion=$ver" in rel)
+
+# 2. the release workflow
+check("a tag v* starts the release", re.search(r'tags: \["v\*"\]', rel) is not None)
+check("every test runs first: the ZIP waits for them, the installer waits for the ZIP",
+      "uses: ./.github/workflows/tests.yml" in rel and re.search(r"zip:\n\s+needs: tests", rel) and re.search(r"setup:\n\s+runs-on: windows-latest\n\s+needs: zip", rel))
+check("the installer is installed on a clean machine before it is attached to the release",
+      rel.index("smoke_install.ps1") < rel.index("gh release upload \"$env:TAG\" $f --clobber"))
+check("the packages of the installer are installed from the pinned file only (--require-hashes)", "--require-hashes" in rel and "System/requirements.txt" in rel)
+
+# 3. the pinned downloads: the same number in every place that fetches the file
+embed_ps = re.search(r"\$embedSha = '([0-9A-F]{64})'", gp)
+pip_ps = re.search(r"\$getPipSha = '([0-9A-F]{64})'", gp)
+check("get_python.ps1: both pins are SHA-256 (64 hex characters)", embed_ps and pip_ps)
+embed_yml = re.search(r'echo "([0-9a-f]{64})  embed\.zip" \| sha256sum -c', rel)
+pip_yml = re.search(r'echo "([0-9a-f]{64})  get-pip\.py" \| sha256sum -c', rel)
+check("release.yml checks the Python and get-pip downloads of the ZIP", embed_yml and pip_yml)
+check("the Python download has the same SHA-256 in release.yml and in get_python.ps1", embed_ps and embed_yml and embed_ps.group(1).lower() == embed_yml.group(1))
+check("the get-pip download has the same SHA-256 in release.yml and in get_python.ps1", pip_ps and pip_yml and pip_ps.group(1).lower() == pip_yml.group(1))
+pyver = re.search(r"\$ver = '([0-9.]+)'", gp).group(1)
+check("the same Python version (and no other) in release.yml as in get_python.ps1",
+      set(re.findall(r"python-([0-9.]+)-embed-amd64\.zip", rel)) == {pyver}, (pyver, re.findall(r"python-([0-9.]+)-embed", rel)))
+gp_url = re.search(r"\$getPipUrl = '([^']+)'", gp).group(1)
+check("get-pip is fetched from a fixed version of its project (a tag in the address), here and in release.yml",
+      re.search(r"/get-pip/[0-9.]+/", gp_url) and gp_url in rel, gp_url)
+# the installer job (Windows) fetches the same two files: pinned address, and the same hashes checked
+setup_job = rel[rel.index("  setup:"):]
+check("the installer job fetches get-pip from the same fixed address as the ZIP job (not bootstrap.pypa.io, which is always the newest)",
+      gp_url in setup_job and "bootstrap.pypa.io" not in rel, gp_url)
+check("the installer job checks both downloads against the same SHA-256 as the ZIP job",
+      all(h in setup_job for h in (embed_yml.group(1), pip_yml.group(1))) and setup_job.count("Get-FileHash") >= 2 and "is not the pinned file" in setup_job)
+check("...and the check comes before the installer folder is built from them",
+      setup_job.index("Get-FileHash") < setup_job.index("build_setup_dir.py"))
+# the OCR installer
+shas = re.search(r"\$sha = @\{(.*?)\}", ocr, re.S).group(1)
+pins = dict(re.findall(r"'(\w+)' = '([0-9A-F]{64})'", shas))
+check("install_ocr.ps1: pins for the setup and for each language file, all SHA-256", set(pins) == {"heb", "eng", "setup"}, pins.keys())
+urls = re.findall(r"https://[^\s\"']+", ocr)
+check("install_ocr.ps1: every address names a fixed version (a tag or a release number), never latest, main or master",
+      urls and all(not re.search(r"/(latest|main|master)(/|$)", u) for u in urls) and any("tessdata_fast/4.1.0/" in u for u in urls) and any("/download/5.5.3/" in u for u in urls), urls)
+for name, text in (("get_python.ps1", gp), ("install_ocr.ps1", ocr)):
+    dl = len(re.findall(r"Invoke-WebRequest", text))
+    ck = len(re.findall(r"^\s*Assert-Sha \$", text, re.M))
+    check(f"{name}: every download is followed by its SHA-256 check ({dl} downloads, {ck} checks)", dl >= 2 and dl == ck, (dl, ck))
+    check(f"{name}: a file that is not the expected one is deleted and stops the install", "Remove-Item $path" in text and "throw" in text)
+    check(f"{name}: stops at the first error", "$ErrorActionPreference = 'Stop'" in text)
+
+print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
+sys.exit(1 if fails else 0)

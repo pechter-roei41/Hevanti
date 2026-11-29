@@ -125,6 +125,16 @@ jobs:
         run: python tools/test_monitor.py
       - name: Small hardening fixes - a context too long, a request too big, model order, a network in the way, a monotonic clock
         run: python tools/test_hardening.py
+      - name: The privacy gate - 127.0.0.1 only, the secret of the run, another site or Host refused
+        run: python tools/test_privacy_gate.py
+      - name: The pinned models and packages - a model that is not the pinned file is never used, requirements.txt matches pin_requirements.py
+        run: python tools/test_model_pins.py
+      - name: The waiting times and limits of a question to Gemini - the real numbers and the sums, the models tried, the light model, the quota
+        run: python tools/test_gemini_limits.py
+      - name: The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place
+        run: python tools/test_release_files.py
+      - name: The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before
+        run: python tools/test_marks.py
       - name: The free quota and the paid-plan question
         run: python tools/test_quota.py
       - name: Photographing the YouTube player
