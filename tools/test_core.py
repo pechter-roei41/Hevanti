@@ -303,15 +303,17 @@ try:
     L.APP.session = None
     states.append(L.mini_button_wanted())   # (no lecture)
     keeps = L._button_keeps_running() if os.name == "nt" else True
-    L.save_settings(mini_button=False)
+    L.save_settings(mini_button=False)   # (an old setting from before 30.11.2026: ignored)
     states.append(L.mini_button_wanted())
-    keeps_off = L._button_keeps_running()
+    keeps_off = L._button_keeps_running() if os.name == "nt" else True
+    L.APP.command({"action": "mini_button", "on": False})   # (an old open page: changes nothing)
+    states.append(L.mini_button_wanted())
     L.save_settings(mini_button=True)
 finally:
     L.APP.session = old_session
-check("floating button: it stays with a lecture, while it stops, after it is saved and with no lecture; only the setting turns it off",
-      states == [True, True, True, True, True, False], states)
-check("Hevanti stays running after the app window closes while the button is on (and closes when the button is off)", keeps is True and keeps_off is False, (keeps, keeps_off))
+check("floating button: it stays with a lecture, while it stops, after it is saved and with no lecture; it cannot be turned off (an old 'off' setting is ignored)",
+      states == [True] * 7, states)
+check("Hevanti stays running after the app window closes (the button cannot be turned off)", keeps is True and keeps_off is True, (keeps, keeps_off))
 # ---- the quick-start window (F1): when it opens instead of the home screen, and its commands ----
 _saved_env = dict(os.environ)
 os.environ.pop("BZM_NO_BROWSER", None)
