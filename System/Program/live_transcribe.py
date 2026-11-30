@@ -6368,7 +6368,7 @@ def prewarm_mini():
     """Windows: start the small window's browser while a lecture loads (off the screen, then hidden), so the first press of the button
     only shows a window that is ready. Until now the first opening of a session waited for Edge to start: a visible stall.
     A window that already exists (or a click that is already opening it) is left alone."""
-    if os.name != "nt" or not load_settings().get("mini_button", True):
+    if os.name != "nt":
         return False
     import subprocess
     try:
@@ -6535,15 +6535,11 @@ def mini_context(q, minutes=ASK_MINUTES):
 # stays in one fixed spot. Only while a live lecture runs.
 # PROTECTED(floating-window): see CLAUDE.md
 def mini_button_wanted():
-    if not load_settings().get("mini_button", True):
-        return False
-    return True   # (12.11.2026, Roei: the button stays while Hevanti runs, with a lecture or without - the red dot says a lecture is being recorded, and the X says the small window is open)
+    return True   # (12.11.2026, Roei: the button stays while Hevanti runs, with a lecture or without - the red dot says a lecture is being recorded, and the X says the small window is open. 30.11.2026: it can no longer be turned off; an old "mini_button": false in settings.json is ignored)
 
 
 def mini_button_why():
     """Why the floating button is not shown right now (for the black window: a report of a button that stays when it should go)."""
-    if not load_settings().get("mini_button", True):
-        return "כבוי בהגדרות"
     return "רץ"
 
 
@@ -9031,8 +9027,7 @@ class App:
             ok = open_app_window(self.link("#rec" if view == "rec" else "")) if self.url and os.environ.get("BZM_NO_BROWSER") != "1" else False
             close_quick_window()
             return {"ok": True, "opened": ok}
-        if a == "mini_button":   # the floating "?" button while the small window is closed
-            save_settings(mini_button=bool(d.get("on")))
+        if a == "mini_button":   # (the floating button can no longer be turned off: an old page that still sends this changes nothing)
             return {"ok": True}
         if a == "mini_btn_corner":   # which corner of the screen the floating button sits in
             if d.get("corner") not in MINI_CORNERS:
@@ -10290,7 +10285,7 @@ def _app_handler():
                 if p == "/api/mirror":
                     return self._json(dict(mirror_status(), place_ai=load_settings().get("place_ai", True),
                                            mini_auto=bool(load_settings().get("mini_open_start", False)), mini_opacity=mini_opacity(),
-                                           mini_button=load_settings().get("mini_button", True), mini_btn_corner=mini_btn_corner(),
+                                           mini_btn_corner=mini_btn_corner(),
                                            quick_start=load_settings().get("quick_start", True),
                                            check_updates=load_settings().get("check_updates", True),
                                            math_every=bool(load_settings().get("math_every_slide", False)),
@@ -10861,8 +10856,8 @@ def open_app_window(url, size=None, center=False, profile=None, track=True):
 # PROTECTED(floating-window): see CLAUDE.md
 def _button_keeps_running():
     """True while the floating button is on (Windows): Hevanti then stays running when the app window is closed or nothing runs
-    (the button is how the next lecture starts). It closes with the black window, or when the button is turned off in the settings."""
-    return os.name == "nt" and bool(load_settings().get("mini_button", True))
+    (the button is how the next lecture starts). It closes with the black window (the button cannot be turned off)."""
+    return os.name == "nt"
 
 
 def remove_lecture_dir(ldir, tries=8):

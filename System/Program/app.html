@@ -1895,16 +1895,6 @@ const setPanels = {};
   qc.addEventListener("change", () => api("/api/cmd", {action: "quick_start", on: qc.checked}));
   ql.append(qc, el("b", "", "כשפותחים את הבנתי: חלון קטן להתחלה מהירה באמצע המסך (ולא מסך הבית)"));
   setPanels.cap.appendChild(ql);
-  const bl = el("label", "row miniopt"), bc = el("input"); bc.type = "checkbox"; bc.id = "miniBtn";
-  bc.addEventListener("change", () => api("/api/cmd", {action: "mini_button", on: bc.checked}));
-  const bt = el("b"); bt.append("כפתור ");   // (the button: the Hevanti logo as a thin line on a solid green circle)
-  const logo = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  logo.setAttribute("viewBox", "0 0 120 120"); logo.setAttribute("width", "26"); logo.setAttribute("height", "26"); logo.setAttribute("aria-hidden", "true");
-  logo.style.cssText = "vertical-align:middle;margin:-2px 2px";
-  logo.innerHTML = '<circle cx="60" cy="60" r="58" fill="#1b6e4b"/><g transform="translate(60 60) scale(.6) translate(-60 -61)"><path d="M30 8H90A24 24 0 0 1 114 32V70A24 24 0 0 1 90 94H92L100 114L68 94H30A24 24 0 0 1 6 70V32A24 24 0 0 1 30 8Z" fill="none" stroke="#f6f3e9" stroke-width="9" stroke-linejoin="round"/><path d="M41.5 26H78.5A7.5 7.5 0 0 1 86 33.5V66.5A7.5 7.5 0 0 1 71 66.5V41H41.5A7.5 7.5 0 0 1 41.5 26Z" fill="#f6f3e9"/><rect x="34" y="50" width="15" height="24" rx="7.5" fill="#dcebdf"/></g>';
-  bt.append(logo, " צף על המסך כל עוד הבנתי פועלת, גם בלי הרצאה (נקודה אדומה מראה שהרצאה מוקלטת; לחיצה עליו פותחת את החלון הצף, והוא הופך ל-X שסוגר אותו). כשהוא כבוי, סגירת האפליקציה סוגרת את הבנתי");
-  bl.append(bc, bt);
-  setPanels.cap.appendChild(bl);
   // which corner of the screen the floating button sits in
   const pl = el("div", "row miniopt"), cs = el("div", "seg");
   cs.id = "miniCorner"; cs.setAttribute("role", "group"); cs.setAttribute("aria-label", "מיקום העיגול הירוק");
@@ -1964,7 +1954,7 @@ function openSettings(id) {
   setTab = id;
   if (view !== "settings") { if (location.hash !== "#settings") history.pushState(null, "", "#settings"); show("settings"); }
   for (const [t] of SET_TABS) { setPanels[t].hidden = t !== id; $("#settab-" + t).setAttribute("aria-selected", t === id ? "true" : "false"); }
-  if (id === "cap") { api("/api/mirror").then(m => { $("#miniAuto").checked = m.mini_auto === true; $("#quickStart").checked = m.quick_start !== false; $("#miniBtn").checked = m.mini_button !== false; drawCorner(m.mini_btn_corner || "br"); const o = m.mini_opacity || 80; $("#miniOp").value = o; $("#miniOp").nextElementSibling.textContent = o + "%"; }).catch(() => {}); capSig = ""; drawCaps(); if (capOf().mode === "window" && !capWinsAt) capLoadWins(); }
+  if (id === "cap") { api("/api/mirror").then(m => { $("#miniAuto").checked = m.mini_auto === true; $("#quickStart").checked = m.quick_start !== false; drawCorner(m.mini_btn_corner || "br"); const o = m.mini_opacity || 80; $("#miniOp").value = o; $("#miniOp").nextElementSibling.textContent = o + "%"; }).catch(() => {}); capSig = ""; drawCaps(); if (capOf().mode === "window" && !capWinsAt) capLoadWins(); }
   if (id === "key" || id === "tune") { mathSig = ""; drawMath(); }
   if (id === "a11y") a11yDraw();
   if (id === "ai") api("/api/mirror").then(m => { $("#extAi").checked = m.external_ai === true; $("#mathEvery").checked = m.math_every === true; }).catch(() => {});
