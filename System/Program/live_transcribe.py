@@ -8809,6 +8809,13 @@ class App:
                 self.lib_rev += 1
                 if self.question is not None:
                     self.question = None
+            if sess.kind == "rec" and sess.pending_course and getattr(sess, "rec_dir", ""):   # a recording whose course the student took from the offer
+                r = self.change_lecture("move_lecture", {"f": sess.rec_dir, "course": sess.pending_course})
+                if r.get("ok"):
+                    sess.course = sess.pending_course
+                    log(f"ההקלטה הועברה לקורס \"{sess.pending_course}\".")
+                else:
+                    log(f"לא הצלחתי להעביר את ההקלטה לקורס \"{sess.pending_course}\" ({r.get('error', '')}). אפשר להעביר אותה מדף ההרצאה.")
 
     def stop_session(self, wait=0, discard=False):
         with self.lock:
@@ -8937,8 +8944,8 @@ class App:
         if a in ("set_lecture_course", "suggest_dismiss"):   # the course of the lecture that is recording right now (it moves when the lecture is saved)
             with self.lock:
                 s = self.session
-            if s is None or s.done or s.kind != "live":
-                return {"ok": False, "error": "אין עכשיו הרצאה חיה."}
+            if s is None or s.done or s.kind not in ("live", "rec"):   # (a recording too, since 30.11.2026: it moves when it is closed)
+                return {"ok": False, "error": "אין עכשיו הרצאה פעילה."}
             if a == "suggest_dismiss":
                 s.suggest_off = True
                 return {"ok": True}
@@ -11041,6 +11048,9 @@ def run_recording(sess, source, lang, course=""):
         APP.rec = rec
         APP.lib_rev += 1
     sess.ready = True
+    sess.rec_dir = rec.rel_dir   # (where it moves when the student took the course offered: App._run, after the session is over)
+    if rec.course == NO_COURSE and media.video is not None and SCREEN_ENABLED:   # no course: the first slide may name one (offered in the floating window)
+        threading.Thread(target=suggest_course_from_slide, args=(sess, rec.dir), daemon=True).start()
     player_url = (APP.url or "") + "player"
 
     def closing():
@@ -11134,6 +11144,13 @@ def run_recording(sess, source, lang, course=""):
         rec.closed = True
         if slides is not None:
             slides.stop()
+        if sess.pending_course:   # it moves to another course once the session is over: nothing may still write into its folder then
+            for t in (worker, slides):
+                if t is not None:
+                    t.join(REC_MOVE_WAIT_S)
+            if any(t is not None and t.is_alive() for t in (worker, slides)):
+                log(f"לא הספקתי להעביר את ההקלטה לקורס \"{sess.pending_course}\" (התמלול ברקע עוד לא נעצר). אפשר להעביר אותה מדף ההרצאה.")
+                sess.pending_course = ""
         rec.save(force=True)
         if not rec.finished() and rec.blocks:
             log(f"נשמר מה שתומלל עד עכשיו ({rec.progress()}%): {rec.rel_transcript}. "
@@ -11339,6 +11356,7 @@ def rms(x):
 
 
 SUGGEST_POLL_S = 3   # how often the first slide is looked for (a test makes it short)
+REC_MOVE_WAIT_S = 120   # a recording that moves to the course offered: at most this long for the transcription in the background to finish its block
 
 
 def suggest_course_from_slide(sess, ldir, timeout_s=15 * 60):
