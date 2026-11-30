@@ -1,7 +1,6 @@
-"""The home page shows one of four states (17.11.2026), in this order:
- 1. "first": no Gemini key and no paid AI app;  2. "live": a lecture is recorded now;
- 3. "ended": the lecture of this run was saved and not opened yet;  4. "day": everything else.
-Checks: the state is picked right (also: an ended lecture that was opened goes back to "day"), the state changes by
+"""The home page shows one of two states: "first" (no Gemini key and no paid AI app, or the first-run steps) and "day".
+Since 30.11.2026 a lecture that runs or was just saved does not change it: a running one (live or YouTube) only adds
+the button "למסך ההרצאה". Checks: the state is picked right, the state changes by
 itself without a reload, one solid-green control and at most one shadow in each state, nothing scrolls sideways at
 320 px, the side column goes under the main card below 760 px, and "התחלת הרצאה" only asks for the quick-start window.
 The server is real (a made-up library); /api/app and /api/live are changed on the way to the page to play each state.
@@ -214,31 +213,31 @@ with sync_playwright() as p:
     check("first: the video is there", pg.locator("#hFirst video[src='/teaser.mp4']").count() == 1)
     state.update(math=dict(NOKEY, plan="paid"))
     check("a paid AI app (no key): not the first time", wait_mode(pg, "day"))
+    # a lecture that runs changes nothing at home but one button to its screen (30.11.2026); a saved one changes nothing
+    pg.wait_for_function("document.querySelector('#homeResume') && !document.querySelector('#homeResume').hidden", timeout=6000)
+    TEXT_JS = r"document.querySelector('#hDay').innerText.split(/\n+/).map(l => l.trim()).filter(Boolean).join('\n')"   # (the lines, without blank ones)
+    day_html = pg.evaluate(TEXT_JS)
+    check("day with no lecture: no button to a lecture screen", pg.is_hidden("#goLecture"))
     state.update(math=KEY, session=dict(LIVE))
-    check("a lecture recorded now: live (without a reload)", wait_mode(pg, "live"))
-    pg.wait_for_function("document.querySelectorAll('#hlNow li').length === 3", timeout=6000)
-    check("live: the last three lines, the newest is the now-line",
-          pg.evaluate("[...document.querySelectorAll('#hlNow li')].map(l => l.className)") == ["", "", "now"])
-    check("live: the marks so far", "· 1" in pg.inner_text("#hlMarksT"), pg.inner_text("#hlMarksT"))
-    check("live: recording pill with the time", pg.inner_text("#hlRec").startswith("מקליט · 12:"), pg.inner_text("#hlRec"))
-    check("live: the course and the kind", pg.inner_text("#hlCourse") == "חדוא 1" and "עברית" in pg.inner_text("#hlKind"))
+    pg.wait_for_function("!document.querySelector('#goLecture').hidden", timeout=6000)
+    check("a lecture recorded now: home stays a regular day", wait_mode(pg, "day"))
+    live_html = "\n".join(l for l in pg.evaluate(TEXT_JS).splitlines() if l != "למסך ההרצאה")
+    check("live: the same home, plus only the button", live_html == day_html, [l for l in live_html.splitlines() if l not in day_html.splitlines()] + ["|"] + [l for l in day_html.splitlines() if l not in live_html.splitlines()])
+    check("live: no transcript, marks or slide on the home page", pg.locator("#hLive, #hEnded, #hlNow, #hlMarks, #hlSlide").count() == 0)
     one_green(pg, "live")
-    pg.click("#hLive [data-float]")
-    pg.wait_for_timeout(300)
-    check("live: the green button opens the floating window", "toggle_mini" in cmds, cmds)
-    state.update(session=dict(ENDED))
-    check("the lecture ended in this run: ended", wait_mode(pg, "ended"))
-    pg.wait_for_function("document.querySelectorAll('#heMarks li').length === 2", timeout=6000)
-    check("ended: the marks, each opens 8 s before", f"{L.MARK_LEAD_S if hasattr(L, 'MARK_LEAD_S') else 8} שניות" in pg.inner_text("#heLead"), pg.inner_text("#heLead"))
-    check("ended: title says how many", pg.inner_text("#heTitle").startswith("2 רגעים"), pg.inner_text("#heTitle"))
-    check("ended: the line under the title", "48 דקות" in pg.inner_text("#heSub") and "12 שקופיות" in pg.inner_text("#heSub"), pg.inner_text("#heSub"))
-    one_green(pg, "ended")
-    pg.click("#heMarks li >> nth=0 >> button")
-    pg.wait_for_function("location.hash.startsWith('#t=')", timeout=4000)
-    at = pg.evaluate("decodeURIComponent(location.hash)")
-    check("ended: 'לפתוח כאן' opens the lecture a few seconds before the mark", at.endswith("&at=142"), at)
+    pg.click("#goLecture")
+    check("live: the button opens the lecture screen", pg.evaluate("location.hash") == "#live", pg.evaluate("location.hash"))
     pg.evaluate("location.hash = ''")
-    check("an ended lecture that was opened: back to a regular day", wait_mode(pg, "day"))
+    wait_mode(pg, "day")
+    state.update(session=dict(LIVE, kind="rec", yt={"id": "F1_uOZeYLVE"}))
+    pg.wait_for_timeout(2600)
+    pg.click("#goLecture")
+    check("YouTube transcribed now: the button opens the YouTube screen", pg.evaluate("location.hash") == "#yt", pg.evaluate("location.hash"))
+    pg.evaluate("location.hash = ''")
+    state.update(session=dict(ENDED))
+    pg.wait_for_function("document.querySelector('#goLecture').hidden", timeout=6000)
+    check("the lecture ended in this run: home is a regular day", wait_mode(pg, "day"))
+    check("ended: the same home as with no lecture", pg.evaluate(TEXT_JS) == day_html)
     one_green(pg, "day")
     check("day: the lecture has marks - the white button 'לעבור על הסימונים' is on the green card",
           pg.is_visible("#resGo") and pg.inner_text("#resGo").startswith("לעבור על הסימונים"), pg.evaluate("document.querySelector('#resGo').outerHTML"))
@@ -485,15 +484,15 @@ with sync_playwright() as p:
     state.pop("go", None)
 
     # --- the side column under the main card below 760 px; no sideways scroll at 320 ---
-    for mode, st in (("first", {"math": NOKEY, "session": None}), ("live", {"math": KEY, "session": dict(LIVE)}),
-                     ("ended", {"math": KEY, "session": dict(ENDED, started=NOW - 1)}), ("day", {"math": KEY, "session": None})):
+    for name, mode, st in (("first", "first", {"math": NOKEY, "session": None}), ("live", "day", {"math": KEY, "session": dict(LIVE)}),
+                           ("ended", "day", {"math": KEY, "session": dict(ENDED, started=NOW - 1)}), ("day", "day", {"math": KEY, "session": None})):
         state.update(st)
         for w in (320, 700):
             ctx, pg = page(w)
             wait_mode(pg, mode)
             pg.wait_for_timeout(600)
             c = pg.evaluate(COUNT_JS)
-            check(f"{mode} at {w}px: no sideways scroll", c["wide"] <= 0, c["wide"])
+            check(f"{name} at {w}px: no sideways scroll", c["wide"] <= 0, c["wide"])
             if mode != "day":
                 under = pg.evaluate(f"(() => {{ const s = document.querySelector('#h{mode[0].upper() + mode[1:]} .hside'), m = document.querySelector('#h{mode[0].upper() + mode[1:]} .hmain'); return s.getBoundingClientRect().top >= m.getBoundingClientRect().bottom - 1; }})()")
                 check(f"{mode} at {w}px: the side column is under the main card", under)
@@ -503,22 +502,8 @@ with sync_playwright() as p:
                 for w in (1280, 390):
                     ctx, pg = page(w, scheme)
                     wait_mode(pg, mode)
-                    if mode == "live":
-                        pg.wait_for_function("document.querySelectorAll('#hlNow li').length === 3", timeout=6000)
-                    if mode == "ended":
-                        pg.wait_for_function("document.querySelectorAll('#heMarks li').length === 2", timeout=6000)
-                    shot(pg, f"{mode}-{scheme}-{w}")
+                    shot(pg, f"{name}-{scheme}-{w}")
                     ctx.close()
-
-    # --- a very long course name in the live card wraps (review 22.11.2026: it pushed the page 198 px sideways at 320) ---
-    state.update(math=KEY, session=dict(LIVE, course="קורס עם שם ארוך מאוד מאוד מאוד מאוד מאוד מאוד מאוד Introduction to Algorithms", course_now="x"))
-    for scheme in ("light", "dark"):
-        ctx, pg = page(320, scheme)
-        wait_mode(pg, "live")
-        pg.wait_for_timeout(600)
-        c = pg.evaluate(COUNT_JS)
-        check(f"live, a very long course name at 320px ({scheme}): no sideways scroll", c["wide"] <= 0, c["wide"])
-        ctx.close()
 
     # --- the two outline buttons at home ("התחלת הרצאה", "הרצאה מוקלטת או ביוטיוב"): hover fills soft green, keyboard focus shows a thick ring ---
     state.update(math=KEY, session=None)
@@ -552,11 +537,12 @@ with sync_playwright() as p:
     ctx, pg = page(390)
     pg.add_init_script("localStorage.setItem('bzm.a11y', JSON.stringify({zoom: 1, tx: 1.4, contrast: true, still: true}))")
     pg.reload()
-    wait_mode(pg, "live")
+    wait_mode(pg, "day")
+    pg.wait_for_function("!document.querySelector('#goLecture').hidden", timeout=6000)
     pg.wait_for_timeout(600)
     c = pg.evaluate(COUNT_JS)
     check("live with large text and high contrast: no sideways scroll", c["wide"] <= 0, c["wide"])
-    check("no motion: the recording dot is still", pg.evaluate("getComputedStyle(document.querySelector('#hlRec'), '::before').animationName") in ("none", ""))
+    check("no motion: the recording dot is still", pg.evaluate("getComputedStyle(document.querySelector('#goLecture .hrecdot')).animationName") in ("none", ""))
     ctx.close()
     b.close()
 srv.stop() if hasattr(srv, "stop") else None

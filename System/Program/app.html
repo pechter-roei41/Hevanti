@@ -70,7 +70,6 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .brand small{font-family:var(--f-body);font-weight:600;font-size:14px;color:var(--muted);background:var(--sunk);border-radius:999px;padding:1px 9px}
 .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--accent)}
 .pill{font-size:14px;padding:3px 12px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
-#hlCourse{white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0;border-radius:16px}   /* a long course name wraps inside the card (320 px) instead of pushing the page sideways */
 .pill.warn{background:var(--warn-bg);color:var(--warn-fg);font-weight:700}
 .pill.gpu{background:var(--warn-bg);color:var(--warn-fg);display:inline-flex;align-items:center;gap:10px}   /* a caution capsule with a text link: only while there is a card that is not used, and something to press */
 .pill.gpu .linkish{color:var(--warn-fg);font-weight:700}
@@ -116,38 +115,13 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hmain{display:grid;gap:14px;padding:22px;min-width:0}
 .hside{display:grid;gap:14px;min-width:0}
 .hside .card{display:grid;gap:8px;min-width:0}
-.htitle{font-family:var(--f-display);font-weight:400;font-size:26px;line-height:1.2;margin:0;overflow-wrap:anywhere}
 .hsmall{font-size:18px;font-weight:800;margin:0}
 .hmain .sub,.hside .sub{margin:0}
 .hmain .btn,.hside .btn{white-space:normal}
-.hpills{display:flex;gap:8px;flex-wrap:wrap}
-.pill.hrec{color:var(--rec);font-weight:700;background:var(--surface);border:1px solid var(--rec);padding:2px 11px}   /* red on sunk paper is 4.16:1 by day: the label sits on the sheet, with a red edge */
-.pill.hrec::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-inline-end:7px;vertical-align:1px}
-@media (prefers-reduced-motion:no-preference){html:not(.a-still) .pill.hrec::before{animation:pulse 1.4s ease-in-out infinite}}
-.hnow{background:var(--sunk);border-radius:12px;padding:12px 14px;display:grid;gap:6px}
-.hnow h3{font-size:14px;font-weight:700;color:var(--muted);margin:0}
-.hnow ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.hnow li{display:flex;gap:8px;align-items:baseline;padding:3px 8px;border-radius:6px;overflow-wrap:anywhere;color:var(--fg)}
-.hnow li > span:last-child{min-width:0}
-.hnow li.now{background:var(--now);color:var(--now-ink)}
-.hnow li.empty{color:var(--muted)}
-.hacts .kk{color:var(--muted);font-size:14px;margin-inline-end:6px}
+.hrecdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-inline-end:8px;vertical-align:1px}   /* "to the lecture screen" at home while a lecture is recorded */
+@media (prefers-reduced-motion:no-preference){html:not(.a-still) .hrecdot{animation:pulse 1.4s ease-in-out infinite}}
 .btn.ghost.hstop{color:var(--rec);border-color:var(--rec)}
 .hstar{color:var(--mark);-webkit-text-stroke:1.2px var(--warn-fg);paint-order:stroke fill}
-.hmarks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.hmarks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 0;min-width:0}
-.hmarks li+li{border-top:1px solid var(--line)}
-.hmarks .mhead{display:flex;gap:8px;align-items:center;grid-column:1}
-.hmarks .said{grid-column:1;background:var(--mark-line);color:var(--fg);border-radius:8px;padding:4px 10px;justify-self:start}
-.hmarks .btn{grid-column:2;grid-row:1 / span 2}
-@media (max-width:420px){.hmarks li{grid-template-columns:minmax(0,1fr)}.hmarks .btn{grid-column:1;grid-row:auto;justify-self:start}}
-.hmarks .ts{font-family:var(--f-mono);font-size:13px;font-weight:700}
-.hmarks .said{min-width:0;overflow-wrap:anywhere}
-.hmarks .ts{color:var(--fg)}
-.hnow .ts{flex:none;font-family:var(--f-mono);font-size:13px;color:var(--muted)}
-.hnow li.now .ts{color:var(--now-ink)}
-.hor{color:var(--muted);font-size:14px}
-.hbul{margin:0;padding-inline-start:20px;color:var(--muted);display:grid;gap:4px}
 .hresume{grid-template-columns:minmax(0,1fr) auto;column-gap:18px}
 .hresume > .hrmain{grid-column:1}
 .hrgo{grid-column:2;grid-row:1;align-self:center;justify-self:end;white-space:nowrap;background:var(--surface);color:var(--accent);border:0;font:inherit;cursor:pointer;border-radius:12px;padding:9px 18px;font-weight:700;position:relative;z-index:1}
@@ -161,7 +135,6 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hsechead a{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:6px 16px;min-height:36px;box-sizing:border-box;font-weight:700;font-size:15px;text-decoration:none}
 .hsechead a:hover{background:var(--accent-soft)}
 .hsechead a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hslide{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--line);background:var(--sunk);aspect-ratio:16/9;object-fit:contain}
 .hvideo{width:100%;border-radius:10px;background:var(--sunk);aspect-ratio:16/9}
 .hvideo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hsteps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
@@ -739,73 +712,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       </div>
     </div>
 
-    <!-- 2. a lecture is recorded now (live, or a YouTube video being transcribed) -->
-    <div class="hmode" id="hLive" hidden>
-      <div class="hhead"><h1 class="hero">ההרצאה רצה ברקע</h1></div>
-      <p class="hlead" id="hlLead">אפשר לסגור את החלון הזה. התמלול ממשיך, והכפתור הצף נשאר בפינת המסך.</p>
-      <div class="hgrid">
-        <div class="card hmain">
-          <div class="hpills"><span class="pill hrec" id="hlRec"></span><span class="pill" id="hlCourse" hidden></span><span class="pill" id="hlKind"></span></div>
-          <h2 class="htitle" id="hlTitle"></h2>
-          <div class="hnow">
-            <h3 class="hsmall">מה נאמר עכשיו</h3>
-            <ol id="hlNow" aria-live="off"></ol>
-          </div>
-          <div class="row hacts">
-            <button class="btn" type="button" data-float>פתיחת החלון הצף</button><span class="hor">או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span></span>
-            <button class="btn ghost" id="hlMark" type="button"><span class="hstar" aria-hidden="true">★</span> סימון הרגע</button>
-            <button class="btn ghost hstop" id="hlStop" type="button">עצירת התמלול</button>
-          </div>
-        </div>
-        <aside class="hside">
-          <div class="card">
-            <h2 class="hsmall" id="hlMarksT">הסימונים עד עכשיו</h2>
-            <ol class="hmarks" id="hlMarks"></ol>
-            <p class="sub" id="hlMarksNone">עוד אין. ★ או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span> מסמנים את הרגע.</p>
-          </div>
-          <div class="card" id="hlSlideCard" hidden>
-            <h2 class="hsmall">השקופית האחרונה</h2>
-            <img class="hslide" id="hlSlide" alt="">
-            <small class="sub" id="hlSlideSub"></small>
-          </div>
-        </aside>
-      </div>
-    </div>
-
-    <!-- 3. the lecture of this run was saved and not opened yet -->
-    <div class="hmode" id="hEnded" hidden>
-      <div class="hhead"><h1 class="hero">ההרצאה נשמרה</h1></div>
-      <p class="hlead" id="heSub"></p>
-      <div class="hgrid">
-        <div class="card hmain">
-          <h2 class="htitle" id="heTitle"></h2>
-          <p class="sub" id="heLead"></p>
-          <ol class="hmarks" id="heMarks"></ol>
-          <div class="row hacts">
-            <button class="btn" id="heGo" type="button"></button>
-            <button class="btn ghost" id="heSum" type="button">סיכום ההרצאה</button>
-            <button class="btn ghost" id="heAsk" type="button">שאלה על ההרצאה</button>
-          </div>
-        </div>
-        <aside class="hside">
-          <div class="card" id="heAllCard">
-            <h2 class="hsmall">כל ההרצאה</h2>
-            <ul class="hbul" id="heAllList"><li>התמלול המלא, עם חיפוש</li></ul>
-            <button class="btn ghost small" id="heAll" type="button">פתיחת ההרצאה המלאה</button>
-          </div>
-          <div class="card" id="heCourseCard" hidden>
-            <h2 class="hsmall" id="heCourse"></h2>
-            <p class="sub" id="heCourseSub"></p>
-            <a href="#" id="heCourseGo">לדף הקורס ←</a>
-          </div>
-        </aside>
-      </div>
-    </div>
-
-    <!-- 4. a regular day -->
+    <!-- 2. a regular day (also while a lecture runs, with a button to its screen) -->
     <div class="hmode" id="hDay">
       <div class="hhead"><h1 class="hero">מה לומדים היום?</h1>
-        <div class="hhacts"><button class="btn ghost" type="button" data-start id="startQuick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-inline-end:6px"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/></svg>התחלת הרצאה</button><button class="btn ghost" type="button" id="recTile" aria-expanded="false" aria-controls="recBox">הרצאה מוקלטת או ביוטיוב</button></div>
+        <div class="hhacts"><button class="btn ghost" type="button" id="goLecture" hidden><span class="hrecdot" aria-hidden="true"></span>למסך ההרצאה</button><button class="btn ghost" type="button" data-start id="startQuick"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px;margin-inline-end:6px"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/></svg>התחלת הרצאה</button><button class="btn ghost" type="button" id="recTile" aria-expanded="false" aria-controls="recBox">הרצאה מוקלטת או ביוטיוב</button></div>
       </div>
 
     <div class="card recbox" id="recBox" hidden>
@@ -1166,12 +1076,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ol class="gsteps">
           <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחל תמלול</b>, והתמלול רץ ברקע. <b>פתח את האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את החלון הצף ב<b>הגדרות</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
-          <li>בזמן שההרצאה רצה, מסך הבית מראה אותה: כמה זמן עבר, שלוש השורות האחרונות, הסימונים עד עכשיו והשקופית האחרונה, עם <b>פתיחת החלון הצף</b> (החלון הצף), <b>★ סימון הרגע</b> ו<b>עצירת התמלול</b>. אפשר גם לסגור אותו: התמלול ממשיך.</li>
+          <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, ונוסף בו כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועלת, וסגירת חלון האפליקציה לא סוגרת אותה. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
           <li>אין עדיין מפתח? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. עד אז אפשר לכתוב שאלה ולהעתיק אותה ל-ChatGPT, Gemini או Claude.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
           <li>לוחצים עליו (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>): החלון הצף גדל מהכפתור, והלוגו הופך ל-X. כותבים שאלה ו-<kbd>Enter</kbd>. התשובה מופיעה מתחת, ומתחתיה "על מה זה מבוסס": תמונה קטנה של השקופית ושורה או שתיים מהתמלול, עם הזמן שלהן.</li>
-          <li>בסוף: <b>עצירה</b> (במסך ההרצאה או בבית), או בחלון הצף: <b>⋯</b> ← <b>עצירת הקלטה</b> (לוחצים פעמיים). הכל נשמר בקורס, וכרטיס "ההרצאה נשמרה בהצלחה" מופיע בחלון הצף, או מעל הכפתור העגול אם החלון הצף סגור. מסך הבית מראה <b>ההרצאה נשמרה</b> עם הרגעים שסימנתם, עד שפותחים אותה.</li>
+          <li>בסוף: <b>עצירה</b> (במסך ההרצאה), או בחלון הצף: <b>⋯</b> ← <b>עצירת הקלטה</b> (לוחצים פעמיים). הכל נשמר בקורס, וכרטיס "ההרצאה נשמרה בהצלחה" מופיע בחלון הצף, או מעל הכפתור העגול אם החלון הצף סגור. ההרצאה מחכה בדף הקורס וב<b>הרצאות אחרונות</b> במסך הבית.</li>
         </ol>
         <ul class="glist">
           <li><b>★ רגע חשוב:</b> כפתור ★ בחלון הצף (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span>). הכפתור מתמלא בצהוב לרגע, ככה שרואים שהסימון נקלט בלי להסיר את העיניים מהשקף. אחר כך חוזרים לרגע הזה מדף הקורס. בתמלול, השורה שנאמרה רגע לפני הסימון מודגשת בצהוב ועליה ★.</li>
@@ -2116,14 +2026,16 @@ function homeMode(d, seen) {
   if (setupWanted(d)) return "first";   // the Hebrew model or the NVIDIA card, not done and not skipped in this run
   return "day";
 }
-function drawHome() {
+function drawHome() {   // home looks the same with or without a lecture; a lecture that runs only adds a button to its screen
   if (!app) return;
-  const mode = homeMode(app, endSeen());
-  const was = homeNow; homeNow = mode;
-  for (const [k, id] of [["first", "#hFirst"], ["live", "#hLive"], ["ended", "#hEnded"], ["day", "#hDay"]]) $(id).hidden = k !== mode;
+  const m0 = homeMode(app, endSeen());
+  const mode = m0 === "first" || (m0 === "ended" && setupWanted(app)) ? "first" : "day";
+  homeNow = mode;
+  for (const [k, id] of [["first", "#hFirst"], ["day", "#hDay"]]) $(id).hidden = k !== mode;
   $("#vHome").dataset.mode = mode;
-  if (mode === "live") drawHomeLive(app.session); else homeLiveStop();
-  if (mode === "ended" && (was !== "ended" || heFor !== endKey(app.session))) drawHomeEnded(app.session);
+  const s = app.session, go = $("#goLecture");
+  go.hidden = m0 !== "live";
+  go.onclick = () => { location.hash = s && s.yt ? "yt" : "live"; };
   if (mode === "day") drawHomeDay();
   drawHomeBars(app);
 }
@@ -2137,7 +2049,7 @@ function drawHomeBars(d) {
   const ans = $("#homeAns"); ans.replaceChildren(); ans.className = "hstat";
   if (mode !== "first" && m.has_key && !m.ask && m.plan !== "paid") { ans.append("יש מפתח Gemini, אבל \"תשובה כאן\" כבויה. "); const b = el("button", "", "להפעלה"); b.type = "button"; b.onclick = () => openSettings("key"); ans.appendChild(b); }
   else if (mode !== "first" && m.plan === "paid" && !m.has_key) ans.textContent = "יש לך מנוי: שאלות הולכות לאפליקציית ה-AI שלך";
-  const host = {day: "#hDay", live: "#hLive", ended: "#hEnded"}[mode], head = host && document.querySelector(host + " > .hhead"), strip = $("#gpuBar");
+  const host = {day: "#hDay"}[mode], head = host && document.querySelector(host + " > .hhead"), strip = $("#gpuBar");
   if (head && head.nextElementSibling !== strip) head.after(strip);   // the NVIDIA strip sits under the heading row (and the two lecture buttons) of the state that shows
   const bars = [["#updBar", !!d.update], ["#gpuBar", gpuWants && mode !== "first"], ["#homeAns", !!ans.textContent], ["#tipSet", tipWants && mode === "day"]];
   let shown = inPlayer;   // (the player line counts as the one bar)
@@ -2223,109 +2135,7 @@ function drawHomeDay() {
   }));
   $("#hEmpty").hidden = !!e || !libSeen;
 }
-// --- a lecture running: what was said now, the marks so far, the last slide (from /api/live, every 2 s, only while this shows) ---
-const HL = {timer: 0, since: 0, rev: -1, key: "", text: [], marks: [], slides: 0, slide: null};
-function homeLiveStop() { clearTimeout(HL.timer); HL.timer = 0; HL.key = ""; }
-function hlAdd(items, fresh) {
-  if (fresh) { HL.text = []; HL.marks = []; HL.slides = 0; HL.slide = null; }
-  for (const x of items) {
-    const mk = markOf(x);
-    if (mk) { HL.marks.push({c: x.c, t: x.t, said: HL.text.slice(-2).map(y => y.x).join(" ").slice(0, 200)}); continue; }
-    if (x.img) { HL.slides++; HL.slide = x; continue; }
-    if (x.x && !x.x.startsWith("[")) { HL.text.push(x); if (HL.text.length > 40) HL.text.shift(); }
-  }
-}
-async function homeLivePoll() {
-  HL.timer = 0;
-  if (view !== "home" || homeNow !== "live") return;
-  const s = app && app.session; if (!s) return;
-  let d; try { d = await api("/api/live?since=" + (s.yt ? HL.rev : HL.since)); } catch (e) { d = null; }
-  if (d && !d.none) {
-    if (d.yt) { if (d.items) { hlAdd(d.items, true); HL.rev = d.rev; } }
-    else { hlAdd(d.items || [], d.total < HL.since); HL.since = d.total; }
-    drawHomeLiveData();
-  }
-  if (view === "home" && homeNow === "live" && !HL.timer) HL.timer = setTimeout(homeLivePoll, 2000);
-}
-function elapsedText(sec) { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
-function drawHomeLive(s) {
-  const key = String(s.started);
-  if (HL.key !== key) { homeLiveStop(); HL.key = key; HL.since = 0; HL.rev = -1; hlAdd([], true); drawHomeLiveData(); }
-  if (!HL.timer && view === "home") HL.timer = setTimeout(homeLivePoll, 50);
-  const live = !s.yt, rec = $("#hlRec"), took = elapsedText(Date.now() / 1000 - (s.ready_at || s.started));
-  rec.textContent = s.stopping ? "עוצר ושומר..." : !s.ready ? "מתחיל..." : (live ? "מקליט" : "מתמלל") + " · " + took;
-  const course = s.course && s.course !== NO_COURSE ? s.course : "";
-  $("#hlCourse").hidden = !course; $("#hlCourse").textContent = course;
-  $("#hlKind").textContent = s.yt ? "סרטון ביוטיוב" : "חיה ב" + langName(s.lang);
-  const at = new Date(s.started * 1000);
-  $("#hlTitle").textContent = s.yt ? (s.title && s.title !== "סרטון יוטיוב" ? s.title : "סרטון יוטיוב") : "הרצאה " + at.toLocaleDateString("he-IL") + " " + at.toLocaleTimeString("he-IL", {hour: "2-digit", minute: "2-digit"});
-  $("#hlLead").textContent = s.yt ? "הסרטון מתנגן בנגן של הבנתי, והתמלול רץ ברקע. הכפתור הצף נשאר בפינת המסך." : "אפשר לסגור את החלון הזה. התמלול ממשיך, והכפתור הצף נשאר בפינת המסך.";
-  $("#hlMark").disabled = !s.ready || !!s.stopping; $("#hlStop").disabled = !!s.stopping;
-  if (!s.ready && !HL.text.length) $("#hlNow").replaceChildren(el("li", "empty", app.progress || "מתכונן..."));
-}
-function drawHomeLiveData() {
-  const ol = $("#hlNow"), last = HL.text.slice(-3);
-  if (last.length) ol.replaceChildren(...last.map((x, i) => { const li = el("li", i === last.length - 1 ? "now" : ""), ts = el("span", "ts", x.c), tx = el("span", "", x.x); ts.dir = "ltr"; tx.dir = "auto"; li.append(ts, tx); return li; }));
-  else ol.replaceChildren(el("li", "empty", "עוד לא נאמר כלום. השורות יופיעו כאן."));
-  $("#hlMarksT").textContent = "הסימונים עד עכשיו" + (HL.marks.length ? " · " + HL.marks.length : "");
-  $("#hlMarksNone").hidden = !!HL.marks.length;
-  $("#hlMarks").replaceChildren(...HL.marks.slice(-5).map(m => {
-    const s0 = app && app.session, at = s0 && !s0.yt ? m.t - (s0.ready_at || s0.started) : m.t;
-    const li = el("li"), head = el("span", "mhead"), star = el("span", "hstar", "★"), ts = el("span", "ts", plusTime(at)), said = el("span", "said", m.said || "");
-    star.setAttribute("role", "img"); star.setAttribute("aria-label", "מסומנת"); ts.dir = "ltr"; said.dir = "auto";
-    head.append(star, ts); li.append(head, said); return li;
-  }));
-  const sc = $("#hlSlideCard"); sc.hidden = !HL.slide;
-  if (HL.slide) {
-    const src = shotUrl(HL.slide.img), img = $("#hlSlide");
-    if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
-    img.alt = "שקופית " + HL.slides;
-    $("#hlSlideSub").textContent = "שקופית " + HL.slides + " · נשמרה " + (app && app.session && app.session.yt ? "ב-" + HL.slide.c : agoWords(HL.slide.t));
-  }
-}
-$("#hlMark").addEventListener("click", () => markMoment("important"));
-$("#hlStop").addEventListener("click", stopSession);
-// --- the lecture that just ended ---
-let heTok = 0, heFor = "";
-let pendingTab = "", pendingAsk = "";   // where the lecture page opens when it comes from here: the marks tab, or the question box
-async function drawHomeEnded(s) {
-  const sv = s.saved, tok = ++heTok; heFor = endKey(s);
-  const e = (libItems || []).find(x => x.f === sv.f) || {f: sv.f, course: sv.course, title: sv.f.split("/").pop(), when: ""};
-  const course = sv.course && sv.course !== NO_COURSE ? sv.course : "";
-  const name = lecName(e);
-  $("#heSub").textContent = [course, name, sv.minutes ? minWords(sv.minutes) : "", sv.slides ? nSlide(sv.slides) : ""].filter(Boolean).join(" · ");
-  const open = at => { markEndSeen(sv.f); location.hash = "t=" + encodeURIComponent(sv.f) + (at != null ? "&at=" + Math.max(0, at - MARK_LEAD_S) : ""); };
-  $("#heTitle").textContent = name; $("#heLead").textContent = "לא סימנת רגעים בהרצאה הזו. התמלול והשקופיות מחכים בדף ההרצאה.";
-  $("#heMarks").replaceChildren(); $("#heMarks").hidden = true;
-  $("#heGo").textContent = "פתיחת ההרצאה"; $("#heGo").onclick = () => open(null);
-  $("#heAllCard").hidden = true;
-  $("#heSum").onclick = () => { markEndSeen(sv.f); pendingTab = "study"; location.hash = "t=" + encodeURIComponent(sv.f); };   // the lecture's study tab: the summary card is there (it runs only when pressed)
-  $("#heAsk").onclick = () => { markEndSeen(sv.f); pendingAsk = sv.f; location.hash = "t=" + encodeURIComponent(sv.f); };
-  const cinfo = (courses || []).find(c => c.name === sv.course);
-  $("#heCourseCard").hidden = !course;
-  if (course) {
-    const cm = (libItems || []).filter(x => x.course === sv.course).reduce((n, x) => n + (x.marks || 0), 0);
-    $("#heCourse").textContent = course; $("#heCourseSub").textContent = cinfo ? [heN(cinfo.lectures, "הרצאה אחת", "2 הרצאות", "הרצאות"), cm ? heN(cm, "סימון אחד", "2 סימונים", "סימונים") : ""].filter(Boolean).join(" · ") : "";
-    $("#heCourseGo").href = "#c=" + encodeURIComponent(course); $("#heCourseGo").onclick = () => markEndSeen(sv.f);
-  }
-  let r; try { r = await api("/api/marks?c=" + encodeURIComponent(sv.course || NO_COURSE)); } catch (x) { r = {}; }
-  if (tok !== heTok) return;
-  const mine = (r.marks || []).filter(m => m.f === sv.f).sort((a, b) => a.t - b.t);
-  if (!mine.length) return;
-  $("#heTitle").textContent = heN(mine.length, "רגע אחד שסימנת", "2 רגעים שסימנת", "רגעים שסימנת");
-  $("#heLead").textContent = "כל סימון נפתח " + MARK_LEAD_S + " שניות לפניו, עם מה שנאמר ועם השקופית שהייתה על המסך.";
-  $("#heMarks").hidden = false;
-  $("#heMarks").replaceChildren(...mine.map(m => {
-    const li = el("li"), head = el("span", "mhead"), star = el("span", "hstar", "★"), ts = el("span", "ts", plusTime(m.t)), said = el("span", "said", m.said || "");
-    star.setAttribute("role", "img"); star.setAttribute("aria-label", "מסומנת"); ts.dir = "ltr"; said.dir = "auto";
-    const go = el("button", "btn ghost small", "לפתוח כאן"); go.type = "button"; go.setAttribute("aria-label", "לפתוח כאן: הרגע " + plusTime(m.t));
-    go.addEventListener("click", () => open(m.t));
-    head.append(star, ts); li.append(head, said, go); return li;
-  }));
-  $("#heGo").textContent = "לעבור על הסימונים"; $("#heGo").onclick = () => { markEndSeen(sv.f); pendingTab = "marks"; location.hash = "t=" + encodeURIComponent(sv.f); };
-  $("#heAllCard").hidden = false; $("#heAll").onclick = () => open(null);
-  $("#heAllList").replaceChildren(el("li", "", "התמלול המלא, עם חיפוש"), ...(sv.slides ? [el("li", "", nSlide(sv.slides))] : []));
-}
+let pendingTab = "", pendingAsk = "";   // where the lecture page opens when it comes from elsewhere: the marks tab, or the question box
 // the transcription model of the chosen language: a recording or a video starts only when it is on the computer (the server downloads it when "start" is pressed)
 function drawModels(d) {
   const e = $("#recModel"); if (!e) return;
@@ -2612,7 +2422,6 @@ async function loadLib(force) {
   try {
     const d = await api("/api/library"); libItems = d.items || []; courses = d.courses || []; libSeen = true;
     libRev = app ? app.lib_rev : -1;
-    heFor = "";   // (the lecture that just ended is drawn again: its name may have been the raw folder name before the library came)
     if (libCourse && !courses.some(c => c.name === libCourse)) libCourse = "";
     drawCourseSel(); drawTabs(); drawLib(); if (view === "home") drawHome();
     if (view === "course" && courseName) drawCourseLib();
