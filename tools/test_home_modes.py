@@ -142,7 +142,7 @@ with sync_playwright() as p:
                 d["math"] = dict(d.get("math") or {}, **state["math"])
                 d["session"] = state["session"]
                 d["update"] = None
-                for k in ("models", "gpu"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
+                for k in ("models", "gpu", "pending"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
                     if k in state:
                         d[k] = state[k]
                 if "go" in state:
@@ -485,6 +485,30 @@ with sync_playwright() as p:
     check("go: 'open the app' without a view: the open window goes home", pg.is_visible("#vHome") and not pg.is_visible("#vSettings"))
     ctx.close()
     state.pop("go", None)
+
+    # --- the app opened straight on the live screen ("to the app" mid-lecture, real run 30.11.2026): "קורס:" shows the lecture's course ---
+    state.update(math=KEY, session=dict(LIVE))
+    ctx, pg = page()
+    pg.goto(url + "/?open=1#live")
+    try:
+        pg.wait_for_function("document.querySelector('#liveCourse') && document.querySelector('#liveCourse').value === 'חדוא 1'", timeout=8000)
+    except Exception:
+        pass
+    check("live screen opened directly: the course list holds the courses and shows the lecture's course",
+          pg.evaluate("document.querySelector('#liveCourse').value") == "חדוא 1" and pg.evaluate("document.querySelector('#liveCourse').options.length") >= 2,
+          pg.evaluate("[document.querySelector('#liveCourse').value, document.querySelector('#liveCourse').options.length]"))
+    ctx.close()
+    state.update(session=None)
+
+    # --- a recording sent from Panopto (/send): the language question has one solid green, Hebrew (real run 30.11.2026: there were two) ---
+    state.update(session=None, pending={"source": "https://x.panopto.eu/v.m3u8", "name": "הרצאה", "title": "הרצאה", "via": "link"})
+    ctx, pg = page()
+    pg.wait_for_selector("#offer:not([hidden])", timeout=8000)
+    greens = pg.evaluate("[...document.querySelectorAll('#offer button')].filter(b => getComputedStyle(b).backgroundColor === getComputedStyle(document.querySelector('#offer [data-offer=he]')).backgroundColor).map(b => b.textContent)")
+    check("the Panopto language question: one solid green (עברית)", greens == ["עברית"], greens)
+    ctx.close()
+    state.pop("pending", None)
+
 
     # --- the side column under the main card below 760 px; no sideways scroll at 320 ---
     for name, mode, st in (("first", "first", {"math": NOKEY, "session": None}), ("live", "day", {"math": KEY, "session": dict(LIVE)}),
