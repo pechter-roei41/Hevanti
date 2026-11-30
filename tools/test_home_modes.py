@@ -166,10 +166,12 @@ with sync_playwright() as p:
                 if body.get("action") in ("quick_new", "toggle_mini"):
                     cmds.append(body.get("action"))
                     route.fulfill(status=200, body=json.dumps({"ok": True, "opened": True}), headers={"content-type": "application/json"})
-                elif body.get("action") in ("download_model", "install_gpu"):   # (never a real download or install here)
+                elif body.get("action") in ("download_model", "install_gpu", "restart_model"):   # (never a real download or install here)
                     cmds.append(body.get("action") + ":" + str(body.get("lang", "")))
                     out = {"ok": True}
-                    if body["action"] == "download_model":
+                    if body["action"] == "restart_model":
+                        pass
+                    elif body["action"] == "download_model":
                         out["models"] = state["models"] = models(he="downloading", msg="מוריד את מודל התמלול: 0%")
                     else:
                         out["gpu"] = state["gpu"] = dict(GPU_NEEDS, state="installing")
@@ -325,6 +327,38 @@ with sync_playwright() as p:
     state.update(models=models(he="ready", en="missing"))
     check("setup: the model is ready and there is no card - the flow ends: a regular day (the English model is not asked for)", wait_mode(pg, "day"))
     check("setup: the English model was never asked for", not any(x == "download_model:en" for x in cmds), cmds)
+    ctx.close()
+
+    # 30.11.2026 (laptop test): after "דלגו" the top bar must not say "מוכן" while the Hebrew model is missing or still coming down
+    cmds.clear()
+    state.update(math=KEY, session=None, models=models(he="missing", en="missing"), gpu=dict(GPU_NONE))
+    ctx, pg = page()
+    check("skip: the model step is open", wait_js(pg, "document.querySelector('#stModel').getAttribute('aria-current') === 'step'"))
+    pg.click("#modelSkip")
+    check("skip: after 'דלגו' the home is a regular day", wait_mode(pg, "day"))
+    check("skip: the top bar does not say 'מוכן' with no Hebrew model", wait_js(pg, "document.querySelector('#statePill').textContent.includes('מודל העברית')") and pg.evaluate("document.querySelector('#statePill').textContent") != "מוכן", steps(pg)["pill"])
+    state.update(models=models(he="downloading", en="missing", msg="מוריד את מודל העברית: 41% (660/1600MB) 9.4MB/s"))
+    check("skip: while it downloads the top bar says so, with the percent", wait_js(pg, "document.querySelector('#statePill').textContent.includes('41%')"), steps(pg)["pill"])
+    state.update(models=models(he="failed", en="missing", error="x"))
+    check("skip: a failed download is a warning", wait_js(pg, "document.querySelector('#statePill').className.includes('warn')"), steps(pg)["pill"])
+    state.update(models=models(he="missing", en="ready"))
+    check("skip: a student who works in English only (English model there) gets no warning", wait_js(pg, "document.querySelector('#statePill').textContent === 'מוכן'"), steps(pg)["pill"])
+    ctx.close()
+
+    # the line under the bar: a message with no percent (a retry, the regular download) must not say "starting" while the bar has a percent
+    cmds.clear()
+    state.update(math=KEY, session=None, models=models(he="downloading", en="missing", msg="מוריד את מודל העברית: 33% (530/1600MB) 9.4MB/s"), gpu=dict(GPU_NONE))
+    ctx, pg = page()
+    check("download line: 33% is shown", wait_js(pg, "document.querySelector('#modelBar').getAttribute('aria-valuenow') === '33'"), steps(pg))
+    state.update(models=models(he="downloading", en="missing", msg="מוריד..."))
+    pg.wait_for_timeout(1500)
+    st = steps(pg)
+    check("download line: a message with no percent, with the bar at 33%, is not 'מתחיל'", "מתחיל" not in st["stat"] and "33%" in st["stat"], st["stat"])
+    check("download line: no restart button right after the start", pg.evaluate("document.querySelector('#modelRestart').hidden"))
+    pg.evaluate("modelSigAt = Date.now() - 61000; drawSetup()")
+    check("download line: after a minute with no progress the restart button shows", not pg.evaluate("document.querySelector('#modelRestart').hidden"))
+    pg.click("#modelRestart")
+    check("download line: it asks the server to restart the Hebrew model", (pg.wait_for_timeout(500) or True) and "restart_model:he" in cmds, cmds)
     ctx.close()
 
     # the NVIDIA card: step 3, only with a card Hevanti cannot use yet

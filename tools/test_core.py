@@ -370,16 +370,16 @@ finally:
     for l in ("he", "en"):
         L.MODEL_DL[l].clear(); L.MODEL_DL[l].update(_mdl[l])
     os.environ.clear(); os.environ.update(_saved_env)
-check("quick start: the first start (no agreement yet) is the home screen", r0[0] is False and "first start" in r0[1], r0)
-check("quick start: no Gemini key - the home screen", r1[0] is False and "key" in r1[1], r1)
+check("quick start: the first start (no agreement yet) is the home screen", r0[0] is False and "הפעלה ראשונה" in r0[1], r0)
+check("quick start: no Gemini key - the home screen", r1[0] is False and "מפתח" in r1[1], r1)
 check("quick start: agreed, with a key, nothing running - the quick-start window (also for a second launch with no arguments)", r2 == (True, "") and r3 == (True, ""), (r2, r3))
 check("quick start: a file, or the recordings view, was asked for - the home screen", r_file[0] is False and r_rec[0] is False, (r_file, r_rec))
 check("quick start: the GPU install failed or is running - the home screen", r_gpu[0] is False and r_gpu2[0] is False, (r_gpu, r_gpu2))
-check("quick start: something is running - the home screen", r_run[0] is False and "running" in r_run[1], r_run)
-check("quick start: the student turned it off - the home screen", r_off[0] is False and "settings" in r_off[1], r_off)
+check("quick start: something is running - the home screen", r_run[0] is False and "רץ" in r_run[1], r_run)
+check("quick start: the student turned it off - the home screen", r_off[0] is False and "בהגדרות" in r_off[1], r_off)
 check("quick start: no browser (a test, a server) - never", r_nb[0] is False, r_nb)
 check("quick start: the Hebrew model is missing, failed or still downloading - the home screen (it offers the download)",
-      all(r_model[s][0] is False and "Hebrew model" in r_model[s][1] for s in ("missing", "failed", "downloading")) and r_model["ready"] == (True, ""), r_model)
+      all(r_model[s][0] is False and "מודל העברית" in r_model[s][1] for s in ("missing", "failed", "downloading")) and r_model["ready"] == (True, ""), r_model)
 check("quick start: the look at the disk did not answer in time - the quick-start window as before, after a short wait only",
       r_unknown == (True, "") and unknown_took < 2, (r_unknown, unknown_took))
 L.save_settings(consent_ok=False, quick_start=True)

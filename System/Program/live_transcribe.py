@@ -853,7 +853,7 @@ def _fetch_small(repo, rev, fname, dest):
     os.replace(tmp, dest)
 
 
-def _fetch_big(repo, rev, fname, dest, size, label):
+def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
     """Download one big file in parallel pieces into dest (resumable)."""
     import json
     url = f"{HF}/{repo}/resolve/{rev}/{fname}"
@@ -888,7 +888,7 @@ def _fetch_big(repo, rev, fname, dest, size, label):
 
     def worker():
         with open(part, "r+b") as fh:
-            while not errors:
+            while not errors and not (cancel is not None and cancel.is_set()):
                 try:
                     i = todo.get_nowait()
                 except queue.Empty:
@@ -902,6 +902,8 @@ def _fetch_big(repo, rev, fname, dest, size, label):
                             if r.status != 206:
                                 raise IOError(f"HTTP {r.status} (no ranges)")
                             while pos <= end:
+                                if cancel is not None and cancel.is_set():
+                                    raise IOError("cancelled")
                                 buf = r.read(min(1 << 20, end - pos + 1))
                                 if not buf:
                                     raise IOError("connection closed")
@@ -918,7 +920,7 @@ def _fetch_big(repo, rev, fname, dest, size, label):
                     except Exception as e:
                         with lock:
                             got[0] -= added
-                        if attempt == 3:
+                        if attempt == 3 or (cancel is not None and cancel.is_set()):
                             errors.append(e)
                             return
                         time.sleep(1 + attempt * 2)
@@ -938,7 +940,7 @@ def _fetch_big(repo, rev, fname, dest, size, label):
     if errors:
         raise errors[0]
     if len(done) != n:
-        raise IOError("download incomplete")
+        raise IOError("cancelled" if (cancel is not None and cancel.is_set()) else "download incomplete")
     os.replace(part, dest)
     try:
         os.remove(state_path)
@@ -1018,7 +1020,10 @@ def migrate_models():
         pass
 
 
-def fast_download(name):
+FAST_LIST_WAITS = (3, 8, 20)   # seconds to wait between tries of the first call (a short DNS or network failure must not send the whole download down the slow way)
+
+
+def fast_download(name, cancel=None):
     """Return a local folder with the model, downloading it in parallel if needed.
     Returns None when the fast path can't be used (the normal download is used then)."""
     import json
@@ -1035,20 +1040,33 @@ def fast_download(name):
         pass
     label = "מודל העברית" if "ivrit" in repo else "המודל"
     try:
-        with _http(f"{HF}/api/models/{repo}?blobs=true") as r:
-            info = json.load(r)
+        for wait in FAST_LIST_WAITS + (None,):
+            try:
+                with _http(f"{HF}/api/models/{repo}?blobs=true") as r:
+                    info = json.load(r)
+                break
+            except Exception:
+                if wait is None or (cancel is not None and cancel.is_set()):
+                    raise
+                _progress_line(f"אין חיבור לשרת ההורדה. מנסה שוב בעוד {wait} שניות...")
+                if cancel is not None:
+                    if cancel.wait(wait):
+                        raise IOError("cancelled")
+                else:
+                    time.sleep(wait)
         rev = (MODEL_PINS.get(repo) or (info.get("sha") or "main",))[0]   # (a pinned model: always its fixed version)
         files = {s["rfilename"]: s.get("size") for s in info.get("siblings", [])}
         wanted = [f for f in files if f in MODEL_FILES or f.startswith("vocabulary.")]
         if "model.bin" not in wanted or not files.get("model.bin"):
             return None
+        MODEL_SIZE[repo] = files["model.bin"]
         os.makedirs(dest_dir, exist_ok=True)
         log(f"מוריד את {label} (כ-{files['model.bin'] / 1e9:.1f}GB). פעם אחת בלבד. אם סוגרים באמצע, ההורדה ממשיכה מאותה נקודה בפעם הבאה.")
         for f in wanted:
             path = os.path.join(dest_dir, f)
             if f == "model.bin":
                 if not (os.path.exists(path) and os.path.getsize(path) == files[f]):
-                    _fetch_big(repo, rev, f, path, files[f], label)
+                    _fetch_big(repo, rev, f, path, files[f], label, cancel)
             elif not os.path.exists(path):
                 _fetch_small(repo, rev, f, path)
         if os.path.getsize(os.path.join(dest_dir, "model.bin")) != files["model.bin"]:
@@ -1063,7 +1081,10 @@ def fast_download(name):
     except Exception as e:
         _drop_unresumable(dest_dir)
         save_error("fast download")
+        if cancel is not None and cancel.is_set():
+            return None
         log(f"ההורדה המהירה לא הצליחה ({e.__class__.__name__}: {str(e)[:120]}) - מוריד בדרך הרגילה, זה עלול לקחת יותר זמן...")
+        _progress_line("ההורדה המהירה לא הצליחה. עוברים להורדה רגילה, והיא איטית יותר.")
         return None
 
 
@@ -1084,7 +1105,24 @@ def _drop_unresumable(dest_dir):
             pass
 
 
-def model_path(name):
+def _watch_regular_download(repo, stop):
+    """The regular (huggingface_hub) download shows no progress of its own: look at the size of its unfinished file, now and then."""
+    blobs = os.path.join(MODEL_DIR, "models--" + repo.replace("/", "--"), "blobs")
+    total = MODEL_SIZE.get(repo)
+    while not stop.wait(2):
+        try:
+            got = max([os.path.getsize(os.path.join(blobs, f)) for f in os.listdir(blobs) if f.endswith(".incomplete")] or [0])
+        except OSError:
+            got = 0
+        if got < (1 << 20):
+            continue
+        if total and got <= total:
+            _progress_line(f"מוריד את המודל בדרך הרגילה: {100.0 * got / total:.0f}% ({got >> 20}/{total >> 20}MB)")
+        else:
+            _progress_line(f"מוריד את המודל בדרך הרגילה: ירדו {got >> 20}MB")
+
+
+def model_path(name, cancel=None):
     """Where to load `name` from: an existing download, a fast download, or the name itself."""
     repo = _repo_of(name)
     pin = MODEL_PINS.get(repo or "")
@@ -1104,12 +1142,19 @@ def model_path(name):
             return p  # downloaded before (the normal way)
     except Exception:
         pass
-    fast = fast_download(name)
+    fast = fast_download(name, cancel)
     if fast:
         return fast
+    if cancel is not None and cancel.is_set():
+        raise IOError("cancelled")
     if pin:   # the normal download, at the pinned version, and checked
         from faster_whisper.utils import download_model
-        p = download_model(repo, cache_dir=MODEL_DIR, revision=pin[0])
+        watch_stop = threading.Event()
+        threading.Thread(target=_watch_regular_download, args=(repo, watch_stop), daemon=True).start()
+        try:
+            p = download_model(repo, cache_dir=MODEL_DIR, revision=pin[0])
+        finally:
+            watch_stop.set()
         if not verify_model(p, repo):
             raise IOError("model.bin is not the pinned file")
         return p
@@ -1302,7 +1347,9 @@ def _cuda_libs_ok():
 
 # ---------- is the transcription model on this computer? (a lecture starts only when it is) ----------
 MODEL_DL = {"lock": threading.Lock(), "checking": False,
-            "he": {"state": "unknown", "error": ""}, "en": {"state": "unknown", "error": ""}}
+            "he": {"state": "unknown", "error": "", "last": "", "gen": 0, "cancel": None},
+            "en": {"state": "unknown", "error": "", "last": "", "gen": 0, "cancel": None}}
+MODEL_SIZE = {}   # repo -> size of model.bin in bytes, once Hugging Face has told us (the regular download shows its progress against it)
 MODEL_WHO = {"he": "עברית", "en": "אנגלית"}
 
 
@@ -1352,9 +1399,13 @@ def model_on_disk(lang):
     return False
 
 
-def model_set(lang, state, error=""):
+def model_set(lang, state, error="", gen=None):
+    """gen: the download that reports (one that was restarted since must not overwrite the new one)."""
     with MODEL_DL["lock"]:
-        MODEL_DL[model_lang(lang)].update(state=state, error=error)
+        d = MODEL_DL[model_lang(lang)]
+        if gen is not None and d["gen"] != gen:
+            return
+        d.update(state=state, error=error, last="")
 
 
 def model_download(lang):
@@ -1364,20 +1415,38 @@ def model_download(lang):
     with MODEL_DL["lock"]:
         if MODEL_DL[lang]["state"] == "downloading":
             return
-        MODEL_DL[lang].update(state="downloading", error="")
+        gen, cancel = MODEL_DL[lang]["gen"] + 1, threading.Event()
+        MODEL_DL[lang].update(state="downloading", error="", last="", gen=gen, cancel=cancel)
 
     def work():
         ok, err = False, ""
         try:
-            model_path(model_name(lang))
+            model_path(model_name(lang), cancel)
             ok = model_on_disk(lang)
             if not ok:
                 err = "ההורדה לא הסתיימה כראוי."
         except Exception as e:
             save_error("model download")
             err = gpu_fail_note(str(e)) or "ההורדה נכשלה."
-        model_set(lang, "ready" if ok else "failed", err)
+        if not cancel.is_set():
+            model_set(lang, "ready" if ok else "failed", err, gen)
     threading.Thread(target=work, daemon=True).start()
+
+
+def model_restart(lang):
+    """A download that looks stuck: stop it (the fast download stops at once; a regular one is left to end by itself, and the new
+    one goes on from the same unfinished file) and start again. Only a running download is restarted; nothing is deleted."""
+    lang = model_lang(lang)
+    with MODEL_DL["lock"]:
+        d = MODEL_DL[lang]
+        if d["state"] != "downloading":
+            return False
+        if d["cancel"] is not None:
+            d["cancel"].set()
+        d["state"] = "restarting"
+    log("מתחיל מחדש את הורדת המודל. מה שכבר ירד נשאר.")
+    model_download(lang)
+    return True
 
 
 def model_check_async():
@@ -1407,8 +1476,16 @@ def model_public(progress=""):
     with MODEL_DL["lock"]:
         for l in ("he", "en"):
             st = MODEL_DL[l]["state"]
-            out[l] = {"state": "checking" if st == "unknown" else st,
-                      "msg": (progress or "מוריד...") if st == "downloading" else "", "error": MODEL_DL[l]["error"] if st == "failed" else ""}
+            d = MODEL_DL[l]
+            msg = ""
+            if st == "downloading":
+                msg = progress if progress and "ההקלטה" not in progress else ""
+                if "%" in msg:
+                    d["last"] = msg   # the last line with a percent: a line without one (the first second, a retry) must not take the page back to "starting"
+                elif d["last"] and "MB" not in msg:
+                    msg = d["last"]
+                msg = msg or "מוריד..."
+            out[l] = {"state": "checking" if st == "unknown" else st, "msg": msg, "error": d["error"] if st == "failed" else ""}
     return out
 
 
@@ -5924,25 +6001,25 @@ def quick_start_wanted(act=None):
     The home screen is for the first start (the student has not agreed yet), a missing Gemini key, a GPU install that failed or
     is running, a file or a view that was asked for, something already running, and a student who turned the window off."""
     if os.environ.get("BZM_NO_BROWSER") == "1":
-        return False, "no browser"
+        return False, "אין דפדפן"
     if os.name != "nt" and os.environ.get("BZM_QUICK") != "1":
-        return False, "Windows only"
+        return False, "רק ב-Windows"
     if act and (act.get("kind") != "home" or act.get("view")):
-        return False, "a file or a view was asked for"
+        return False, "התבקש קובץ או מסך מסוים"
     s = load_settings()
     if not s.get("quick_start", True):
-        return False, "off in the settings"
+        return False, "כבוי בהגדרות"
     if not s.get("consent_ok"):
-        return False, "first start: the home screen asks first"
+        return False, "הפעלה ראשונה: מסך הבית שואל קודם"
     if not (s.get("math") or {}).get("key"):
-        return False, "no Gemini key"
+        return False, "אין מפתח של Gemini"
     if GPU["state"] in ("failed", "installing"):
-        return False, "the GPU install needs a look"
+        return False, "התקנת כרטיס המסך עוד לא הסתיימה"
     sess = APP.session
     if sess is not None and not sess.done:
-        return False, "something is running"
+        return False, "משהו כבר רץ"
     if model_he_state(0.0 if MODEL_DIR_SHARED else QUICK_MODEL_WAIT_S) in ("missing", "failed", "downloading"):
-        return False, "the Hebrew model is not on the computer yet (the home screen offers to download it)"
+        return False, "מודל העברית עוד לא במחשב (מסך הבית מציע להוריד אותו)"
     return True, ""
 
 
@@ -7870,11 +7947,12 @@ def _ytdlp_get(url, fmt, dest_stem, label, password):
         try:
             _, got, total, est = line.split("|")[:4]
             got = int(float(got)) if got not in ("", "NA", "None") else 0
-            tot = total if total not in ("", "NA", "None") else est
-            tot = int(float(tot)) if tot not in ("", "NA", "None") else 0
+            tot = int(float(total)) if total not in ("", "NA", "None") else 0   # (only an exact size: yt-dlp's estimate for a stream in pieces (HLS) jumped between 388 and 851MB, and the percent and the minutes with it - 30.11.2026)
         except ValueError:
             return True
-        if tot:
+        if not tot:
+            _progress_line(f"מוריד {label}: ירדו {got >> 20}MB")
+        else:
             rate = got / max(time.time() - state["t0"], 0.1)
             _progress_line(f"מוריד {label}: {min(100, got * 100 // tot)}% ({got >> 20}/{tot >> 20}MB) {_fmt_eta((tot - got) / max(rate, 1))}")
         return True
@@ -8634,7 +8712,13 @@ FONT_FILES = ("SecularOne-Regular.ttf", "Assistant-Variable.ttf")   # the app's 
 KATEX_JS = os.path.join(SCRIPT_DIR, "katex", "katex.min.js")   # draws the formulas in the answers (MIT, see katex\LICENSE.txt)
 ASK_JS = os.path.join(SCRIPT_DIR, "ask.js")  # the "ask the AI" box (app + player)
 APP_FILE = os.path.join(LOCAL_DIR, "app.json")  # where the running tool listens - a second launch opens it
-TAIL_BUDGET_S = 20   # when a live lecture stops, at most this long is spent transcribing the sound that still waits (the rest is skipped and said)
+TAIL_BUDGET_S = 8   # when a live lecture stops, at most this long is spent transcribing the sound that still waits (the rest is skipped and said). Was 20, and a piece that started just before the end still ran to its own end: a laptop test took 78 s (30.11.2026)
+
+
+def tail_piece_fits(now, deadline, piece_s, load):
+    """Whether a piece of `piece_s` seconds of sound may still start while a lecture stops: only if it is expected to end before the
+    deadline (load = how many seconds of work one second of sound took lately; 1.0 when not measured yet)."""
+    return now + piece_s * (load if load > 0 else 1.0) <= deadline
 TAB_CLOSED_WAIT_S = 8  # seconds the program waits after the app's tab was closed (a reload, or another tab, keeps it open)
 IDLE_EXIT_S = float(os.environ.get("BZM_IDLE_EXIT_S") or 15 * 60)  # nothing running, no page open -> the tool closes
 RECORDING_EXTS = (".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".wmv", ".mpg", ".mpeg", ".ts", ".3gp",
@@ -8897,6 +8981,9 @@ class App:
                 model_download(lang)
             else:
                 model_set(lang, "ready")
+            return {"ok": True, "models": model_public(self.progress)}
+        if a == "restart_model":   # the download looks stuck (the page offers this after a minute with no progress)
+            model_restart(d.get("lang"))
             return {"ok": True, "models": model_public(self.progress)}
         if a == "set_course":
             save_settings(course=course)
@@ -11757,7 +11844,7 @@ def run_live(sess, lang, course=""):
         once the time for the last seconds is used up, so a slow computer never keeps the save waiting for minutes."""
         pos = 0
         while pos < len(buf):
-            if deadline is not None and time.time() > deadline:
+            if deadline is not None and not tail_piece_fits(time.time(), deadline, min(len(buf) - pos, piece_limits()[1] * buf_sr) / buf_sr, state["load"]):
                 secs = (len(buf) - pos) / buf_sr
                 log(f"עצירה: דילגתי על {secs:.0f} שניות אחרונות שלא הספקתי לתמלל, כדי לשמור את ההרצאה מיד.")
                 note(f"דילגתי על {secs:.0f} שניות אחרונות: התמלול מאחר")
@@ -12110,6 +12197,17 @@ def uninstall():
     show("Python עצמו נשאר. אם לא צריך אותו לשום דבר אחר: הגדרות ← אפליקציות ← Python ← הסרה.")
 
 
+def hard_exit(code=0):
+    """End the process now, after the output is flushed. A normal exit waits for the threads of a normal (huggingface_hub) model
+    download, which can sit in a network call for minutes; what it has fetched stays in .incomplete / .part and the next run goes on from there."""
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except Exception:
+            pass
+    os._exit(code)
+
+
 if __name__ == "__main__":
     if "--set-update-check" in sys.argv:   # Hevanti-Setup: the "check for updates" box of the installer
         _i = sys.argv.index("--set-update-check")
@@ -12134,6 +12232,8 @@ if __name__ == "__main__":
         result = main()
         if result == "forwarded":
             time.sleep(2)  # the page of the running tool opens - this window closes by itself
+        if result == "closed":
+            hard_exit(0)   # everything is saved and closed: a model download that is still in a blocking call must not keep the process alive (30.11.2026)
         sys.exit(0)
     except KeyboardInterrupt:  # Ctrl+C before the tool was ready
         show("נעצר.")

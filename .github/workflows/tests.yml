@@ -120,6 +120,8 @@ jobs:
         run: python tools/test_youtube_rect.py
       - name: Stopping a lecture right after starting it
         run: python tools/test_stop.py
+      - name: Model download progress, restart, quit and the stop budget
+        run: python tools/test_model_download.py
       - name: Quick draft model download
         run: python tools/test_zip_download.py
       - name: Icons are not leaked

@@ -681,7 +681,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
                 <div class="hbar" id="modelBar" role="progressbar" aria-label="הורדת מודל העברית" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
               </div>
               <p class="capstat" id="modelStat" role="status"></p>
-              <div class="row"><button class="btn" id="modelGo" type="button">הורדה</button><button class="btn ghost" id="modelSkip" type="button">דלגו</button></div>
+              <div class="row"><button class="btn" id="modelGo" type="button">הורדה</button><button class="btn ghost" id="modelRestart" type="button" hidden>נראה תקוע? להתחיל מחדש</button><button class="btn ghost" id="modelSkip" type="button">דלגו</button></div>
               <p class="hdone" id="stModelDone">✓ מודל העברית במחשב.</p>
             </li>
             <li class="off" id="stGpu" aria-disabled="true" hidden>
@@ -1065,9 +1065,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>לוחצים <span class="say">Create API key</span> ואז <span class="say">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
           <li>יש לכם מנוי ל-ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
-          <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
+          <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
-          <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל.</li>
+          <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
         </ol>
         <p class="gnote">המפתח הוא כמו סיסמה: לא שולחים אותו לאף אחד. הבנתי שומרת אותו מוצפן במחשב.</p>
       </section>
@@ -1633,7 +1633,7 @@ function setupNeeds(d) {   // what the first run still asks for (the key step ha
   return {key: !m.has_key && m.plan !== "paid", model: !!he && MODEL_NOT_READY.includes(he.state) && !sk.model, gpu: gpuStepWanted(d) && !sk.gpu};
 }
 function setupWanted(d) { const n = setupNeeds(d); return n.key || n.model || n.gpu; }
-let modelPct = 0;
+let modelPct = 0, modelSig = "", modelSigAt = Date.now();
 function stepState(li, done, current) {
   li.classList.toggle("done", done); li.classList.toggle("off", !done && !current);
   li.setAttribute("aria-disabled", !done && !current ? "true" : "false");
@@ -1656,9 +1656,14 @@ function drawSetup() {
   $("#modelBar").firstElementChild.style.width = modelPct + "%";
   $("#modelBar").setAttribute("aria-valuenow", String(modelPct));
   $("#modelBar").setAttribute("aria-valuetext", modelPct ? modelPct + " אחוזים" : "מתחיל");
-  $("#modelStat").textContent = down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים." : "מתחיל להוריד...")
+  $("#modelStat").textContent = down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים."
+      : modelPct > 0 ? "ההורדה נמשכת (" + modelPct + "%). אפשר להשאיר את החלון פתוח." + (/הרגילה/.test(he.msg || "") ? " " + he.msg : "") : (/לא הצליחה|אין חיבור|ירדו/.test(he.msg || "") ? he.msg : "מתחיל להוריד..."))
     : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב."
     : st === "checking" ? "בודק אם המודל כבר במחשב..." : "";
+  // a download that has not moved for a minute can be started again (what already came down stays)
+  const gotMb = /\((\d+)\//.exec(he.msg || ""), sig = st + "|" + (gotMb ? gotMb[1] : he.msg || ""), nowMs = Date.now();
+  if (sig !== modelSig) { modelSig = sig; modelSigAt = nowMs; }
+  $("#modelRestart").hidden = !(down && nowMs - modelSigAt > 60000);
   $("#modelGo").hidden = down || st === "checking";
   $("#modelGo").textContent = st === "failed" ? "נסו שוב" : "הורדה";
   // step 3: the NVIDIA card (only when there is one that cannot be used yet)
@@ -1692,6 +1697,11 @@ $("#modelGo").addEventListener("click", async () => {
   drawSetup(); drawHome(); setupFocus();
 });
 $("#modelSkip").addEventListener("click", () => setupSkip("model"));
+$("#modelRestart").addEventListener("click", async () => {
+  $("#modelRestart").disabled = true;
+  try { await api("/api/cmd", {action: "restart_model", lang: "he"}); } catch (e) {}
+  $("#modelRestart").disabled = false; modelSigAt = Date.now(); $("#modelRestart").hidden = true;
+});
 $("#gpuStepGo").addEventListener("click", async () => {
   $("#gpuStepGo").disabled = true;
   let r; try { r = await api("/api/cmd", {action: "install_gpu"}); } catch (e) { r = {}; }
@@ -2206,7 +2216,12 @@ function render(d) {
   else if (active) { pill.className = "pill"; pill.textContent = s.ready ? "הקלטה פתוחה" : "מכין הקלטה..."; }
   else if (homeMode(d, endSeen()) === "first") { const nk = setupNeeds(d).key; pill.className = nk ? "pill warn" : "pill"; pill.textContent = nk ? "חסר מפתח" : "כמעט מוכן"; }
   else if (homeMode(d, endSeen()) === "ended") { pill.className = "pill"; pill.textContent = "ההרצאה נשמרה"; }
-  else { pill.className = "pill"; pill.textContent = "מוכן"; }
+  else { const he = d.models && d.models.he, en = d.models && d.models.en, hp = he && /(\d+(?:\.\d+)?)%/.exec(he.msg || "");
+    // (after "דלגו" in the model step the lecture could start with no model: say so; a student who works in English only has the English model and no warning)
+    if (he && he.state === "downloading") { pill.className = "pill"; pill.textContent = hp ? "מוריד את מודל העברית " + Math.round(+hp[1]) + "%" : "מוריד את מודל העברית"; }
+    else if (he && he.state === "failed") { pill.className = "pill warn"; pill.textContent = "מודל העברית לא ירד"; }
+    else if (he && he.state === "missing" && !(en && en.state === "ready")) { pill.className = "pill warn"; pill.textContent = "מודל העברית עוד לא ירד"; }
+    else { pill.className = "pill"; pill.textContent = "מוכן"; } }
   liveTip(s);
   // errors
   const err = s && s.error ? s.error : "";

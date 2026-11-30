@@ -108,7 +108,7 @@ def make_http(listing_sha="f" * 40):
 
 
 def make_big(content):
-    def fake_big(repo, rev, fname, dest, size, label):
+    def fake_big(repo, rev, fname, dest, size, label, cancel=None):
         seen["big_rev"] = rev
         with open(dest, "wb") as f:
             f.write(content)
