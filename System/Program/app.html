@@ -342,6 +342,13 @@ select.small{padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);
 .keybar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;background:var(--warn-bg);color:var(--warn-fg);border-radius:var(--r);padding:14px 18px;margin:0 0 18px;font-size:16px;line-height:1.5}
 .keybar span{margin-inline-end:auto}
 .connbar span{margin-inline-end:auto;min-width:0;overflow-wrap:anywhere}   /* a long text (an install error) wraps inside the bar, never beyond the screen */
+.gpustrip{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"icon title go x" "icon text go x";align-items:center;column-gap:14px;row-gap:2px;background:var(--accent-soft);border-radius:var(--r);padding:12px 14px}
+.gpuicon{grid-area:icon;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface);color:var(--accent)}
+.gputitle{grid-area:title;color:var(--fg)}
+.gputext{grid-area:text;color:var(--muted);max-width:46ch;line-height:1.5;overflow-wrap:anywhere}
+.gpustrip .btn{grid-area:go}
+.gpustrip .iconbtn{grid-area:x;color:var(--muted)}
+@media (max-width:640px){.gpustrip{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"icon title x" "text text text" "go go go";row-gap:8px}.gpustrip .btn{justify-self:end}}
 .foot{margin-top:26px;color:var(--muted);font-size:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
 /* live + transcript */
@@ -668,11 +675,13 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
          every "התחלת הרצאה" opens the quick-start window. One solid green per state, and at most one shadow. -->
     <!-- the bars: at most one shows at a time (drawHomeBars), none of them solid green -->
     <div class="cbar" id="updBar" hidden><span id="updText"></span><a class="btn ghost small" id="updGo" href="#" target="_blank" rel="noopener">להורדה</a></div>
-    <div class="connbar gpubar" id="gpuBar" hidden><span id="gpuText"></span><button class="btn ghost small" id="gpuGo" type="button"></button><button class="iconbtn" id="gpuX" type="button" aria-label="סגירת ההודעה" title="סגירה" hidden>✕</button></div>
     <div class="connbar" id="connBar" hidden><span><b>יש לך מנוי?</b> מחברים פעם אחת את Claude או ChatGPT למחשב להבנתי, ואז שואלים אותם ישר בחלון שלהם, בלי להשתמש במכסה החינמית של Google ובלי להעתיק: הם קוראים לבד מה נאמר ואת השקופית.</span><button class="btn ghost small" type="button" data-conn-open>חיבור AI</button></div>
     <p class="hstat" id="homeAns" role="status" hidden></p>
     <div class="cbar" id="runBanner" hidden><span><b id="runWhat"></b> <small id="runSub"></small></span><button class="btn ghost small" id="runBack" type="button">לנגן</button><button class="btn ghost small hstop" id="runStop" type="button">עצירה</button></div>
     <div class="msg" id="homeErr" hidden></div>
+
+    <!-- the NVIDIA notice: one low strip under the heading row of the current state (drawHomeBars moves it there) -->
+    <div class="gpustrip" id="gpuBar" role="group" aria-labelledby="gpuTitle" hidden><span class="gpuicon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b class="gputitle" id="gpuTitle"></b><span class="gputext" id="gpuText"></span><button class="btn ghost small" id="gpuGo" type="button"></button><button class="iconbtn" id="gpuX" type="button" aria-label="סגירה" title="סגירה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
     <!-- 1. the first time: no key and no paid AI -->
     <div class="hmode" id="hFirst" hidden>
@@ -2138,6 +2147,8 @@ function drawHomeBars(d) {
   const ans = $("#homeAns"); ans.replaceChildren(); ans.className = "hstat";
   if (mode !== "first" && m.has_key && !m.ask && m.plan !== "paid") { ans.append("יש מפתח Gemini, אבל \"תשובה כאן\" כבויה. "); const b = el("button", "", "להפעלה"); b.type = "button"; b.onclick = () => openSettings("key"); ans.appendChild(b); }
   else if (mode !== "first" && m.plan === "paid" && !m.has_key) ans.textContent = "יש לך מנוי: שאלות הולכות לאפליקציית ה-AI שלך";
+  const host = {day: "#hDay", live: "#hLive", ended: "#hEnded"}[mode], head = host && document.querySelector(host + " > .hhead"), strip = $("#gpuBar");
+  if (head && head.nextElementSibling !== strip) head.after(strip);   // the NVIDIA strip sits under the heading row (and the two lecture buttons) of the state that shows
   const bars = [["#updBar", !!d.update], ["#gpuBar", gpuWants && mode !== "first"], ["#homeAns", !!ans.textContent], ["#tipSet", tipWants && mode === "day"]];
   let shown = inPlayer;   // (the player line counts as the one bar)
   for (const [id, on] of bars) { const v = on && !shown; $(id).hidden = !v; if (v) shown = true; }
@@ -2343,19 +2354,21 @@ function drawGpu(d) {
   const pill = $("#gpuPill");
   pill.hidden = !(needs && g.state !== "installing" && view !== "home");
   if (!pill.hidden) $("#gpuPillGo").textContent = g.state === "failed" ? "לנסות שוב" : g.state === "done" ? "סגירה והפעלה מחדש" : "התקנה";
-  if (g && g.state !== "failed") gpuSaidNo = false;   // (a new try, or a done install: the next failure shows again)
-  if (!needs || (g.state === "failed" && gpuSaidNo)) { gpuWants = false; bar.hidden = true; if (view === "home") drawHomeBars(d); return; }
-  gpuWants = true; txt.replaceChildren(); go.hidden = false; go.disabled = false; $("#gpuX").hidden = g.state !== "failed";
-  if (g.state === "installing") { txt.append(el("b", "", "מתקין את מה שהכרטיס צריך... "), "כ-1GB, כמה דקות. אפשר להמשיך להשתמש בהבנתי בינתיים."); go.hidden = true; }
-  else if (g.state === "done") { txt.append(el("b", "", "ההתקנה הסתיימה. "), "כדי שהתמלול ישתמש בכרטיס המסך, סוגרים את הבנתי ופותחים אותה שוב."); go.textContent = "סגירת האפליקציה"; go.dataset.act = "quit"; }
+  if (g && (g.state || "") !== gpuClosedFor) gpuClosedFor = null;   // (a new state - an install started, finished or failed - shows the strip again)
+  if (!needs || (g.state || "") === gpuClosedFor) { gpuWants = false; bar.hidden = true; if (view === "home") drawHomeBars(d); return; }
+  gpuWants = true; txt.replaceChildren(); go.hidden = false; go.disabled = false; $("#gpuX").hidden = false;
+  const title = $("#gpuTitle");
+  if (g.state === "installing") { title.textContent = "מתקין את מה שהכרטיס צריך"; txt.append("כ-1GB, כמה דקות. אפשר להמשיך להשתמש בהבנתי בינתיים."); go.hidden = true; }
+  else if (g.state === "done") { title.textContent = "ההתקנה הסתיימה"; txt.append("כדי שהתמלול ישתמש בכרטיס המסך, סוגרים את הבנתי ופותחים אותה שוב."); go.textContent = "סגירת האפליקציה"; go.dataset.act = "quit"; }
   else {
-    txt.append(el("b", "", "יש לך כרטיס מסך של NVIDIA, והתמלול עדיין רץ על המעבד. "), "בכרטיס הוא מהיר בהרבה ועומד בקצב גם בהרצאות ארוכות. התקנה אחת של כ-1GB, כמה דקות." + (g.state === "failed" ? " ההתקנה הקודמת נכשלה" + (g.msg ? " (" + g.msg + ")" : "") + "." : ""));
+    title.textContent = "זיהינו כרטיס מסך של NVIDIA";
+    txt.append(g.state === "failed" ? "ההתקנה הקודמת נכשלה" + (g.msg ? " (" + g.msg + ")" : "") + "." : "התקנה חד-פעמית (כ-1GB, כמה דקות) תהפוך את התמלול למהיר בהרבה, גם בהרצאות ארוכות.");
     go.textContent = g.state === "failed" ? "לנסות שוב" : "להתקין עכשיו"; go.dataset.act = "install";
   }
   if (app && homeNow) drawHomeBars(app); else bar.hidden = false;   // (at home it is one of the bars: one at a time)
 }
-let gpuSaidNo = false;   // the student closed the message of a failed install: it stays closed (the capsule in the top bar still offers another try)
-$("#gpuX").addEventListener("click", () => { gpuSaidNo = true; drawGpu(app); drawHomeBars(app); });
+let gpuClosedFor = null;   // the state the student closed the strip in: it stays closed in that state, for this run of the page only (nothing is saved; a new start brings it back; the capsule in the top bar still offers the install)
+$("#gpuX").addEventListener("click", () => { gpuClosedFor = (app && app.gpu && app.gpu.state) || ""; drawGpu(app); drawHomeBars(app); });
 $("#gpuPillGo").addEventListener("click", () => $("#gpuGo").click());   // (one set of states and actions)
 $("#gpuGo").addEventListener("click", async () => {
   if ($("#gpuGo").dataset.act === "quit") { $("#quitBtn").click(); return; }

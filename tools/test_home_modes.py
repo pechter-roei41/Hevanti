@@ -350,6 +350,50 @@ with sync_playwright() as p:
     ctx.close()
     state.update(gpu=dict(GPU_NONE))
 
+    # the NVIDIA strip (a regular day): one low strip under the two lecture buttons; its X hides it for this run only
+    STRIP_JS = """() => { const q = s => document.querySelector(s), vis = e => !!e && !e.hidden && e.offsetParent !== null;
+      const b = q('#gpuBar'), r = b.getBoundingClientRect(), acts = q('#hDay .hhacts').getBoundingClientRect(), x = q('#gpuX');
+      const kids = [...b.children].filter(vis).map(e => e.getBoundingClientRect());
+      const ls = Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k => /gpu|nvidia/i.test(k));
+      return {shown: vis(b), under: r.top >= acts.bottom - 1, left: r.left, right: r.right, vw: innerWidth, over: document.documentElement.scrollWidth - innerWidth,
+              inside: kids.every(k => k.left >= r.left - 1 && k.right <= r.right + 1), title: q('#gpuTitle').textContent, go: q('#gpuGo').textContent,
+              xName: x.getAttribute('aria-label'), xShown: vis(x), stored: ls}; }"""
+    cmds.clear()
+    state.update(math=KEY, models=models(he="ready", en="ready"), gpu=dict(GPU_NEEDS))
+    ctx, pg = page()
+    wait_mode(pg, "first"); pg.click("#gpuSkip")   # (the card is offered as step 3 first; the strip is what a skipped step leaves on a regular day)
+    check("strip: a regular day with a card that needs the install shows the strip", wait_mode(pg, "day") and wait_js(pg, "!document.querySelector('#gpuBar').hidden"))
+    st = pg.evaluate(STRIP_JS)
+    check("strip: under the lecture buttons, with the title, the unchanged button text and a close button named 'סגירה'",
+          st["shown"] and st["under"] and st["title"] == "זיהינו כרטיס מסך של NVIDIA" and st["go"] == "להתקין עכשיו" and st["xShown"] and st["xName"] == "סגירה", st)
+    for w in (1280, 1200, 1000, 800, 390, 320):
+        for scheme in ("light", "dark"):
+            pg.emulate_media(color_scheme=scheme)
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(150)
+            st = pg.evaluate(STRIP_JS)
+            check(f"strip, {w}px {scheme}: inside the window, nothing scrolls sideways", st["shown"] and st["over"] <= 0 and st["left"] >= 0 and st["right"] <= st["vw"] and st["inside"], st)
+            if SHOTS and scheme == "dark" and w in (1280, 390):
+                shot(pg, f"nvidia-strip-{scheme}-{w}")
+    pg.emulate_media(color_scheme="light")
+    pg.set_viewport_size({"width": 1280, "height": 900})
+    pg.click("#gpuX")
+    check("strip: the X hides it", wait_js(pg, "document.querySelector('#gpuBar').hidden"))
+    pg.wait_for_timeout(2500)   # (the page asks the server again: it stays closed in this run of the page)
+    check("strip: ...and it stays hidden while the page polls", pg.evaluate("document.querySelector('#gpuBar').hidden"))
+    check("strip: nothing is saved about the close (not in the settings, not in the browser)", pg.evaluate(STRIP_JS.replace("const b = q('#gpuBar'), r = b.getBoundingClientRect(), acts = q('#hDay .hhacts').getBoundingClientRect(), x = q('#gpuX');", "const b = q('#gpuBar'), r = {top: 0, left: 0, right: 0}, acts = {bottom: 0}, x = q('#gpuX');").replace("title: q('#gpuTitle').textContent, ", "title: '', "))["stored"] == [] and "gpu" not in json.dumps(L.load_settings()).lower())
+    ctx.close()
+    ctx, pg = page()   # (a new window, as on the next start of Hevanti)
+    wait_mode(pg, "first"); pg.click("#gpuSkip")
+    check("strip: opening again brings it back", wait_mode(pg, "day") and wait_js(pg, "!document.querySelector('#gpuBar').hidden"))
+    ctx.close()
+    state.update(gpu=dict(GPU_NONE))
+    ctx, pg = page()
+    check("strip: no card to install, no strip", wait_mode(pg, "day") and pg.evaluate("document.querySelector('#gpuBar').hidden"))
+    ctx.close()
+    for k in ("models", "gpu"):
+        state.pop(k, None)
+
     # "דלגו" on the model: for this run only (nothing saved); a card that is done ends the step
     state.update(math=KEY, models=models(he="missing", en="missing"))
     ctx, pg = page()
