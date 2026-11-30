@@ -216,6 +216,22 @@ if sync_playwright:
             shown = pg.evaluate("[...document.querySelectorAll('#lines li:not(.empty)')].filter(x => x.offsetParent !== null).length")
             check("...a search shows only the lines with the word", 1 <= shown < n, (shown, n))
             check("...a mark opens 8 seconds before it", pg.evaluate("MARK_LEAD_S") == 8)
+            # the clean recording screen (30.11.2026): no question box in the player (the floating window asks), a narrow transcript,
+            # an explanation bar that is closed once and stays closed, and one fixed line under the video
+            check("the clean player: no question box and no ask.js in the page",
+                  pg.evaluate("!document.querySelector('#askBox') && typeof BZMAsk === 'undefined'"))
+            check("...the explanation bar shows the first time, with its text",
+                  pg.evaluate("(() => { const h = document.querySelector('#hint'); return !h.hidden && h.offsetParent !== null && h.textContent.includes('פותחים את ההקלטה במסך הראשי, ושואלים דרך הכפתור הצף'); })()"))
+            check("...one fixed line under the video names the round button and the shortcut, the keys isolated left to right",
+                  pg.evaluate("(() => { const l = document.querySelector('#askHint'), k = l.querySelector('.key'); return l.textContent.includes('הכפתור העגול בקצה המסך') && k && k.textContent === 'Ctrl+Alt+Q' && getComputedStyle(k).direction === 'ltr' && !l.closest('button') && getComputedStyle(l).backgroundColor === 'rgba(0, 0, 0, 0)'; })()"))
+            check("...the transcript is a narrow column (under 30% of the width) and the video is the wide one",
+                  pg.evaluate("(() => { const a = document.querySelector('.player').getBoundingClientRect().width, t = document.querySelector('.transcript').getBoundingClientRect().width; return t / (a + t) < 0.3 && a > 2.4 * t; })()"))
+            check("...the question and the search that stay: the search box, and the line being played", pg.evaluate("!!document.querySelector('#find') && !!document.querySelector('#lines li')"))
+            pg.click("#hintOk")
+            check("...\"הבנתי\" closes the bar", pg.evaluate("document.querySelector('#hint').hidden"))
+            pg.reload()
+            pg.wait_for_function("document.querySelectorAll('#lines li:not(.empty)').length > 0", timeout=15000)
+            check("...and it stays closed after a reload", pg.evaluate("document.querySelector('#hint').hidden"))
             check("...no script errors", errs == [], errs)
             b.close()
 

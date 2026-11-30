@@ -61,7 +61,13 @@ header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px
 .chip{font-size:14px;padding:3px 12px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
 .chip.ok{background:color-mix(in srgb,var(--ready) 18%,transparent);color:var(--ready)}
 .chip.err{background:var(--warn-bg);color:var(--warn-fg)}
-.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:16px;padding:16px;max-width:1700px;width:100%;margin:0 auto}
+.notewrap{padding:12px 16px 0;max-width:1700px;width:100%;margin:0 auto}
+.note{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--sunk);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:10px 16px}   /* the explanation bar: Sunk Paper and Ink, never blue or green (DESIGN.md) */
+.note[hidden]{display:none}
+.note .btn.ghost{padding:4px 14px}
+.key{font-family:var(--f-mono);font-size:13px;direction:ltr;unicode-bidi:isolate;background:var(--sunk);border-radius:5px;padding:1px 6px}
+/* the video takes about three quarters, the transcript is a narrow column at its side */
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:16px;padding:16px;max-width:1700px;width:100%;margin:0 auto}
 .player{min-width:0;display:flex;flex-direction:column;gap:10px}
 .screen{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
@@ -77,7 +83,6 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
 .legend span.k::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px;background:var(--ready)}
 .legend span.k.no::before{background:var(--notready)}
 .ask{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#askBox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 
 .btn{border:0;border-radius:12px;padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);padding:6px 14px}
@@ -128,6 +133,12 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
   <div id="title">טוען…</div>
   <div id="chip" class="chip" aria-live="polite">מתחבר…</div>
 </header>
+<div class="notewrap">
+  <div class="note" id="hint" role="note" hidden>
+    <span>פותחים את ההקלטה במסך הראשי, ושואלים דרך הכפתור הצף</span>
+    <button class="btn ghost" id="hintOk" type="button">הבנתי</button>
+  </div>
+</div>
 <div class="wrap">
   <section class="player" aria-label="נגן">
     <div class="screen" id="screen">
@@ -136,7 +147,7 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
     </div>
     <div class="bar" id="bar" title="ירוק = כבר תומלל. לחיצה קופצת לשם." dir="ltr"><b id="head"></b></div>
     <div class="legend"><span class="k" id="k1">תומלל</span><span class="k no" id="k2">עוד בתמלול</span><span id="saved"></span></div>
-    <div id="askBox"></div>
+    <p class="hint" id="askHint" style="margin:0">לשאול על מה שנאמר: הכפתור העגול בקצה המסך, או <span class="key">Ctrl+Alt+Q</span></p>
     <div class="ask">
       <button class="btn ghost" id="copyImg" type="button" hidden>העתקת השקופית</button>
     </div>
@@ -158,7 +169,6 @@ try { const a = JSON.parse(localStorage.getItem("bzm.a11y") || "{}"), r = docume
   r.style.setProperty("--tx", String(a.tx || 1));
   r.classList.toggle("a-read", !!a.read); r.classList.toggle("a-contrast", !!a.contrast); r.classList.toggle("a-still", !!a.still); } catch (e) {}
 addEventListener("storage", e => { if (e.key === "bzm.a11y") location.reload(); });</script>
-<script src="/ask.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -346,7 +356,6 @@ function slideNow() {
   for (let i = Math.min(cur, items.length - 1); i >= 0; i--) if (items[i] && items[i].img) { s = items[i].img; break; }
   shotNow = s;
   $("#copyImg").hidden = !s;
-  if (askBox) askBox.refresh();
   const im = $("#slide");
   if (!st.plays_video && st.has_video) {
     if (s) { const src = "/shots/" + encodeURIComponent(s); if (!im.src.endsWith(src)) im.src = src; im.classList.add("on"); }
@@ -408,62 +417,17 @@ function resume() {
   if (t > 15 && (!D || t < D - 10) && v.currentTime < 1) { v.currentTime = t; toast("ממשיכים מאיפה שעצרת: " + hms(t)); }
 }
 
-// ---------- copy for any AI chat ----------
-const slideTexts = {};
-async function slideTextOf(name) {   // the text read from the slide (OCR), when there is one
-  if (slideTexts[name]) return slideTexts[name];
-  try { const d = await fetch("/api/slide_text?n=" + encodeURIComponent(name), {cache: "no-store"}).then(r => r.json()); if (d.text) slideTexts[name] = d.text; return d.text || ""; }
-  catch (e) { return ""; }
-}
-async function contextText(q) {
-  const t = v.currentTime, from = t - 300;
-  const lang = st.lang === "en" ? "באנגלית" : "בעברית";
-  let out = `אני צופה בהקלטה של הרצאה ${lang}: "${st.title}". אני עכשיו ב-${hms(t)} מתוך ${hms(dur())}.\n` +
-            "זה התמלול האוטומטי של 5 הדקות האחרונות (יכולות להיות בו טעויות תמלול):\n\n";
-  let n = 0;
-  const shotsInRange = items.filter(x => x.img && x.t >= from && x.t <= t + 0.5).slice(-3);   // their text is read
-  for (const x of items) {
-    if (x.gap != null) {
-      if (x.t <= t + 0.5 && x.gap >= from) { n++; out += `[${hms(Math.max(x.t, from))}] (החלק הזה עוד לא תומלל)\n`; }
-      continue;
-    }
-    if (x.t < from || x.t > t + 0.5) continue;
-    n++;
-    if (x.img) {
-      const tx = shotsInRange.includes(x) ? await slideTextOf(x.img) : "";
-      out += `[${hms(x.t)}] ` + (tx ? "[על השקופית כתוב: " + tx.replace(/\n+/g, " | ").slice(0, 700) + "]" : "[כאן הופיעה שקופית חדשה]") + "\n";
-    }
-    else out += `[${hms(x.t)}] ${x.x}\n`;
-  }
-  if (!n) out += "(עוד אין תמלול לקטע הזה)\n";
-  // what was on the slides and the board before those minutes (the newest 12 with text, oldest first): the lecturer may build on it without saying so
-  const before = items.filter(x => x.img && x.t < from).slice(-12), btexts = await Promise.all(before.map(x => slideTextOf(x.img)));
-  let earlier = "", left = 8000;
-  before.forEach((x, i) => { const t = (btexts[i] || "").replace(/\n+/g, " | ").slice(0, 700); if (!t || t.length > left) return; left -= t.length; earlier += `[${hms(x.t)}] ${t}\n`; });
-  if (earlier) out += "\nמה הופיע על השקופיות והלוח קודם בהרצאה (לפני 5 הדקות האחרונות), מהישנה לחדשה. המרצה אולי מתבסס על זה בלי להגיד:\n" + earlier;
-  return out + "\nלענות בעברית, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול.\n" +
-    "\nהשאלה שלי: " + (q || "");
-}
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; }
-  catch (e) {
-    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
-    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
-    ta.remove(); return ok;
-  }
-}
-let askBox = null;
-if (window.BZMAsk) {
-  askBox = BZMAsk.mount($("#askBox"), {context: contextText, toast: t => toast(t, 4200),
-    hasImage: () => !!shotNow, imageName: "השקופית", example: "מה הוא הסביר בדקה הזו?",
-    shotName: () => shotNow, where: () => "rec",
-    // a source in an answer ("[00:20:44]"): the recording jumps there
-    onSource: label => { const p = label.split(":").map(Number); seek(p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]); }});
-  fetch("/api/app", {cache: "no-store"}).then(r => r.json()).then(d => {
-    if ("theme" in d) bzmTheme(d.theme || "");
-    BZMAsk.setConnected(d.connect); BZMAsk.setApps(d.ai_apps); BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external));
-  }).catch(() => {});
-}
+// ---------- the theme of the app (the question box moved to the floating window) ----------
+fetch("/api/app", {cache: "no-store"}).then(r => r.json()).then(d => { if ("theme" in d) bzmTheme(d.theme || ""); }).catch(() => {});
+
+// ---------- the explanation bar: closed once, kept in this browser (not in the settings) ----------
+const HINT_KEY = "bzm.recHintSeen";
+try { if (localStorage.getItem(HINT_KEY) !== "1") $("#hint").hidden = false; } catch (e) { $("#hint").hidden = false; }
+$("#hintOk").addEventListener("click", () => {
+  $("#hint").hidden = true;
+  try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
+  v.focus();
+});
 $("#copyImg").addEventListener("click", async () => {
   if (!shotNow) return;
   try {

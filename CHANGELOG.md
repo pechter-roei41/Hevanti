@@ -5,6 +5,9 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Recording screen:** the player no longer has its own "ask the AI" box (the floating window asks, as in a live lecture). The video takes most of the
+  width and the transcript is a narrow column; a bar at the top says to open the recording in the main window and ask through the floating button
+  (closed once with "הבנתי", kept in the browser's local storage, not in the settings), and one fixed line under the video names the round button and Ctrl+Alt+Q.
 - **Fix, long lectures:** window icons were loaded again every few seconds and never freed, until Windows' limit of 10,000 graphic objects per
   program was reached: then the floating button and the "★ סומן" message crashed and no slides were saved. Each icon is now loaded once, a window is
   touched only when it lost our icon, drawing checks and frees its objects, and a screenshot failure keeps its whole traceback in the log.
