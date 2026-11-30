@@ -1,4 +1,4 @@
-"""The marks (★), without a Windows computer (29.11.2026; protected area "marks" in CLAUDE.md): what App.mark_moment does for a live lecture,
+"""The marks (★), without a Windows computer (29.11.2026): what App.mark_moment does for a live lecture,
 a YouTube lecture and a recording (and what it refuses), the line a YouTube mark writes, how a mark is counted and read back by the library,
 the course page and the lecture page, that a new mark shows at once, that Ctrl+Alt+M's action runs on its own thread and counts, and
 that every mark opens MARK_LEAD_S (8) seconds before it. Not covered here (Windows only): the key press itself (RegisterHotKey), the

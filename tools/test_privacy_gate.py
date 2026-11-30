@@ -1,4 +1,4 @@
-"""The privacy gate of the server, tested by its rules and not only by its result (29.11.2026; protected area "privacy-gate" in CLAUDE.md):
+"""The privacy gate of the server, tested by its rules and not only by its result (29.11.2026):
 the server listens on 127.0.0.1 only; a page and everything it shows need the secret of the run (the cookie that ?bzm= becomes);
 another site, another Host name and a wrong or empty secret get 403; the secret is never put in an address or a refusal page.
 No browser, no key, no network.   python tools/test_privacy_gate.py"""

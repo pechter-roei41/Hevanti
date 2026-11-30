@@ -1,4 +1,4 @@
-"""The files a release is made of (29.11.2026; protected area "release" in CLAUDE.md): one version number everywhere it is written, and
+"""The files a release is made of (29.11.2026): one version number everywhere it is written, and
 the downloads of the installers pinned by SHA-256 in the same way in every place that makes them (get_python.ps1, install_ocr.ps1,
 release.yml). Reads files only: no network, nothing is built.   python tools/test_release_files.py"""
 import os
