@@ -5,6 +5,9 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Fix, quick draft on a slow line:** the small model of the quick draft (70 MB) is now downloaded in pieces that go on from what arrived,
+  with three tries (20 s and 60 s apart, also in the middle of a lecture). Each failure is said in the black window and on the page, and says
+  that the transcript goes on. Before, one timeout ended it silently for the whole lecture.
 - **Demo video, 40 s:** `teaser.mp4` in the app and on the site (`site/assets/`) now ends with the saved lecture: the home page lists
   the marks, and one opens in the transcript a moment before, on its yellow line. 35 s → 40 s, 1920x1080, no audio, 5.5 MB. The first 25 s and the
   poster are the same; no frame shows a version number.

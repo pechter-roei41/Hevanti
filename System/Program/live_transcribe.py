@@ -830,11 +830,28 @@ def _fmt_eta(sec):
 
 
 def _fetch_small(repo, rev, fname, dest):
-    with _http(f"{HF}/{repo}/resolve/{rev}/{fname}") as r:
-        data = r.read()
+    """One file, in pieces, resumable: what arrived stays in dest.part and the next try asks only for the rest (a slow line used
+    to time out on the whole file at once and start again from nothing; found 30.11.2026)."""
+    import urllib.error
     tmp = dest + ".part"
-    with open(tmp, "wb") as f:
-        f.write(data)
+    have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+    try:
+        with _http(f"{HF}/{repo}/resolve/{rev}/{fname}", {"Range": f"bytes={have}-"} if have else None) as r:
+            resumed = bool(have) and getattr(r, "status", 200) == 206   # (a server that ignores Range sends it all: start over)
+            expect = r.headers.get("Content-Length")
+            expect = (int(expect) + (have if resumed else 0)) if expect and expect.isdigit() else None
+            with open(tmp, "ab" if resumed else "wb") as f:
+                while True:
+                    piece = r.read(65536)   # (the timeout counts per piece, not for the whole file)
+                    if not piece:
+                        break
+                    f.write(piece)
+    except urllib.error.HTTPError as e:
+        if not (e.code == 416 and have):   # 416: the part is already the whole file
+            raise
+        expect = None
+    if expect is not None and os.path.getsize(tmp) != expect:
+        raise OSError(f"{fname}: got {os.path.getsize(tmp)} of {expect} bytes")   # cut short: the next try goes on from here
     os.replace(tmp, dest)
 
 
@@ -1573,23 +1590,37 @@ def zip_ready():
     return os.path.exists(os.path.join(zip_dir(), ".complete"))
 
 
+ZIP_RETRY_WAITS = (20, 60)   # seconds before the 2nd and the 3rd try (a slow line, or one that dropped for a moment)
+
+
 def zip_download():
-    """The Zipformer (about 70 MB), once. Returns True when it is there."""
+    """The Zipformer (about 70 MB), once. Returns True when it is there. Three tries, each going on from what arrived;
+    every failure is said in the black window and on the page (the transcript goes on without the draft)."""
     if zip_ready():
         return True
-    try:
-        os.makedirs(zip_dir(), exist_ok=True)
-        log("מוריד את מודל הטיוטה המהירה (כ-70MB, פעם אחת).")
-        for f in ZIP_FILES:
-            path = os.path.join(zip_dir(), f)
-            if not os.path.exists(path):
-                _fetch_small(ZIP_REPO, ZIP_REV, "sherpa-onnx/" + f, path)
-        with open(os.path.join(zip_dir(), ".complete"), "w", encoding="utf-8") as fm:
-            json.dump({"repo": ZIP_REPO, "revision": ZIP_REV}, fm)
-        return True
-    except Exception:
-        save_error("quick draft download")
-        return False
+    os.makedirs(zip_dir(), exist_ok=True)
+    log("מוריד את מודל הטיוטה המהירה (כ-70MB, פעם אחת).")
+    tries = len(ZIP_RETRY_WAITS) + 1
+    for n in range(tries):
+        try:
+            for f in ZIP_FILES:
+                path = os.path.join(zip_dir(), f)
+                if not os.path.exists(path):
+                    _fetch_small(ZIP_REPO, ZIP_REV, "sherpa-onnx/" + f, path)
+            with open(os.path.join(zip_dir(), ".complete"), "w", encoding="utf-8") as fm:
+                json.dump({"repo": ZIP_REPO, "revision": ZIP_REV}, fm)
+            if n:
+                log("הטיוטה המהירה ירדה ופועלת.")
+            return True
+        except Exception:
+            save_error(f"quick draft download (try {n + 1} of {tries})")
+            if n + 1 < tries:
+                wait = ZIP_RETRY_WAITS[n]
+                log(f"לא הצלחתי להוריד את הטיוטה המהירה. התמלול הרגיל ממשיך, וננסה שוב בעוד כ-{wait} שניות.")
+                time.sleep(wait)
+    log("לא הצלחתי להוריד את הטיוטה המהירה (האינטרנט איטי או נקטע). התמלול הרגיל ממשיך כרגיל, בלי טיוטה של הרגע האחרון. "
+        "בהרצאה הבאה ננסה שוב.")
+    return False
 
 
 class QuickDraft:
