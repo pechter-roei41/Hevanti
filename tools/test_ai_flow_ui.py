@@ -100,6 +100,7 @@ reader = L.math_reader()
 # No AI app counts as installed: on a computer that has Claude Desktop (this one) the page opens the app and not a window, the test waits for a
 # window that never comes - and the test would start the real app. (Found 12.11.2026: it failed only on that computer.)
 L._AI_APPS.update(ids={}, at=time.time() + 10 ** 9, busy=False)
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")

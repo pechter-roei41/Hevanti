@@ -36,6 +36,7 @@ def check(name, ok, detail=""):
 
 
 L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})   # (with a key: the home page is a regular day, where the recording box is; no key is the first-time state, 17.11.2026)
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")

@@ -35,6 +35,7 @@ def check(name, ok, detail=""):
             print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
 
 
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
@@ -968,7 +969,12 @@ with sync_playwright() as p:
     r = gpu_seen("how")
     check("a card that is not used, on another page: the capsule is in the top bar with the install button", r["pill"] and "NVIDIA" in r["pillText"] and r["installs"] == 1, r)
     r = gpu_seen("")
-    check("...on the home page the bar below says it with its own button, and the capsule is gone (one install button, never two)",
+    step = gp.evaluate("(() => { const b = document.querySelector('#gpuStepGo'); return {mode: document.querySelector('#vHome').dataset.mode, step: !!b && b.offsetParent !== null}; })()")
+    check("...on the home page it is step 3 of the first run (30.11.2026): its own 'התקנה', no bar above and no capsule (one install button, never two)",
+          step["mode"] == "first" and step["step"] and not r["bar"] and not r["pill"] and r["installs"] == 0, (step, r))
+    gp.click("#gpuSkip")   # ('דלגו' for this run: home is a regular day, and the bar offers the install)
+    r = gpu_seen("")
+    check("...after 'דלגו' the bar below says it with its own button, and the capsule is gone (one install button, never two)",
           r["bar"] and r["barBtn"] and not r["pill"] and r["installs"] == 1, r)
     gpu_seen("how")
     del cmds[:]

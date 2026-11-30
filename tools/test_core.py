@@ -318,9 +318,11 @@ os.environ.pop("BZM_NO_BROWSER", None)
 os.environ["BZM_QUICK"] = "1"   # (it is Windows only: this lets the decision be checked on any OS)
 _gpu = dict(L.GPU)
 _sess = L.APP.session
+_mdl = {l: dict(L.MODEL_DL[l]) for l in ("he", "en")}
 try:
     L.APP.session = None
     L.GPU["state"] = ""
+    L.MODEL_DL["he"].update(state="ready", error="")   # (the model case is checked on its own below)
     L.save_settings(consent_ok=False, quick_start=True, math={})
     r0 = L.quick_start_wanted({"kind": "home"})
     L.save_settings(consent_ok=True)
@@ -341,11 +343,30 @@ try:
     L.save_settings(quick_start=False)
     r_off = L.quick_start_wanted({"kind": "home"})
     L.save_settings(quick_start=True)
+    r_model = {}
+    for st in ("missing", "failed", "downloading", "ready"):
+        L.MODEL_DL["he"]["state"] = st
+        r_model[st] = L.quick_start_wanted({"kind": "home"})
+    _ck, L.model_check_async = L.model_check_async, lambda: None   # the look at the disk did not answer in time: decided as before
+    _w, L.QUICK_MODEL_WAIT_S = L.QUICK_MODEL_WAIT_S, 0.2
+    try:
+        t0 = time.time()
+        while L.MODEL_DL["checking"] and time.time() - t0 < 30:   # (a look started earlier in this test must not answer in the middle)
+            time.sleep(0.05)
+        L.MODEL_DL["he"]["state"] = "unknown"
+        t0 = time.time()
+        r_unknown = L.quick_start_wanted({"kind": "home"})
+        unknown_took = time.time() - t0
+    finally:
+        L.model_check_async, L.QUICK_MODEL_WAIT_S = _ck, _w
+    L.MODEL_DL["he"]["state"] = "ready"
     os.environ["BZM_NO_BROWSER"] = "1"
     r_nb = L.quick_start_wanted({"kind": "home"})
 finally:
     L.APP.session = _sess
     L.GPU.clear(); L.GPU.update(_gpu)
+    for l in ("he", "en"):
+        L.MODEL_DL[l].clear(); L.MODEL_DL[l].update(_mdl[l])
     os.environ.clear(); os.environ.update(_saved_env)
 check("quick start: the first start (no agreement yet) is the home screen", r0[0] is False and "first start" in r0[1], r0)
 check("quick start: no Gemini key - the home screen", r1[0] is False and "key" in r1[1], r1)
@@ -355,6 +376,10 @@ check("quick start: the GPU install failed or is running - the home screen", r_g
 check("quick start: something is running - the home screen", r_run[0] is False and "running" in r_run[1], r_run)
 check("quick start: the student turned it off - the home screen", r_off[0] is False and "settings" in r_off[1], r_off)
 check("quick start: no browser (a test, a server) - never", r_nb[0] is False, r_nb)
+check("quick start: the Hebrew model is missing, failed or still downloading - the home screen (it offers the download)",
+      all(r_model[s][0] is False and "Hebrew model" in r_model[s][1] for s in ("missing", "failed", "downloading")) and r_model["ready"] == (True, ""), r_model)
+check("quick start: the look at the disk did not answer in time - the quick-start window as before, after a short wait only",
+      r_unknown == (True, "") and unknown_took < 2, (r_unknown, unknown_took))
 L.save_settings(consent_ok=False, quick_start=True)
 L.APP.command({"action": "consent_seen"})
 check("quick start: the page tells the tool the student agreed (kept in the settings)", L.load_settings().get("consent_ok") is True)
