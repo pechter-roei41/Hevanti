@@ -116,6 +116,7 @@ words = L.write_glossary("Math", "Newton\nnewton\nNEWTON\nf(x,y)\n# note\n" + "\
 check("glossary: no duplicates by case, a comma stays inside a term, a # line is dropped, 300 at most",
       len(words) == 300 and words[0] == "Newton" and "f(x,y)" in words and "# note" not in words and "newton" not in words, (len(words), words[:3]))
 check("glossary: says how many did not fit", L.write_glossary.dropped == 102 and "r.dropped" in APP, L.write_glossary.dropped)
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 base = srv.url.rstrip("/")

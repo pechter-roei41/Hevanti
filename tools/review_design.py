@@ -84,6 +84,7 @@ def launch(p):
 
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(TMP, "review.json")
+    L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
     srv = L.AppServer()
     assert srv.start()
     url = srv.url.rstrip("/")

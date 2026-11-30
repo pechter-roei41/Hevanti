@@ -35,6 +35,7 @@ def check(name, ok, detail=""):
             print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
 
 
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")

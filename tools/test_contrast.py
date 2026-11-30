@@ -78,6 +78,8 @@ PAIRS = [
     ("the outline buttons at home (green text), hovered or focused, on the soft green fill", "board-green", "board-green-soft", "night-green", "night-green-soft", TEXT),
     ("the focus ring of the outline buttons at home (green, 3 px) against the paper", "board-green", "paper", "night-green", "night-paper", GRAPHIC),
     ("a ghost button (green text) on sunk paper: the course offer in the small window and in the live view", "board-green", "sunk-paper", "night-green", "night-sunk", TEXT),
+    ("home, first run: the filled part of the model download bar (green) on its track (sunk paper)", "board-green", "sunk-paper", "night-green", "night-sunk", GRAPHIC),
+    ("home, first run: the filled part of the model download bar (green) against the card (sheet)", "board-green", "sheet", "night-green", "night-sheet", GRAPHIC),
     ("text (ink) on sunk paper: the course offer", "ink", "sunk-paper", "night-ink", "night-sunk", TEXT),
     ("caution text on the caution bar", "css:--warn-fg", "css:--warn-bg", "cssdark:--warn-fg", "cssdark:--warn-bg", TEXT),
     # the home page by state (17.11.2026)

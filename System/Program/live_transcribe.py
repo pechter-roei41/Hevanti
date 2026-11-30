@@ -5912,7 +5912,25 @@ def quick_start_wanted(act=None):
     sess = APP.session
     if sess is not None and not sess.done:
         return False, "something is running"
+    if model_he_state(0.0 if MODEL_DIR_SHARED else QUICK_MODEL_WAIT_S) in ("missing", "failed", "downloading"):
+        return False, "the Hebrew model is not on the computer yet (the home screen offers to download it)"
     return True, ""
+
+
+QUICK_MODEL_WAIT_S = 3.0   # at start, how long the quick-start decision waits for the cheap look at the disk (model_check_async)
+
+
+def model_he_state(wait_s=0.0):
+    """The state of the Hebrew model from MODEL_DL, after waiting up to wait_s seconds for the first look at the disk
+    (started here if it has not started). "unknown" when that look takes longer: the caller decides as before."""
+    model_check_async()
+    end = time.time() + max(0.0, wait_s)
+    while True:
+        with MODEL_DL["lock"]:
+            st = MODEL_DL["he"]["state"]
+        if st != "unknown" or time.time() >= end:
+            return st
+        time.sleep(0.05)
 
 
 MINI_CORNERS = ("br", "bl", "tl", "tr")   # bottom right / bottom left / top left / top right of the main screen
@@ -11153,6 +11171,7 @@ def main():
         close_our_windows(wait=False)   # a small or quick-start window left from an earlier run has the old secret: it would show nothing (it is closed; the new ones open with this run's)
     set_window_icon()
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
+    model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
     if os.name == "nt":
         MiniHotkey(daemon=True).start()   # Ctrl+Alt+Q
         MiniButton(mini_button_wanted, _mini_button_click).start()   # the floating button

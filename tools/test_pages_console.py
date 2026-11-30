@@ -26,6 +26,7 @@ def check(name, ok, detail=""):
 
 
 WANT = {"course": pagekit.COURSE, "lecture": "חדוא 1 · אורך", "courses": pagekit.COURSE, "home-live": pagekit.COURSE}
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
