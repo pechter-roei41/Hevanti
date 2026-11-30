@@ -1,4 +1,4 @@
-"""The waiting times and limits of a question to Gemini (29.11.2026; protected area "gemini-limits" in CLAUDE.md), with the real values of
+"""The waiting times and limits of a question to Gemini (29.11.2026), with the real values of
 the constants where it can be done in seconds, and with the sums that make the promise "an answer starts within 25 seconds, or it gives up":
   - the documented numbers (2 models, 8 s to find the models, 15 s to start, 25 s in all, 45 s of silence, 60 and 90 s for a whole lecture)
     and the sums between them;

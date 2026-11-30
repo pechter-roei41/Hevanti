@@ -36,7 +36,6 @@ try:
 except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
-# PROTECTED(release): see CLAUDE.md
 VERSION = "2.27"
 VERSION_DATE = "30.11.2026"
 PRODUCT = "הבנתי"
@@ -203,7 +202,6 @@ WHISPER_WINDOW_S = 30  # Whisper always works on a window of this length: a long
 CPU_MIN_CHUNK_S = 20
 CPU_MAX_CHUNK_S = 28
 IDLE_FLUSH_S = float(os.environ.get("LT_IDLE_FLUSH_S") or 4.0)   # no sound at all for this long (the speakers went idle: a paused video, the lecturer stopped and Zoom sends nothing): the piece that is still filling is written now, not when the next sound arrives (found 26.11.2026: the last sentence of an English lecture came a minute late, with a false "late by 60 seconds")
-# PROTECTED(audio): see CLAUDE.md
 SILENCE_RMS = 0.0002 # chunks quieter than this are skipped (was 0.0015: at 6% playback volume speech is 0.0006 and a whole lecture was skipped, 15.11.2026)
 QUIET_RMS = 0.003    # sound that reaches us but is this quiet (and not silent): the playback volume is probably very low
 QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
@@ -950,7 +948,6 @@ def _fetch_big(repo, rev, fname, dest, size, label):
 
 # The models Hevanti uses, at a fixed version, with the SHA-256 of model.bin (from Hugging Face, 12.11.2026). A model that is not exactly
 # this file is downloaded again, never loaded (audit #26). A new version reaches students only after it is pinned here and tested.
-# PROTECTED(models): see CLAUDE.md
 MODEL_PINS = {
     "ivrit-ai/whisper-large-v3-turbo-ct2": ("72ad623a37947395efcc3933132353790e5a12f5",
                                             "db2a2265aa012c16c7db9edda3d699c99f984efdd3f2e22a72a8ce7e9720f3a2"),
@@ -1954,7 +1951,6 @@ def _visible_fraction(rc, above, n=8):
     return hit / (n * n)
 
 
-# PROTECTED(screenshots): see CLAUDE.md
 def pick_lecture_monitor(mons, wins, current=1):
     """Which screen the lecture is on, from the windows in view (wins: [(title, exe, rect)], top first). mons: mss's list (0 = all
     screens together). Every ordinary window counts by how much of a screen it covers AND shows (a window hidden behind another one counts for
@@ -2584,7 +2580,6 @@ MATH_PROMPT = (
     "answer exactly: " + MATH_EMPTY)
 
 
-# PROTECTED(settings): see CLAUDE.md
 def _dpapi(data, protect):
     """Windows: encrypt/decrypt bytes so only this Windows user on this computer can read them."""
     import ctypes
@@ -2608,7 +2603,6 @@ def _dpapi(data, protect):
 DPAPI_REQUIRED = os.name == "nt"   # Hevanti is for Windows. (Elsewhere - tests, development - there is no DPAPI, and the key stays plain.)
 
 
-# PROTECTED(settings): see CLAUDE.md
 class SecretError(Exception):
     """The key could not be encrypted: it is not saved."""
 
@@ -3265,7 +3259,6 @@ def log_tokens(model, usage, body_chars, ok, started, quota=False, kind="ask"):
 GEMINI_START_S = 15           # a live question: until Gemini starts to answer
 GEMINI_TASK_START_S = 60      # a whole lecture takes longer to start
 GEMINI_READ_S = 45            # once it has started: the longest silence between two pieces
-# PROTECTED(gemini-limits): see CLAUDE.md
 PROBE_LIVE_S = 8             # looking for the models that answer, when a live question has to do it: this long at most (20 s for the rest)
 GEMINI_LIVE_MODELS = 2        # a live question tries at most this many models (each try is a request of the free quota)
 GEMINI_LIVE_DEADLINE_S = 25   # ...and at most this long, all together, before the answer starts
@@ -3482,7 +3475,6 @@ def tutor_save(d, answer, ld=None):
         save_error("tutor save")
 
 
-# PROTECTED(screenshots): see CLAUDE.md
 class SlideJudge:
     """Which pictures of a live lecture are worth keeping (2.2). Before, any 3% change since the last saved picture
     saved a new one every 30 s - and the lecturer's video in Zoom changes all the time, so a picture was saved every
@@ -3590,7 +3582,6 @@ class SlideJudge:
         return True
 
 
-# PROTECTED(screenshots): see CLAUDE.md
 class ScreenWatcher(threading.Thread):
     """Saves into the lecture's "שקופיות" folder. The transcript says "שקופיות/<file>" (the lecture folder can
     move to another course); on_shot gets the path inside "הקורסים שלי" (what the app and Claude use)."""
@@ -4397,7 +4388,6 @@ AUDIO_QUEUE_MAX = 7000    # buffers of 2048 frames: about 5 minutes of sound. Pa
 AUDIO_QUEUE_KEEP = 1400   # ...down to the newest about minute, so the transcript goes on from nearly "now"
 
 
-# PROTECTED(audio): see CLAUDE.md
 class AudioQueue(queue.Queue):
     """The queue between the sound card and the transcription, with a ceiling: when it is full the oldest waiting sound is dropped
     (all but the newest AUDIO_QUEUE_KEEP buffers). The reader finds out through gap_seen (how many buffers were dropped before the
@@ -4489,7 +4479,6 @@ class DefaultSpeakers:
             return None
 
 
-# PROTECTED(audio): see CLAUDE.md
 class AudioInput:
     """Loopback capture of the default speakers/headphones, with reconnect.
     Each (re)connection gets a new generation number so stale audio is dropped."""
@@ -4595,7 +4584,6 @@ def quiet_sound_warning(state, level, seconds, now):
     return None
 
 
-# PROTECTED(marks): see CLAUDE.md
 def yt_mark(pos_s, kind):
     """A ★ in a YouTube lecture: (the second of the video, the line for the transcript file, the text) - the line has the video's own time, like
     the other lines of that file, and the course page lists it with what was said just before."""
@@ -6533,7 +6521,6 @@ def mini_context(q, minutes=ASK_MINUTES):
 # Pressing it opens the small question window and the button hides; hiding / minimizing the window brings it back.
 # It is a window of its own (a layered, no-focus popup, so a click never takes the keyboard from the lecture) and can
 # stays in one fixed spot. Only while a live lecture runs.
-# PROTECTED(floating-window): see CLAUDE.md
 def mini_button_wanted():
     return True   # (12.11.2026, Roei: the button stays while Hevanti runs, with a lecture or without - the red dot says a lecture is being recorded, and the X says the small window is open. 30.11.2026: it can no longer be turned off; an old "mini_button": false in settings.json is ignored)
 
@@ -7321,13 +7308,11 @@ def _read_settings():
     return None
 
 
-# PROTECTED(settings): see CLAUDE.md
 def load_settings():
     d = _read_settings()
     return d if d is not None else {}
 
 
-# PROTECTED(settings): see CLAUDE.md
 def load_settings_patient(seconds=3.0):
     """Like load_settings, for a choice that is read once and kept: waits up to `seconds` for a file that another program holds."""
     end = time.monotonic() + seconds
@@ -7441,7 +7426,6 @@ def a11y_view():
             "read": bool(v.get("read")), "contrast": bool(v.get("contrast"))}
 
 
-# PROTECTED(settings): see CLAUDE.md
 def save_settings(**kw):
     """Read, change and write under one lock. Returns False when it could not be saved - and then the student is told
     (SAVE_FAIL_MSG in the window, the app and the floating window) and error_log.txt has the details.
@@ -10067,7 +10051,6 @@ def _app_handler():
         def server_token(self):
             return TOKEN_OF[self.server.server_address[1]]
 
-        # PROTECTED(privacy-gate): see CLAUDE.md
         def _gate(self, p, query):
             """True when the request may go on. A page with the right ?bzm= gets its cookie and goes to the same address without it."""
             if not REQUIRE_TOKEN.get(self.server.server_address[1]):
@@ -10796,7 +10779,6 @@ def _watch_app_window(u, before):
                 return
 
 
-# PROTECTED(floating-window): see CLAUDE.md
 def show_open_app_window():
     """Windows: the app window that is already open (found by its title, not guessed) is brought to the front, out of the taskbar if it was
     minimized. False when there is none: the caller opens one."""
@@ -10853,7 +10835,6 @@ def open_app_window(url, size=None, center=False, profile=None, track=True):
         return False
 
 
-# PROTECTED(floating-window): see CLAUDE.md
 def _button_keeps_running():
     """True while the floating button is on (Windows): Hevanti then stays running when the app window is closed or nothing runs
     (the button is how the next lecture starts). It closes with the black window (the button cannot be turned off)."""

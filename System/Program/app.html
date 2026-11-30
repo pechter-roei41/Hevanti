@@ -1729,7 +1729,6 @@ $("#pastMath").addEventListener("click", async () => {
 });
 
 // A mark is made a moment AFTER the lecturer said it: opening a mark starts this many seconds before it
-// PROTECTED(marks): see CLAUDE.md
 const MARK_LEAD_S = 8;
 // ---------- marking a moment in a live lecture: ★ (also Ctrl+Alt+M). Only ★ now: older "? לא הבנתי" marks are still read ----------
 async function markMoment(kind, say) {
