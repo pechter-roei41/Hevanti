@@ -498,6 +498,46 @@ check("course while recording: the chosen course is the one shown, the lecture i
 check("course while recording: choosing the course it is already in cancels the move", r_same["ok"] and info2["moving"] is False and info2["course"] == L.NO_COURSE, info2)
 check("course while recording: a course offered is in the session info until the student says no", shown and shown["course"] == "אלגוריתמים" and hidden is None and r_no["ok"], (shown, hidden))
 check("course while recording: no lecture running - refused in words", r_done["ok"] is False and "אין עכשיו" in r_done["error"], r_done)
+# ---- a recording with no course (30.11.2026): the first slide's course is offered too, and taking it moves the recording when it is closed ----
+rs = L.Session("rec", "he", "", L.NO_COURSE)
+rs.ready = True
+L.APP.session = rs
+try:
+    r_rec = L.APP.command({"action": "set_lecture_course", "course": "פיזיקה"})
+    r_rec_no = L.APP.command({"action": "suggest_dismiss"})
+finally:
+    L.APP.session = _sess_before
+check("recording: the course offered can be taken (it is marked as moving)", r_rec["ok"] and rs.pending_course == "פיזיקה" and rs.info()["moving"] is True, (r_rec, rs.info()))
+check("recording: 'no' to the offer works too", r_rec_no["ok"] and rs.suggest_off is True, r_rec_no)
+
+
+def _rec_folder(name):
+    d = os.path.join(L.course_dir(L.NO_COURSE), name)
+    os.makedirs(os.path.join(d, L.SLIDES_NAME), exist_ok=True)
+    open(L.lecture_txt(d), "w", encoding="utf-8").write("[09:00:00 | +0:00:01] שלום\n")
+    return d
+
+
+_rd = _rec_folder("הקלטה לבדיקה")
+mv = L.Session("rec", "he", "", L.NO_COURSE)
+mv.rec_dir, mv.pending_course = L.lib_rel(_rd), "פיזיקה"
+L.APP._run(mv, lambda s: None)   # (the session is over: App._run moves it)
+_moved = os.path.join(L.course_dir("פיזיקה"), "הקלטה לבדיקה")
+check("recording: closed after the course was taken - its folder moved to that course, with its transcript", not os.path.exists(_rd) and os.path.isfile(L.lecture_txt(_moved)) and mv.course == "פיזיקה", (os.path.exists(_rd), os.listdir(L.course_dir("פיזיקה"))))
+_rd2 = _rec_folder("הקלטה שנשארת")
+st2 = L.Session("rec", "he", "", L.NO_COURSE)
+st2.rec_dir = L.lib_rel(_rd2)
+L.APP._run(st2, lambda s: None)
+check("recording: closed with no course taken - it stays where it was", os.path.isfile(L.lecture_txt(_rd2)))
+gone = L.Session("rec", "he", "", L.NO_COURSE)
+gone.rec_dir, gone.pending_course = L.NO_COURSE + "/אין כזו", "פיזיקה"
+L.APP._run(gone, lambda s: None)
+check("recording: a folder that is not there - nothing breaks, it is said in the black window", gone.done and gone.course == L.NO_COURSE)
+import inspect  # noqa: E402
+_src = inspect.getsource(L.run_recording)
+check("recording: the first slide is read for a course only when it has no course and has video", "suggest_course_from_slide" in _src and "rec.course == NO_COURSE and media.video is not None" in _src)
+check("recording: before it moves, the transcription and the slides in the background are waited for (at most REC_MOVE_WAIT_S), else it stays",
+      "t.join(REC_MOVE_WAIT_S)" in _src and 'sess.pending_course = ""' in _src and L.REC_MOVE_WAIT_S >= 30)
 # ---- F3/F4: the quick window's place, its own profile, the saved card, "open the lecture" ----
 check("quick window: centred in the work area (also when the area starts away from 0,0)", L._center_xy((0, 0, 1920, 1040), 380, 440) == (770, 300) and L._center_xy((-1920, 0, 0, 1040), 380, 440) == (-1150, 300) and L._center_xy((0, 0, 300, 300), 380, 440) == (0, 0))
 check("quick window: its size is small (380 x 500) and it has a browser profile of its own, in the local folder", L.QUICK_SIZE == (380, 500) and os.path.dirname(L.quick_profile_dir()) == L.LOCAL_DIR and L.quick_profile_dir() != L.mini_profile_dir())

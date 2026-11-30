@@ -350,7 +350,7 @@ $("#idleLast").addEventListener("click", async () => {
 $("#sugYes").addEventListener("click", async () => {   // the lecture moves to that course when it is stopped and saved
   const c = $("#sug").dataset.course; $("#sug").hidden = true;
   let r; try { r = await (await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "set_lecture_course", course: c})})).json(); } catch (e) { r = {ok: false}; }
-  toast(r.ok ? "ההרצאה תועבר לקורס \"" + c + "\" כשתיעצר ותישמר." : (r.error || "לא הצלחתי להעביר."));
+  toast(r.ok ? (kind0 === "rec" ? "ההקלטה תועבר לקורס \"" + c + "\" כשתיסגר." : "ההרצאה תועבר לקורס \"" + c + "\" כשתיעצר ותישמר.") : (r.error || "לא הצלחתי להעביר."));
 });
 $("#sugNo").addEventListener("click", () => { $("#sug").hidden = true; fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "suggest_dismiss"})}).catch(() => {}); });
 let box = null, markedHere = false, lastKey = "";
@@ -408,7 +408,9 @@ async function pollApp() {
     live = !!(s && !s.done && (s.kind === "live" || s.kind === "rec"));   // a live lecture, a video, or a recording being watched
     // "הרצאה חיה - <the course>", e.g. "הרצאה חיה - מכניקת מוצקים"
     const kind = live ? (s.kind === "rec" ? "הרצאה מוקלטת" : s.yt ? "סרטון יוטיוב" : "הרצאה חיה") : "";
-    setLec(live ? kind + (s.course && s.course !== "ללא קורס" ? " - " + s.course : "") + (s.ready ? "" : " · מתחילה...") : "אין הרצאה פעילה");   // (the button is there from the first second; the transcript starts when the model has loaded)
+    // (a recording with no course says its name instead, e.g. "הרצאה מוקלטת - הרצאה 5 - עבודה ואנרגיה")
+    const what = s && s.course && s.course !== "ללא קורס" ? s.course : (s && s.kind === "rec" && s.title ? s.title : "");
+    setLec(live ? kind + (what ? " - " + what : "") + (s.ready ? "" : " · מתחילה...") : "אין הרצאה פעילה");   // (the button is there from the first second; the transcript starts when the model has loaded)
     kind0 = s ? s.kind : "";
     document.body.classList.toggle("on", live);
     if (live) { sawLive = true; if (!s.stopping) discardedHere = false; }

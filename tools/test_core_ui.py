@@ -397,6 +397,7 @@ with sync_playwright() as p:
         d["session"] = {"kind": "rec" if mini_state.get("rec") else "live", "done": False, "course": "פיזיקה"} if mini_state["live"] else None
         if d["session"]:   # (a lecture that has been transcribing for 2 minutes; "fresh": 4 seconds; "loading": the model is still loading)
             d["session"].update(ready=not mini_state.get("loading"), ready_at=time.time() - (4 if mini_state.get("fresh") else 120), quick_stop_s=10)
+            d["session"].update(mini_state.get("sess", {}))   # (a test may change the course or the title)
         d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"])
         if "run" in mini_state:
             d["run"] = mini_state.pop("run")   # (once: one look at Hevanti that says another run)
@@ -414,6 +415,21 @@ with sync_playwright() as p:
     check("floating window: the question box and the ★ mark (no '?')", mini.is_visible("textarea") and mini.is_visible("#markImp") and mini.query_selector("#markLost") is None)
     check("floating window: the title carries its full text as a tooltip (a long course name is cut by the width)",
           mini.evaluate("() => { const e = document.querySelector('#lec'); return !!e.textContent && e.title === e.textContent; }"))
+    # a recording with no course says its name; with a course, the course (30.11.2026: it said only "הרצאה מוקלטת")
+    def lec_after(rec=True, **st):
+        mini_state.update(rec=rec, sess=st)
+        mini.evaluate("pollApp()")
+        mini.wait_for_timeout(400)
+        return mini.evaluate("document.querySelector('#lec').textContent")
+    t_name = lec_after(course="ללא קורס", title="הרצאה 5 - עבודה ואנרגיה")
+    t_course = lec_after(course="פיזיקה", title="הרצאה 5 - עבודה ואנרגיה")
+    t_none = lec_after(course="ללא קורס", title="")
+    t_live = lec_after(rec=False, course="ללא קורס", title="הרצאה חיה")
+    mini_state.update(rec=False, sess={})
+    check("floating window: a recording with no course shows its name", t_name == "הרצאה מוקלטת - הרצאה 5 - עבודה ואנרגיה", t_name)
+    check("floating window: a recording with a course shows the course, not the name", t_course == "הרצאה מוקלטת - פיזיקה", t_course)
+    check("floating window: a recording with no course and no name says only what it is", t_none == "הרצאה מוקלטת", t_none)
+    check("floating window: a live lecture with no course does not show a title", t_live == "הרצאה חיה", t_live)
     mini.set_viewport_size({"width": 320, "height": 480})
     narrow = mini.evaluate("() => ({over: document.documentElement.scrollWidth - innerWidth, lec: document.querySelector('#lec').getBoundingClientRect().width, wraps: document.querySelector('header').getBoundingClientRect().height > 40})")
     check("floating window at 320 px: no sideways scroll, and the course name keeps at least 100 px (the buttons wrap under it instead of squeezing it)", narrow["over"] <= 0 and narrow["lec"] >= 100, narrow)
@@ -647,7 +663,20 @@ with sync_playwright() as p:
             break
         mini.wait_for_timeout(100)
     check("floating window: 'not now' tells Hevanti, and the offer goes", any(m.get("action") == "suggest_dismiss" for m in marked) and mini.is_hidden("#sug"), marked)
+    # a recording with no course gets the offer too (30.11.2026), and taking it says when it moves: when it is closed
+    mini_state.update(suggest=True, rec=True, sess={"course": "ללא קורס", "title": "הרצאה 5"})
+    mini.evaluate("pollApp()")
+    mini.wait_for_selector("#sug", state="visible", timeout=5000)
+    rec_offer = mini.inner_text("#sugText")
+    marked.clear()
     mini_state["suggest"] = False
+    mini.click("#sugYes")
+    mini.wait_for_timeout(500)
+    rec_toast = mini.inner_text("#toast")
+    check("floating window: a recording is offered the course from its first slide too", "אלגוריתמים" in rec_offer, rec_offer)
+    check("floating window: taking it for a recording says it moves when it is closed", any(m.get("action") == "set_lecture_course" for m in marked) and "ההקלטה תועבר" in rec_toast and "כשתיסגר" in rec_toast, (marked, rec_toast))
+    mini_state.update(suggest=False, rec=False, sess={})
+    mini.wait_for_timeout(2600)   # (the message goes away)
     mini.evaluate("pollApp()")
     mini.wait_for_timeout(300)
     # the first key of a question asks Hevanti for a picture of the screen of that moment - once per question
