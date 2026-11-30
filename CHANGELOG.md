@@ -3,6 +3,15 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Unreleased
+
+- **Fix, long lectures:** window icons were loaded again every few seconds and never freed, until Windows' limit of 10,000 graphic objects per
+  program was reached: then the floating button and the "★ סומן" message crashed and no slides were saved. Each icon is now loaded once, a window is
+  touched only when it lost our icon, drawing checks and frees its objects, and a screenshot failure keeps its whole traceback in the log.
+- **Fix, quick draft on a slow line:** the small model of the quick draft (70 MB) is now downloaded in pieces that go on from what arrived,
+  with three tries (20 s and 60 s apart, also in the middle of a lecture). Each failure is said in the black window and on the page, and says
+  that the transcript goes on. Before, one timeout ended it silently for the whole lecture.
+
 ## 2.26 (29.11.2026)
 
 - **Floating window, "start a lecture" with nothing running:** if the quick-start window is already open but minimized, it comes back to the front (it stayed on the taskbar).

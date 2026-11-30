@@ -830,11 +830,28 @@ def _fmt_eta(sec):
 
 
 def _fetch_small(repo, rev, fname, dest):
-    with _http(f"{HF}/{repo}/resolve/{rev}/{fname}") as r:
-        data = r.read()
+    """One file, in pieces, resumable: what arrived stays in dest.part and the next try asks only for the rest (a slow line used
+    to time out on the whole file at once and start again from nothing; found 30.11.2026)."""
+    import urllib.error
     tmp = dest + ".part"
-    with open(tmp, "wb") as f:
-        f.write(data)
+    have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+    try:
+        with _http(f"{HF}/{repo}/resolve/{rev}/{fname}", {"Range": f"bytes={have}-"} if have else None) as r:
+            resumed = bool(have) and getattr(r, "status", 200) == 206   # (a server that ignores Range sends it all: start over)
+            expect = r.headers.get("Content-Length")
+            expect = (int(expect) + (have if resumed else 0)) if expect and expect.isdigit() else None
+            with open(tmp, "ab" if resumed else "wb") as f:
+                while True:
+                    piece = r.read(65536)   # (the timeout counts per piece, not for the whole file)
+                    if not piece:
+                        break
+                    f.write(piece)
+    except urllib.error.HTTPError as e:
+        if not (e.code == 416 and have):   # 416: the part is already the whole file
+            raise
+        expect = None
+    if expect is not None and os.path.getsize(tmp) != expect:
+        raise OSError(f"{fname}: got {os.path.getsize(tmp)} of {expect} bytes")   # cut short: the next try goes on from here
     os.replace(tmp, dest)
 
 
@@ -1204,9 +1221,17 @@ def _set_icons(hwnd):
     u = ctypes.WinDLL("user32")
     u.LoadImageW.restype = ctypes.c_void_p
     u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+    u.SendMessageW.restype = ctypes.c_void_p
+    # Each icon is loaded ONCE for the whole run and shared by every window (a handle that is never destroyed, two in all).
+    # Loading again on every call leaked two icons (USER + GDI objects) per call until Windows' 10,000 per-process ceiling
+    # (found 30.11.2026: the floating button and the screenshots then failed). A window is only touched when it does not
+    # already show our icon (a browser puts its own back when it loads: WM_GETICON tells).
+    cache = _ICON_PATH.setdefault("h", {})
     for kind, size in ((1, 128), (0, 32)):   # ICON_BIG, ICON_SMALL
-        h = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
-        if h:
+        if kind not in cache:
+            cache[kind] = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
+        h = cache[kind]
+        if h and (u.SendMessageW(hwnd, 0x7F, kind, None) or 0) != h:   # WM_GETICON
             u.SendMessageW(hwnd, 0x80, kind, h)   # WM_SETICON
 
 
@@ -1573,23 +1598,37 @@ def zip_ready():
     return os.path.exists(os.path.join(zip_dir(), ".complete"))
 
 
+ZIP_RETRY_WAITS = (20, 60)   # seconds before the 2nd and the 3rd try (a slow line, or one that dropped for a moment)
+
+
 def zip_download():
-    """The Zipformer (about 70 MB), once. Returns True when it is there."""
+    """The Zipformer (about 70 MB), once. Returns True when it is there. Three tries, each going on from what arrived;
+    every failure is said in the black window and on the page (the transcript goes on without the draft)."""
     if zip_ready():
         return True
-    try:
-        os.makedirs(zip_dir(), exist_ok=True)
-        log("מוריד את מודל הטיוטה המהירה (כ-70MB, פעם אחת).")
-        for f in ZIP_FILES:
-            path = os.path.join(zip_dir(), f)
-            if not os.path.exists(path):
-                _fetch_small(ZIP_REPO, ZIP_REV, "sherpa-onnx/" + f, path)
-        with open(os.path.join(zip_dir(), ".complete"), "w", encoding="utf-8") as fm:
-            json.dump({"repo": ZIP_REPO, "revision": ZIP_REV}, fm)
-        return True
-    except Exception:
-        save_error("quick draft download")
-        return False
+    os.makedirs(zip_dir(), exist_ok=True)
+    log("מוריד את מודל הטיוטה המהירה (כ-70MB, פעם אחת).")
+    tries = len(ZIP_RETRY_WAITS) + 1
+    for n in range(tries):
+        try:
+            for f in ZIP_FILES:
+                path = os.path.join(zip_dir(), f)
+                if not os.path.exists(path):
+                    _fetch_small(ZIP_REPO, ZIP_REV, "sherpa-onnx/" + f, path)
+            with open(os.path.join(zip_dir(), ".complete"), "w", encoding="utf-8") as fm:
+                json.dump({"repo": ZIP_REPO, "revision": ZIP_REV}, fm)
+            if n:
+                log("הטיוטה המהירה ירדה ופועלת.")
+            return True
+        except Exception:
+            save_error(f"quick draft download (try {n + 1} of {tries})")
+            if n + 1 < tries:
+                wait = ZIP_RETRY_WAITS[n]
+                log(f"לא הצלחתי להוריד את הטיוטה המהירה. התמלול הרגיל ממשיך, וננסה שוב בעוד כ-{wait} שניות.")
+                time.sleep(wait)
+    log("לא הצלחתי להוריד את הטיוטה המהירה (האינטרנט איטי או נקטע). התמלול הרגיל ממשיך כרגיל, בלי טיוטה של הרגע האחרון. "
+        "בהרצאה הבאה ננסה שוב.")
+    return False
 
 
 class QuickDraft:
@@ -3702,6 +3741,7 @@ class ScreenWatcher(threading.Thread):
                             prev, last_save = small, now
                     except Exception as e:
                         log(f"צילום מסך נכשל פעם אחת ({e.__class__.__name__})")
+                        save_error("screenshot loop (one look)")   # the whole traceback, not only the name (30.11.2026)
                     self._idle()
                 # the lecture ended in the middle of writing: keep the last board too
                 if self.region_fn is None and before is not None and not cap.snapshot()[0] \
@@ -3709,6 +3749,7 @@ class ScreenWatcher(threading.Thread):
                     self._save(before[0], Image, mss.tools, before[1], before[2])
         except Exception as e:
             log(f"צילום מסך הופסק ({e.__class__.__name__}) - התמלול ממשיך כרגיל")
+            save_error("screenshot loop stopped")
 
     def _save(self, shot, Image, mss_tools, now, pixels=None):
         name = datetime.datetime.fromtimestamp(now).strftime("%Y%m%d-%H-%M-%S" if self.region_fn else "%H-%M-%S")
@@ -6864,19 +6905,28 @@ class MiniButton(threading.Thread):
             st["sig"] = sig
             data = _button_rgba(S, p, rec, side, dark, dot, P, hv)
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
-            blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
-            u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: skip this frame, never write to a null pointer
+                    st["sig"] = None   # (so the next call tries again)
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
+                blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
+                u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
 
         def place():
             # a fixed spot at the edge of the screen (not movable): the corner the student chose; the bottom ones a bit
@@ -7044,19 +7094,27 @@ class MiniButton(threading.Thread):
             bx, by = _mini_btn_xy(area, corner, S, margin)
             x, y = _toast_xy(bx, by, S, w, h, corner, area, gap=int(round(8 * scale)))
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            blend = BLEND(0, 0, 255, 1)
-            u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
-                                  mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: no message this time, no crash
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                blend = BLEND(0, 0, 255, 1)
+                u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
+                                      mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
             u.ShowWindow(st["toast_hwnd"], 4)
             u.SetWindowPos(st["toast_hwnd"], -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
             st["toast_until"], st["toast_on"], st["toast_kind"] = time.time() + secs, True, kind
