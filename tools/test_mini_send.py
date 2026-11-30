@@ -32,6 +32,7 @@ def check(name, ok, detail=""):
         fails.append(name)
 
 
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
@@ -93,6 +94,8 @@ with sync_playwright() as p:
         ok = pg.evaluate("""() => { const e = document.querySelector('.empty'), i = document.querySelector('.inbox').getBoundingClientRect(), r = e.getBoundingClientRect();
             const bs = [...e.querySelectorAll('.ex button')].filter(b => b.offsetParent !== null).map(b => b.getBoundingClientRect());
             return {box: r.bottom <= i.top + 1, buttons: bs.every(b => b.bottom <= i.top + 1), n: bs.length}; }""")
+        vis = pg.evaluate("""() => { const e = document.querySelector('.empty'); return {svg: getComputedStyle(e.querySelector('svg')).display !== 'none', p: getComputedStyle(e.querySelector('p')).display !== 'none', n: [...e.querySelectorAll('.ex button')].filter(b => getComputedStyle(b).display !== 'none').length}; }""")
+        check(f"empty state, window {hh} px high: the picture, the line and BOTH example questions stay (nothing is hidden, 28.11.2026)", vis["svg"] and vis["p"] and vis["n"] == 2, vis)
         check(f"empty state, window {hh} px high: nothing runs over the question box", ok["box"] and ok["buttons"] and ok["n"] >= 1, ok)
     pg.set_viewport_size({"width": 380, "height": 640})
     pg.wait_for_timeout(250)

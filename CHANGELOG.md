@@ -5,12 +5,27 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Fix, long lectures:** window icons were loaded again every few seconds and never freed, until Windows' limit of 10,000 graphic objects per
+  program was reached: then the floating button and the "★ סומן" message crashed and no slides were saved. Each icon is now loaded once, a window is
+  touched only when it lost our icon, drawing checks and frees its objects, and a screenshot failure keeps its whole traceback in the log.
 - **Fix, quick draft on a slow line:** the small model of the quick draft (70 MB) is now downloaded in pieces that go on from what arrived,
   with three tries (20 s and 60 s apart, also in the middle of a lecture). Each failure is said in the black window and on the page, and says
   that the transcript goes on. Before, one timeout ended it silently for the whole lecture.
+
+## 2.26 (29.11.2026)
+
+- **Floating window, "start a lecture" with nothing running:** if the quick-start window is already open but minimized, it comes back to the front (it stayed on the taskbar).
+- **Floating button:** it no longer turns to an X for a moment when Hevanti opens (the small window waiting off the screen was mistaken for an open one while it was being made).
+- **Quick-start window:** choosing "live in English" no longer makes the window scroll (the bold label wrapped into two lines); the three kind buttons stay one line and the window is 30 px taller.
+- **Floating window, before the first question:** in an ordinary window the picture and the line "or press one of these questions" are no longer hidden; a short window makes them smaller instead, and only a very short one scrolls.
+
+## 2.25 (29.11.2026)
+
 - **Demo video, 40 s:** `teaser.mp4` in the app and on the site (`site/assets/`) now ends with the saved lecture: the home page lists
   the marks, and one opens in the transcript a moment before, on its yellow line. 35 s → 40 s, 1920x1080, no audio, 5.5 MB. The first 25 s and the
   poster are the same; no frame shows a version number.
+- **Answers, formulas:** a `---` line is a thin divider, **bold** that holds a formula is bold with no stars shown, and a Hebrew line that
+  starts with a formula is laid out right to left (its closing bracket stays in place).
 - **Answers:** a long line wraps instead of making the answers area scroll sideways, and a source time chip goes after the full stop of its sentence, not before it.
 - **Floating window, short window:** before the first question the example questions no longer run over the question box when the window is
   short or the text is large. The empty state now shrinks with the free height (a size container on `.convwrap`: the question mark goes first,

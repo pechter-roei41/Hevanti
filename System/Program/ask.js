@@ -42,6 +42,7 @@
 .askp .qa .a .h{font-weight:800;margin-top:6px}
 .askp .qa .a .li{padding-inline-start:6px}
 .askp .qa .a .sp{height:.5em}
+.askp .qa .a .hr{border-top:1px solid var(--line);margin:8px 0}
 .askp .qa.err .a{color:var(--rec)}
 .askp .convbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .askp .convbar button{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:4px 8px;min-height:28px}
@@ -81,9 +82,9 @@
 .askp .convwrap .followbar{padding-top:2px}
 /* before the first question: what one can ask */
 .askp .empty{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:8px;text-align:center;padding:12px 8px}   /* (min-height:0 and scrolling: a short window never lets the example questions run over the question box - 26.11.2026) */
-@container (max-height: 250px){ .askp .empty svg{display:none} }
-@container (max-height: 205px){ .askp .empty p{display:none} }
-@container (max-height: 160px){ .askp .empty .ex button:nth-child(2){display:none} }
+/* a short window makes everything smaller, but the picture, the line and both example questions stay (nothing is hidden; the area scrolls if it must) */
+@container (max-height: 270px){ .askp .empty{gap:5px;padding:6px 8px} .askp .empty svg{width:32px;height:32px} .askp .empty b{font-size:calc(16px * var(--tx, 1))} .askp .empty .ex{gap:6px;margin-top:2px} .askp .empty .ex button{padding:6px 12px} }
+@container (max-height: 215px){ .askp .empty{gap:3px;padding:4px 8px} .askp .empty svg{width:24px;height:24px} .askp .empty p{font-size:calc(13px * var(--tx, 1))} .askp .empty .ex{gap:4px} .askp .empty .ex button{padding:4px 10px} }
 .askp .empty svg{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .askp .empty b{font-size:calc(17px * var(--tx, 1));line-height:1.4}
 .askp .empty p{margin:0;color:var(--muted);font-size:calc(14px * var(--tx, 1))}
@@ -183,20 +184,34 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     text = text.replace(/((?:[ \t]*\[\d{1,2}:\d{2}(?::\d{2})?\])+)[ \t]*([.!?])(?=\s|$)/g, "$2$1");
     text = text.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]/g, m => m.replace(/\n+/g, " "));   // a formula over several lines is one
     for (let line of text.split("\n")) {
-      const p = doc.createElement("div"); p.dir = "auto";
+      const p = doc.createElement("div");
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { p.className = "hr"; p.setAttribute("aria-hidden", "true"); box.appendChild(p); continue; }   // "---" is a thin divider, not text
       if (/^#{1,4}\s/.test(line)) { line = line.replace(/^#{1,4}\s*/, ""); p.className = "h"; }
       else if (/^\s*[-*•]\s+/.test(line)) { line = "• " + line.replace(/^\s*[-*•]\s+/, ""); p.className = "li"; }
       if (!line.trim()) p.className = "sp";
-      for (const seg of line.split(MATH_RE)) {
-        const dm = /^\$\$([\s\S]+)\$\$$/.exec(seg) || /^\\\[([\s\S]+)\\\]$/.exec(seg);
-        const im = !dm && (/^\$(\S|\S[^$\n]*?\S)\$$/.exec(seg) || /^\\\((.+)\\\)$/.exec(seg));
-        if (dm) { p.appendChild(mathNode(doc, dm[1].trim(), line.trim() === seg.trim())); continue; }
-        if (im) { p.appendChild(mathNode(doc, im[1].trim(), false)); continue; }
-        for (const part of seg.split(/(\*\*[^*]+\*\*)/)) {
-          if (/^\*\*[^*]+\*\*$/.test(part)) { const b = doc.createElement("b"); b.textContent = part.slice(2, -2); p.appendChild(b); }
-          else if (part) appendRich(doc, p, part.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s.,:;!?)])/g, "$1$2"), src);   // *italic* -> plain
+      // the direction comes from the words, not from a formula or a time at the start ("• $y$ - פונקציה" is a Hebrew line):
+      // dir=auto would take the first letter it meets, the x of the formula, and lay the line out left to right
+      const words = line.replace(new RegExp(MATH_RE.source, "g"), " ").replace(new RegExp(TIME_RE.source, "g"), " ");
+      const first = /[A-Za-zÀ-ɏ֐-׿؀-ۿ]/.exec(words);
+      p.dir = !first ? "auto" : /[֐-׿؀-ۿ]/.test(first[0]) ? "rtl" : "ltr";
+      // **bold** may hold a formula ("**the constant ($C$):**"): the bold is followed across the formula, so a pair of ** is
+      // never shown as text. An odd one out (no partner on the line) stays as it is.
+      const segs = line.split(MATH_RE);
+      let stars = 0;
+      segs.forEach((seg, i) => { if (i % 2 === 0) stars += (seg.match(/\*\*/g) || []).length; });
+      let left = stars - stars % 2, cur = p;
+      segs.forEach((seg, i) => {
+        if (i % 2 === 1) {
+          const dm = /^\$\$([\s\S]+)\$\$$/.exec(seg) || /^\\\[([\s\S]+)\\\]$/.exec(seg);
+          const im = !dm && (/^\$(\S|\S[^$\n]*?\S)\$$/.exec(seg) || /^\\\((.+)\\\)$/.exec(seg));
+          if (dm) { cur.appendChild(mathNode(doc, dm[1].trim(), line.trim() === seg.trim())); return; }
+          if (im) { cur.appendChild(mathNode(doc, im[1].trim(), false)); return; }
         }
-      }
+        for (const part of seg.split(/(\*\*)/)) {
+          if (part === "**" && left > 0) { left--; cur = cur === p ? p.appendChild(doc.createElement("b")) : p; continue; }
+          if (part) appendRich(doc, cur, part.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=$|[\s.,:;!?)])/g, "$1$2"), src);   // *italic* -> plain
+        }
+      });
       box.appendChild(p);
     }
   }   // apps: the AI apps installed on this computer (from Hevanti)

@@ -131,6 +131,35 @@ srv2.stop()
 # 8. the switch for tools that read the API is off unless asked
 check("the gate is not turned off by default", L.REQUIRE_TOKEN.get(port) is True)
 
+# 9. the Panopto bookmark (30.11.2026): it runs in the student's own browser tab, which has no secret. /send may only OFFER a link:
+# the question at home says it came from a link, nothing starts, nothing is shown back, and no cookie is handed out.
+NAV = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+MP4 = "https://uni.cloud.panopto.eu/Panopto/Podcast/x.mp4?token=abc"
+import urllib.parse  # noqa: E402
+L.APP.pending = None
+st, h, b = req("GET", "/send?" + urllib.parse.urlencode({"rec": MP4, "name": "הרצאה 5"}), NAV)
+p = L.APP.pending
+check("bookmark: /send from the Panopto tab, no cookie -> 200", st == 200, (st, b[:200]))
+check("bookmark: the link waits as an offer marked 'from a link', with its name", p and p["source"] == MP4 and p["via"] == "link" and p["title"] == "הרצאה 5", p)
+check("bookmark: no session was started by it", L.APP.session is None)
+check("bookmark: no cookie and no secret in the answer", "set-cookie" not in h and tok.encode() not in b, h)
+check("bookmark: the answer cannot be put in a frame", h.get("x-frame-options") == "DENY", h)
+for bad in ("http://uni.panopto.eu/x.mp4", "javascript:alert(1)", "file:///C:/x.mp4", "", "https://" + "a" * 9000 + "/x"):
+    L.APP.pending = None
+    st, h, b = req("GET", "/send?" + urllib.parse.urlencode({"rec": bad}), NAV)
+    check(f"bookmark: a link that is not https ({bad[:12]!r}) is not offered", st == 400 and L.APP.pending is None, (st, L.APP.pending))
+L.APP.pending = None
+st, h, _ = req("GET", "/send?" + urllib.parse.urlencode({"rec": MP4}), {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "image"})
+check("bookmark: another site's picture or request to /send is refused and offers nothing", st == 403 and L.APP.pending is None, (st, L.APP.pending))
+st, h, _ = req("HEAD", "/send?" + urllib.parse.urlencode({"rec": MP4}), NAV)
+check("bookmark: a HEAD request offers nothing", L.APP.pending is None, L.APP.pending)
+st, h, _ = req("POST", "/send?" + urllib.parse.urlencode({"rec": MP4}), {"X-BZM": "1"}, {})
+check("bookmark: a POST to /send is refused and offers nothing", st == 403 and L.APP.pending is None, (st, L.APP.pending))
+st, h, b = req("GET", "/")
+check("bookmark: an old bookmark (/#rec=) is passed on to /send from the refusal page", st == 403 and b"location.replace('/send?'" in b and b"#rec=" in b, b[-200:])
+L.APP.pending = None
+check("bookmark: the page's bookmark sends to /send", 'H+"/send?rec="' in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "System", "Program", "app.html"), encoding="utf-8").read())
+
 srv.stop()
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

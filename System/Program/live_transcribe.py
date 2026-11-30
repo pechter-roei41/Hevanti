@@ -37,8 +37,8 @@ except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
 # PROTECTED(release): see CLAUDE.md
-VERSION = "2.24"
-VERSION_DATE = "26.11.2026"
+VERSION = "2.26"
+VERSION_DATE = "29.11.2026"
 PRODUCT = "הבנתי"
 RELEASES_URL = "https://github.com/pechter-roei41/hevanti/releases/latest"
 
@@ -1221,9 +1221,17 @@ def _set_icons(hwnd):
     u = ctypes.WinDLL("user32")
     u.LoadImageW.restype = ctypes.c_void_p
     u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+    u.SendMessageW.restype = ctypes.c_void_p
+    # Each icon is loaded ONCE for the whole run and shared by every window (a handle that is never destroyed, two in all).
+    # Loading again on every call leaked two icons (USER + GDI objects) per call until Windows' 10,000 per-process ceiling
+    # (found 30.11.2026: the floating button and the screenshots then failed). A window is only touched when it does not
+    # already show our icon (a browser puts its own back when it loads: WM_GETICON tells).
+    cache = _ICON_PATH.setdefault("h", {})
     for kind, size in ((1, 128), (0, 32)):   # ICON_BIG, ICON_SMALL
-        h = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
-        if h:
+        if kind not in cache:
+            cache[kind] = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
+        h = cache[kind]
+        if h and (u.SendMessageW(hwnd, 0x7F, kind, None) or 0) != h:   # WM_GETICON
             u.SendMessageW(hwnd, 0x80, kind, h)   # WM_SETICON
 
 
@@ -3733,6 +3741,7 @@ class ScreenWatcher(threading.Thread):
                             prev, last_save = small, now
                     except Exception as e:
                         log(f"צילום מסך נכשל פעם אחת ({e.__class__.__name__})")
+                        save_error("screenshot loop (one look)")   # the whole traceback, not only the name (30.11.2026)
                     self._idle()
                 # the lecture ended in the middle of writing: keep the last board too
                 if self.region_fn is None and before is not None and not cap.snapshot()[0] \
@@ -3740,6 +3749,7 @@ class ScreenWatcher(threading.Thread):
                     self._save(before[0], Image, mss.tools, before[1], before[2])
         except Exception as e:
             log(f"צילום מסך הופסק ({e.__class__.__name__}) - התמלול ממשיך כרגיל")
+            save_error("screenshot loop stopped")
 
     def _save(self, shot, Image, mss_tools, now, pixels=None):
         name = datetime.datetime.fromtimestamp(now).strftime("%Y%m%d-%H-%M-%S" if self.region_fn else "%H-%M-%S")
@@ -5777,7 +5787,7 @@ MINI_SIZE = (380, 460)   # small: it stays in a corner of the screen
 QUICK_HTML = os.path.join(SCRIPT_DIR, "quick.html")   # the quick-start window (F1): a small window in the middle of the screen when Hevanti opens
 QUICK_TITLE = "הבנתי · חלון התחלה מהירה"   # its page's title (found by an exact match; the app-window watcher takes it as the app's window too)
 QUICK_STOP_S = 10   # a lecture stopped this many seconds after it started transcribing (or sooner) is almost empty: the student is asked whether to delete it. One number for the app and the small window (both read it from /api/app)
-QUICK_SIZE = (380, 470)   # (96-dpi pixels, the title bar included)
+QUICK_SIZE = (380, 500)   # (96-dpi pixels, the title bar included)
 _MINI_LOCK = threading.Lock()
 
 
@@ -5943,7 +5953,25 @@ def quick_start_wanted(act=None):
     sess = APP.session
     if sess is not None and not sess.done:
         return False, "something is running"
+    if model_he_state(0.0 if MODEL_DIR_SHARED else QUICK_MODEL_WAIT_S) in ("missing", "failed", "downloading"):
+        return False, "the Hebrew model is not on the computer yet (the home screen offers to download it)"
     return True, ""
+
+
+QUICK_MODEL_WAIT_S = 3.0   # at start, how long the quick-start decision waits for the cheap look at the disk (model_check_async)
+
+
+def model_he_state(wait_s=0.0):
+    """The state of the Hebrew model from MODEL_DL, after waiting up to wait_s seconds for the first look at the disk
+    (started here if it has not started). "unknown" when that look takes longer: the caller decides as before."""
+    model_check_async()
+    end = time.monotonic() + max(0.0, wait_s)
+    while True:
+        with MODEL_DL["lock"]:
+            st = MODEL_DL["he"]["state"]
+        if st != "unknown" or time.monotonic() >= end:
+            return st
+        time.sleep(0.05)
 
 
 MINI_CORNERS = ("br", "bl", "tl", "tr")   # bottom right / bottom left / top left / top right of the main screen
@@ -6092,6 +6120,8 @@ MINI_UI = {"opening_until": 0.0, "closing_until": 0.0}   # the button turns to a
 def _mini_visible(u):
     """True while the small window is on the screen (not hidden, not minimized)."""
     try:
+        if MINI_UI.get("prewarming"):   # (the window is being made in the background, off the screen: it is not "open" yet, and the button must not turn to an X for it - seen when Hevanti was opened from the ZIP, 29.11.2026)
+            return False
         hwnd = _find_mini(u)
         return bool(hwnd and hwnd != MINI_UI.get("prewarmed") and u.IsWindowVisible(hwnd) and not u.IsIconic(hwnd))   # (a window waiting off the screen is not "open")
     except Exception:
@@ -6352,15 +6382,19 @@ def prewarm_mini():
             prof = mini_profile_dir()
             os.makedirs(prof, exist_ok=True)
             args = [exe, "--app=" + APP.link("mini"), f"--window-size={MINI_SIZE[0]},{MINI_SIZE[1]}", "--window-position=-32000,-32000"]
-            _MINI_PROC["proc"] = subprocess.Popen(args + ["--user-data-dir=" + prof, "--no-first-run",
-                                                           "--no-default-browser-check", "--disable-extensions", "--disable-sync"])
-            end = time.monotonic() + 20
-            while time.monotonic() < end:
-                time.sleep(0.1)
-                hwnd = _find_mini(u)
-                if hwnd:
-                    MINI_UI["prewarmed"] = hwnd   # (kept off the screen, NOT hidden: a hidden browser window did not paint again when it was shown. toggle_mini treats it like a window that was just made)
-                    return True
+            MINI_UI["prewarming"] = True
+            try:
+                _MINI_PROC["proc"] = subprocess.Popen(args + ["--user-data-dir=" + prof, "--no-first-run",
+                                                               "--no-default-browser-check", "--disable-extensions", "--disable-sync"])
+                end = time.monotonic() + 20
+                while time.monotonic() < end:
+                    time.sleep(0.1)
+                    hwnd = _find_mini(u)
+                    if hwnd:
+                        MINI_UI["prewarmed"] = hwnd   # (kept off the screen, NOT hidden: a hidden browser window did not paint again when it was shown. toggle_mini treats it like a window that was just made)
+                        return True
+            finally:
+                MINI_UI["prewarming"] = False   # (found, or given up: from here the window is judged as before)
         return False
     except Exception:
         save_error("prewarm the small window")
@@ -6871,19 +6905,28 @@ class MiniButton(threading.Thread):
             st["sig"] = sig
             data = _button_rgba(S, p, rec, side, dark, dot, P, hv)
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
-            blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
-            u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: skip this frame, never write to a null pointer
+                    st["sig"] = None   # (so the next call tries again)
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
+                blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
+                u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
 
         def place():
             # a fixed spot at the edge of the screen (not movable): the corner the student chose; the bottom ones a bit
@@ -7051,19 +7094,27 @@ class MiniButton(threading.Thread):
             bx, by = _mini_btn_xy(area, corner, S, margin)
             x, y = _toast_xy(bx, by, S, w, h, corner, area, gap=int(round(8 * scale)))
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            blend = BLEND(0, 0, 255, 1)
-            u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
-                                  mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: no message this time, no crash
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                blend = BLEND(0, 0, 255, 1)
+                u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
+                                      mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
             u.ShowWindow(st["toast_hwnd"], 4)
             u.SetWindowPos(st["toast_hwnd"], -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
             st["toast_until"], st["toast_on"], st["toast_kind"] = time.time() + secs, True, kind
@@ -7664,6 +7715,7 @@ def is_youtube(url):
 
 
 LINK_TITLES = {}   # link -> the recording's name, when the page knows it (the Panopto bookmark)
+SEND_PATH = "/send"   # where the Panopto bookmark sends a recording's link (App.receive_link): open without the run's secret, and it can only offer
 
 
 def fetch_link(url):
@@ -8790,6 +8842,23 @@ class App:
             return {"ok": True, "opened": True, "reused": True}
         return {"ok": True, "opened": open_app_window(self.link(rel))}
 
+    def receive_link(self, src, name=""):
+        """A recording link sent by the Panopto bookmark (SEND_PATH, no secret needed): it is only offered - the question at home says it came
+        from a link, and nothing starts until the student says yes - and the app window comes to the front (or opens). Nothing is shown back."""
+        src = str(src or "").strip()
+        if not re.match(r"https://[^\s/]+/", src, re.I) or len(src) > 8000:
+            return False
+        self.command({"action": "offer", "source": src, "name": str(name or "")[:200], "via": "link"})
+        if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
+            def bring():
+                try:
+                    if not show_open_app_window():
+                        open_app_window(self.link(""))
+                except Exception as e:
+                    log(f"לא הצלחתי להביא את חלון הבנתי קדימה: {e}")
+            threading.Thread(target=bring, daemon=True).start()
+        return True
+
     def command(self, d):
         a = d.get("action")
         course = clean_name(d.get("course"), NO_COURSE)
@@ -8922,7 +8991,8 @@ class App:
                 if os.name == "nt":
                     try:
                         if _find_quick(_mini_user32()):
-                            if d.get("if_closed"):   # ("התחל הרצאה" in the small window with nothing running): the quick-start window is already open, so nothing else happens; the small window has only gone back to the round button
+                            if d.get("if_closed"):   # ("התחל הרצאה" in the small window with nothing running): the quick-start window is already open, so no second one opens; the small window has gone back to the round button, and the quick-start window is brought up (it may sit minimized on the taskbar)
+                                threading.Thread(target=_front_quick_window, daemon=True).start()
                                 return {"ok": True, "opened": False, "already": True}
                             QUICK_READY.set()   # (the window is already up and drawn)
                             if d.get("minimize_app"):   # (started from the app: it steps aside here too)
@@ -10001,6 +10071,8 @@ def _app_handler():
             if not REQUIRE_TOKEN.get(self.server.server_address[1]):
                 return True
             import hmac
+            if p == SEND_PATH:   # the Panopto bookmark, from the student's own browser tab (no secret there): it can only offer a link (App.receive_link)
+                return True
             pages = ("/", "/index.html", "/mini", "/quick", "/player")
             if p in pages:
                 given = (query.get("bzm") or [""])[0]
@@ -10021,7 +10093,9 @@ def _app_handler():
 
         def _no_token_page(self):
             body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
-                    "הבנתי נפתחת רק מהקיצור שלה (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם.").encode("utf-8")
+                    "הבנתי נפתחת רק מהקיצור שלה (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם."
+                    # a Panopto bookmark dragged before 2.27 still opens /#rec=...: pass the link on to SEND_PATH (the part after # never reaches the server)
+                    "<script>if(/^#rec=/.test(location.hash))location.replace('" + SEND_PATH + "?'+location.hash.slice(1))</script>").encode("utf-8")
             self.close_connection = True
             self._send(403, body, "text/html; charset=utf-8", {"Connection": "close"})
             return False
@@ -10035,7 +10109,7 @@ def _app_handler():
                 return True
             # a link from another site may open our page itself - nothing more (no frames, pictures, requests)
             return (self.command in ("GET", "HEAD") and self.headers.get("Sec-Fetch-Mode") == "navigate"
-                    and self.headers.get("Sec-Fetch-Dest") == "document" and path in ("/", "/index.html", "/player"))
+                    and self.headers.get("Sec-Fetch-Dest") == "document" and path in ("/", "/index.html", "/player", SEND_PATH))
 
         def _post_ok(self, path):
             port = self.server.server_address[1]
@@ -10142,6 +10216,14 @@ def _app_handler():
                         return 0
                 if p in ("/", "/index.html"):
                     return self._page(APP_HTML)
+                if p == SEND_PATH:
+                    ok = self.command == "GET" and APP.receive_link((q.get("rec") or [""])[0], (q.get("name") or [""])[0])
+                    msg = ("ההקלטה נשלחה להבנתי. אפשר לסגור את הלשונית ולאשר בחלון של הבנתי." if ok else
+                           "זה לא נראה כמו קישור להקלטה. לפתוח את ההקלטה בפנופטו וללחוץ שוב על הסימנייה.")
+                    body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
+                            + msg + ("<script>setTimeout(function(){window.close()},2500)</script>" if ok else "")).encode("utf-8")
+                    return self._send(200 if ok else 400, body, "text/html; charset=utf-8",
+                                      {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'"})
                 if p == "/ask.js":
                     try:
                         with open(ASK_JS, "rb") as f:
@@ -11177,6 +11259,7 @@ def main():
         close_our_windows(wait=False)   # a small or quick-start window left from an earlier run has the old secret: it would show nothing (it is closed; the new ones open with this run's)
     set_window_icon()
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
+    model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
     if os.name == "nt":
         MiniHotkey(daemon=True).start()   # Ctrl+Alt+Q
         MiniButton(mini_button_wanted, _mini_button_click).start()   # the floating button

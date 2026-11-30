@@ -143,6 +143,8 @@ jobs:
         run: python tools/test_stop.py
       - name: Quick draft model download
         run: python tools/test_zip_download.py
+      - name: Icons are not leaked
+        run: python tools/test_icons.py
       - name: Recordings from Panopto
         run: python tools/test_panopto.py
       - name: The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card)

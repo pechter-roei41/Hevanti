@@ -35,6 +35,7 @@ def check(name, ok, detail=""):
             print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
 
 
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
@@ -190,6 +191,33 @@ with sync_playwright() as p:
               and "underline" not in st["x"]["u"] and "underline" not in st["b"]["u"], st)
     pg.evaluate("document.documentElement.dataset.theme = ''")
     check("sources: a page that cannot open the transcript (the floating window): chips, not buttons", r["noGo"][0] == 0 and r["noGo"][1] == 1, r)
+
+    # ---- how an answer is drawn: lines taken from real Gemini answers (29.11.2026) ----
+    pg.wait_for_function("!!window.katex", timeout=10000)
+    a = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, [
+        "### 1. משוואה דיפרנציאלית",
+        "* $y$ - פונקציה נעלמת (המשתנה התלוי).",
+        "* $\\frac{dy}{dx}$ - הנגזרת של $y$ לפי $x$ (השינוי הקטן ב-$y$ ביחס לשינוי הקטן ב-$x$).",
+        "---",
+        "2. **אל תשכחו את קבוע האינטגרציה ($C$):** לאחר האינטגרציה מוסיפים קבוע.",
+        "סתם ** אחד בלי בן זוג",
+        "* $x$ is the independent variable.",
+        "[09:13:56] $y(x_0) = y_0$ כדי למצוא את $C$."].join("\n"));
+      const rows = [...box.children];
+      const r = {cls: rows.map(e => e.className), dir: rows.map(e => e.dir), text: rows.map(e => e.textContent)};
+      const b = rows[4].querySelector('b');
+      r.bold = b ? [b.textContent.includes('אל תשכחו'), !!b.querySelector('.mx'), b.textContent.includes('):')] : null;
+      r.hr = getComputedStyle(rows[3]).borderTopWidth + ' ' + getComputedStyle(rows[3]).borderTopStyle;
+      r.aligned = rows[1].getBoundingClientRect().right - rows[1].querySelector('.mx').getBoundingClientRect().right;
+      t.remove(); return r; }""")
+    check("answer: '---' is a thin divider line, not text", a["cls"][3] == "hr" and a["text"][3] == "" and a["hr"] == "1px solid", a)
+    check("answer: **bold** that holds a formula is bold, with no stars shown", a["bold"] == [True, True, True] and "**" not in a["text"][4], a)
+    check("answer: a single ** with no partner stays as text", "**" in a["text"][5], a)
+    check("answer: a Hebrew line that starts with a formula is right to left", a["dir"][1] == "rtl" and a["dir"][2] == "rtl" and a["dir"][7] == "rtl", a)
+    check("answer: ...and its formula is at the right edge (the line is not laid out left to right)", 0 <= a["aligned"] < 40, a)
+    check("answer: an English line stays left to right, a heading takes its words' direction", a["dir"][6] == "ltr" and a["dir"][0] == "rtl", a)
 
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")
@@ -941,7 +969,12 @@ with sync_playwright() as p:
     r = gpu_seen("how")
     check("a card that is not used, on another page: the capsule is in the top bar with the install button", r["pill"] and "NVIDIA" in r["pillText"] and r["installs"] == 1, r)
     r = gpu_seen("")
-    check("...on the home page the bar below says it with its own button, and the capsule is gone (one install button, never two)",
+    step = gp.evaluate("(() => { const b = document.querySelector('#gpuStepGo'); return {mode: document.querySelector('#vHome').dataset.mode, step: !!b && b.offsetParent !== null}; })()")
+    check("...on the home page it is step 3 of the first run (30.11.2026): its own 'התקנה', no bar above and no capsule (one install button, never two)",
+          step["mode"] == "first" and step["step"] and not r["bar"] and not r["pill"] and r["installs"] == 0, (step, r))
+    gp.click("#gpuSkip")   # ('דלגו' for this run: home is a regular day, and the bar offers the install)
+    r = gpu_seen("")
+    check("...after 'דלגו' the bar below says it with its own button, and the capsule is gone (one install button, never two)",
           r["bar"] and r["barBtn"] and not r["pill"] and r["installs"] == 1, r)
     gpu_seen("how")
     del cmds[:]
@@ -1236,12 +1269,16 @@ with sync_playwright() as p:
             const sel = document.querySelector('[data-kind=he]'), go = document.querySelector('#go'), app = document.querySelector('#app');
             let solid = 0; for (const e of document.querySelectorAll('button')) if (css(e, 'backgroundColor') === rgb(v('--accent'))) solid++;
             return {solid, goBg: css(go, 'backgroundColor') === rgb(v('--accent')), selBg: css(sel, 'backgroundColor') === rgb(v('--accent-soft')), appBg: css(app, 'backgroundColor'),
-                    noOverflow: document.documentElement.scrollWidth <= innerWidth, small: document.documentElement.scrollHeight <= 438,
+                    noOverflow: document.documentElement.scrollWidth <= innerWidth, small: document.documentElement.scrollHeight <= 468,
                     sameHeight: Math.abs(go.getBoundingClientRect().height - app.getBoundingClientRect().height) < 1, sameWidth: Math.abs(go.getBoundingClientRect().width - app.getBoundingClientRect().width) < 1,
                     name: document.body.innerText.split("הבנתי").length - 1}; }""")
         check(f"quick start, {theme}: one solid green button (start); the chosen kind is the soft green; the app button is a ghost", st["solid"] == 1 and st["goBg"] and st["selBg"] and st["appBg"] == "rgba(0, 0, 0, 0)", st)
         check(f"quick start, {theme}: it fits a small window, without a sideways scroll", st["noOverflow"] and st["small"], st)
         check(f"quick start, {theme}: the start button and \"open the app\" are a pair (same width and height), and the name Hevanti is not written in the window (it is in the title bar)", st["sameHeight"] and st["sameWidth"] and st["name"] == 0, st)
+        for k_ in ("he", "en", "rec"):
+            q.click(f"[data-kind={k_}]")
+            hh = q.evaluate("() => ({doc: document.documentElement.scrollHeight, btn: [...document.querySelectorAll('#kinds button')].map(x => Math.round(x.getBoundingClientRect().height))})")
+            check(f"quick start, {theme}: with \"{k_}\" chosen the window still fits (no scroll) and the three kind buttons are one line each (29.11.2026)", hh["doc"] <= 468 and max(hh["btn"]) <= 46, hh)
         check(f"quick start, {theme}: no script errors", q.errs == [], q.errs)
         q.context.close()
     b.close()

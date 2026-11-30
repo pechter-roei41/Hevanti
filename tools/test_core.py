@@ -318,9 +318,11 @@ os.environ.pop("BZM_NO_BROWSER", None)
 os.environ["BZM_QUICK"] = "1"   # (it is Windows only: this lets the decision be checked on any OS)
 _gpu = dict(L.GPU)
 _sess = L.APP.session
+_mdl = {l: dict(L.MODEL_DL[l]) for l in ("he", "en")}
 try:
     L.APP.session = None
     L.GPU["state"] = ""
+    L.MODEL_DL["he"].update(state="ready", error="")   # (the model case is checked on its own below)
     L.save_settings(consent_ok=False, quick_start=True, math={})
     r0 = L.quick_start_wanted({"kind": "home"})
     L.save_settings(consent_ok=True)
@@ -341,11 +343,30 @@ try:
     L.save_settings(quick_start=False)
     r_off = L.quick_start_wanted({"kind": "home"})
     L.save_settings(quick_start=True)
+    r_model = {}
+    for st in ("missing", "failed", "downloading", "ready"):
+        L.MODEL_DL["he"]["state"] = st
+        r_model[st] = L.quick_start_wanted({"kind": "home"})
+    _ck, L.model_check_async = L.model_check_async, lambda: None   # the look at the disk did not answer in time: decided as before
+    _w, L.QUICK_MODEL_WAIT_S = L.QUICK_MODEL_WAIT_S, 0.2
+    try:
+        t0 = time.time()
+        while L.MODEL_DL["checking"] and time.time() - t0 < 30:   # (a look started earlier in this test must not answer in the middle)
+            time.sleep(0.05)
+        L.MODEL_DL["he"]["state"] = "unknown"
+        t0 = time.time()
+        r_unknown = L.quick_start_wanted({"kind": "home"})
+        unknown_took = time.time() - t0
+    finally:
+        L.model_check_async, L.QUICK_MODEL_WAIT_S = _ck, _w
+    L.MODEL_DL["he"]["state"] = "ready"
     os.environ["BZM_NO_BROWSER"] = "1"
     r_nb = L.quick_start_wanted({"kind": "home"})
 finally:
     L.APP.session = _sess
     L.GPU.clear(); L.GPU.update(_gpu)
+    for l in ("he", "en"):
+        L.MODEL_DL[l].clear(); L.MODEL_DL[l].update(_mdl[l])
     os.environ.clear(); os.environ.update(_saved_env)
 check("quick start: the first start (no agreement yet) is the home screen", r0[0] is False and "first start" in r0[1], r0)
 check("quick start: no Gemini key - the home screen", r1[0] is False and "key" in r1[1], r1)
@@ -355,6 +376,10 @@ check("quick start: the GPU install failed or is running - the home screen", r_g
 check("quick start: something is running - the home screen", r_run[0] is False and "running" in r_run[1], r_run)
 check("quick start: the student turned it off - the home screen", r_off[0] is False and "settings" in r_off[1], r_off)
 check("quick start: no browser (a test, a server) - never", r_nb[0] is False, r_nb)
+check("quick start: the Hebrew model is missing, failed or still downloading - the home screen (it offers the download)",
+      all(r_model[s][0] is False and "Hebrew model" in r_model[s][1] for s in ("missing", "failed", "downloading")) and r_model["ready"] == (True, ""), r_model)
+check("quick start: the look at the disk did not answer in time - the quick-start window as before, after a short wait only",
+      r_unknown == (True, "") and unknown_took < 2, (r_unknown, unknown_took))
 L.save_settings(consent_ok=False, quick_start=True)
 L.APP.command({"action": "consent_seen"})
 check("quick start: the page tells the tool the student agreed (kept in the settings)", L.load_settings().get("consent_ok") is True)
@@ -392,6 +417,31 @@ finally:
     L.threading.Thread = _old_th; L.open_app_window, L.APP.url = _old_open, _old_url
     if _old_nb is not None: os.environ["BZM_NO_BROWSER"] = _old_nb
 check("start a lecture from the app: the quick window opens and then the app is minimized; from the small window it is not", "_minimize_app_then_front_quick" in _a and "_front_quick_window" in _b and "_minimize_app_then_front_quick" not in _b, (_a, _b))
+# the floating button must not turn to an X for the window that is being made in the background (it is found before it is marked as waiting: seen opening from the ZIP, 29.11.2026)
+class _FakeU:
+    def IsWindowVisible(self, h): return True
+    def IsIconic(self, h): return False
+_old_fm = L._find_mini; L._find_mini = lambda u: 77
+try:
+    _w0 = L._mini_visible(_FakeU())
+    L.MINI_UI["prewarming"] = True
+    _w1 = L._mini_visible(_FakeU())
+finally:
+    L.MINI_UI["prewarming"] = False; L._find_mini = _old_fm
+check("the small window counts as open when it is on the screen, but not while it is being made in the background", _w0 is True and _w1 is False, (_w0, _w1))
+# "התחל הרצאה" in the small window, nothing running, the quick-start window already open (maybe minimized on the taskbar): it is brought up, and no second one opens (Windows only: it looks for the real window)
+if os.name == "nt":
+    _calls.clear(); _old_open, _old_url, _old_fq, _old_u, _old_tm = L.open_app_window, L.APP.url, L._find_quick, L._mini_user32, L.toggle_mini; _old_nb = os.environ.pop("BZM_NO_BROWSER", None)
+    L.open_app_window = lambda url, **kw: (_calls.append((url, kw)), True)[1]; L.APP.url = "http://127.0.0.1:1/"
+    L._find_quick = lambda u: 4242; L._mini_user32 = lambda: object(); L.toggle_mini = lambda **k: {"ok": True}
+    _mins = []; _old_th = L.threading.Thread; L.threading.Thread = _FakeThread
+    try:
+        _r2 = L.APP.command({"action": "quick_new", "if_closed": True})
+    finally:
+        L.threading.Thread = _old_th; L.open_app_window, L.APP.url, L._find_quick, L._mini_user32, L.toggle_mini = _old_open, _old_url, _old_fq, _old_u, _old_tm
+        if _old_nb is not None: os.environ["BZM_NO_BROWSER"] = _old_nb
+    check("'התחל הרצאה' in the small window with the quick-start window already open (minimized): it is brought to the front, and no second window opens",
+          _r2.get("already") is True and "_front_quick_window" in _mins and not _calls, (_r2, _mins, _calls))
 check("minimizing the app window never guesses: with no known window it does nothing", L.minimize_app_window() is False)
 check("the short-lecture limit is one number on the server (10 s), and the session tells the pages", L.QUICK_STOP_S == 10 and L.Session.__dict__.get("info") is not None and "quick_stop_s" in L.Session("live", "he", None).info() if hasattr(L, "Session") else True)
 # ---- a course from the first slide (offered, never applied), and a course chosen while it records ----
@@ -450,7 +500,7 @@ check("course while recording: a course offered is in the session info until the
 check("course while recording: no lecture running - refused in words", r_done["ok"] is False and "אין עכשיו" in r_done["error"], r_done)
 # ---- F3/F4: the quick window's place, its own profile, the saved card, "open the lecture" ----
 check("quick window: centred in the work area (also when the area starts away from 0,0)", L._center_xy((0, 0, 1920, 1040), 380, 440) == (770, 300) and L._center_xy((-1920, 0, 0, 1040), 380, 440) == (-1150, 300) and L._center_xy((0, 0, 300, 300), 380, 440) == (0, 0))
-check("quick window: its size is small (380 x 470) and it has a browser profile of its own, in the local folder", L.QUICK_SIZE == (380, 470) and os.path.dirname(L.quick_profile_dir()) == L.LOCAL_DIR and L.quick_profile_dir() != L.mini_profile_dir())
+check("quick window: its size is small (380 x 500) and it has a browser profile of its own, in the local folder", L.QUICK_SIZE == (380, 500) and os.path.dirname(L.quick_profile_dir()) == L.LOCAL_DIR and L.quick_profile_dir() != L.mini_profile_dir())
 im_c, wc_, hc_ = L._toast_image("ההרצאה נשמרה", 1.0, False, "check")
 chip_c = tuple(im_c.getpixel((wc_ - 17, 22))[:3])
 chip_cd = tuple(L._toast_image("ההרצאה נשמרה", 1.0, True, "check")[0].getpixel((wc_ - 17, 22))[:3])

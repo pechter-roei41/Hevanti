@@ -61,6 +61,7 @@ for i, (c, name, when, marks) in enumerate(LECS):
     os.utime(os.path.join(d, name + ".txt"), (t, t))
 NEWEST = "חדוא 1/2026-11-13 12-00 הרצאה"
 L.save_settings(consent_ok=True)
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
@@ -81,6 +82,24 @@ LIVE_FEED = {"total": 6, "since": 0, "draft": "", "pending": 0, "lag": 0, "fast"
                        {"t": NOW - 60, "c": "10:24:00", "x": "וזה בדיוק המשפט שנשתמש בו בתרגיל."}]}
 
 state = {"math": KEY, "session": None}
+
+
+def models(he="ready", en="ready", msg="", error=""):
+    one = lambda s: {"state": s, "msg": msg if s == "downloading" else "", "error": error if s == "failed" else ""}
+    return {"he": one(he), "en": one(en)}
+
+
+GPU_NONE = {"cards": 0, "libs_ok": True, "state": "", "msg": ""}
+GPU_NEEDS = {"cards": 1, "libs_ok": False, "state": "", "msg": ""}
+STEPS_JS = """() => {
+  const li = id => { const e = document.querySelector(id); return {done: e.classList.contains('done'), off: e.classList.contains('off'), cur: e.getAttribute('aria-current') === 'step', hidden: e.hidden}; };
+  const vis = s => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; };
+  return {key: li('#stKey'), model: li('#stModel'), gpu: li('#stGpu'), first: li('#stFirst'), num: document.querySelector('#stFirstNum').textContent,
+          go: vis('#modelGo') ? document.querySelector('#modelGo').textContent : '', skip: vis('#modelSkip'), prog: vis('#modelProg'),
+          pct: document.querySelector('#modelBar').getAttribute('aria-valuenow'), width: document.querySelector('#modelBar > span').style.width,
+          stat: document.querySelector('#modelStat').textContent, gpuGo: vis('#gpuStepGo') ? document.querySelector('#gpuStepGo').textContent : '',
+          gpuBar: vis('#gpuBar'), pill: document.querySelector('#statePill').textContent};
+}"""
 
 
 def launch(p):
@@ -124,6 +143,9 @@ with sync_playwright() as p:
                 d["math"] = dict(d.get("math") or {}, **state["math"])
                 d["session"] = state["session"]
                 d["update"] = None
+                for k in ("models", "gpu"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
+                    if k in state:
+                        d[k] = state[k]
                 if "go" in state:
                     d["go"] = state["go"]
                 route.fulfill(response=r, body=json.dumps(d), headers=dict(r.headers, **{"content-type": "application/json"}))
@@ -145,6 +167,14 @@ with sync_playwright() as p:
                 if body.get("action") in ("quick_new", "toggle_mini"):
                     cmds.append(body.get("action"))
                     route.fulfill(status=200, body=json.dumps({"ok": True, "opened": True}), headers={"content-type": "application/json"})
+                elif body.get("action") in ("download_model", "install_gpu"):   # (never a real download or install here)
+                    cmds.append(body.get("action") + ":" + str(body.get("lang", "")))
+                    out = {"ok": True}
+                    if body["action"] == "download_model":
+                        out["models"] = state["models"] = models(he="downloading", msg="מוריד את מודל התמלול: 0%")
+                    else:
+                        out["gpu"] = state["gpu"] = dict(GPU_NEEDS, state="installing")
+                    route.fulfill(status=200, body=json.dumps(out), headers={"content-type": "application/json"})
                 else:
                     route.continue_()
             except Exception:   # (the page was closed while the request was on the way)
@@ -245,6 +275,159 @@ with sync_playwright() as p:
     check("day: the recording box opens and the green card steps aside", pg.is_visible("#recBox") and not pg.is_visible("#homeResume"))
     one_green(pg, "day with the recording box")
     ctx.close()
+
+    # --- the first run, step by step (30.11.2026): the key, the Hebrew model (download on a press), the NVIDIA card when there is one ---
+    def steps(pg):
+        return pg.evaluate(STEPS_JS)
+
+    def wait_js(pg, js, ms=6000):
+        try:
+            pg.wait_for_function(js, timeout=ms)
+            return True
+        except Exception:
+            return False
+
+    cmds.clear()
+    state.update(math=NOKEY, session=None, models=models(he="missing", en="missing"), gpu=dict(GPU_NONE))
+    ctx, pg = page()
+    check("setup: no key and no model - the first run, at the key step", wait_mode(pg, "first"))
+    s = steps(pg)
+    check("setup: step 1 is open, the model step waits (no buttons), no card step without a card",
+          s["key"]["cur"] and s["model"]["off"] and not s["model"]["cur"] and s["gpu"]["hidden"] and not s["go"] and s["num"] == "3", s)
+    one_green(pg, "setup at the key step")
+    state.update(math=KEY)
+    check("setup: the key is there and the model is missing - still the first run, now at the model step",
+          wait_js(pg, "document.querySelector('#stModel').getAttribute('aria-current') === 'step'") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first")
+    s = steps(pg)
+    check("setup: step 1 shows as done, step 2 offers 'הורדה' and 'דלגו'", s["key"]["done"] and s["go"] == "הורדה" and s["skip"] and not s["prog"], s)
+    check("setup: the top bar no longer says the key is missing", s["pill"] != "חסר מפתח", s["pill"])
+    c = one_green(pg, "setup at the model step")
+    check("setup: the one green is 'הורדה'", c["greens"] == ["modelGo"], c["greens"])
+    pg.wait_for_timeout(1500)
+    check("setup: nothing downloads before the press", not any(x.startswith("download_model") for x in cmds), cmds)
+    pg.focus("#modelGo")
+    pg.keyboard.press("Enter")
+    check("setup: 'הורדה' (with the keyboard) asks the server for the Hebrew model only", (pg.wait_for_timeout(600) or True) and "download_model:he" in cmds and not any(x == "download_model:en" for x in cmds), cmds)
+    check("setup: while it downloads, the bar shows and 'הורדה' goes away", wait_js(pg, "!document.querySelector('#modelProg').hidden") and not steps(pg)["go"], steps(pg))
+    check("setup: the keyboard goes on to 'דלגו' (the pressed button went away)", wait_js(pg, "document.activeElement && document.activeElement.id === 'modelSkip'"), pg.evaluate("document.activeElement && document.activeElement.id"))
+    state.update(models=models(he="downloading", en="missing", msg="מוריד את מודל התמלול: 12% (190/1600MB) 9.1MB/s"))
+    check("setup: the bar follows /api/app (12%)", wait_js(pg, "document.querySelector('#modelBar').getAttribute('aria-valuenow') === '12'"), steps(pg))
+    state.update(models=models(he="downloading", en="missing", msg="מוריד את מודל התמלול: 57% (910/1600MB) 9.4MB/s"))
+    check("setup: ...and moves on (57%)", wait_js(pg, "document.querySelector('#modelBar > span').style.width === '57%'"), steps(pg))
+    check("setup: the line under the bar says it", "57%" in steps(pg)["stat"], steps(pg)["stat"])
+    state.update(models=models(he="failed", en="missing", error="אין חיבור יציב לאינטרנט."))
+    check("setup: a failed download says why and offers 'נסו שוב'",
+          wait_js(pg, "document.querySelector('#modelGo').textContent === 'נסו שוב' && document.querySelector('#modelGo').offsetParent !== null")
+          and "אין חיבור יציב לאינטרנט" in steps(pg)["stat"] and not steps(pg)["prog"], steps(pg))
+    one_green(pg, "setup, the download failed")
+    state.update(models=models(he="ready", en="missing"))
+    check("setup: the model is ready and there is no card - the flow ends: a regular day (the English model is not asked for)", wait_mode(pg, "day"))
+    check("setup: the English model was never asked for", not any(x == "download_model:en" for x in cmds), cmds)
+    ctx.close()
+
+    # the NVIDIA card: step 3, only with a card Hevanti cannot use yet
+    cmds.clear()
+    state.update(math=KEY, models=models(he="ready", en="missing"), gpu=dict(GPU_NEEDS))
+    ctx, pg = page()
+    check("setup: a card that needs the install - the first run, at step 3", wait_mode(pg, "first") and wait_js(pg, "document.querySelector('#stGpu').getAttribute('aria-current') === 'step'"))
+    s = steps(pg)
+    check("setup: step 3 shows, the model step is done, the last line is number 4, the card's bar above home is not shown too",
+          not s["gpu"]["hidden"] and s["model"]["done"] and s["num"] == "4" and s["gpuGo"] == "התקנה" and not s["gpuBar"], s)
+    c = one_green(pg, "setup at the card step")
+    check("setup: the one green is 'התקנה'", c["greens"] == ["gpuStepGo"], c["greens"])
+    pg.click("#gpuStepGo")
+    check("setup: 'התקנה' runs the existing install", (pg.wait_for_timeout(600) or True) and "install_gpu:" in cmds, cmds)
+    check("setup: while it installs, 'התקנה' goes away and the line says so", wait_js(pg, "document.querySelector('#gpuStepGo').offsetParent === null") and "מתקין" in pg.inner_text("#gpuStepStat"))
+    for scheme in ("light", "dark"):
+        pg.emulate_media(color_scheme=scheme)
+        pg.set_viewport_size({"width": 320, "height": 900})
+        pg.wait_for_timeout(300)
+        c = pg.evaluate(COUNT_JS)
+        check(f"setup at the card step, 320px {scheme}: no sideways scroll", c["wide"] <= 0, c["wide"])
+    pg.set_viewport_size({"width": 1280, "height": 900})
+    pg.click("#gpuSkip")
+    check("setup: 'דלגו' on the card - a regular day", wait_mode(pg, "day"))
+    ctx.close()
+    state.update(gpu=dict(GPU_NONE))
+
+    # the NVIDIA strip (a regular day): one low strip under the two lecture buttons; its X hides it for this run only
+    STRIP_JS = """() => { const q = s => document.querySelector(s), vis = e => !!e && !e.hidden && e.offsetParent !== null;
+      const b = q('#gpuBar'), r = b.getBoundingClientRect(), acts = q('#hDay .hhacts').getBoundingClientRect(), x = q('#gpuX');
+      const kids = [...b.children].filter(vis).map(e => e.getBoundingClientRect());
+      const ls = Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k => /gpu|nvidia/i.test(k));
+      return {shown: vis(b), under: r.top >= acts.bottom - 1, left: r.left, right: r.right, vw: innerWidth, over: document.documentElement.scrollWidth - innerWidth,
+              inside: kids.every(k => k.left >= r.left - 1 && k.right <= r.right + 1), title: q('#gpuTitle').textContent, go: q('#gpuGo').textContent,
+              xName: x.getAttribute('aria-label'), xShown: vis(x), stored: ls}; }"""
+    cmds.clear()
+    state.update(math=KEY, models=models(he="ready", en="ready"), gpu=dict(GPU_NEEDS))
+    ctx, pg = page()
+    wait_mode(pg, "first"); pg.click("#gpuSkip")   # (the card is offered as step 3 first; the strip is what a skipped step leaves on a regular day)
+    check("strip: a regular day with a card that needs the install shows the strip", wait_mode(pg, "day") and wait_js(pg, "!document.querySelector('#gpuBar').hidden"))
+    st = pg.evaluate(STRIP_JS)
+    check("strip: under the lecture buttons, with the title, the unchanged button text and a close button named 'סגירה'",
+          st["shown"] and st["under"] and st["title"] == "זיהינו כרטיס מסך של NVIDIA" and st["go"] == "להתקין עכשיו" and st["xShown"] and st["xName"] == "סגירה", st)
+    for w in (1280, 1200, 1000, 800, 390, 320):
+        for scheme in ("light", "dark"):
+            pg.emulate_media(color_scheme=scheme)
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(150)
+            st = pg.evaluate(STRIP_JS)
+            check(f"strip, {w}px {scheme}: inside the window, nothing scrolls sideways", st["shown"] and st["over"] <= 0 and st["left"] >= 0 and st["right"] <= st["vw"] and st["inside"], st)
+            if SHOTS and scheme == "dark" and w in (1280, 390):
+                shot(pg, f"nvidia-strip-{scheme}-{w}")
+    pg.emulate_media(color_scheme="light")
+    pg.set_viewport_size({"width": 1280, "height": 900})
+    pg.click("#gpuX")
+    check("strip: the X hides it", wait_js(pg, "document.querySelector('#gpuBar').hidden"))
+    pg.wait_for_timeout(2500)   # (the page asks the server again: it stays closed in this run of the page)
+    check("strip: ...and it stays hidden while the page polls", pg.evaluate("document.querySelector('#gpuBar').hidden"))
+    check("strip: nothing is saved about the close (not in the settings, not in the browser)", pg.evaluate(STRIP_JS.replace("const b = q('#gpuBar'), r = b.getBoundingClientRect(), acts = q('#hDay .hhacts').getBoundingClientRect(), x = q('#gpuX');", "const b = q('#gpuBar'), r = {top: 0, left: 0, right: 0}, acts = {bottom: 0}, x = q('#gpuX');").replace("title: q('#gpuTitle').textContent, ", "title: '', "))["stored"] == [] and "gpu" not in json.dumps(L.load_settings()).lower())
+    ctx.close()
+    ctx, pg = page()   # (a new window, as on the next start of Hevanti)
+    wait_mode(pg, "first"); pg.click("#gpuSkip")
+    check("strip: opening again brings it back", wait_mode(pg, "day") and wait_js(pg, "!document.querySelector('#gpuBar').hidden"))
+    ctx.close()
+    state.update(gpu=dict(GPU_NONE))
+    ctx, pg = page()
+    check("strip: no card to install, no strip", wait_mode(pg, "day") and pg.evaluate("document.querySelector('#gpuBar').hidden"))
+    ctx.close()
+    for k in ("models", "gpu"):
+        state.pop(k, None)
+
+    # "דלגו" on the model: for this run only (nothing saved); a card that is done ends the step
+    state.update(math=KEY, models=models(he="missing", en="missing"))
+    ctx, pg = page()
+    wait_mode(pg, "first")
+    for scheme in ("light", "dark"):
+        pg.emulate_media(color_scheme=scheme)
+        pg.set_viewport_size({"width": 320, "height": 900})
+        pg.wait_for_timeout(300)
+        c = pg.evaluate(COUNT_JS)
+        check(f"setup at the model step, 320px {scheme}: no sideways scroll", c["wide"] <= 0, c["wide"])
+        if SHOTS:
+            shot(pg, f"setup-model-{scheme}-320")
+    pg.set_viewport_size({"width": 1280, "height": 900})
+    pg.emulate_media(color_scheme="light")
+    pg.click("#modelSkip")
+    check("setup: 'דלגו' on the model - a regular day", wait_mode(pg, "day"))
+    pg.reload()
+    check("setup: ...and it stays skipped when the page reloads in the same run", wait_mode(pg, "day") and not pg.evaluate("document.querySelector('#vHome').dataset.mode === 'first'"))
+    ctx.close()
+    ctx, pg = page()   # (a new window, as on the next start of Hevanti: nothing was saved)
+    check("setup: the next start offers the model again (the skip was not saved)", wait_mode(pg, "first"))
+    before = json.dumps(L.load_settings(), sort_keys=True)
+    ctx.close()
+    check("setup: the settings hold nothing about the skip", "skip" not in before.lower(), before[:200])
+    state.update(math=dict(NOKEY, plan="paid"), models=models(he="missing", en="missing"))
+    ctx, pg = page()
+    check("setup: a paid AI app with no key starts at the model step", wait_mode(pg, "first") and wait_js(pg, "document.querySelector('#stKey').classList.contains('done') && document.querySelector('#stModel').getAttribute('aria-current') === 'step'"), steps(pg))
+    ctx.close()
+    state.update(math=KEY, models=models(he="ready", en="missing"))
+    ctx, pg = page()
+    check("setup: only the English model is missing - a regular day (English downloads when an English lecture is asked for)", wait_mode(pg, "day"))
+    ctx.close()
+    for k in ("models", "gpu"):
+        state.pop(k, None)
 
     # --- "הדבקת מפתח" in the floating window while the app is open: the open window goes to the settings (no second window) ---
     state.update(math=KEY, session=None)
