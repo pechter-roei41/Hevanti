@@ -5924,11 +5924,11 @@ def model_he_state(wait_s=0.0):
     """The state of the Hebrew model from MODEL_DL, after waiting up to wait_s seconds for the first look at the disk
     (started here if it has not started). "unknown" when that look takes longer: the caller decides as before."""
     model_check_async()
-    end = time.time() + max(0.0, wait_s)
+    end = time.monotonic() + max(0.0, wait_s)
     while True:
         with MODEL_DL["lock"]:
             st = MODEL_DL["he"]["state"]
-        if st != "unknown" or time.time() >= end:
+        if st != "unknown" or time.monotonic() >= end:
             return st
         time.sleep(0.05)
 
@@ -7657,6 +7657,7 @@ def is_youtube(url):
 
 
 LINK_TITLES = {}   # link -> the recording's name, when the page knows it (the Panopto bookmark)
+SEND_PATH = "/send"   # where the Panopto bookmark sends a recording's link (App.receive_link): open without the run's secret, and it can only offer
 
 
 def fetch_link(url):
@@ -8782,6 +8783,23 @@ class App:
                 self.go = {"view": view, "n": self.go["n"] + 1}
             return {"ok": True, "opened": True, "reused": True}
         return {"ok": True, "opened": open_app_window(self.link(rel))}
+
+    def receive_link(self, src, name=""):
+        """A recording link sent by the Panopto bookmark (SEND_PATH, no secret needed): it is only offered - the question at home says it came
+        from a link, and nothing starts until the student says yes - and the app window comes to the front (or opens). Nothing is shown back."""
+        src = str(src or "").strip()
+        if not re.match(r"https://[^\s/]+/", src, re.I) or len(src) > 8000:
+            return False
+        self.command({"action": "offer", "source": src, "name": str(name or "")[:200], "via": "link"})
+        if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
+            def bring():
+                try:
+                    if not show_open_app_window():
+                        open_app_window(self.link(""))
+                except Exception as e:
+                    log(f"לא הצלחתי להביא את חלון הבנתי קדימה: {e}")
+            threading.Thread(target=bring, daemon=True).start()
+        return True
 
     def command(self, d):
         a = d.get("action")
@@ -9995,6 +10013,8 @@ def _app_handler():
             if not REQUIRE_TOKEN.get(self.server.server_address[1]):
                 return True
             import hmac
+            if p == SEND_PATH:   # the Panopto bookmark, from the student's own browser tab (no secret there): it can only offer a link (App.receive_link)
+                return True
             pages = ("/", "/index.html", "/mini", "/quick", "/player")
             if p in pages:
                 given = (query.get("bzm") or [""])[0]
@@ -10029,7 +10049,7 @@ def _app_handler():
                 return True
             # a link from another site may open our page itself - nothing more (no frames, pictures, requests)
             return (self.command in ("GET", "HEAD") and self.headers.get("Sec-Fetch-Mode") == "navigate"
-                    and self.headers.get("Sec-Fetch-Dest") == "document" and path in ("/", "/index.html", "/player"))
+                    and self.headers.get("Sec-Fetch-Dest") == "document" and path in ("/", "/index.html", "/player", SEND_PATH))
 
         def _post_ok(self, path):
             port = self.server.server_address[1]
@@ -10136,6 +10156,14 @@ def _app_handler():
                         return 0
                 if p in ("/", "/index.html"):
                     return self._page(APP_HTML)
+                if p == SEND_PATH:
+                    ok = self.command == "GET" and APP.receive_link((q.get("rec") or [""])[0], (q.get("name") or [""])[0])
+                    msg = ("ההקלטה נשלחה להבנתי. אפשר לסגור את הלשונית ולאשר בחלון של הבנתי." if ok else
+                           "זה לא נראה כמו קישור להקלטה. לפתוח את ההקלטה בפנופטו וללחוץ שוב על הסימנייה.")
+                    body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
+                            + msg + ("<script>setTimeout(function(){window.close()},2500)</script>" if ok else "")).encode("utf-8")
+                    return self._send(200 if ok else 400, body, "text/html; charset=utf-8",
+                                      {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'"})
                 if p == "/ask.js":
                     try:
                         with open(ASK_JS, "rb") as f:

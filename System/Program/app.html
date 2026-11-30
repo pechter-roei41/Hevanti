@@ -179,6 +179,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hsteps li.off > .row,.hsteps li.off > .hprog,.hsteps li.off > .capstat,.hsteps li.off > .hpaste{display:none}
 .hsteps li.done .hnum{background:var(--accent);color:var(--accent-ink)}
 .hdone{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.hsteps li > .capstat:empty{display:none}
 .hprog{display:grid;gap:6px;min-width:0}
 .hbar{height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
 .hbar > span{display:block;height:100%;width:0;background:var(--accent);border-radius:5px}
@@ -1736,7 +1737,7 @@ function drawSetup() {
   $("#modelBar").firstElementChild.style.width = modelPct + "%";
   $("#modelBar").setAttribute("aria-valuenow", String(modelPct));
   $("#modelBar").setAttribute("aria-valuetext", modelPct ? modelPct + " אחוזים" : "מתחיל");
-  $("#modelStat").textContent = down ? (/%/.test(he.msg || "") ? "מוריד: " + modelPct + "%. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים." : "מתחיל להוריד...")
+  $("#modelStat").textContent = down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים." : "מתחיל להוריד...")
     : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב."
     : st === "checking" ? "בודק אם המודל כבר במחשב..." : "";
   $("#modelGo").hidden = down || st === "checking";
@@ -2456,7 +2457,7 @@ document.querySelectorAll("[data-offer]").forEach(b => b.addEventListener("click
     `headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:(tid?"tid=":"deliveryId=")+encodeURIComponent(id)+"&isEmbed=true&responseType=json"});` +
     `const j=await r.json();const d=j.Delivery||{};const p=(d.PodcastStreams||[])[0]||(d.Streams||[])[0];` +
     `if(!p||!p.StreamUrl){alert("הבנתי: פנופטו לא נתן את ההקלטה"+(j.ErrorMessage?" ("+j.ErrorMessage+")":"")+". אולי צריך להתחבר מחדש.");return}` +
-    `window.open(H+"/#rec="+encodeURIComponent(p.StreamUrl)+"&name="+encodeURIComponent(d.SessionName||document.title),"hevanti")}` +
+    `window.open(H+"/send?rec="+encodeURIComponent(p.StreamUrl)+"&name="+encodeURIComponent(d.SessionName||document.title),"hevanti")}` +
     `catch(e){alert("הבנתי: לא הצלחתי לקבל את ההקלטה מפנופטו ("+e.message+").")}})()`;
   const a = $("#panoLink");
   a.href = "javascript:" + encodeURIComponent(code);
