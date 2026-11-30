@@ -3,8 +3,13 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Unreleased
+## 2.27 (30.11.2026)
 
+- **First run:** the Hebrew model and the NVIDIA card are steps on the home page; no quick-start window before the model is there. The NVIDIA notice is one low strip with an X (this run only).
+- **Floating button:** it can no longer be turned off (the setting is gone; an old `mini_button=false` is ignored).
+- **Recorded lectures:** the floating window shows the recording's name and offers the course read from the first slide; taking it moves the recording's folder when it is closed.
+- **Recording screen:** a closable notice at the top says to ask through the floating button, a hint replaces the ask box, the transcript column is narrower.
+- **Panopto bookmark:** `/send` offers a recording link without the run's secret (nothing starts without the student).
 - **Fix, long lectures:** window icons were loaded again every few seconds and never freed, until Windows' limit of 10,000 graphic objects per
   program was reached: then the floating button and the "★ סומן" message crashed and no slides were saved. Each icon is now loaded once, a window is
   touched only when it lost our icon, drawing checks and frees its objects, and a screenshot failure keeps its whole traceback in the log.
