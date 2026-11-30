@@ -11,10 +11,32 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright, Page, BrowserContext
 except ImportError:
     print("SKIP playwright is not installed")
     sys.exit(0)
+
+
+def _quiet_route(handler):
+    """A route handler that a closing page cut in the middle ("Response has been disposed", "Target closed") ends quietly: its
+    page is gone, nothing is waiting for the answer. Without this the error came out of a later call and failed the run on CI
+    now and then (three times on 30.11.2026), although every check had passed."""
+    import inspect
+    two = len(inspect.signature(handler).parameters) >= 2   # (Playwright passes as many arguments as the handler takes)
+
+    def run(route, request=None):
+        try:
+            return handler(route, request) if two else handler(route)
+        except Exception as e:
+            if "disposed" in str(e) or "closed" in str(e).lower():
+                return None
+            raise
+    return run
+
+
+for _cls in (Page, BrowserContext):
+    _route = _cls.route
+    _cls.route = (lambda orig: lambda self, url, handler, **kw: orig(self, url, _quiet_route(handler), **kw))(_route)
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
