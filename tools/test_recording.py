@@ -216,6 +216,12 @@ if sync_playwright:
             shown = pg.evaluate("[...document.querySelectorAll('#lines li:not(.empty)')].filter(x => x.offsetParent !== null).length")
             check("...a search shows only the lines with the word", 1 <= shown < n, (shown, n))
             check("...a mark opens 8 seconds before it", pg.evaluate("MARK_LEAD_S") == 8)
+            check("...the notice at the top is shown and closes; no ask box, a hint to the floating button instead",
+                  pg.evaluate("!document.querySelector('#tip').hidden") and pg.evaluate("!document.querySelector('#askBox') && !!document.querySelector('#askHint')"))
+            pg.click("#tipClose")
+            check("...the notice is gone after the click", pg.evaluate("document.querySelector('#tip').hidden"))
+            pg.reload(); pg.wait_for_selector("#tip")
+            check("...and it comes back when the recording is opened again", pg.evaluate("!document.querySelector('#tip').hidden"))
             check("...no script errors", errs == [], errs)
             b.close()
 

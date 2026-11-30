@@ -61,10 +61,19 @@ header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px
 .chip{font-size:14px;padding:3px 12px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
 .chip.ok{background:color-mix(in srgb,var(--ready) 18%,transparent);color:var(--ready)}
 .chip.err{background:var(--warn-bg);color:var(--warn-fg)}
-.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:16px;padding:16px;max-width:1700px;width:100%;margin:0 auto}
+.tip{display:flex;align-items:center;gap:14px;margin:12px 16px 0;padding:10px 14px;border-radius:14px;background:var(--accent-soft);color:var(--fg);flex-wrap:wrap}   /* the same bar as .cbar in the app */
+.tip[hidden]{display:none}
+.tipIcon{flex:none;display:flex}
+.tipBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tipBody b{font-size:16px;color:var(--fg)}
+.tipBody span{font-size:14px;color:var(--muted)}
+.tipBody kbd{font:500 13px var(--f-ui,inherit);direction:ltr;unicode-bidi:isolate;padding:1px 8px;border-radius:6px;background:var(--sunk);color:var(--muted);margin-inline-start:4px}
+.tipX{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.tipX:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.2fr) minmax(260px,1fr);gap:16px;padding:16px;padding:16px;max-width:1700px;width:100%;margin:0 auto}
 .player{min-width:0;display:flex;flex-direction:column;gap:10px}
 .screen{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
-video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
+video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
 .screen.audio video{height:54px;max-height:none;background:var(--sunk)}
 .screen.audio{flex-direction:column;background:var(--sunk)}
 #slide{display:none;width:100%;max-height:calc(100vh - 300px);object-fit:contain;background:#000}
@@ -77,7 +86,7 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
 .legend span.k::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px;background:var(--ready)}
 .legend span.k.no::before{background:var(--notready)}
 .ask{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#askBox{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.askHint{border:1.5px dashed var(--line);border-radius:10px;padding:10px 14px;color:var(--muted);font-size:15px}
 
 .btn{border:0;border-radius:12px;padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);padding:6px 14px}
@@ -128,6 +137,11 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
   <div id="title">טוען…</div>
   <div id="chip" class="chip" aria-live="polite">מתחבר…</div>
 </header>
+<div class="tip" id="tip" role="note">
+  <span class="tipIcon"><img src="data:image/png;base64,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" width="36" height="36" alt=""></span>
+  <div class="tipBody"><b>שואלים בלי לצאת מההרצאה</b><span>צופים במסך מלא, ולוחצים על הכפתור העגול בקצה המסך. אפשר גם <kbd>Ctrl+Alt+Q</kbd></span></div>
+  <button class="tipX" id="tipClose" type="button" aria-label="סגירה" title="סגירה"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+</div>
 <div class="wrap">
   <section class="player" aria-label="נגן">
     <div class="screen" id="screen">
@@ -136,7 +150,7 @@ video{width:100%;max-height:calc(100vh - 230px);display:block;background:#000}
     </div>
     <div class="bar" id="bar" title="ירוק = כבר תומלל. לחיצה קופצת לשם." dir="ltr"><b id="head"></b></div>
     <div class="legend"><span class="k" id="k1">תומלל</span><span class="k no" id="k2">עוד בתמלול</span><span id="saved"></span></div>
-    <div id="askBox"></div>
+    <div class="askHint" id="askHint">לשאול על מה שנאמר: הכפתור העגול בקצה המסך, או Ctrl+Alt+Q</div>
     <div class="ask">
       <button class="btn ghost" id="copyImg" type="button" hidden>העתקת השקופית</button>
     </div>
@@ -158,7 +172,6 @@ try { const a = JSON.parse(localStorage.getItem("bzm.a11y") || "{}"), r = docume
   r.style.setProperty("--tx", String(a.tx || 1));
   r.classList.toggle("a-read", !!a.read); r.classList.toggle("a-contrast", !!a.contrast); r.classList.toggle("a-still", !!a.still); } catch (e) {}
 addEventListener("storage", e => { if (e.key === "bzm.a11y") location.reload(); });</script>
-<script src="/ask.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -346,7 +359,6 @@ function slideNow() {
   for (let i = Math.min(cur, items.length - 1); i >= 0; i--) if (items[i] && items[i].img) { s = items[i].img; break; }
   shotNow = s;
   $("#copyImg").hidden = !s;
-  if (askBox) askBox.refresh();
   const im = $("#slide");
   if (!st.plays_video && st.has_video) {
     if (s) { const src = "/shots/" + encodeURIComponent(s); if (!im.src.endsWith(src)) im.src = src; im.classList.add("on"); }
@@ -408,62 +420,10 @@ function resume() {
   if (t > 15 && (!D || t < D - 10) && v.currentTime < 1) { v.currentTime = t; toast("ממשיכים מאיפה שעצרת: " + hms(t)); }
 }
 
-// ---------- copy for any AI chat ----------
-const slideTexts = {};
-async function slideTextOf(name) {   // the text read from the slide (OCR), when there is one
-  if (slideTexts[name]) return slideTexts[name];
-  try { const d = await fetch("/api/slide_text?n=" + encodeURIComponent(name), {cache: "no-store"}).then(r => r.json()); if (d.text) slideTexts[name] = d.text; return d.text || ""; }
-  catch (e) { return ""; }
-}
-async function contextText(q) {
-  const t = v.currentTime, from = t - 300;
-  const lang = st.lang === "en" ? "באנגלית" : "בעברית";
-  let out = `אני צופה בהקלטה של הרצאה ${lang}: "${st.title}". אני עכשיו ב-${hms(t)} מתוך ${hms(dur())}.\n` +
-            "זה התמלול האוטומטי של 5 הדקות האחרונות (יכולות להיות בו טעויות תמלול):\n\n";
-  let n = 0;
-  const shotsInRange = items.filter(x => x.img && x.t >= from && x.t <= t + 0.5).slice(-3);   // their text is read
-  for (const x of items) {
-    if (x.gap != null) {
-      if (x.t <= t + 0.5 && x.gap >= from) { n++; out += `[${hms(Math.max(x.t, from))}] (החלק הזה עוד לא תומלל)\n`; }
-      continue;
-    }
-    if (x.t < from || x.t > t + 0.5) continue;
-    n++;
-    if (x.img) {
-      const tx = shotsInRange.includes(x) ? await slideTextOf(x.img) : "";
-      out += `[${hms(x.t)}] ` + (tx ? "[על השקופית כתוב: " + tx.replace(/\n+/g, " | ").slice(0, 700) + "]" : "[כאן הופיעה שקופית חדשה]") + "\n";
-    }
-    else out += `[${hms(x.t)}] ${x.x}\n`;
-  }
-  if (!n) out += "(עוד אין תמלול לקטע הזה)\n";
-  // what was on the slides and the board before those minutes (the newest 12 with text, oldest first): the lecturer may build on it without saying so
-  const before = items.filter(x => x.img && x.t < from).slice(-12), btexts = await Promise.all(before.map(x => slideTextOf(x.img)));
-  let earlier = "", left = 8000;
-  before.forEach((x, i) => { const t = (btexts[i] || "").replace(/\n+/g, " | ").slice(0, 700); if (!t || t.length > left) return; left -= t.length; earlier += `[${hms(x.t)}] ${t}\n`; });
-  if (earlier) out += "\nמה הופיע על השקופיות והלוח קודם בהרצאה (לפני 5 הדקות האחרונות), מהישנה לחדשה. המרצה אולי מתבסס על זה בלי להגיד:\n" + earlier;
-  return out + "\nלענות בעברית, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול.\n" +
-    "\nהשאלה שלי: " + (q || "");
-}
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; }
-  catch (e) {
-    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
-    let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {}
-    ta.remove(); return ok;
-  }
-}
-let askBox = null;
-if (window.BZMAsk) {
-  askBox = BZMAsk.mount($("#askBox"), {context: contextText, toast: t => toast(t, 4200),
-    hasImage: () => !!shotNow, imageName: "השקופית", example: "מה הוא הסביר בדקה הזו?",
-    shotName: () => shotNow, where: () => "rec",
-    // a source in an answer ("[00:20:44]"): the recording jumps there
-    onSource: label => { const p = label.split(":").map(Number); seek(p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]); }});
-  fetch("/api/app", {cache: "no-store"}).then(r => r.json()).then(d => {
-    if ("theme" in d) bzmTheme(d.theme || "");
-    BZMAsk.setConnected(d.connect); BZMAsk.setApps(d.ai_apps); BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external));
-  }).catch(() => {});
-}
+// ---------- the theme of the app, and the notice at the top ----------
+fetch("/api/app", {cache: "no-store"}).then(r => r.json()).then(d => { if ("theme" in d) bzmTheme(d.theme || ""); }).catch(() => {});
+// (the notice comes back every time a recording is opened: it is closed for this page only)
+$("#tipClose").addEventListener("click", () => { $("#tip").hidden = true; });
 $("#copyImg").addEventListener("click", async () => {
   if (!shotNow) return;
   try {
