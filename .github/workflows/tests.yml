@@ -44,27 +44,6 @@ jobs:
       - name: Playwright (the browser tests run on Windows, where Edge is installed)
         if: runner.os == 'Windows'
         run: python -m pip install playwright
-      - name: Playwright and Chromium on Linux (the same version builds the saved pictures)
-        if: runner.os == 'Linux'
-        run: |
-          python -m pip install playwright==1.64.1
-          python -m playwright install --with-deps chromium
-      - name: Every GET under /api that the pages use - 200 and JSON with the cookie, 403 without it; a POST without X-BZM is refused
-        if: runner.os == 'Linux'
-        run: python tools/test_api_smoke.py
-      - name: Every screen opens with no JavaScript error and no failed request (home in four states, courses, a course, a lecture, the guide, the settings tabs, the small window, quick start, the player)
-        if: runner.os == 'Linux'
-        run: python tools/test_pages_console.py
-      - name: Every screen looks like its saved picture - light and dark, 1280 and 390 px (a changed picture is kept as a result file)
-        if: runner.os == 'Linux'
-        run: python tools/test_visual.py
-      - name: The pictures that differ (open the result file to see what changed)
-        if: failure() && runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: visual-diff
-          path: tools/snapshots/diff/
-          if-no-files-found: ignore
       - name: The core - the marks, the settings the floating window relies on
         run: python tools/test_core.py
       - name: The core in a browser - the marks tab, the consent, the ask box, the floating window

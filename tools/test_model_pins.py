@@ -1,4 +1,4 @@
-"""The pinned models and packages (29.11.2026; protected area "models" in CLAUDE.md). A model that is not exactly the pinned file is never
+"""The pinned models and packages (29.11.2026). A model that is not exactly the pinned file is never
 loaded and never kept; the version that is fetched is the pinned one; System/requirements.txt has the shape pin_requirements.py writes
 and holds every package it asks for. No network, no model (the download steps are made up).   python tools/test_model_pins.py"""
 import hashlib
