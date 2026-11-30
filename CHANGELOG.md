@@ -3,6 +3,15 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## 2.28 (30.11.2026)
+
+- **Home:** the same with or without a lecture. While one is recorded, a ghost button "למסך ההרצאה" replaces the two start buttons; a lecture that was just saved no longer changes home.
+- **Live screen opened directly** reads the course list, so it shows the course. The language question of a recording from the Panopto bookmark has one solid-green button.
+- **Model download (found on a laptop with no GPU):** after "skip" the top bar no longer says it is ready while the Hebrew model is missing, failed or coming down (no warning when only the English model is needed). The line under the bar never goes back to "starting" while a percent is known. The fast download retries its first call and says in plain Hebrew when it falls back to the regular one, which now shows its MB. A stuck download can be started again. Quitting in the middle of a download ends the process at once, and the next run goes on from the same file.
+- **Stopping a live lecture:** at most 8 seconds (was 20) are spent transcribing what still waits; a piece that cannot end in time does not start, and the skip is written in the transcript.
+- **Recording download in pieces (HLS):** MB only, no percent or minutes from a guessed size.
+- Reasons the quick-start window did not open are in Hebrew in the black window.
+
 ## 2.27 (30.11.2026)
 
 - **First run:** the Hebrew model and the NVIDIA card are steps on the home page; no quick-start window before the model is there. The NVIDIA notice is one low strip with an X (this run only).
