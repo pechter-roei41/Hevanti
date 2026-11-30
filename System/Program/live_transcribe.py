@@ -10035,7 +10035,9 @@ def _app_handler():
 
         def _no_token_page(self):
             body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
-                    "הבנתי נפתחת רק מהקיצור שלה (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם.").encode("utf-8")
+                    "הבנתי נפתחת רק מהקיצור שלה (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם."
+                    # a Panopto bookmark dragged before 2.27 still opens /#rec=...: pass the link on to SEND_PATH (the part after # never reaches the server)
+                    "<script>if(/^#rec=/.test(location.hash))location.replace('" + SEND_PATH + "?'+location.hash.slice(1))</script>").encode("utf-8")
             self.close_connection = True
             self._send(403, body, "text/html; charset=utf-8", {"Connection": "close"})
             return False
