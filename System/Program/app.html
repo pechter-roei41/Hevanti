@@ -1183,7 +1183,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <h3 id="offT">הקלטה חדשה</h3><p class="chosen" id="offName" style="margin:0"></p>
   <p class="sub" id="offVia" style="margin:0;overflow-wrap:anywhere" hidden></p>
   <p style="margin:0">באיזו שפה ההרצאה?</p>
-  <div class="row"><button class="btn" type="button" data-offer="he">עברית</button><button class="btn" type="button" data-offer="en">אנגלית</button><button class="btn quiet" type="button" data-offer="">ביטול</button></div>
+  <div class="row"><button class="btn" type="button" data-offer="he">עברית</button><button class="btn ghost" type="button" data-offer="en">אנגלית</button><button class="btn quiet" type="button" data-offer="">ביטול</button></div>
 </div></div>
 <div class="modal" id="conn" hidden role="dialog" aria-modal="true" aria-labelledby="connT"><div class="card wide">
   <h3 id="connT">חיבור ה-AI שלך להבנתי</h3>
@@ -1925,7 +1925,7 @@ function setDocTitle() {
 let backTo = "";  // where "חזרה" on a lecture goes: the course page it was opened from, or home
 function route() {
   const raw = location.hash.slice(1), h = decodeURIComponent(raw);
-  if (h === "live") { show("live"); liveSince = 0; liveItems = []; liveStudyF = ""; $("#liveStudy").hidden = true; $("#liveLines").replaceChildren(); pollLive(); return; }
+  if (h === "live") { show("live"); liveSince = 0; liveItems = []; liveStudyF = ""; $("#liveStudy").hidden = true; $("#liveLines").replaceChildren(); pollLive(); if (!libSeen) loadLib(true); return; }   // (opened straight here, e.g. "to the app" mid-lecture: the course list is read too, or "קורס:" shows only "ללא קורס")
   if (h === "yt") { show("yt"); ytOpen(); return; }
   if (h === "how") { show("how"); HOW.open(); return; }
   if (h === "courses") { show("courses"); loadLib(true); return; }
