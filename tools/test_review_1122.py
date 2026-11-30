@@ -118,8 +118,7 @@ if os.name == "nt":
 
 # ---- 3. P2 of the same review
 app_html = open(os.path.join(HERE, "System", "Program", "app.html"), encoding="utf-8").read()
-check("home: a long course name wraps in the live card (no sideways scroll at 320 px)",
-      "#hlCourse{white-space:normal;overflow-wrap:anywhere" in app_html)
+# (the live card of the home page, with its long course name, was removed on 30.11.2026: home is the same during a lecture)
 readme_txt = open(os.path.join(HERE, "README.txt"), encoding="utf-8").read()
 check("README.txt: the 'running late' threshold names both the graphics card and the CPU case", "בלי כרטיס מסך" in readme_txt and "מאחר ביותר מ-10 שניות" not in readme_txt)
 check("first-run privacy summary names the text of earlier slides", "והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות" in app_html)
@@ -155,7 +154,7 @@ check("rename: the lecture is still in the library", len(L.lecture_dirs()) == 1,
 mini_html = open(os.path.join(HERE, "System", "Program", "mini.html"), encoding="utf-8").read()
 check("mini: 'use strict' comes before the first function (it is a directive again)", mini_html.index('"use strict";') < mini_html.index("function heN("))
 check("mini: a double click on 'to the app' sends the command once", "if (appOpening) return; appOpening = true;" in mini_html)
-check("app: the ended lecture is drawn again when the library arrives", 'heFor = "";' in app_html[app_html.index("async function loadLib"):app_html.index("function courseList")])
+check("app: home is drawn again when the library arrives", "if (view === \"home\") drawHome();" in app_html[app_html.index("async function loadLib"):app_html.index("function courseList")])   # (the "lecture saved" home it once redrew was removed on 30.11.2026)
 check("app: a missing lecture drops the pending question box / tab", 'pendingTab = ""; if (pendingAsk === f) pendingAsk = ""; return; }' in app_html)
 ask_js = open(os.path.join(HERE, "System", "Program", "ask.js"), encoding="utf-8").read()
 check("ask.js: the basis line keeps the time left-to-right and the words in their own direction", 'tm.dir = "ltr"; tx.dir = "auto"' in ask_js)

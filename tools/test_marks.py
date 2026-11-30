@@ -153,7 +153,7 @@ check("the shortcut is Ctrl+Alt+M (registered with Alt, Ctrl and no repeat, on t
 app = open(os.path.join(pagekit.PROGRAM, "app.html"), encoding="utf-8").read()
 check("a mark opens 8 seconds before it", re.search(r"^const MARK_LEAD_S = 8;", app, re.M) is not None)
 opens = re.findall(r'"&at=" \+ Math\.max\(0, [^;]*?MARK_LEAD_S\)', app)
-check("every place that opens a mark goes through that number (the course page, the marks list, the home page, the lecture page)", len(opens) >= 3, len(opens))
+check("every place that opens a mark goes through that number (the course page, the marks list)", len(opens) >= 2, len(opens))   # (the "lecture saved" home that opened marks too was removed on 30.11.2026)
 check("no place opens a mark at its own time (a mark's time minus a number written in place)",
       not re.search(r"(?:m|first|x)\.t\s*-\s*\d+\)", app), re.findall(r".{30}(?:m|first|x)\.t\s*-\s*\d+\).{10}", app)[:3])
 
