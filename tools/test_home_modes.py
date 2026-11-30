@@ -222,7 +222,9 @@ with sync_playwright() as p:
     pg.wait_for_function("!document.querySelector('#goLecture').hidden", timeout=6000)
     check("a lecture recorded now: home stays a regular day", wait_mode(pg, "day"))
     live_html = "\n".join(l for l in pg.evaluate(TEXT_JS).splitlines() if l != "למסך ההרצאה")
-    check("live: the same home, plus only the button", live_html == day_html, [l for l in live_html.splitlines() if l not in day_html.splitlines()] + ["|"] + [l for l in day_html.splitlines() if l not in live_html.splitlines()])
+    day_rest = "\n".join(l for l in day_html.splitlines() if l not in ("התחלת הרצאה", "הרצאה מוקלטת או ביוטיוב"))
+    check("live: 'התחלת הרצאה' and 'הרצאה מוקלטת או ביוטיוב' are hidden", pg.is_hidden("#startQuick") and pg.is_hidden("#recTile"))
+    check("live: the same home, only the button instead of the two start buttons", live_html == day_rest, [l for l in live_html.splitlines() if l not in day_rest.splitlines()] + ["|"] + [l for l in day_rest.splitlines() if l not in live_html.splitlines()])
     check("live: no transcript, marks or slide on the home page", pg.locator("#hLive, #hEnded, #hlNow, #hlMarks, #hlSlide").count() == 0)
     one_green(pg, "live")
     pg.click("#goLecture")
@@ -238,6 +240,7 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#goLecture').hidden", timeout=6000)
     check("the lecture ended in this run: home is a regular day", wait_mode(pg, "day"))
     check("ended: the same home as with no lecture", pg.evaluate(TEXT_JS) == day_html)
+    check("ended: the two start buttons are back", pg.is_visible("#startQuick") and pg.is_visible("#recTile"))
     one_green(pg, "day")
     check("day: the lecture has marks - the white button 'לעבור על הסימונים' is on the green card",
           pg.is_visible("#resGo") and pg.inner_text("#resGo").startswith("לעבור על הסימונים"), pg.evaluate("document.querySelector('#resGo').outerHTML"))

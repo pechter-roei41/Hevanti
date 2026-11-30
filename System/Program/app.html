@@ -1076,7 +1076,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ol class="gsteps">
           <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחל תמלול</b>, והתמלול רץ ברקע. <b>פתח את האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את החלון הצף ב<b>הגדרות</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
-          <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, ונוסף בו כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
+          <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועלת, וסגירת חלון האפליקציה לא סוגרת אותה. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
           <li>אין עדיין מפתח? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. עד אז אפשר לכתוב שאלה ולהעתיק אותה ל-ChatGPT, Gemini או Claude.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
@@ -2035,6 +2035,8 @@ function drawHome() {   // home looks the same with or without a lecture; a lect
   $("#vHome").dataset.mode = mode;
   const s = app.session, go = $("#goLecture");
   go.hidden = m0 !== "live";
+  $("#startQuick").hidden = $("#recTile").hidden = m0 === "live";   // (a lecture runs: nothing else to start from here)
+  if (m0 === "live" && !$("#recBox").hidden) recShow(false);
   go.onclick = () => { location.hash = s && s.yt ? "yt" : "live"; };
   if (mode === "day") drawHomeDay();
   drawHomeBars(app);
@@ -2326,7 +2328,7 @@ $("#recClose").addEventListener("click", closeRec);
 $("#recBox").addEventListener("keydown", e => { if (e.key === "Escape" && !$("#recBox").hidden) closeRec(); });   // Esc closes it too
 // the recording box opens under the day's buttons; while it is open the green "continue" card steps aside (one green on the screen: "פתיחה בנגן")
 function recShow(on) { $("#recBox").hidden = !on; $("#recTile").setAttribute("aria-expanded", on ? "true" : "false"); if (app && homeNow === "day") drawHomeDay(); }
-function openRec() { if (homeNow && homeNow !== "day") return; recShow(true); $("#linkIn").focus(); }
+function openRec() { if ((homeNow && homeNow !== "day") || !$("#goLecture").hidden) return; recShow(true); $("#linkIn").focus(); }
 $("#recTile").addEventListener("click", () => { if ($("#recBox").hidden) openRec(); else recShow(false); });
 function choose(src, label) { recSource = src; $("#chosen").textContent = label || src; $("#chosenRow").hidden = !src; $("#recGo").disabled = !src; }
 $("#linkIn").addEventListener("input", () => {
