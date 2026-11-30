@@ -141,7 +141,7 @@ check("the shortcut is 'של הבנתי', not Latin 'Hevanti' alone", "לחיצ�
 check("no 'בלי מכסה' for the paid plan", "בלי מכסה" not in APP + ASK)
 # the floating window has one name, "החלון הצף" (decided again 22.11.2026; the quick-start window is "חלון ההתחלה המהירה")
 check("the floating window has one name in the app", "החלון הקטן" not in APP and "חלון שאלות קטן" not in APP and "החלון השאלות הקטן" not in APP and "בחלון הקטן" not in APP)
-check("plural: marks and minutes", "1 ★ סימונים" not in APP and "heN(mine.length" in APP and "heN(sv.minutes" in MINI and "function heN" in MINI)
+check("plural: marks and minutes", "1 ★ סימונים" not in APP and "const nMarks = n => heN(" in APP and "heN(sv.minutes" in MINI and "function heN" in MINI)
 check("quick start: 'חיה בעברית' / 'חיה באנגלית'", "חיה עברית" not in QUICK and "חיה בעברית" in QUICK)
 check("the opacity slider is labelled by what it is", "אטימות החלון הצף (שמאלה: יותר שקוף)" in APP)
 check("no internal names in the errors the student sees", "אין חיבור ל-Gemini (" not in PY and "ההורדה נקטעה באמצע (" not in PY and "ה-API של Gemini" not in PY and '" (" + why_code' not in PY)
