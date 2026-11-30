@@ -1204,9 +1204,17 @@ def _set_icons(hwnd):
     u = ctypes.WinDLL("user32")
     u.LoadImageW.restype = ctypes.c_void_p
     u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+    u.SendMessageW.restype = ctypes.c_void_p
+    # Each icon is loaded ONCE for the whole run and shared by every window (a handle that is never destroyed, two in all).
+    # Loading again on every call leaked two icons (USER + GDI objects) per call until Windows' 10,000 per-process ceiling
+    # (found 30.11.2026: the floating button and the screenshots then failed). A window is only touched when it does not
+    # already show our icon (a browser puts its own back when it loads: WM_GETICON tells).
+    cache = _ICON_PATH.setdefault("h", {})
     for kind, size in ((1, 128), (0, 32)):   # ICON_BIG, ICON_SMALL
-        h = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10)   # IMAGE_ICON, LR_LOADFROMFILE
-        if h:
+        if kind not in cache:
+            cache[kind] = u.LoadImageW(None, _ICON_PATH["path"], 1, size, size, 0x10) or 0   # IMAGE_ICON, LR_LOADFROMFILE
+        h = cache[kind]
+        if h and (u.SendMessageW(hwnd, 0x7F, kind, None) or 0) != h:   # WM_GETICON
             u.SendMessageW(hwnd, 0x80, kind, h)   # WM_SETICON
 
 
@@ -3702,6 +3710,7 @@ class ScreenWatcher(threading.Thread):
                             prev, last_save = small, now
                     except Exception as e:
                         log(f"צילום מסך נכשל פעם אחת ({e.__class__.__name__})")
+                        save_error("screenshot loop (one look)")   # the whole traceback, not only the name (30.11.2026)
                     self._idle()
                 # the lecture ended in the middle of writing: keep the last board too
                 if self.region_fn is None and before is not None and not cap.snapshot()[0] \
@@ -3709,6 +3718,7 @@ class ScreenWatcher(threading.Thread):
                     self._save(before[0], Image, mss.tools, before[1], before[2])
         except Exception as e:
             log(f"צילום מסך הופסק ({e.__class__.__name__}) - התמלול ממשיך כרגיל")
+            save_error("screenshot loop stopped")
 
     def _save(self, shot, Image, mss_tools, now, pixels=None):
         name = datetime.datetime.fromtimestamp(now).strftime("%Y%m%d-%H-%M-%S" if self.region_fn else "%H-%M-%S")
@@ -6840,19 +6850,28 @@ class MiniButton(threading.Thread):
             st["sig"] = sig
             data = _button_rgba(S, p, rec, side, dark, dot, P, hv)
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
-            blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
-            u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), W, -W, 1, 32, 0, 0, 0, 0, 0, 0)   # (negative height: top-down)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: skip this frame, never write to a null pointer
+                    st["sig"] = None   # (so the next call tries again)
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
+                blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
+                u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
 
         def place():
             # a fixed spot at the edge of the screen (not movable): the corner the student chose; the bottom ones a bit
@@ -7020,19 +7039,27 @@ class MiniButton(threading.Thread):
             bx, by = _mini_btn_xy(area, corner, S, margin)
             x, y = _toast_xy(bx, by, S, w, h, corner, area, gap=int(round(8 * scale)))
             screen = u.GetDC(None)
-            mdc = g.CreateCompatibleDC(screen)
-            bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
-            bits = ctypes.c_void_p()
-            hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0)
-            ctypes.memmove(bits, data, len(data))
-            old = g.SelectObject(mdc, hbm)
-            blend = BLEND(0, 0, 255, 1)
-            u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
-                                  mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
-            g.SelectObject(mdc, old)
-            g.DeleteObject(hbm)
-            g.DeleteDC(mdc)
-            u.ReleaseDC(None, screen)
+            mdc = hbm = old = None
+            try:
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: no message this time, no crash
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                blend = BLEND(0, 0, 255, 1)
+                u.UpdateLayeredWindow(st["toast_hwnd"], screen, ctypes.byref(wintypes.POINT(x, y)), ctypes.byref(wintypes.SIZE(w, h)),
+                                      mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2)
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
             u.ShowWindow(st["toast_hwnd"], 4)
             u.SetWindowPos(st["toast_hwnd"], -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
             st["toast_until"], st["toast_on"], st["toast_kind"] = time.time() + secs, True, kind
