@@ -118,8 +118,7 @@ if os.name == "nt":
 
 # ---- 3. P2 of the same review
 app_html = open(os.path.join(HERE, "System", "Program", "app.html"), encoding="utf-8").read()
-check("home: a long course name wraps in the live card (no sideways scroll at 320 px)",
-      "#hlCourse{white-space:normal;overflow-wrap:anywhere" in app_html)
+# (the live card of the home page, with its long course name, was removed on 30.11.2026: home is the same during a lecture)
 readme_txt = open(os.path.join(HERE, "README.txt"), encoding="utf-8").read()
 check("README.txt: the 'running late' threshold names both the graphics card and the CPU case", "בלי כרטיס מסך" in readme_txt and "מאחר ביותר מ-10 שניות" not in readme_txt)
 check("first-run privacy summary names the text of earlier slides", "והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות" in app_html)
