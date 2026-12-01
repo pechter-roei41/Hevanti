@@ -1,0 +1,40 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "הבנתי בטא 2.22" [ref=e4] [cursor=pointer]:
+        - text: הבנתי
+        - generic [ref=e9]: בטא 2.22
+      - navigation "ניווט ראשי" [ref=e10]:
+        - button "בית" [ref=e11] [cursor=pointer]
+        - button "הקורסים שלי" [active] [ref=e12] [cursor=pointer]
+        - button "איך משתמשים" [ref=e13] [cursor=pointer]
+        - button "הגדרות" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]: מוכן
+      - button "מעבר למצב כהה" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - note [ref=e20]:
+      - generic [ref=e21]: "כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הקטן, מקום העיגול הירוק ומה לצלם. זה לוקח דקה."
+      - button "לפתוח את ההגדרות" [ref=e22] [cursor=pointer]
+      - button "סגירת ההערה" [ref=e23] [cursor=pointer]: ✕
+    - region "הקורסים שלי" [ref=e76]:
+      - generic [ref=e77]:
+        - heading "הקורסים שלי" [level=1] [ref=e78]
+        - searchbox "חיפוש בכל ההרצאות" [ref=e79]
+        - button "פתיחה בתיקייה" [ref=e80] [cursor=pointer]
+        - button "שמירת עותק של הספרייה" [ref=e81] [cursor=pointer]
+      - group "קורסים" [ref=e82]:
+        - button "הכל (1)" [pressed] [ref=e83] [cursor=pointer]
+        - button "אלגברה לינארית (1)" [ref=e84] [cursor=pointer]
+        - button "+ קורס" [ref=e85] [cursor=pointer]
+      - list [ref=e86]:
+        - listitem [ref=e87]:
+          - generic "הרצאה 1" [ref=e91]:
+            - text: הרצאה 1
+            - generic [ref=e92]: לא הסתיים כרגיל
+          - generic [ref=e93]:
+            - button "מעבר על ההרצאה" [ref=e94] [cursor=pointer]
+            - 'button "העברה לקורס, שינוי שם או מחיקה: הרצאה 1" [ref=e95] [cursor=pointer]': ⋯
+          - generic [ref=e96]: 16.11.2026
+    - text: התמלול יופיע כאן ברגע שמתחילים לדבר. התמלול יופיע כאן ברגע שמתחילים לדבר. ◂ ◂ התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - button "סגירת האפליקציה" [ref=e74] [cursor=pointer]
+  - status

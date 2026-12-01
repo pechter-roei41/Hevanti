@@ -1,0 +1,58 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "הבנתי בטא 2.22" [ref=e4] [cursor=pointer]:
+        - text: הבנתי
+        - generic [ref=e9]: בטא 2.22
+      - navigation "ניווט ראשי" [ref=e10]:
+        - button "בית" [ref=e11] [cursor=pointer]
+        - button "הקורסים שלי" [ref=e12] [cursor=pointer]
+        - button "איך משתמשים" [ref=e13] [cursor=pointer]
+        - button "הגדרות" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]: מוכן
+      - button "מעבר למצב כהה" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - note [ref=e20]:
+      - generic [ref=e21]: "כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הקטן, מקום העיגול הירוק ומה לצלם. זה לוקח דקה."
+      - button "לפתוח את ההגדרות" [ref=e22] [cursor=pointer]
+      - button "סגירת ההערה" [ref=e23] [cursor=pointer]: ✕
+    - text: התמלול יופיע כאן ברגע שמתחילים לדבר. התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - region "תמלול" [ref=e97]:
+      - generic [ref=e98]:
+        - button "→ הקורסים שלי" [ref=e99] [cursor=pointer]
+        - generic [ref=e100]:
+          - heading "הרצאה 1" [level=1] [ref=e101]
+          - generic [ref=e102]: אלגברה לינארית · 16.11.2026
+        - group [ref=e103]:
+          - generic "עוד פעולות להרצאה" [ref=e104] [cursor=pointer]: ⋯
+      - tablist "חלקי הדף" [ref=e105]:
+        - tab "שאלות ותשובות" [ref=e106] [cursor=pointer]
+        - tab "לימוד" [active] [selected] [ref=e107] [cursor=pointer]
+        - tab "הסימונים שלי (1)" [ref=e108] [cursor=pointer]
+      - generic [ref=e119]:
+        - generic [ref=e120]:
+          - heading "לימוד בלחיצה אחת" [level=2] [ref=e121]
+          - paragraph [ref=e122]:
+            - text: בלי מפתח Gemini, לחיצה על כרטיס מכינה את המשימה ופותחת למטה כפתורים לשליחה ל-ChatGPT, Gemini או Claude. בפעם הבאה היא תישלח ישר לאפליקציה שבחרת.
+            - button "הדבקת מפתח (בערך דקה)" [ref=e123] [cursor=pointer]
+          - generic [ref=e124]:
+            - button "סיכום ההרצאה הרעיונות, ההגדרות והנוסחאות" [ref=e125] [cursor=pointer]:
+              - generic [ref=e126]: סיכום ההרצאה
+              - generic [ref=e127]: הרעיונות, ההגדרות והנוסחאות
+            - button "מבחן דמה שאלות מהקלה לקשה" [ref=e128] [cursor=pointer]:
+              - generic [ref=e129]: מבחן דמה
+              - generic [ref=e130]: שאלות מהקלה לקשה
+            - button "דף נוסחאות כל נוסחה, סימנים ויחידות" [ref=e131] [cursor=pointer]:
+              - generic [ref=e132]: דף נוסחאות
+              - generic [ref=e133]: כל נוסחה, סימנים ויחידות
+            - button "הרגעים שסימנתי הסבר לכל רגע שסימנת" [ref=e134] [cursor=pointer]:
+              - generic [ref=e135]: הרגעים שסימנתי
+              - generic [ref=e136]: הסבר לכל רגע שסימנת
+        - group [ref=e137]:
+          - generic "◂ שאלה חופשית על ההרצאה (עם מה שנאמר בה)" [ref=e138] [cursor=pointer]
+        - group [ref=e139]:
+          - generic "◂ התמלול המלא עברית · 4 שורות" [ref=e140] [cursor=pointer]:
+            - text: ◂ התמלול המלא
+            - generic [ref=e141]: עברית · 4 שורות
+    - button "סגירת האפליקציה" [ref=e74] [cursor=pointer]
+  - status

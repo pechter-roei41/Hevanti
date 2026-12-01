@@ -1,0 +1,46 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "הבנתי בטא 2.22" [ref=e4] [cursor=pointer]:
+        - text: הבנתי
+        - generic [ref=e9]: בטא 2.22
+      - navigation "ניווט ראשי" [ref=e10]:
+        - button "בית" [ref=e11] [cursor=pointer]
+        - button "הקורסים שלי" [ref=e12] [cursor=pointer]
+        - button "איך משתמשים" [ref=e13] [cursor=pointer]
+        - button "הגדרות" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]: מוכן
+      - button "מעבר למצב כהה" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - note [ref=e20]:
+      - generic [ref=e21]: "כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הקטן, מקום העיגול הירוק ומה לצלם. זה לוקח דקה."
+      - button "לפתוח את ההגדרות" [ref=e22] [cursor=pointer]
+      - button "סגירת ההערה" [ref=e23] [cursor=pointer]: ✕
+    - text: התמלול יופיע כאן ברגע שמתחילים לדבר. התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - region "תמלול" [ref=e76]:
+      - generic [ref=e77]:
+        - button "→ למסך הבית" [ref=e78] [cursor=pointer]
+        - heading "טוען..." [level=1] [ref=e80]
+        - group [ref=e81]:
+          - generic "עוד פעולות להרצאה" [ref=e82] [cursor=pointer]: ⋯
+      - generic [ref=e83]:
+        - generic [ref=e84]:
+          - heading "לימוד בלחיצה אחת" [level=2] [ref=e85]
+          - paragraph [ref=e86]: הבנתי שולחת לבינה המלאכותית את ההרצאה הזו (התמלול והטקסט מהשקופיות) עם המשימה.
+          - generic [ref=e87]:
+            - button "סיכום ההרצאה הרעיונות, ההגדרות והנוסחאות" [ref=e88] [cursor=pointer]:
+              - generic [ref=e89]: סיכום ההרצאה
+              - generic [ref=e90]: הרעיונות, ההגדרות והנוסחאות
+            - button "מבחן דמה שאלות מהקלה לקשה" [ref=e91] [cursor=pointer]:
+              - generic [ref=e92]: מבחן דמה
+              - generic [ref=e93]: שאלות מהקלה לקשה
+            - button "דף נוסחאות כל נוסחה, סימנים ויחידות" [ref=e94] [cursor=pointer]:
+              - generic [ref=e95]: דף נוסחאות
+              - generic [ref=e96]: כל נוסחה, סימנים ויחידות
+        - group [ref=e97]:
+          - generic "◂ שאלה חופשית על ההרצאה (עם מה שנאמר בה)" [ref=e98] [cursor=pointer]
+        - group [ref=e99]:
+          - generic "◂ התמלול המלא" [ref=e100] [cursor=pointer]
+          - text: התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - button "סגירת האפליקציה" [ref=e74] [cursor=pointer]
+  - status

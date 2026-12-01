@@ -1,0 +1,18 @@
+- generic [ref=f1e1]:
+  - banner [ref=f1e2]:
+    - generic [ref=f1e3]: אין עכשיו הרצאה פעילה
+    - button "התחלת הרצאה חדשה" [ref=f1e4] [cursor=pointer]
+    - button "סימון ★ של הרגע הזה" [ref=f1e5] [cursor=pointer]: ★
+  - generic [ref=f1e6]: אין עכשיו הרצאה פעילה. מתחילים הרצאה או פותחים הקלטה באפליקציה, ואז אפשר לשאול כאן.
+  - generic [ref=f1e7]:
+    - status [ref=f1e8]
+    - textbox "השאלה" [active] [ref=f1e9]:
+      - /placeholder: מה לא ברור? (Enter לשליחה)
+    - group "לאן לשלוח" [ref=f1e10]:
+      - button "ChatGPT" [ref=f1e11] [cursor=pointer]
+      - button "Gemini" [ref=f1e12] [cursor=pointer]
+      - button "Claude" [ref=f1e13] [cursor=pointer]
+    - paragraph [ref=f1e14]: "כדי לקבל תשובה כאן, בתוך הבנתי: בהגדרות ← מפתח (בערך דקה). עד אז אפשר להעתיק את השאלה ל-AI אחר. הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את האפליקציה (אם היא מותקנת) או את האתר בשליש המסך - שם Ctrl+V ושליחה."
+  - contentinfo [ref=f1e15]:
+    - button "סגירת הבנתי" [ref=f1e16] [cursor=pointer]
+  - status
