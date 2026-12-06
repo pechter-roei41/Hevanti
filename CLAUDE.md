@@ -72,7 +72,7 @@ Read before larger changes:
 - `System/Program/course_terms.json`: suggested glossary per course name (55 courses).
 - `CHANGELOG.md`: short English history; `docs/building.md`: running from source and building the packages.
 - `System/VERSION.txt`: release notes in Hebrew, newest first. Setup and removal: `Install.bat`, `System/get_python.ps1`, `System/install_ocr.*`, `System/install_gpu.bat`, `System/uninstall.bat`.
-- Packaging: `tools/build_zip.py`, `tools/build_setup_dir.py`, `installer/hevanti.iss` (Inno Setup). Workflows: `tests.yml`, `release.yml` (tag `v*` builds the ZIP and the installer), `installer-smoke.yml` (installs on a clean Windows runner; runs only when `installer/**`, the setup build/smoke tools or the workflow change, so a merge of pages-only changes does not start it, use `gh workflow run installer-smoke.yml --ref <branch>`).
+- Packaging: `tools/build_zip.py`, `tools/build_setup_dir.py`, `installer/hevanti.iss` (Inno Setup). Workflows: `tests.yml`, `release.yml` (tag `v*` builds the ZIP and the installer), `installer-smoke.yml` (installs on a clean Windows runner; runs only when `installer/**`, the setup build/smoke tools or the workflow change, so a merge of pages-only changes does not start it, use `gh workflow run installer-smoke.yml --ref <branch>`; when it passes it keeps `Hevanti-Setup.exe` and its SHA-256 as the artifact `Hevanti-Setup-<commit>` for 14 days, not a release: the way to try a build of `main` on a real computer before a release; its version number is still the last release's).
 
 ## The in-app guide ("איך משתמשים")
 
