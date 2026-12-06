@@ -1,0 +1,180 @@
+"""Regression checks for the fixes of the readiness review (6.12.2026), in a real page against the real server (made-up library):
+- a lecture with no transcript and no slide text offers no summary/quiz/formula cards, says why, and stays so after a poll;
+  a short lecture shows the cards but no "מומלץ" tag (it comes from STUDY_RECOMMEND_LINES lines);
+- a lecture named "הרצאה 3" is not titled "הרצאה N: הרצאה 3";
+- the Hebrew placeholder of the key box reads right to left (the key itself is typed left to right);
+- a link offered by the Panopto bookmark (/send) has its focus on "ביטול": Enter cancels it, it is never accepted by itself;
+- no page shows the microphone icon (Hevanti never uses the microphone), and the start button says "התחלת הרצאה".
+Needs Playwright and Edge, Chrome or HEVANTI_TEST_CHROMIUM; the static checks run without them.
+  python tools/test_readiness.py"""
+import http.client
+import os
+import sys
+import tempfile
+import time
+import urllib.parse
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROG = os.path.join(HERE, "System", "Program")
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + str(detail)[:300]))
+    if not ok:
+        fails.append(name)
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
+
+
+def read(name):
+    with open(os.path.join(PROG, name), encoding="utf-8") as f:
+        return f.read()
+
+
+# 1. static: no microphone icon, one name for the start action
+MIC = 'rect x="9" y="3" width="6" height="11" rx="3"'
+for page in ("app.html", "mini.html", "quick.html", "player.html"):
+    src = read(page)
+    check(f"{page}: no microphone icon", MIC not in src)
+    check(f"{page}: the start action is never 'התחל הרצאה' or 'התחל תמלול'", "התחל הרצאה" not in src and "התחל תמלול" not in src)
+check("mini.html: the idle start button says 'התחלת הרצאה'", 'id="idleStart">התחלת הרצאה' in read("mini.html"))
+check("quick.html: the start button says 'התחלת הרצאה'", "התחלת הרצאה" in read("quick.html"))
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    print("SKIP the page checks: playwright is not installed")
+    print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
+    sys.exit(1 if fails else 0)
+
+TMP = tempfile.mkdtemp()
+os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
+os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
+os.environ["BZM_NO_BROWSER"] = "1"
+os.makedirs(os.environ["BZM_DATA_DIR"])
+os.makedirs(os.environ["LOCALAPPDATA"])
+sys.path.insert(0, PROG)
+import live_transcribe as L  # noqa: E402
+
+COURSE = "מבוא לבדיקות"
+
+
+def lecture(name, lines, age):
+    d = os.path.join(L.LIB_DIR, COURSE, name)
+    os.makedirs(os.path.join(d, "שקופיות"), exist_ok=True)
+    rows = ["# תמלול הרצאה (עברית) - התחלה 2026-11-20 10:00"]
+    rows += [f"[10:{i // 60:02d}:{i % 60:02d} | +0:{i // 60:02d}:{i % 60:02d}] משפט מספר {i} על נגזרות וגבולות." for i in range(lines)]
+    p = os.path.join(d, name + ".txt")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("\n".join(rows) + "\n")
+    t = time.time() - age
+    os.utime(p, (t, t))
+
+
+lecture("ריקה", 0, 400)
+lecture("קצרה", 1, 300)
+lecture("ארוכה", 40, 200)
+lecture("הרצאה 3", 5, 100)
+L.save_settings(consent_ok=True, math={"plan": "paid"})
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"
+srv = L.AppServer()
+assert srv.start()
+url = srv.url.rstrip("/")
+port = srv.httpd.server_address[1]
+
+
+def launch(p):
+    exe = os.environ.get("HEVANTI_TEST_CHROMIUM")
+    for kw in ([{"executable_path": exe, "args": ["--no-sandbox"]}] if exe else []) + [{"channel": "msedge"}, {"channel": "chrome"}, {}]:
+        try:
+            return p.chromium.launch(headless=True, **kw)
+        except Exception:
+            continue
+    return None
+
+
+STUDY = """() => { const q = s => document.querySelector(s); const shown = e => !!e && !e.hidden && e.getClientRects().length > 0;
+  return {tiles: shown(q('#pastStudy .tiles')), tag: shown(q('#pastStudy .rectag')), empty: shown(q('#studyEmpty'))}; }"""
+
+with sync_playwright() as p:
+    b = launch(p)
+    if b is None:
+        print("SKIP the page checks: no browser for Playwright")
+        print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
+        sys.exit(1 if fails else 0)
+    ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="he-IL")
+    pg = ctx.new_page()
+    pg.add_init_script("localStorage.setItem('bzm.consent','1');localStorage.setItem('bzm.tipSet','1');localStorage.setItem('bzm.noLiveTip','1')")
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(url + "/")
+    pg.wait_for_timeout(1200)
+
+    def open_lecture(name):
+        pg.evaluate("h => { location.hash = h; }", "t=" + urllib.parse.quote(COURSE + "/" + name))
+        pg.wait_for_function("() => { const t = document.querySelector('#pastStudy .tiles'); return t && document.querySelector('#vPast') && !document.querySelector('#vPast').hidden; }", timeout=8000)
+        pg.wait_for_timeout(700)
+        return pg.evaluate(STUDY)
+
+    # 2. the study cards
+    s = open_lecture("ריקה")
+    check("an empty lecture shows no study cards", not s["tiles"] and not s["tag"], s)
+    check("an empty lecture says why there is nothing to summarize", s["empty"], s)
+    pg.wait_for_timeout(2600)   # (a poll of the lecture must not bring the cards back)
+    s2 = pg.evaluate(STUDY)
+    check("an empty lecture still shows no cards after a poll", not s2["tiles"] and s2["empty"], s2)
+    s = open_lecture("קצרה")
+    check("a short lecture shows the cards, with no 'מומלץ' tag", s["tiles"] and not s["tag"] and not s["empty"], s)
+    s = open_lecture("ארוכה")
+    check("a long lecture shows the cards and the 'מומלץ' tag", s["tiles"] and s["tag"] and not s["empty"], s)
+
+    # 3. no doubled lecture title
+    pg.evaluate("() => { location.hash = ''; }")
+    pg.wait_for_timeout(1200)
+    home = pg.evaluate("() => document.body.innerText")
+    pg.evaluate("h => { location.hash = h; }", "c=" + urllib.parse.quote(COURSE))
+    pg.wait_for_timeout(1200)
+    course = pg.evaluate("() => document.body.innerText")
+    import re
+    dup = re.findall(r"הרצאה \d+: הרצאה \d+", home + "\n" + course)
+    check("no lecture is titled 'הרצאה N: הרצאה M' (home and course page)", not dup, dup)
+
+    # 4. the key placeholder reads right to left
+    pg.evaluate("() => { location.hash = 'settings'; }")
+    pg.wait_for_timeout(900)
+    d = pg.evaluate("() => { const k = document.querySelector('#mathKey'); return k && [getComputedStyle(k).direction, k.value]; }")
+    check("the empty key box reads right to left (its placeholder is Hebrew)", d and d[0] == "rtl" and d[1] == "", d)
+    pg.evaluate("() => { const k = document.querySelector('#mathKey'); k.value = 'AIzaTEST'; k.dispatchEvent(new Event('input')); }")
+    d = pg.evaluate("() => getComputedStyle(document.querySelector('#mathKey')).direction")
+    check("a typed key reads left to right", d == "ltr", d)
+    pg.evaluate("() => { const k = document.querySelector('#mathKey'); k.value = ''; }")
+
+    # 5. a link from the bookmark: focus on cancel, Enter cancels
+    pg.evaluate("() => { location.hash = ''; }")
+    pg.wait_for_timeout(800)
+    L.APP.pending = None
+    L.APP._link_t = -1e9
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+    c.request("GET", "/send?" + urllib.parse.urlencode({"rec": "https://uni.cloud.panopto.eu/Panopto/Podcast/x.mp4", "name": "הרצאה 9"}),
+              headers={"Host": f"127.0.0.1:{port}", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"})
+    st = c.getresponse().status
+    c.close()
+    check("the bookmark's /send offers the link", st == 200 and L.APP.pending is not None, (st, L.APP.pending))
+    try:
+        pg.wait_for_function("() => { const o = document.querySelector('#offer'); return o && !o.hidden; }", timeout=8000)
+        pg.wait_for_timeout(300)
+        f = pg.evaluate("() => [document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.offer : null, document.activeElement && document.activeElement.textContent.trim()]")
+        check("the link offer has its focus on 'ביטול'", f[0] == "", f)
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(1200)
+        hid = pg.evaluate("() => document.querySelector('#offer').hidden")
+        check("Enter on the link offer cancels it", hid and L.APP.session is None, (hid, L.APP.session))
+    except Exception as e:
+        check("the link offer is shown at home", False, e)
+    check("no page error", not errs, errs)
+    b.close()
+
+srv.stop()
+print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
+sys.exit(1 if fails else 0)
