@@ -1,0 +1,43 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "הבנתי בטא 2.22" [ref=e4] [cursor=pointer]:
+        - text: הבנתי
+        - generic [ref=e9]: בטא 2.22
+      - navigation "ניווט ראשי" [ref=e10]:
+        - button "בית" [ref=e11] [cursor=pointer]
+        - button "הקורסים שלי" [ref=e12] [cursor=pointer]
+        - button "איך משתמשים" [ref=e13] [cursor=pointer]
+        - button "הגדרות" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]: מוכן
+      - button "מעבר למצב כהה" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - note [ref=e20]:
+      - generic [ref=e21]: "כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הקטן, מקום העיגול הירוק ומה לצלם. זה לוקח דקה."
+      - button "לפתוח את ההגדרות" [ref=e22] [cursor=pointer]
+      - button "סגירת ההערה" [ref=e23] [cursor=pointer]: ✕
+    - text: התמלול יופיע כאן ברגע שמתחילים לדבר. התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - region "תמלול" [ref=e97]:
+      - generic [ref=e98]:
+        - button "→ הקורסים שלי" [ref=e99] [cursor=pointer]
+        - generic [ref=e100]:
+          - heading "הרצאה 1" [level=1] [ref=e101]
+          - generic [ref=e102]: אלגברה לינארית · 16.11.2026
+        - group [ref=e103]:
+          - generic "עוד פעולות להרצאה" [ref=e104] [cursor=pointer]: ⋯
+      - tablist "חלקי הדף" [ref=e105]:
+        - tab "שאלות ותשובות" [selected] [ref=e106] [cursor=pointer]
+        - tab "לימוד" [ref=e107] [cursor=pointer]
+        - tab "הסימונים שלי (1)" [ref=e108] [cursor=pointer]
+      - generic [ref=e110]:
+        - heading "שאלות ותשובות" [level=2] [ref=e111]
+        - paragraph [ref=e112]: מה ששאלת בזמן ההרצאה ואחריה, מהחדש לישן. התשובות נשמרות גם בקובץ "שאלות ותשובות.md" בתיקיית ההרצאה.
+        - generic [ref=e113]:
+          - heading "סימנים שמחכים לתשובה (1)" [level=3] [ref=e114]
+          - generic [ref=e115]:
+            - generic [ref=e116]: ★ 09:02:10
+            - generic [ref=e117]: "לפני הסימון נאמר: שלום לכולם, היום נדבר על מרחבים וקטוריים. מרחב וקטורי הוא קבוצה עם שתי פעולות: חיבור וכפל בסקלר."
+            - button "הסבר לי את הרגע הזה" [ref=e118] [cursor=pointer]
+      - text: ◂ ◂
+    - button "סגירת האפליקציה" [ref=e74] [cursor=pointer]
+  - status

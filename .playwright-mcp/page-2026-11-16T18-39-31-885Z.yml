@@ -1,0 +1,51 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "הבנתי בטא 2.22" [ref=e4] [cursor=pointer]:
+        - text: הבנתי
+        - generic [ref=e9]: בטא 2.22
+      - navigation "ניווט ראשי" [ref=e10]:
+        - button "בית" [ref=e11] [cursor=pointer]
+        - button "הקורסים שלי" [ref=e12] [cursor=pointer]
+        - button "איך משתמשים" [ref=e13] [cursor=pointer]
+        - button "הגדרות" [ref=e14] [cursor=pointer]
+      - generic [ref=e15]: מוכן
+      - button "מעבר למצב כהה" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - note [ref=e20]:
+      - generic [ref=e21]: "כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הקטן, מקום העיגול הירוק ומה לצלם. זה לוקח דקה."
+      - button "לפתוח את ההגדרות" [ref=e22] [cursor=pointer]
+      - button "סגירת ההערה" [ref=e23] [cursor=pointer]: ✕
+    - region "מסך הבית" [ref=e24]:
+      - heading "מה לומדים היום?" [level=1] [ref=e25]
+      - generic [ref=e26]:
+        - generic [ref=e27]: "הקורס:"
+        - combobox "הקורס:" [ref=e28]:
+          - option "אלגברה לינארית" [selected]
+          - option "ללא קורס"
+          - option "+ קורס חדש..."
+        - button "דף הקורס ←" [ref=e29] [cursor=pointer]
+      - status [ref=e30]:
+        - generic [ref=e31]: חסר מפתח Gemini. בלי זה אין "תשובה כאן" בתוך הבנתי. מדביקים פעם אחת, בערך דקה.
+        - button "הדבקת מפתח" [ref=e32] [cursor=pointer]
+      - 'button "התחל הרצאה נפתח חלון קטן: קורס, סוג ההרצאה (חיה בעברית או באנגלית, או מוקלטת), והתחלה." [ref=e34] [cursor=pointer]':
+        - generic [ref=e38]: התחל הרצאה
+        - generic [ref=e39]: "נפתח חלון קטן: קורס, סוג ההרצאה (חיה בעברית או באנגלית, או מוקלטת), והתחלה."
+      - generic [ref=e40]:
+        - generic [ref=e41]:
+          - generic "הרצאה 1" [ref=e42]
+          - generic [ref=e43]: אלגברה לינארית
+        - button "מעבר על ההרצאה" [ref=e44] [cursor=pointer]
+      - paragraph [ref=e46]:
+        - generic [ref=e47]:
+          - generic [ref=e48]: Ctrl+Alt+Q
+          - text: שאלה מכל מסך
+        - generic [ref=e49]:
+          - generic [ref=e50]: Ctrl+Alt+M
+          - text: סימון ★
+      - generic [ref=e51]:
+        - button "דיווח על תקלה" [ref=e52] [cursor=pointer]
+        - 'generic "גרסת בטא: עדיין בבדיקה, ועלולות להיות תקלות. אם משהו לא עובד, יש \"דיווח על תקלה\" בתחתית מסך הבית." [ref=e53]': עודכנה ב-15.11.2026
+    - text: התמלול יופיע כאן ברגע שמתחילים לדבר. התמלול יופיע כאן ברגע שמתחילים לדבר. ◂ ◂ התמלול יופיע כאן ברגע שמתחילים לדבר.
+    - button "סגירת האפליקציה" [ref=e55] [cursor=pointer]
+  - status
