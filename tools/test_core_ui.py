@@ -242,14 +242,19 @@ with sync_playwright() as p:
         "2. **אל תשכחו את קבוע האינטגרציה ($C$):** לאחר האינטגרציה מוסיפים קבוע.",
         "סתם ** אחד בלי בן זוג",
         "* $x$ is the independent variable.",
-        "[09:13:56] $y(x_0) = y_0$ כדי למצוא את $C$."].join("\n"));
+        "[09:13:56] $y(x_0) = y_0$ כדי למצוא את $C$.",
+        "",
+        "⚠ Gemini הפסיק באמצע התשובה. לנסות שוב."].join("\n"));
       const rows = [...box.children];
       const r = {cls: rows.map(e => e.className), dir: rows.map(e => e.dir), text: rows.map(e => e.textContent)};
       const b = rows[4].querySelector('b');
       r.bold = b ? [b.textContent.includes('אל תשכחו'), !!b.querySelector('.mx'), b.textContent.includes('):')] : null;
       r.hr = getComputedStyle(rows[3]).borderTopWidth + ' ' + getComputedStyle(rows[3]).borderTopStyle;
       r.aligned = rows[1].getBoundingClientRect().right - rows[1].querySelector('.mx').getBoundingClientRect().right;
+      r.warnEdge = rows[9].getBoundingClientRect().right - (() => { const g = document.createRange(); g.setStart(rows[9].firstChild, 0); g.setEnd(rows[9].firstChild, 1); return g.getBoundingClientRect().right; })();
       t.remove(); return r; }""")
+    check("answer: Hevanti's '⚠ Gemini ...' line is right to left (its first word is English, the line is Hebrew), and the ⚠ is at the right edge",
+          a["dir"][9] == "rtl" and a["cls"][9] == "warn" and 0 <= a["warnEdge"] < 4, a)
     check("answer: '---' is a thin divider line, not text", a["cls"][3] == "hr" and a["text"][3] == "" and a["hr"] == "1px solid", a)
     check("answer: **bold** that holds a formula is bold, with no stars shown", a["bold"] == [True, True, True] and "**" not in a["text"][4], a)
     check("answer: a single ** with no partner stays as text", "**" in a["text"][5], a)

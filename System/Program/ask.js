@@ -194,6 +194,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       const words = line.replace(new RegExp(MATH_RE.source, "g"), " ").replace(new RegExp(TIME_RE.source, "g"), " ");
       const first = /[A-Za-zÀ-ɏ֐-׿؀-ۿ]/.exec(words);
       p.dir = !first ? "auto" : /[֐-׿؀-ۿ]/.test(first[0]) ? "rtl" : "ltr";
+      // Hevanti's own "⚠ ..." line is always Hebrew, even when its first word is "Gemini" ("⚠ Gemini הפסיק באמצע...")
+      if (/^⚠ /.test(line)) { p.dir = "rtl"; p.className = "warn"; }
       // **bold** may hold a formula ("**the constant ($C$):**"): the bold is followed across the formula, so a pair of ** is
       // never shown as text. An odd one out (no partner on the line) stays as it is.
       const segs = line.split(MATH_RE);
