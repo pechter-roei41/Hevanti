@@ -1,7 +1,7 @@
 """The floating window with no lecture running (29.11.2026): the title row says "אין הרצאה פעילה" with a grey dot and the ★ off, "מה פספסתי" and
-the ask box are not shown, a quiet note sits in the middle, a solid green "התחל הרצאה" is the only solid control, "מעבר על ההרצאה האחרונה" shows
+the ask box are not shown, a quiet note sits in the middle, a solid green "התחלת הרצאה" is the only solid control, "מעבר על ההרצאה האחרונה" shows
 under it only when a lecture exists (it opens that lecture in the app, then the window steps aside), the buttons sit at the bottom, and
-"התחל הרצאה" asks for the quick-start window with `if_closed` (nothing else happens when it is open already). Against made-up answers of the server.
+"התחלת הרצאה" asks for the quick-start window with `if_closed` (nothing else happens when it is open already). Against made-up answers of the server.
 Needs Playwright and Edge or Chrome; skips when missing.
   python3 tools/test_mini_idle.py"""
 import json
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     check("the dot is grey (the recording red is only for a lecture)", not pg.evaluate("document.body.classList.contains('on')"))
     check("the star and the menu are in the row", pg.evaluate(VIS, "#markImp") and pg.evaluate(VIS, "#menuBtn"))
     check("'מה פספסתי' and the ask box are not shown", not pg.evaluate(VIS, "#miss") and not pg.evaluate(VIS, "#box"))
-    check("the green 'התחל הרצאה' is shown", pg.evaluate(VIS, "#idleStart") and pg.inner_text("#idleStart").strip() == "התחל הרצאה")
+    check("the green 'התחלת הרצאה' is shown", pg.evaluate(VIS, "#idleStart") and pg.inner_text("#idleStart").strip() == "התחלת הרצאה")
     check("the last lecture's button is shown, named for the lecture", pg.evaluate(VIS, "#idleLast") and "הרצאה 3" in (pg.get_attribute("#idleLast", "aria-label") or ""))
     check("only one solid green control", pg.evaluate("[...document.querySelectorAll('button')].filter(b => b.offsetParent && getComputedStyle(b).backgroundColor === getComputedStyle(document.querySelector('#idleStart')).backgroundColor).length") == 1)
     check("the quiet note in the middle says no lecture is running", pg.evaluate(VIS, ".idleMid") and "אין הרצאה פעילה כרגע" in pg.inner_text(".idleMid"))
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     pg.cmds.clear()
     pg.click("#idleStart")
     pg.wait_for_timeout(300)
-    check("'התחל הרצאה' asks for the quick-start window, only if it is not open already", {"action": "quick_new", "if_closed": True} in pg.cmds, pg.cmds)
+    check("'התחלת הרצאה' asks for the quick-start window, only if it is not open already", {"action": "quick_new", "if_closed": True} in pg.cmds, pg.cmds)
     check("no script errors", not pg.errs, pg.errs)
 
     pg = page_for(b, None, [])

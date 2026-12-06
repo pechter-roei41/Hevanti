@@ -131,7 +131,7 @@ with sync_playwright() as p:
           pg.evaluate("[MARK_LEAD_S, document.querySelector('#pastLines li.hit')._x.t]") == [8, 10], pg.evaluate("document.querySelector('#pastLines li.hit')._x.t"))
     check("marks tab: no script errors", pg.errs == [], pg.errs)
     # the study cards (6.12.2026): none when there is nothing to work from; "מומלץ" only from STUDY_RECOMMEND_LINES lines of text
-    STUDY = "() => ({tiles: !document.querySelector('#pastStudy .tiles').hidden, rec: !!document.querySelector('#pastStudy .rectag').offsetParent, lead: document.querySelector('#studyLead').textContent})"
+    STUDY = "() => ({tiles: !document.querySelector('#pastStudy .tiles').hidden, rec: !!document.querySelector('#pastStudy .rectag').offsetParent, note: (document.querySelector('#studyEmpty') || {}).offsetParent ? document.querySelector('#studyEmpty').textContent : ''})"
     st = pg.evaluate(STUDY)
     check("study cards: a lecture of 12 lines shows the cards, without 'מומלץ' (under STUDY_RECOMMEND_LINES)",
           st["tiles"] and not st["rec"] and pg.evaluate("STUDY_RECOMMEND_LINES") == 20, st)
@@ -144,7 +144,7 @@ with sync_playwright() as p:
         sp.evaluate("openPast('c/t')")
         sp.wait_for_timeout(800)
         st = sp.evaluate(STUDY)
-        check("study cards: " + name, (st["tiles"], st["rec"]) == want and (want[0] or "אין תמלול" in st["lead"]) and sp.errs == [], (st, sp.errs))
+        check("study cards: " + name, (st["tiles"], st["rec"]) == want and (want[0] or "אין תמלול" in st["note"]) and sp.errs == [], (st, sp.errs))
         sp.context.close()
     # a marked moment: the highlighter band over the line said before the mark and over the mark row, a ★ and "מסומנת" for the screen reader
     MARKED = """() => { const probe = document.createElement('i'); probe.style.background = 'var(--mark-line)'; probe.style.color = 'var(--fg)'; document.body.appendChild(probe);
@@ -1261,7 +1261,7 @@ with sync_playwright() as p:
           q.evaluate("document.querySelector('#course').value") == "אלגוריתמים" and "זוהה מכותרת החלון" in q.inner_text("#noteText") and "אפשר להחליף" in q.inner_text("#noteText"), q.inner_text("#noteText"))
     q.select_option("#course", "פיזיקה")
     check("quick start: the student chooses a course himself - the note goes away", q.is_hidden("#note"))
-    check("quick start: \"חיה עברית\" is chosen first", q.evaluate("document.querySelector('[data-kind=he]').getAttribute('aria-checked')") == "true" and q.inner_text("#go") == "התחל תמלול")
+    check("quick start: \"חיה עברית\" is chosen first", q.evaluate("document.querySelector('[data-kind=he]').getAttribute('aria-checked')") == "true" and q.inner_text("#go") == "התחלת הרצאה")
     q.focus("[data-kind=he]")
     q.keyboard.press("ArrowLeft")
     check("quick start: the arrows move between the kinds (a radio group)", q.evaluate("document.querySelector('[data-kind=en]').getAttribute('aria-checked')") == "true")
@@ -1281,7 +1281,7 @@ with sync_playwright() as p:
     q.focus("[data-kind=he]")
     q.keyboard.press("ArrowLeft")
     q.wait_for_timeout(300)
-    check("quick start: the English model is here - English starts as usual", q.inner_text("#go") == "התחל תמלול" and q.is_hidden("#msg"), (q.inner_text("#go"), q.is_hidden("#msg")))
+    check("quick start: the English model is here - English starts as usual", q.inner_text("#go") == "התחלת הרצאה" and q.is_hidden("#msg"), (q.inner_text("#go"), q.is_hidden("#msg")))
     q.context.close()
     q = quick_page(models={"he": {"state": "downloading", "msg": "מוריד את מודל העברית: 40%", "error": ""}, "en": {"state": "ready", "msg": "", "error": ""}})
     check("quick start: while it downloads the button is off and the progress shows", q.evaluate("document.querySelector('#go').disabled") is True and "40%" in q.inner_text("#msg"), (q.inner_text("#go"), q.inner_text("#msg")))

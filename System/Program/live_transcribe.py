@@ -39,7 +39,6 @@ except Exception:  # lets "uninstall" run even if the install never finished
 VERSION = "2.28"
 VERSION_DATE = "30.11.2026"
 PRODUCT = "הבנתי"
-RELEASES_URL = "https://github.com/pechter-roei41/hevanti/releases/latest"
 
 # ---------------- settings ----------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -7300,7 +7299,8 @@ def course_ai_info(course):
 # ---------- is there a newer version? (the GitHub releases of the open-source project) ----------
 GITHUB_REPO = "pechter-roei41/hevanti"
 REPORT_EMAIL = "hevanti.support@gmail.com"   # the support address of Hevanti, for "report a problem" by e-mail (the student presses send: Hevanti sends nothing). Empty: no e-mail option is shown
-RELEASES_URL = os.environ.get("BZM_RELEASES_URL") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASES_URL = os.environ.get("BZM_RELEASES_URL") or f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"   # (the API: JSON)
+RELEASES_PAGE = f"https://github.com/{GITHUB_REPO}/releases/latest"   # (the page a student opens)
 
 
 def check_update():
@@ -7330,7 +7330,7 @@ def check_update():
     theirs = key(version, date)
     if theirs[0] < mine[0] or (theirs[0] == mine[0] and (not theirs[1] or theirs[1] <= mine[1])):
         return None
-    APP.update = {"version": version, "date": date, "url": str(d.get("html_url") or RELEASES_URL),
+    APP.update = {"version": version, "date": date, "url": str(d.get("html_url") or RELEASES_PAGE),
                   "notes": str(d.get("name") or "")[:300]}
     return APP.update
 
@@ -7601,7 +7601,7 @@ def _ram_gb():
         return None
 
 
-_SECRET_LOOKS = re.compile(r"AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{16,}|(?:dpapi|plain):[A-Za-z0-9+/=_\-]{6,}")
+_SECRET_LOOKS = _KEY_LOOKS   # one pattern for the error log and the report, so they cannot drift apart
 
 
 def scrub_secrets(text):
@@ -7772,6 +7772,7 @@ def is_youtube(url):
 
 
 LINK_TITLES = {}   # link -> the recording's name, when the page knows it (the Panopto bookmark)
+LINK_GAP_S = 15       # at most one recording offer from a link (SEND_PATH) in this many seconds
 SEND_PATH = "/send"   # where the Panopto bookmark sends a recording's link (App.receive_link): open without the run's secret, and it can only offer
 
 
@@ -8715,6 +8716,16 @@ APP_FILE = os.path.join(LOCAL_DIR, "app.json")  # where the running tool listens
 TAIL_BUDGET_S = 8   # when a live lecture stops, at most this long is spent transcribing the sound that still waits (the rest is skipped and said). Was 20, and a piece that started just before the end still ran to its own end: a laptop test took 78 s (30.11.2026)
 
 
+TAIL_DRAFT_MARK = " [טיוטה מהירה]"   # the end of a line written from the quick draft when Whisper had no time for the last seconds
+
+
+def tail_draft_line(text):
+    """The quick draft of the last seconds, for the transcript, when a stopping lecture has no time to transcribe them (a laptop with no
+    graphics card: a 20-28 s piece cannot end within TAIL_BUDGET_S). Marked, so the student and the AI know it is a draft. "" = nothing to write."""
+    t = " ".join(str(text or "").split())
+    return t + TAIL_DRAFT_MARK if len(t) >= 2 else ""
+
+
 def tail_piece_fits(now, deadline, piece_s, load):
     """Whether a piece of `piece_s` seconds of sound may still start while a lecture stops: only if it is expected to end before the
     deadline (load = how many seconds of work one second of sound took lately; 1.0 when not measured yet)."""
@@ -8919,6 +8930,10 @@ class App:
         src = str(src or "").strip()
         if not re.match(r"https://[^\s/]+/", src, re.I) or len(src) > 8000:
             return False
+        now = time.monotonic()
+        if now - getattr(self, "_link_t", -LINK_GAP_S) < LINK_GAP_S:   # another site cannot keep bringing Hevanti to the front (6.12.2026)
+            return True
+        self._link_t = now
         self.command({"action": "offer", "source": src, "name": str(name or "")[:200], "via": "link"})
         if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
             def bring():
@@ -9065,7 +9080,7 @@ class App:
                 if os.name == "nt":
                     try:
                         if _find_quick(_mini_user32()):
-                            if d.get("if_closed"):   # ("התחל הרצאה" in the small window with nothing running): the quick-start window is already open, so no second one opens; the small window has gone back to the round button, and the quick-start window is brought up (it may sit minimized on the taskbar)
+                            if d.get("if_closed"):   # ("התחלת הרצאה" in the small window with nothing running): the quick-start window is already open, so no second one opens; the small window has gone back to the round button, and the quick-start window is brought up (it may sit minimized on the taskbar)
                                 threading.Thread(target=_front_quick_window, daemon=True).start()
                                 return {"ok": True, "opened": False, "already": True}
                             QUICK_READY.set()   # (the window is already up and drawn)
@@ -11839,6 +11854,18 @@ def run_live(sess, lang, course=""):
         warn_lag(lag)
         return True
 
+    def tail_draft(buf, buf_sr):
+        """The quick draft of the sound a stopping lecture has no time to transcribe ("" when there is no quick draft)."""
+        qd = quick[0]
+        if qd is None:
+            return ""
+        try:
+            qd.restart(resample(buf, buf_sr))
+            return qd.text()
+        except Exception:
+            save_error("quick draft at stop")
+            return ""
+
     def in_pieces(buf, buf_t, buf_sr, deadline=None):
         """Transcribe a long stretch piece by piece (the normal way). deadline: when stopping, the rest is skipped (and said)
         once the time for the last seconds is used up, so a slow computer never keeps the save waiting for minutes."""
@@ -11846,8 +11873,16 @@ def run_live(sess, lang, course=""):
         while pos < len(buf):
             if deadline is not None and not tail_piece_fits(time.time(), deadline, min(len(buf) - pos, piece_limits()[1] * buf_sr) / buf_sr, state["load"]):
                 secs = (len(buf) - pos) / buf_sr
-                log(f"עצירה: דילגתי על {secs:.0f} שניות אחרונות שלא הספקתי לתמלל, כדי לשמור את ההרצאה מיד.")
-                note(f"דילגתי על {secs:.0f} שניות אחרונות: התמלול מאחר")
+                # the quick draft (fast, a fraction of real time on the CPU) hears exactly the skipped sound: write it, marked, rather than
+                # lose what the lecturer said last
+                line = tail_draft_line(tail_draft(buf[pos:], buf_sr))
+                if line:
+                    say(buf_t + pos / buf_sr, line, secs)
+                    log(f"עצירה: {secs:.0f} השניות האחרונות נכתבו מהטיוטה המהירה, כדי לשמור את ההרצאה מיד.")
+                    note(f"{secs:.0f} השניות האחרונות נכתבו מהטיוטה המהירה: התמלול המלא לא הספיק")
+                else:
+                    log(f"עצירה: דילגתי על {secs:.0f} שניות אחרונות שלא הספקתי לתמלל, כדי לשמור את ההרצאה מיד.")
+                    note(f"דילגתי על {secs:.0f} שניות אחרונות: התמלול מאחר")
                 break
             inflight[:] = [(buf[pos:], buf_t + pos / buf_sr, buf_sr)]
             left = len(buf) - pos

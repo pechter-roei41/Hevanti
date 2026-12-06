@@ -278,7 +278,7 @@ with sync_playwright() as p:
     def hold_ask(route):
         held.append(route)
 
-    def live_app(route):   # the ask box of the small window is there only while a lecture runs (with none it shows "התחל הרצאה")
+    def live_app(route):   # the ask box of the small window is there only while a lecture runs (with none it shows "התחלת הרצאה")
         resp = route.fetch()
         d = resp.json()
         d["session"] = {"kind": "live", "done": False, "course": "פיזיקה", "started": 1, "ready": True}
