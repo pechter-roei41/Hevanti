@@ -106,7 +106,11 @@ with sync_playwright() as p:
           and pg.evaluate("document.querySelector('#pastTabs [data-pt=qa]').hidden"))
     check("the marks are in one place: no study card for them, and no list of waiting marks in the Q&A tab",
           pg.evaluate("document.querySelector('#studyMarks')") is None and pg.evaluate("document.querySelector('#pastPending')") is None
-          and pg.evaluate("[...document.querySelectorAll('#pastStudy .tile')].filter(t => !t.hidden).length") == 3)
+          and pg.evaluate("document.querySelector('#pastStudy')") is None and pg.evaluate("document.querySelectorAll('[data-study], .tile').length") == 0)
+    check("no study cards (6.12.2026): the lecture tab is 'ההרצאה', and one line says a summary or an exam is made in the student's AI app",
+          pg.evaluate("document.querySelector('#pastTabs [data-pt=study]').textContent") == "ההרצאה"
+          and "באפליקציית ה‑AI שלך" in pg.evaluate("document.querySelector('#studyLine').textContent")
+          and pg.evaluate("!!document.querySelector('#studyLine').offsetParent"))
     pg.click("[data-pt=marks]")
     check("...the marks tab lists each mark with 'in the transcript' and 'explain'", pg.evaluate("document.querySelectorAll('#pastMkList .mk').length") == 2
           and pg.evaluate("[...document.querySelectorAll('#pastMkList .mk')].every(r => r.querySelectorAll('button').length === 2 && r.querySelectorAll('button')[1].textContent === 'הסבר')"))
@@ -130,22 +134,6 @@ with sync_playwright() as p:
     check("marks tab: ...and from a few seconds BEFORE the mark (a mark is made after the lecturer said it)",
           pg.evaluate("[MARK_LEAD_S, document.querySelector('#pastLines li.hit')._x.t]") == [8, 10], pg.evaluate("document.querySelector('#pastLines li.hit')._x.t"))
     check("marks tab: no script errors", pg.errs == [], pg.errs)
-    # the study cards (6.12.2026): none when there is nothing to work from; "מומלץ" only from STUDY_RECOMMEND_LINES lines of text
-    STUDY = "() => ({tiles: !document.querySelector('#pastStudy .tiles').hidden, rec: !!document.querySelector('#pastStudy .rectag').offsetParent, note: (document.querySelector('#studyEmpty') || {}).offsetParent ? document.querySelector('#studyEmpty').textContent : ''})"
-    st = pg.evaluate(STUDY)
-    check("study cards: a lecture of 12 lines shows the cards, without 'מומלץ' (under STUDY_RECOMMEND_LINES)",
-          st["tiles"] and not st["rec"] and pg.evaluate("STUDY_RECOMMEND_LINES") == 20, st)
-    for data, want, name in (
-            ({"entry": entry, "lines": [{"t": i, "c": "00:%02d" % i, "x": "שורה %d" % i} for i in range(20)], "summary": ""}, (True, True), "20 lines of transcript: the cards and 'מומלץ'"),
-            ({"entry": entry, "lines": [{"t": 0, "c": "00:00", "note": "סימון: חשוב"}, {"t": 5, "c": "00:05", "img": "a.png"}], "summary": ""}, (False, False),
-             "no transcript and no slide text (only a mark and a picture): no summary, quiz or formula cards, and the line says why"),
-            ({"entry": entry, "lines": [{"t": 5, "c": "00:05", "img": "a.png", "ocr": "משפט פיתגורס"}], "summary": ""}, (True, False), "only slide text: the cards, without 'מומלץ'")):
-        sp = page(data)
-        sp.evaluate("openPast('c/t')")
-        sp.wait_for_timeout(800)
-        st = sp.evaluate(STUDY)
-        check("study cards: " + name, (st["tiles"], st["rec"]) == want and (want[0] or "אין תמלול" in st["note"]) and sp.errs == [], (st, sp.errs))
-        sp.context.close()
     # a marked moment: the highlighter band over the line said before the mark and over the mark row, a ★ and "מסומנת" for the screen reader
     MARKED = """() => { const probe = document.createElement('i'); probe.style.background = 'var(--mark-line)'; probe.style.color = 'var(--fg)'; document.body.appendChild(probe);
         const band = getComputedStyle(probe).backgroundColor, ink = getComputedStyle(probe).color; probe.remove();
@@ -980,34 +968,24 @@ with sync_playwright() as p:
         lp.wait_for_timeout(900)
         lp.evaluate("document.querySelector('#pastAskFold').open = true")
         lp.wait_for_selector("#pastAsk .ais button", timeout=8000)
-        r = lp.evaluate("""() => { const probe = document.createElement('i'); probe.style.background = 'var(--accent-soft)'; document.body.appendChild(probe);
-            const soft = getComputedStyle(probe).backgroundColor; probe.style.background = 'var(--accent)'; const green = getComputedStyle(probe).backgroundColor; probe.remove();
-            const st = getComputedStyle(document.querySelector('#pastStudy')), main = getComputedStyle(document.querySelector('#pastStudy .tile'));
-            return {soft, green, mainBg: main.backgroundColor, studyBorder: st.borderTopWidth, studyBg: st.backgroundColor, studyPad: st.paddingTop,
-                    nested: document.querySelectorAll('#vPast .card .card, #vPast .card .tile, #pastStudy.card').length,
-                    tiles: [...document.querySelectorAll('#pastStudy .tile')].filter(t => !t.hidden).length, tileBorder: getComputedStyle(document.querySelector('.tile')).borderTopWidth,
+        r = lp.evaluate("""() => { const probe = document.createElement('i'); probe.style.background = 'var(--accent)'; document.body.appendChild(probe);
+            const green = getComputedStyle(probe).backgroundColor; probe.remove();
+            return {nested: document.querySelectorAll('#vPast .card .card').length,
                     solid: [...document.querySelectorAll('#vPast button, #vPast a.btn')].filter(x => x.offsetParent !== null && getComputedStyle(x).backgroundColor === green).map(x => x.textContent.trim())}; }""")
-        check(f"lecture page, {theme}: the summary card is not soft green (that is the look of a chosen option) and not solid; a 'מומלץ' pill marks it instead",
-              r["mainBg"] != r["soft"] and r["mainBg"] != r["green"] and lp.evaluate("document.querySelector('[data-study=summary] .rectag')?.textContent") == "מומלץ"
-              and lp.evaluate("document.querySelectorAll('#pastStudy .rectag').length") == 1, r)
         check(f"lecture page, {theme}: the first-time tip is not shown on the lecture page, and is on the home page",
               lp.evaluate("document.querySelector('#tipSet').hidden") is True and lp.evaluate("show('home'), document.querySelector('#tipSet').hidden") is False)
         lp.evaluate("show('home'), document.querySelector('#tipSetX').click()")
         check(f"lecture page, {theme}: closing the first-time tip keeps it closed (the next redraw of the home bars does not bring it back)",
               lp.evaluate("drawTip(), document.querySelector('#tipSet').hidden") is True and lp.evaluate("tipWants") is False)
         lp.evaluate("openPast('c/t')"); lp.wait_for_timeout(600)
-        check(f"lecture page, {theme}: what holds the three study cards is not a card (no border, no fill, no padding), and no card is inside a card",
-              r["studyBorder"] == "0px" and r["studyBg"] == "rgba(0, 0, 0, 0)" and r["studyPad"] == "0px" and r["nested"] == 0, r)
-        check(f"lecture page, {theme}: the three cards are still cards (a border each)", r["tiles"] == 3 and r["tileBorder"] != "0px", r)
+        check(f"lecture page, {theme}: no card is inside a card", r["nested"] == 0, r)
         check(f"lecture page, {theme}, the question box open: 'answer here' is the one solid green control", r["solid"] == ["תשובה כאן"], r["solid"])
-        lead = lp.evaluate("document.querySelector('#studyLead').textContent")
-        check(f"lecture page, {theme}: with a key, the line over the study cards says where a click goes (Gemini, answer below)", "ל-Gemini" in lead and "למטה" in lead, lead)
         q = lp.evaluate("""() => { const calls = []; pastText = () => "x".repeat(50000); pastAskBox.askHere = (t, o) => { calls.push(o.title); };
-            const card = document.querySelector('[data-study=exam]');
-            card.click(); const first = {calls: calls.length, hint: document.querySelector('#studyHint').hidden ? "" : document.querySelector('#studyHint').textContent};
-            card.click(); return {first, second: calls.slice()}; }""")
-        check(f"lecture page, {theme}: a long lecture does not spend the free quota on the first press (it asks to press again), and the second press goes",
-              q["first"]["calls"] == 0 and "לוחצים שוב" in q["first"]["hint"] and "אלף תווים" in q["first"]["hint"] and q["second"] == ["מבחן דמה"], q)
+            setPTab('marks'); const b = document.querySelector('#pastMarksAsk');
+            b.click(); const first = {calls: calls.length, hint: document.querySelector('#studyHint').hidden ? "" : document.querySelector('#studyHint').textContent};
+            b.click(); return {first, second: calls.slice(), tab: !document.querySelector('#pastPanelStudy').hidden}; }""")
+        check(f"lecture page, {theme}: 'explain every moment' on a long lecture does not spend the free quota on the first press (it asks to press again), and the second press goes",
+              q["first"]["calls"] == 0 and "לוחצים שוב" in q["first"]["hint"] and "אלף תווים" in q["first"]["hint"] and q["second"] == ["הסבר לכל הרגעים"] and q["tab"], q)
         check(f"lecture page, {theme}: no script errors", lp.errs == [], lp.errs)
         lp.context.close()
 

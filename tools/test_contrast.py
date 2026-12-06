@@ -66,7 +66,6 @@ PAIRS = [
     ("a search match: the green underline against the paper it sits on", "board-green", "paper", "night-green", "night-paper", GRAPHIC),
     ("the question bubble (ink) on the soft green", "ink", "board-green-soft", "night-ink", "night-green-soft", TEXT),
     ("the focus ring in high-contrast mode (ink) against the paper", "ink", "paper", "night-ink", "night-paper", GRAPHIC),
-    ("the 'מומלץ' pill on the study card (ink-muted) on sunk paper", "ink-muted", "sunk-paper", "night-muted", "night-sunk", TEXT),
     ("text (ink) on the highlighter band of a marked transcript line (mark-line)", "ink", "mark-line", "night-ink", "night-mark-line", TEXT),
     ("the ★ mark (ink, a graphic part) on the mark-line", "ink", "mark-line", "night-ink", "night-mark-line", GRAPHIC),
     ("a time that can be opened (green link) on paper, where answers are", "board-green", "paper", "night-green", "night-paper", TEXT),

@@ -95,7 +95,7 @@ def launch(p):
 
 
 STUDY = """() => { const q = s => document.querySelector(s); const shown = e => !!e && !e.hidden && e.getClientRects().length > 0;
-  return {tiles: shown(q('#pastStudy .tiles')), tag: shown(q('#pastStudy .rectag')), empty: shown(q('#studyEmpty'))}; }"""
+  return {cards: document.querySelectorAll('[data-study], .tile').length, line: shown(q('#studyLine'))}; }"""
 
 with sync_playwright() as p:
     b = launch(p)
@@ -113,21 +113,14 @@ with sync_playwright() as p:
 
     def open_lecture(name):
         pg.evaluate("h => { location.hash = h; }", "t=" + urllib.parse.quote(COURSE + "/" + name))
-        pg.wait_for_function("() => { const t = document.querySelector('#pastStudy .tiles'); return t && document.querySelector('#vPast') && !document.querySelector('#vPast').hidden; }", timeout=8000)
+        pg.wait_for_function("() => document.querySelector('#vPast') && !document.querySelector('#vPast').hidden", timeout=8000)
         pg.wait_for_timeout(700)
         return pg.evaluate(STUDY)
 
-    # 2. the study cards
-    s = open_lecture("ריקה")
-    check("an empty lecture shows no study cards", not s["tiles"] and not s["tag"], s)
-    check("an empty lecture says why there is nothing to summarize", s["empty"], s)
-    pg.wait_for_timeout(2600)   # (a poll of the lecture must not bring the cards back)
-    s2 = pg.evaluate(STUDY)
-    check("an empty lecture still shows no cards after a poll", not s2["tiles"] and s2["empty"], s2)
-    s = open_lecture("קצרה")
-    check("a short lecture shows the cards, with no 'מומלץ' tag", s["tiles"] and not s["tag"] and not s["empty"], s)
-    s = open_lecture("ארוכה")
-    check("a long lecture shows the cards and the 'מומלץ' tag", s["tiles"] and s["tag"] and not s["empty"], s)
+    # 2. the study cards were removed (6.12.2026): no lecture shows them, every lecture shows the line about the AI app
+    for name in ("ריקה", "קצרה", "ארוכה"):
+        s = open_lecture(name)
+        check(f"lecture '{name}': no study cards, and the line about the AI app", s["cards"] == 0 and s["line"], s)
 
     # 3. no doubled lecture title
     pg.evaluate("() => { location.hash = ''; }")
