@@ -175,6 +175,15 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     }
   }
   // an answer as a few simple blocks: "# heading", "- item", **bold** - always as text (never HTML)
+  // Google was busy in the middle of the answer: the server says "\x1d" (trying another model) and then "\x1e" (the answer
+  // starts again here). What is shown: the new answer only; while it is coming, the cut one with a short line under it.
+  const RETRY_LINE = "השרתים של Gemini עמוסים כרגע. מנסה שוב במודל אחר…";
+  function answerText(raw) {
+    const at = raw.lastIndexOf("\x1e");
+    if (at >= 0) return raw.slice(at + 1).replace(/\x1d/g, "");
+    if (raw.endsWith("\x1d")) return raw.slice(0, -1) + "\n\n" + RETRY_LINE;
+    return raw.replace(/\x1d/g, "");
+  }
   function renderAnswer(doc, box, text, src) {
     box.replaceChildren(); box.classList.remove("wait");   // (the waiting lines go with the first text)
     // the AI sometimes puts several times in one bracket ("[08:48:55, 08:51:07]" or a range "[08:48:55-08:51:07]"): each one becomes its own chip
@@ -194,6 +203,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       const words = line.replace(new RegExp(MATH_RE.source, "g"), " ").replace(new RegExp(TIME_RE.source, "g"), " ");
       const first = /[A-Za-zÀ-ɏ֐-׿؀-ۿ]/.exec(words);
       p.dir = !first ? "auto" : /[֐-׿؀-ۿ]/.test(first[0]) ? "rtl" : "ltr";
+      // Hevanti's own "⚠ ..." line is always Hebrew, even when its first word is "Gemini" ("⚠ Gemini הפסיק באמצע...")
+      if (/^⚠ /.test(line)) { p.dir = "rtl"; p.className = "warn"; }
       // **bold** may hold a formula ("**the constant ($C$):**"): the bold is followed across the formula, so a pair of ** is
       // never shown as text. An odd one out (no partner on the line) stays as it is.
       const segs = line.split(MATH_RE);
@@ -444,11 +455,12 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           const er = new Error(d.error || "לא הצלחתי לקבל תשובה."); er.quota = !!d.quota; er.wait = d.wait || 0; throw er;
         }
         const rd = r.body.getReader(), dec = new TextDecoder();
+        let raw = "";
         for (;;) {
           const {done, value} = await rd.read(); if (done) break;
-          text += dec.decode(value, {stream: true}); renderAnswer(doc, ae, text, src); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
+          raw += dec.decode(value, {stream: true}); text = answerText(raw); renderAnswer(doc, ae, text, src); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
         }
-        text += dec.decode(); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
+        raw += dec.decode(); text = answerText(raw); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
         if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, r.headers.get("X-BZM-Src"));
         if (opts.compact) follow();
         if (text && !text.includes("\n\n⚠ ")) { hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
@@ -631,5 +643,5 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const secs = s.ready_at ? (now || Date.now() / 1000) - s.ready_at : 1e9;
     return secs <= (s.quick_stop_s || 10) ? {kind: "short", secs} : {kind: "normal", secs};
   }
-  window.BZMAsk = {stopKind, render: renderAnswer, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setPlan, setExternal};
+  window.BZMAsk = {stopKind, render: renderAnswer, answerText, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setPlan, setExternal};
 })();

@@ -94,6 +94,11 @@ class Fake(BaseHTTPRequestHandler):
             return self._reply(401, error_body(401, "API key not valid. Please pass a valid API key."))
         if mode == "empty":   # a blocked answer: no words at all
             return self._reply(200, sse({"candidates": [{"finishReason": "SAFETY"}], "promptFeedback": {"blockReason": "SAFETY"}}), "text/event-stream")
+        if mode in ("busy-mid", "bad-mid"):   # the first words, then Google's error inside the stream (503: its servers are busy)
+            code = 503 if mode == "busy-mid" else 400
+            return self._reply(200, sse({"candidates": [{"content": {"parts": [{"text": "התשובה שנקטעה "}]}}]},
+                                        {"error": {"code": code, "message": "x", "status": "UNAVAILABLE" if code == 503 else "INVALID_ARGUMENT"}}),
+                               "text/event-stream")
         if mode == "thoughts":
             return self._reply(200, sse({"candidates": [{"content": {"parts": [{"text": "מחשב בשקט...", "thought": True}]}}]},
                                         {"candidates": [{"content": {"parts": [{"text": "התשובה "}]}}]},
@@ -234,6 +239,32 @@ for mode, what in (("503", "busy"), ("404", "gone (retired)")):
     code, body = ask()
     check(f"a model that is {what}: the next model answers", code == 200 and body == "שלום לכולם" and asked()[-1]["model"] == MODELS[1], (code, body, [x["model"] for x in asked()]))
     check(f"...and it is tried last from now on", reader.order[-1] == MODELS[0], reader.order)
+
+# Google busy in the middle of the answer (503 after the first words, seen on 6.12.2026): once more on another model, and the page drops the cut answer
+reset()
+BEHAVE[MODELS[0]] = "busy-mid"
+code, body = ask("שאלה שנקטעת")
+check("503 in the middle of the answer: the next model is asked once, and the stream says 'trying again' then 'starts again here'",
+      code == 200 and [x["model"] for x in asked()] == MODELS[:2] and body == "התשובה שנקטעה " + L.ASK_RETRYING + L.ASK_RESTART + "שלום לכולם",
+      (code, repr(body), [x["model"] for x in asked()]))
+check("...and the model that was busy is tried last from now on", reader.order[-1] == MODELS[0], reader.order)
+reset()
+BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = BEHAVE[MODELS[2]] = "busy-mid"
+code, body = ask("שאלה שנקטעת")
+check("503 in the middle, and the second model too: one retry only, and the cut answer stays with its ⚠ line",
+      code == 200 and [x["model"] for x in asked()] == MODELS[:2] and body.count(L.ASK_RESTART) == 1 and body.rstrip().endswith("הפסיק באמצע התשובה. לנסות שוב.")
+      and body.count(L.ASK_RETRYING) == 1, (code, repr(body), [x["model"] for x in asked()]))
+reset()
+BEHAVE[MODELS[0]] = "busy-mid"
+BEHAVE[MODELS[1]] = "503"
+code, body = ask("שאלה שנקטעת")
+check("503 in the middle, and the second model does not start: the cut answer stays with its ⚠ line (no restart)",
+      code == 200 and L.ASK_RESTART not in body and body.startswith("התשובה שנקטעה ") and "⚠ " in body, (code, repr(body)))
+reset()
+BEHAVE[MODELS[0]] = "bad-mid"
+code, body = ask("שאלה שנקטעת")
+check("another error in the middle (400): no retry (another model would not help), the ⚠ line as before",
+      code == 200 and [x["model"] for x in asked()] == MODELS[:1] and L.ASK_RETRYING not in body and "⚠ " in body, (code, repr(body)))
 
 reset()
 for m in MODELS:
