@@ -13,6 +13,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 - **Whole-lecture tasks** ("הסבר לכל הרגעים") try the full flash models first and the light one only after them (`task_model_order`); a live question keeps the fastest first.
 - **The Hebrew model in the settings:** tab "מתקדם" shows its state and a download button, for a student who pressed "דלגו" in the first-run step.
 - **A very long course name** in the recording box no longer widens the page on a narrow window.
+- **The black window's stop lines** ("עצירה: ... (N שניות מתחילת הסיום)") count from the stop press; they always said 0 (`stop_clock_start`).
 - **Titles:** a lecture the student numbered ("הרצאה 3") is not shown as "הרצאה 4: הרצאה 3".
 - **An answer cut by a busy Google** (an error 500/503 inside the stream, after the first words): the same question once more on the next model; the page replaces the cut answer (`_ask_again`, markers `ASK_RETRYING` / `ASK_RESTART`). The "⚠" line is always right to left, also when it starts with "Gemini".
 - Smaller: the key box placeholder reads right to left, "ל-Gemini" never breaks after the hyphen, "יצירת הקובץ" no longer breaks at 320 px, the formula format moved out of the task text the student sees, one key pattern for the log and the report, the update link falls back to the releases page.
