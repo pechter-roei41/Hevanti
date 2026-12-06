@@ -431,7 +431,7 @@ try:
 finally:
     L.MINI_UI["prewarming"] = False; L._find_mini = _old_fm
 check("the small window counts as open when it is on the screen, but not while it is being made in the background", _w0 is True and _w1 is False, (_w0, _w1))
-# "התחל הרצאה" in the small window, nothing running, the quick-start window already open (maybe minimized on the taskbar): it is brought up, and no second one opens (Windows only: it looks for the real window)
+# "התחלת הרצאה" in the small window, nothing running, the quick-start window already open (maybe minimized on the taskbar): it is brought up, and no second one opens (Windows only: it looks for the real window)
 if os.name == "nt":
     _calls.clear(); _old_open, _old_url, _old_fq, _old_u, _old_tm = L.open_app_window, L.APP.url, L._find_quick, L._mini_user32, L.toggle_mini; _old_nb = os.environ.pop("BZM_NO_BROWSER", None)
     L.open_app_window = lambda url, **kw: (_calls.append((url, kw)), True)[1]; L.APP.url = "http://127.0.0.1:1/"
@@ -442,7 +442,7 @@ if os.name == "nt":
     finally:
         L.threading.Thread = _old_th; L.open_app_window, L.APP.url, L._find_quick, L._mini_user32, L.toggle_mini = _old_open, _old_url, _old_fq, _old_u, _old_tm
         if _old_nb is not None: os.environ["BZM_NO_BROWSER"] = _old_nb
-    check("'התחל הרצאה' in the small window with the quick-start window already open (minimized): it is brought to the front, and no second window opens",
+    check("'התחלת הרצאה' in the small window with the quick-start window already open (minimized): it is brought to the front, and no second window opens",
           _r2.get("already") is True and "_front_quick_window" in _mins and not _calls, (_r2, _mins, _calls))
 check("minimizing the app window never guesses: with no known window it does nothing", L.minimize_app_window() is False)
 check("the short-lecture limit is one number on the server (10 s), and the session tells the pages", L.QUICK_STOP_S == 10 and L.Session.__dict__.get("info") is not None and "quick_stop_s" in L.Session("live", "he", None).info() if hasattr(L, "Session") else True)

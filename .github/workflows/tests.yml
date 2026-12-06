@@ -73,6 +73,9 @@ jobs:
       - name: The home page by state - first time, a lecture running, a lecture just saved, a regular day; one green each (browser)
         if: runner.os == 'Windows'
         run: python tools/test_home_modes.py
+      - name: The readiness fixes - no cards on an empty lecture, no doubled title, the key box, Enter cancels a link offer, no microphone icon (browser)
+        if: runner.os == 'Windows'
+        run: python tools/test_readiness.py
       - name: The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini)
         run: python tools/test_ai_flow.py
       - name: The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini)

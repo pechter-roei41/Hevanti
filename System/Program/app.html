@@ -503,6 +503,9 @@ input[dir="ltr"]::placeholder{direction:rtl;text-align:right}
 .cfiles h2+.cfrow{border-top:0;padding-top:0}
 .cfrow > div{display:grid;gap:2px;min-width:0}
 .cfrow small{color:var(--muted);font-size:14px;line-height:1.5}
+.cfrow > .btn{flex:none;white-space:nowrap}   /* ("יצירת הקובץ" broke into three lines at 320 px, 6.12.2026) */
+@media (max-width:420px){.cfrow{flex-wrap:wrap}}
+#mathKey:placeholder-shown{direction:rtl}   /* the key is typed left to right, but its Hebrew placeholder reads right to left (it read "Gemini להדביק...") */
 .optbox2{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--surface)}
 .optbox2.drag{border-color:var(--accent);background:var(--accent-soft)}
 /* the settings page is already one card: its sections are separated by a hairline, not boxed again */
@@ -667,7 +670,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
               <p class="sub">הבנתי שואלת את Gemini של Google בשבילך, עם מפתח שלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה.</p>
-              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupPaid" type="button">יש לי מנוי ל-ChatGPT או Claude</button></div>
+              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupPaid" type="button">יש לי מנוי ל‑ChatGPT או Claude</button></div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
                 <div class="row"><input type="password" id="setupKey" placeholder="להדביק כאן את המפתח (Ctrl+V)" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn ghost small" id="setupKeySave" type="button">שמירה ובדיקה</button></div>
@@ -693,7 +696,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             </li>
             <li class="off" id="stFirst" aria-disabled="true">
               <h2 class="hstep"><span class="hnum" id="stFirstNum" aria-hidden="true">3</span>הרצאה ראשונה</h2>
-              <p class="sub">בוחרים קורס בחלון ההתחלה המהירה ולוחצים "התחל תמלול". החלון נסגר ונשאר רק כפתור עגול בפינת המסך: שואלים בו ומסמנים בו רגעים.</p>
+              <p class="sub">בוחרים קורס בחלון ההתחלה המהירה ולוחצים "התחלת הרצאה". החלון נסגר ונשאר רק כפתור עגול בפינת המסך: שואלים בו ומסמנים בו רגעים.</p>
             </li>
           </ol>
         </div>
@@ -706,7 +709,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           </div>
           <div class="card">
             <h2 class="hsmall">מה נשאר אצלך</h2>
-            <p class="sub">התמלולים והשקופיות נשמרים רק במחשב הזה. אין חשבון ואין שרת של הבנתי. ל-Gemini נשלחים השאלות (עם הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות וכתב יד (אפשר לכבות). <a href="#settings" id="hPrivGo">פרטיות בהגדרות</a></p>
+            <p class="sub">התמלולים והשקופיות נשמרים רק במחשב הזה. אין חשבון ואין שרת של הבנתי. ל‑Gemini נשלחים השאלות (עם הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות וכתב יד (אפשר לכבות). <a href="#settings" id="hPrivGo">פרטיות בהגדרות</a></p>
           </div>
         </aside>
       </div>
@@ -783,7 +786,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <ol><li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google רגיל.</li><li>לוחצים <b>Create API key</b>, ואז <b>Copy key</b>.</li><li>מדביקים כאן ולוחצים <b>"שמירה ובדיקה"</b>. המפתח נשמר מוצפן, רק במחשב הזה.</li></ol>
           <div class="row"><input type="password" id="mathKey" placeholder="להדביק כאן את מפתח Gemini" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn small" id="mathSave" type="button">שמירה ובדיקה</button></div>
           <label class="row miniopt"><input type="checkbox" id="askOn"><b>להפעיל "תשובה כאן" בכל תיבת שאלה</b></label>
-          <p>הבנתי שולחת ל-Gemini את מה ששואלים: השאלה, הדקות האחרונות מההרצאה, השקופית שעל המסך והטקסט של השקופיות הקודמות. התשובה נכתבת מתחת לשאלה, כמו בצ'אט.</p>
+          <p>הבנתי שולחת ל‑Gemini את מה ששואלים: השאלה, הדקות האחרונות מההרצאה, השקופית שעל המסך והטקסט של השקופיות הקודמות. התשובה נכתבת מתחת לשאלה, כמו בצ'אט.</p>
           <div class="keystat"><p class="capstat" id="mathStat" style="margin:0"></p><button class="linkish muted" id="mathForget" type="button" hidden>מחיקת המפתח</button></div>
         </div>
         <div class="optbox">
@@ -791,22 +794,22 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <p>מה שכתוב כאן נוסף להוראות של הבנתי בכל "תשובה כאן": אורך, שפה, איך להסביר. למשל: <button class="linkish" type="button" data-note="תענה בשורה או שתיים.">שורה או שתיים</button> <button class="linkish" type="button" data-note="תסביר כמו למתחיל, עם דוגמה.">כמו למתחיל</button> <button class="linkish" type="button" data-note="תענה באנגלית.">באנגלית</button> <button class="linkish" type="button" data-note="בלי נוסחאות, רק במילים.">בלי נוסחאות</button>. נוסחאות נכתבות ב-LaTeX כברירת מחדל, ואפשר לשנות גם את זה. הבנתי תמיד לא תמציא מה המרצה אמר.</p>
           <textarea id="notesIn" maxlength="500" rows="3" dir="auto" placeholder="למשל: תענה בעברית פשוטה, עד 4 שורות, ותוסיף דוגמה אם יש." aria-label="הוראות אישיות לתשובות" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px"></textarea>
           <div class="row"><button class="btn small" id="notesSave" type="button">שמירה</button><span class="sub" id="notesCount" style="color:var(--muted)">0/500</span></div>
-          <p class="warn">הטקסט נשלח ל-Google עם כל שאלה. לא לכתוב כאן מידע אישי.</p>
+          <p class="warn">הטקסט נשלח ל‑Google עם כל שאלה. לא לכתוב כאן מידע אישי.</p>
         </div>
         <div class="optbox">
           <h2>יש לי מנוי בתשלום</h2>
-          <label class="row miniopt"><input type="checkbox" id="planPaid"><b>יש לי מנוי ל-ChatGPT, Claude או Gemini</b></label>
+          <label class="row miniopt"><input type="checkbox" id="planPaid"><b>יש לי מנוי ל‑ChatGPT, Claude או Gemini</b></label>
           <p>שאלות והרצאות שלמות ילכו ישר לאפליקציה שלך, בלי להשתמש במכסה החינמית של Google. "תשובה כאן" נשארת אפשרות נוספת, במכסה החינמית של Google.</p>
         </div>
         <div class="optbox">
           <h2>קריאת נוסחאות וכתב יד</h2>
           <label class="row miniopt"><input type="checkbox" id="mathOn"><b>לקרוא נוסחאות וכתב יד בכל שקופית חדשה</b></label>
-          <p>הקריאה הרגילה של השקופיות לא מבינה נוסחאות וכתב יד. כשזה פועל, שקופית שאינה טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלחת ל-Gemini (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והוא כותב את הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
-          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח, ושולח ל-Google שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). אפשר לכבות כאן בכל רגע.</p>
+          <p>הקריאה הרגילה של השקופיות לא מבינה נוסחאות וכתב יד. כשזה פועל, שקופית שאינה טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלחת ל‑Gemini (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והוא כותב את הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
+          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח, ושולח ל‑Google שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). אפשר לכבות כאן בכל רגע.</p>
         </div>
         <div class="optbox">
           <h2>פרטיות ומכסה</h2>
-          <p>מה שנשלח ל-Gemini עובר ל-Google. בתוכנית החינמית Google עשויה להשתמש בו כדי לשפר את המוצרים שלה. המכסה החינמית מוגבלת לדקה וליום; כשהיא נגמרת, הכפתורים שמעתיקים ל-ChatGPT, Gemini ו-Claude ממשיכים לעבוד.</p>
+          <p>מה שנשלח ל‑Gemini עובר ל‑Google. בתוכנית החינמית Google עשויה להשתמש בו כדי לשפר את המוצרים שלה. המכסה החינמית מוגבלת לדקה וליום; כשהיא נגמרת, הכפתורים שמעתיקים ל‑ChatGPT, Gemini ו‑Claude ממשיכים לעבוד.</p>
         </div>
       </div>
     </details>
@@ -817,8 +820,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <ul style="margin:10px 0 0;padding-inline-start:20px;display:grid;gap:6px;line-height:1.6">
         <li><b>מה נשמר:</b> התמלול של ההרצאות, צילומי המסך של מה שבחרת לצלם, והטקסט שנקרא מהם.</li>
         <li><b>איפה:</b> רק במחשב שלך, בתיקייה "הקורסים שלי". אין חשבון ואין שרת של הבנתי. אם התיקייה נמצאת בתוך OneDrive או Google Drive (למשל Documents שמסונכרן), התוכנה של הענן מעתיקה אותה לחשבון שלך שם.</li>
-        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל-AI" או על אחת המשימות (סיכום, מבחן דמה, דף נוסחאות), או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אם הוזן מפתח Gemini, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל-Google, בלי לחיצה, שקופיות שאינן טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקופית יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
-        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב-GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקופיות (GitHub). ורק אם שמרתם מפתח Gemini: בלחיצה על "תשובה כאן" נשלחים ל-Google השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. בנוסף, קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקופיות שאינן טקסט מודפס ברור.</li>
+        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על אחת המשימות (סיכום, מבחן דמה, דף נוסחאות), או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אם הוזן מפתח Gemini, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, בלי לחיצה, שקופיות שאינן טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקופית יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
+        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקופיות (GitHub). ורק אם שמרתם מפתח Gemini: בלחיצה על "תשובה כאן" נשלחים ל‑Google השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. בנוסף, קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקופיות שאינן טקסט מודפס ברור.</li>
         <li><b>מה בשליטתך:</b> לבחור חלון אחד או חלק מהמסך במקום כל המסך, להשהות את הצילום (גם עם <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span>), לטשטש אזורים קבועים, ולמחוק צילומים לצמיתות.</li>
         <li><b>אחריות:</b> הבנתי ניתנת כמו שהיא, בלי אחריות מכל סוג. השימוש בה, כולל הקלטה, תמלול ושמירה של הרצאות ושקופיות, הוא באחריות המשתמש בלבד. <b>לפני שמשתמשים, כל משתמש צריך לבדוק מה הנהלים והכללים במוסד שלו ואצל המרצה.</b> מפתחי הכלי אינם אחראים לשימוש בה.</li>
       </ul>
@@ -857,7 +860,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <button class="btn ghost back" type="button" data-home>→ למסך הבית</button>
       <div class="what"><h1 id="liveWhat">הרצאה חיה</h1><small id="liveSub">טוען...</small></div>
       <div class="acts">
-        <button class="btn ghost" id="markImp" type="button" title="מסמן את הרגע הזה בתמלול. אחרי ההרצאה ה-AI יסביר את כל הרגעים שסימנת. גם Ctrl+Alt+M מכל תוכנה."><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-inline-end:6px"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z"/></svg>סימון</button>
+        <button class="btn ghost" id="markImp" type="button" title="מסמן את הרגע הזה בתמלול. אחרי ההרצאה ה‑AI יסביר את כל הרגעים שסימנת. גם Ctrl+Alt+M מכל תוכנה."><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="vertical-align:-2px;margin-inline-end:6px"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z"/></svg>סימון</button>
         <button class="btn ghost" type="button" data-float title="חלון צף לשאלות שנשאר מעל הכל, גם בהרצאה במסך מלא (Ctrl+Alt+Q)">החלון הצף</button>
         <button class="btn ghost" id="liveStop" type="button">עצירה</button>
       </div>
@@ -931,7 +934,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <button type="button" id="pastCopy">העתקת כל התמלול</button>
           <button type="button" id="pastFile">פתיחת הקובץ</button>
           <button type="button" id="pastMore">העברה או שינוי שם</button>
-          <button type="button" id="pastMath" hidden title="שולח ל-Gemini את השקופיות שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד">קריאת נוסחאות בשקופיות</button>
+          <button type="button" id="pastMath" hidden title="שולח ל‑Gemini את השקופיות שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד">קריאת נוסחאות בשקופיות</button>
           <hr class="menusep">
           <button type="button" id="pastDelShots" class="menudanger" title="מוחק את כל תמונות המסך של ההרצאה, לצמיתות. התמלול נשאר.">מחיקת כל צילומי המסך</button>
         </div>
@@ -970,7 +973,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <span>איפה לעשות את זה?</span>
         <div class="seg" role="group" aria-label="איפה לעשות את המשימה">
           <button type="button" data-w="here">בתוך הבנתי (מכסה חינמית)</button>
-          <button type="button" data-w="app">באפליקציית ה-AI שלי (בלי המכסה החינמית)</button>
+          <button type="button" data-w="app">באפליקציית ה‑AI שלי (בלי המכסה החינמית)</button>
         </div>
       </div>
       <p class="sub2" id="studyHint" hidden></p>
@@ -1027,7 +1030,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <h2>סילבוס ומילון מונחים</h2>
       <div class="optbox2" id="sylBox">
         <b>סילבוס הקורס</b>
-        <p class="sub" style="margin:0">הסילבוס משפר את התמלול. מעלים אותו (PDF, Word או טקסט), ו-Gemini קורא אותו פעם אחת ומוציא ממנו מונחים, שמות (גם של המרצה) ומילים באנגלית, ומוסיף אותם למילון של הקורס. בהרצאות הבאות התמלול משתמש במילון כדי לכתוב אותם נכון, במקום לנחש איך הם נשמעים. צריך מפתח Gemini, והקובץ נשלח ל-Google.</p>
+        <p class="sub" style="margin:0">הסילבוס משפר את התמלול. מעלים אותו (PDF, Word או טקסט), ו‑Gemini קורא אותו פעם אחת ומוציא ממנו מונחים, שמות (גם של המרצה) ומילים באנגלית, ומוסיף אותם למילון של הקורס. בהרצאות הבאות התמלול משתמש במילון כדי לכתוב אותם נכון, במקום לנחש איך הם נשמעים. צריך מפתח Gemini, והקובץ נשלח ל‑Google.</p>
         <div class="row"><input type="file" id="sylFile" accept=".pdf,.docx,.txt,.md" hidden><button class="btn small" id="sylPick" type="button">העלאת סילבוס</button><button class="btn quiet small" id="sylDel" type="button" hidden>הסרת הסילבוס</button></div>
         <p class="capstat" id="sylStat" role="status" style="margin:0"></p>
       </div>
@@ -1064,7 +1067,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say">Create API key</span> ואז <span class="say">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li>יש לכם מנוי ל-ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
+          <li>יש לכם מנוי ל‑ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
           <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
           <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
@@ -1074,11 +1077,11 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <section id="g-live" aria-labelledby="g-liveT">
         <h2 id="g-liveT">בהרצאה</h2>
         <ol class="gsteps">
-          <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחל תמלול</b>, והתמלול רץ ברקע. <b>פתח את האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את החלון הצף ב<b>הגדרות</b>.</li>
+          <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתח את האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
           <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועלת, וסגירת חלון האפליקציה לא סוגרת אותה. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
-          <li>אין עדיין מפתח? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. עד אז אפשר לכתוב שאלה ולהעתיק אותה ל-ChatGPT, Gemini או Claude.</li>
+          <li>אין עדיין מפתח? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. עד אז אפשר לכתוב שאלה ולהעתיק אותה ל‑ChatGPT, Gemini או Claude.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
           <li>לוחצים עליו (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>): החלון הצף גדל מהכפתור, והלוגו הופך ל-X. כותבים שאלה ו-<kbd>Enter</kbd>. התשובה מופיעה מתחת, ומתחתיה "על מה זה מבוסס": תמונה קטנה של השקופית ושורה או שתיים מהתמלול, עם הזמן שלהן.</li>
           <li>בסוף: <b>עצירה</b> (במסך ההרצאה), או בחלון הצף: <b>⋯</b> ← <b>עצירת הקלטה</b> (לוחצים פעמיים). הכל נשמר בקורס, וכרטיס "ההרצאה נשמרה בהצלחה" מופיע בחלון הצף, או מעל הכפתור העגול אם החלון הצף סגור. ההרצאה מחכה בדף הקורס וב<b>הרצאות אחרונות</b> במסך הבית.</li>
@@ -1086,7 +1089,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ul class="glist">
           <li><b>★ רגע חשוב:</b> כפתור ★ בחלון הצף (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span>). הכפתור מתמלא בצהוב לרגע, ככה שרואים שהסימון נקלט בלי להסיר את העיניים מהשקף. אחר כך חוזרים לרגע הזה מדף הקורס. בתמלול, השורה שנאמרה רגע לפני הסימון מודגשת בצהוב ועליה ★.</li>
           <li><b>מה פספסתי:</b> שלושה כפתורים בחלון הצף (3, 7, 15 דקות) מסכמים את הדקות האחרונות.</li>
-          <li><b>⋯ בפינה השמאלית של החלון הצף:</b> תפריט עם <b>שיחה חדשה</b> (רק כשכבר יש שיחה בתיבה: מנקה את השאלות והתשובות שבחלון, ו-Gemini שוכח את הקודמות; התשובות נשמרות בתיקיית ההרצאה), <b>מעבר לאפליקציה</b> (סוגר את החלון הצף ופותח את האפליקציה במסך ההרצאה, או בנגן בהקלטה; ההרצאה ממשיכה והכפתור העגול נשאר), <b>עצירת הקלטה</b> ו<b>סגירת הבנתי</b> (גם הן בשתי לחיצות). בלי הרצאה במקום העצירה יש <b>התחלת הרצאה חדשה</b>. ב-<kbd>Esc</kbd> סוגרים את התפריט.</li>
+          <li><b>⋯ בפינה השמאלית של החלון הצף:</b> תפריט עם <b>שיחה חדשה</b> (רק כשכבר יש שיחה בתיבה: מנקה את השאלות והתשובות שבחלון, ו‑Gemini שוכח את הקודמות; התשובות נשמרות בתיקיית ההרצאה), <b>מעבר לאפליקציה</b> (סוגר את החלון הצף ופותח את האפליקציה במסך ההרצאה, או בנגן בהקלטה; ההרצאה ממשיכה והכפתור העגול נשאר), <b>עצירת הקלטה</b> ו<b>סגירת הבנתי</b> (גם הן בשתי לחיצות). בלי הרצאה במקום העצירה יש <b>התחלת הרצאה חדשה</b>. ב-<kbd>Esc</kbd> סוגרים את התפריט.</li>
           <li><b>להסתיר את החלון:</b> <kbd>Esc</kbd> (אם פתוחה שאלה כמו "לעצור?" או "לסגור את הבנתי?", הוא קודם מבטל אותה, ולחיצה נוספת מסתירה), או ה-X בכפתור העגול. החלון מתכווץ חזרה לכפתור, והלוגו חוזר. "בלי אנימציות ותנועה" בהגדרות הנגישות מבטל את הגדילה והסיבוב.</li>
           <li><b>מקורות:</b> ליד משפט בתשובה מופיעה השעה שבה זה נאמר. בהרצאה שמורה ובנגן, לחיצה עליה קופצת לשם.</li>
           <li><b>התמלול מאחר?</b> בחלון הצף, בשורת "מה פספסתי" (בצד שמאל), מופיע "מאחר ב־N שניות" (עם שעון) כשהתמלול לא עומד בקצב: עם כרטיס מסך, כשהאיחור מעל 10 שניות. במחשב בלי כרטיס מסך הבנתי כותבת בקטעים ארוכים (20 עד 28 שניות), ולכן ההודעה מופיעה רק כשהאיחור עובר קטע שלם ועוד כמה שניות (בערך חצי דקה). מצביעים עליה ורואים שהתשובה עוד לא כוללת את השניות האחרונות. אם המחשב איטי מדי להרצאה, הבנתי מדלגת על קול שחיכה יותר מדי (בערך 5 דקות) ואומרת על כמה שניות דילגה.</li>
@@ -1099,7 +1102,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
-          <li>ב<b>הקורסים שלי</b> פותחים הרצאה, ובלשונית <b>לימוד</b> יש שלושה כרטיסים: <b>סיכום</b> (הכרטיס עם התג <b>מומלץ</b>), <b>מבחן דמה</b> ו<b>דף נוסחאות</b>. כרטיס אחד לוחץ והמשימה יוצאת לדרך. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה רק מזהירה שהמשימה עלולה לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך, או מריצים את זה באפליקציה של ה-AI שלך (לא על חשבון המכסה של Gemini). השורה מעל הכרטיסים אומרת לאן היא נשלחת: ל-Gemini, והתשובה מופיעה מתחת, או לאפליקציית ה-AI שלך. בלי מפתח Gemini מופיעים מתחת כפתורים לשליחה ל-ChatGPT, Gemini או Claude, ולידם <b>הדבקת מפתח</b>.</li>
+          <li>ב<b>הקורסים שלי</b> פותחים הרצאה, ובלשונית <b>לימוד</b> יש שלושה כרטיסים: <b>סיכום</b> (הכרטיס עם התג <b>מומלץ</b>), <b>מבחן דמה</b> ו<b>דף נוסחאות</b>. כרטיס אחד לוחץ והמשימה יוצאת לדרך. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה רק מזהירה שהמשימה עלולה לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך, או מריצים את זה באפליקציה של ה‑AI שלך (לא על חשבון המכסה של Gemini). השורה מעל הכרטיסים אומרת לאן היא נשלחת: ל‑Gemini, והתשובה מופיעה מתחת, או לאפליקציית ה‑AI שלך. בלי מפתח Gemini מופיעים מתחת כפתורים לשליחה ל‑ChatGPT, Gemini או Claude, ולידם <b>הדבקת מפתח</b>.</li>
           <li>בדף ההרצאה הלשונית הראשונה היא <b>לימוד</b>. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן), ויש גם <b>הסימונים שלי</b> והתמלול. כל הרגעים שסימנת ★ נמצאים רק ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>.</li>
           <li><b>חיפוש</b> ב"הקורסים שלי" מוצא כל מילה בכל ההרצאות, ופותח בדיוק שם.</li>
           <li><b>דף הקורס</b> בנוי משלוש לשוניות: <b>ההרצאות</b>, <b>סימונים</b> (כל הרגעים שסימנת, עם "פתיחה ברגע הזה") ו<b>סילבוס ומילון</b>. סילבוס שמעלים שם משפר את התמלול של מונחים ושמות.</li>
@@ -1120,7 +1123,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <h2 id="g-privT">פרטיות</h2>
         <ul class="glist">
           <li>התמלול והשקופיות נשמרים <b>רק במחשב שלך</b>. אין חשבון ואין שרת של הבנתי.</li>
-          <li>ל-Google נשלחים: השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. עם מפתח נשלחות גם תמונות של שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד), בלי לחיצה (אפשר לכבות ב<b>הגדרות ← התאמת התשובות</b>).</li>
+          <li>ל‑Google נשלחים: השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. עם מפתח נשלחות גם תמונות של שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד), בלי לחיצה (אפשר לכבות ב<b>הגדרות ← התאמת התשובות</b>).</li>
           <li>כדאי לצלם חלון אחד ולא את כל המסך: <b>הגדרות ← צילום וטשטוש</b>.</li>
           <li>לפני שמקליטים: לבדוק את הכללים של המוסד ושל המרצה. השימוש באחריותך.</li>
         </ul>
@@ -1137,7 +1140,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <dt>"לא הצלחתי להצפין את המפתח"</dt><dd>המפתח לא נשמר (הבנתי לא שומרת מפתח בלי הצפנה). מנסים שוב, ואם זה חוזר: "דיווח על תקלה" בתחתית מסך הבית.</dd>
           <dt>החלון הצף לא נפתח</dt><dd>מנסים את הכפתור "החלון הצף" במסך ההרצאה החיה, או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>.</dd>
           <dt>האפליקציה לא נפתחת</dt><dd>לוחצים שוב על "הבנתי" (בתפריט התחל או על הכפתור העגול). כתובת שהועתקה ידנית לא תיפתח</dd>
-          <dt>משהו אחר</dt><dd>ב<b>בית</b>, למטה: <b>דיווח על תקלה</b>. אפשר לשלוח את הפרטים ב-GitHub או במייל.</dd>
+          <dt>משהו אחר</dt><dd>ב<b>בית</b>, למטה: <b>דיווח על תקלה</b>. אפשר לשלוח את הפרטים ב‑GitHub או במייל.</dd>
         </dl>
       </section>
       <p class="howcredit">הבנתי · קוד פתוח (MIT) © 2026 הבנתי · <a href="https://github.com/pechter-roei41/hevanti" target="_blank" rel="noopener">GitHub</a></p>
@@ -1154,7 +1157,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 <div class="modal" id="consent" hidden role="dialog" aria-modal="true" aria-labelledby="consT"><div class="card">
   <h3 id="consT">לפני שמקליטים הרצאה</h3>
   <p style="margin:0">הבנתי מתמללת את מה שמתנגן במחשב, ושומרת צילומי מסך של שקופיות. בהרבה מוסדות אסור להקליט הרצאה בלי אישור של המרצה, ולכן:</p>
-  <ul style="margin:6px 0;padding-inline-start:20px;line-height:1.6"><li>לבדוק מה הכללים של המוסד שלך.</li><li>לבקש אישור מהמרצה, אם הכללים דורשים.</li><li>להשתמש בזה לעצמך בלבד, ולא להפיץ הקלטות, תמלולים או שקופיות.</li><li>אם הוזן מפתח Gemini: שקופיות שאינן טקסט מודפס ברור נשלחות ל-Google אוטומטית (אפשר לכבות בהגדרות), ובחשבון חינמי Google עשויה להשתמש בהן. שקופית עם פנים או שמות של משתתפים נשלחת כמו שהיא.</li></ul>
+  <ul style="margin:6px 0;padding-inline-start:20px;line-height:1.6"><li>לבדוק מה הכללים של המוסד שלך.</li><li>לבקש אישור מהמרצה, אם הכללים דורשים.</li><li>להשתמש בזה לעצמך בלבד, ולא להפיץ הקלטות, תמלולים או שקופיות.</li><li>אם הוזן מפתח Gemini: שקופיות שאינן טקסט מודפס ברור נשלחות ל‑Google אוטומטית (אפשר לכבות בהגדרות), ובחשבון חינמי Google עשויה להשתמש בהן. שקופית עם פנים או שמות של משתתפים נשלחת כמו שהיא.</li></ul>
   <p style="margin:0;font-size:14.5px;color:var(--muted)">בהמשך אתה מאשר את <a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" target="_blank" rel="noopener">תנאי השימוש</a> ואת <a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" target="_blank" rel="noopener">מדיניות הפרטיות</a> (נמצאות גם בתיקיית ההתקנה).</p>
   <label class="row" style="cursor:pointer"><input type="checkbox" id="consCheck"><b>קראתי, ואני אחראי לבדוק ולקבל אישור לפני שאני מקליט</b></label>
   <div class="row"><button class="btn" id="consOk" type="button" disabled>המשך</button><button class="btn quiet" id="consNo" type="button">ביטול</button></div>
@@ -1171,9 +1174,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <p class="sub" style="margin:0">אלה הפרטים שעוזרים להבין מה קרה: הגרסה, המחשב ומה פועל, והשגיאות האחרונות. <b>שום דבר לא נשלח לבד</b>, ואין כאן את המפתח, תמלולים או שאלות. אפשר למחוק או להוסיף מה שרוצים. כתבו למעלה מה קרה, מה עשיתם רגע לפני ומה ציפיתם שיקרה.</p>
   <label for="repText" class="sub" style="display:block;margin:0">מה נכנס לדיווח</label>
   <textarea class="gloss" id="repText" dir="auto" spellcheck="false" style="min-height:220px;font-size:14px"></textarea>
-  <div class="row"><button class="btn" id="repCopy" type="button">העתקה</button><a class="btn ghost" id="repGit" href="#" target="_blank" rel="noopener">פתיחת דיווח ב-GitHub</a><a class="btn ghost" id="repMail" href="#">שליחה במייל</a><button class="btn quiet" id="repClose" type="button" style="margin-inline-start:auto">סגירה</button></div>
+  <div class="row"><button class="btn" id="repCopy" type="button">העתקה</button><a class="btn ghost" id="repGit" href="#" target="_blank" rel="noopener">פתיחת דיווח ב‑GitHub</a><a class="btn ghost" id="repMail" href="#">שליחה במייל</a><button class="btn quiet" id="repClose" type="button" style="margin-inline-start:auto">סגירה</button></div>
   <details class="log" id="logBox"><summary>הודעות מהכלי (מה הכלי כתב מאז שנפתח)</summary><ol id="log"></ol></details>
-  <p class="sub" style="margin:0">ב-GitHub: מדביקים (Ctrl+V) ושולחים (צריך חשבון GitHub). <span id="repMailHelp" hidden>במייל: נפתחת הודעה חדשה והטקסט מועתק, מדביקים בה (Ctrl+V) ושולחים בעצמכם. אין תוכנת דואר? כתובת: <span id="repAddr" dir="ltr"></span> <button class="btn quiet small" id="repAddrCopy" type="button">העתקת הכתובת</button></span><span id="repNoMail"> אפשר גם לשלוח את הטקסט למי שנתן לכם את הבנתי.</span></p>
+  <p class="sub" style="margin:0">ב‑GitHub: מדביקים (Ctrl+V) ושולחים (צריך חשבון GitHub). <span id="repMailHelp" hidden>במייל: נפתחת הודעה חדשה והטקסט מועתק, מדביקים בה (Ctrl+V) ושולחים בעצמכם. אין תוכנת דואר? כתובת: <span id="repAddr" dir="ltr"></span> <button class="btn quiet small" id="repAddrCopy" type="button">העתקת הכתובת</button></span><span id="repNoMail"> אפשר גם לשלוח את הטקסט למי שנתן לכם את הבנתי.</span></p>
 </div></div>
 <div class="modal" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confT"><div class="card">
   <h3 id="confT"></h3><p id="confP" style="margin:0;color:var(--muted)"></p>
@@ -1186,16 +1189,16 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <div class="row"><button class="btn" type="button" data-offer="he">עברית</button><button class="btn ghost" type="button" data-offer="en">אנגלית</button><button class="btn quiet" type="button" data-offer="">ביטול</button></div>
 </div></div>
 <div class="modal" id="conn" hidden role="dialog" aria-modal="true" aria-labelledby="connT"><div class="card wide">
-  <h3 id="connT">חיבור ה-AI שלך להבנתי</h3>
+  <h3 id="connT">חיבור ה‑AI שלך להבנתי</h3>
   <p style="margin:0">מחברים פעם אחת, ואז שואלים את הבינה המלאכותית ישר בחלון שלה, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקופית?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקופית שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולחת שום דבר בעצמה.</p>
   <div class="conns" id="conns"></div>
   <p class="cstate" id="connMsg" role="status"></p>
   <div class="cloud" id="cloudBox">
-    <b>סנכרון לענן: ChatGPT ו-Gemini באתר, בטלפון ובפרויקטים</b>
-    <p>אתרים ואפליקציות שלא קוראים מהמחשב (פרויקט ב-ChatGPT, Gem או Gemini Notebook) קוראים את הקורס מ-Google Drive. כשהסנכרון פועל, הבנתי שומרת בתיקייה "הבנתי" ב-Drive, לכל קורס: "עכשיו.txt" (מה שקורה עכשיו, מתעדכן כל כמה שניות) ו"כל ההרצאות.txt". <b>זה מעלה את התמלולים לחשבון ה-Google שלך</b>, ולכן זה כבוי עד שמפעילים. צריך את Google Drive למחשב (או OneDrive).</p>
+    <b>סנכרון לענן: ChatGPT ו‑Gemini באתר, בטלפון ובפרויקטים</b>
+    <p>אתרים ואפליקציות שלא קוראים מהמחשב (פרויקט ב‑ChatGPT, Gem או Gemini Notebook) קוראים את הקורס מ‑Google Drive. כשהסנכרון פועל, הבנתי שומרת בתיקייה "הבנתי" ב-Drive, לכל קורס: "עכשיו.txt" (מה שקורה עכשיו, מתעדכן כל כמה שניות) ו"כל ההרצאות.txt". <b>זה מעלה את התמלולים לחשבון ה‑Google שלך</b>, ולכן זה כבוי עד שמפעילים. צריך את Google Drive למחשב (או OneDrive).</p>
     <p class="cstate" id="cloudState"></p>
     <div class="row" id="cloudBtns"></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="placeAi"> לפתוח את ה-AI בשליש השמאלי של המסך (ההרצאה בשני השלישים)</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="placeAi"> לפתוח את ה‑AI בשליש השמאלי של המסך (ההרצאה בשני השלישים)</label>
     <label style="display:flex;gap:8px;align-items:center;font-size:16px;margin-top:14px;cursor:pointer"><input type="checkbox" id="checkUpd"> <span><b>בדיקת עדכונים</b>: בכל הפעלה הבנתי שואלת את GitHub אם יצאה גרסה חדשה (לא נשלח מידע עליך)</span></label>
   </div>
   <div class="row"><button class="btn quiet" id="connClose" type="button">סגירה</button></div>
@@ -2097,6 +2100,7 @@ function lectureNo(e) {   // the place of a lecture in its course, by date (1 = 
 function lecName(e) {   // what a lecture is called on the home page: "הרצאה 4", and its own name when the student gave it one
   const no = e.course && e.course !== NO_COURSE ? lectureNo(e) : 0;
   const own = e.when_in_title || (e.kind === "yt" && e.title === "סרטון יוטיוב") ? "" : e.title;
+  if (own && /^\s*(הרצאה|שיעור|lecture)\s*\d/i.test(own)) return own;   // the student numbered it already: not "הרצאה 40: הרצאה 39" (6.12.2026)
   return [no ? "הרצאה " + no : "", own].filter(Boolean).join(": ") || e.title || "";
 }
 async function openFirstMark(e) {   // the lecture, at its first mark (a few seconds before it)
@@ -2187,7 +2191,8 @@ $("#gpuGo").addEventListener("click", async () => {
   try { const r = await api("/api/cmd", {action: "install_gpu"}); if (app && r.gpu) { app.gpu = r.gpu; drawGpu(app); } } catch (e) {}
 });
 // the site a recording offer comes from is always shown: a page can choose any name ("ההרצאה של פרופ' כהן"), never the host (audit #28)
-function offerHost(src) { try { const h = new URL(src).hostname; return h ? " (מ-" + h + ")" : ""; } catch (e) { return ""; } }
+// (the host is isolated: an English host inside Hebrew read "(evil.example-מ)" before, 6.12.2026)
+function offerHost(src) { try { const h = new URL(src).hostname; return h ? " (מ-\u2066" + h + "\u2069)" : ""; } catch (e) { return ""; } }
 let goSeen = null;   // the last "show this screen" request of the server that this page has seen (the first one it sees is only remembered: an old request is not replayed)
 function render(d) {
   if (d.go && d.go.n !== goSeen) {
@@ -2248,9 +2253,10 @@ function render(d) {
     $("#askIn").value = ""; $("#ask").hidden = false; $("#askIn").focus();
   } else if (!d.question && !$("#ask").hidden) { $("#ask").hidden = true; lastQ = null; }
   // a recording that arrived from outside (dragged onto Hevanti)
-  if (d.pending && lastOffer !== d.pending.source) { lastOffer = d.pending.source; $("#offName").textContent = d.pending.name + offerHost(d.pending.source);
+  if (d.pending && lastOffer !== d.pending.source) { lastOffer = d.pending.source; $("#offName").textContent = "\u2068" + d.pending.name + "\u2069" + offerHost(d.pending.source);
     $("#offVia").hidden = !d.pending.via; $("#offVia").textContent = d.pending.via ? "הגיע מקישור בדפדפן, לא מכפתור בהבנתי. ממשיכים רק אם לחצתם על הסימנייה של פנופטו. הכתובת המלאה: " + d.pending.source : "";
-    $("#offer").hidden = false; }
+    $("#offer").hidden = false;
+    if (d.pending.via) $('#offer [data-offer=""]').focus(); }   // from a link in the browser: Enter must not accept what another site sent (6.12.2026)
   if (!d.pending) { $("#offer").hidden = true; lastOffer = null; }
   if (d.lib_rev !== libRev && ["home", "courses", "course", "past"].includes(view)) loadLib();   // (another window may have deleted or renamed something this one shows)
   if (view === "live") renderLiveHead(s);
@@ -2995,7 +3001,8 @@ $("#liveLines").addEventListener("scroll", () => {
 $("#liveFollow").addEventListener("click", () => { const b = $("#liveLines"); b.scrollTop = b.scrollHeight; liveFollow = true; $("#liveFollow").hidden = true; });
 $("#liveStop").addEventListener("click", stopSession);
 $("#liveFind").addEventListener("input", () => filterLines("#liveLines", "#liveFind"));
-const ANSWER_HINT = "\nלענות בעברית, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול.\n";
+// (the formula format is here and not in the task the student sees in the box: "LaTeX" means nothing to most students, 6.12.2026)
+const ANSWER_HINT = "\nלענות בעברית, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול. נוסחאות לכתוב ב-LaTeX: בתוך שורה בין $...$, ונוסחה חשובה בשורה משלה בין $$...$$.\n";
 // the text read from a slide (OCR, when Tesseract is installed) - copied with the question, so an AI without a
 // connection also knows what was on the slide
 const slideTextCache = {};
@@ -3216,9 +3223,9 @@ if (window.BZMAsk) pastAskBox = BZMAsk.mount($("#pastAsk"), {
   toast});
 // after the lecture: one click = a ready task for this lecture, sent to the AI the student used last
 const STUDY = {
-  summary: "תסכם את ההרצאה הזו: הרעיונות המרכזיים לפי הסדר, ההגדרות והנוסחאות (עם הסבר לכל סימן ויחידות), ובסוף שלושה דברים שחשוב לזכור למבחן. את כל הנוסחאות תכתוב ב-LaTeX: בתוך שורה בין $...$, ונוסחה חשובה בשורה משלה בין $$...$$. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול: תתקן לפי ההקשר.",
+  summary: "תסכם את ההרצאה הזו: הרעיונות המרכזיים לפי הסדר, ההגדרות והנוסחאות (עם הסבר לכל סימן ויחידות), ובסוף שלושה דברים שחשוב לזכור למבחן. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול: תתקן לפי ההקשר.",
   exam: "תכין לי מבחן דמה מההרצאה הזו: 6 שאלות מהקלה לקשה, בסגנון מבחן אמיתי. קודם רק השאלות. אחרי שאענה, תבדוק ותסביר כל פתרון צעד אחר צעד.",
-  formulas: "תכין דף נוסחאות מההרצאה הזו: כל נוסחה, מה כל סימן אומר, יחידות, ומתי משתמשים בה. את הנוסחאות תכתוב ב-LaTeX: בתוך שורה בין $...$, ונוסחה בשורה משלה בין $$...$$.",
+  formulas: "תכין דף נוסחאות מההרצאה הזו: כל נוסחה, מה כל סימן אומר, יחידות, ומתי משתמשים בה.",
   marks: "בתמלול יש שורות [סימון: חשוב] (★) שסימנתי בזמן ההרצאה (בהרצאות ישנות גם [סימון: לא הבנתי]). לכל סימון: תסביר בפשטות מה נאמר בדקה-שתיים שלפני הסימון, עם דוגמה, ולמה זה חשוב. לפי הסדר, עם השעה של כל סימון.",
 };
 // Whole-lecture tasks are what uses the free quota most. With a free key the student chooses where they run:
@@ -3245,10 +3252,24 @@ function drawStudyWhere() {
     g.addEventListener("click", () => openSettings("key")); lead.append(g);
   } else if (w === "here") lead.textContent = "לחיצה על כרטיס שולחת " + what + " ל-Gemini, והתשובה מופיעה למטה.";
   else lead.textContent = "לחיצה על כרטיס מכינה את המשימה ושולחת אותה, יחד עם ההרצאה, לאפליקציית ה-AI שבחרת בפעם הקודמת. בפעם הראשונה בוחרים למטה לאיזו.";
+  if (pastData) drawStudyEmpty(pastData.lines);
   if (studyArmed) return;   // (the question "press again to go on" is on the screen: it is not drawn over)
   const big = pastData ? pastText().length : 0;
   hint.hidden =!(m.ask && m.external && w === "here" && big >= STUDY_BIG);
   if (!hint.hidden) hint.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ומשימה על כולה צורכת חלק גדול מהמכסה החינמית. אם יש לך מנוי ל-ChatGPT, Claude או Gemini, עדיף \"באפליקציית ה-AI שלי\".";
+}
+// a lecture with nothing in it (no words, no slide text) has nothing to summarize: no cards that send an empty lecture (6.12.2026);
+// "מומלץ" only on a lecture long enough for a summary to help
+const STUDY_RECOMMEND_LINES = 20;
+function drawStudyEmpty(lines) {
+  const n = (lines || []).filter(x => !markOf(x) && (x.x || x.ocr)).length;
+  $("#pastStudy .tiles").hidden = !n;
+  $("#pastStudy .rectag").hidden = n < STUDY_RECOMMEND_LINES;
+  let note = $("#studyEmpty");
+  if (!n && !note) { note = el("p", "sub2", "בהרצאה הזו עוד אין תמלול או טקסט משקופיות, אז אין עדיין מה לסכם."); note.id = "studyEmpty"; $("#pastStudy .tiles").after(note); }
+  if (note) note.hidden = !!n;
+  if (!n) { $("#studyLead").hidden = true; $("#studyWhere").hidden = true; $("#studyHint").hidden = true; }
+  else $("#studyLead").hidden = false;
 }
 $("#studyWhere").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
   try { localStorage.setItem("bzm.studyWhere", b.dataset.w); } catch (e) {}

@@ -78,7 +78,7 @@ Found a bug? [Open an issue](https://github.com/pechter-roei41/hevanti/issues) w
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (the first application was declined for lack of proof of users; the project will apply again once it has them. Until then the installer is not signed and Windows shows "Windows protected your PC" once).
+**The installer is not signed yet**, so Windows shows "Windows protected your PC" ("Windows הגן על המחשב שלך") once. Signing is planned through [SignPath.io](https://about.signpath.io) and the [SignPath Foundation](https://signpath.org): the first application was declined for lack of proof of users, and the project will apply again once it has them.
 
 - What is signed: `Hevanti-Setup.exe`, built from the tagged commit by the public [release workflow](.github/workflows/release.yml). Nothing built on a personal computer is signed.
 - Committers, reviewers and approvers: the Hevanti maintainer ([pechter-roei41](https://github.com/pechter-roei41)).

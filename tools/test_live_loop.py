@@ -409,6 +409,18 @@ check("...and a piece is cut in a pause, not in the middle of a word", all(c["ta
 check("...and the quick draft was fed all the sound, and started again after each piece", drafts and drafts[0].fed_s > 40 and drafts[0].restarts >= len(body), (drafts[0].fed_s, drafts[0].restarts, len(body)))
 check("...and every word of the lecture is in the transcript (no hole between the pieces)", len(spoken(tr)) == len(wJ.calls) and abs(sum(c["sec"] for c in wJ.calls) - len(clipJ) / SR) < 5, (len(spoken(tr)), len(wJ.calls), sum(c["sec"] for c in wJ.calls)))
 
+# stopped on a slow CPU with sound waiting: the quick draft of the last seconds is written (marked), not lost (6.12.2026)
+L.TAIL_BUDGET_S = 2
+wJ3 = FakeWhisper(delay=1.5)
+logged.clear()
+live, audio, tr = run("זנב מהטיוטה", [np.concatenate([speech(3.8), silence(0.2)] * 8)], wJ3, speed=400, wait_s=5, during=stop_timed)
+check("CPU, stopped with a backlog: the last seconds are written from the quick draft, marked as a draft",
+      any(x.rstrip().endswith(L.TAIL_DRAFT_MARK.strip()) and "טיוטה" in x for x in tr), tr[-4:])
+check("...and the transcript says they came from the draft (not 'skipped')", any("נכתבו מהטיוטה המהירה" in x for x in tr) and not any("אחרונות: התמלול מאחר" in x for x in tr), tr[-4:])
+check("...and the lecture is still saved with its end", tr and tr[-1].startswith("# סוף"), tr[-2:])
+check("a draft line is marked; an empty draft writes nothing", L.tail_draft_line("  שיעורי  בית\nלשבוע הבא ") == "שיעורי בית לשבוע הבא" + L.TAIL_DRAFT_MARK and L.tail_draft_line(" ") == "", L.tail_draft_line("א ב"))
+L.TAIL_BUDGET_S = 20
+
 L.CPU_MIN_CHUNK_S, L.CPU_MAX_CHUNK_S = 20, 100   # (a value over the cap: it is cut to what Whisper's window holds)
 check("no piece is ever longer than Whisper's 30-second window", L.chunk_limits(False, "he", False, True, {})[1] == 30.0, L.chunk_limits(False, "he", False, True, {}))
 
