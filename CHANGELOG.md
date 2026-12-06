@@ -3,6 +3,16 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next (not released yet)
+
+- **Stopping on a laptop with no graphics card:** the last seconds Whisper has no time for are written from the quick draft, marked "[טיוטה מהירה]", instead of being skipped (`tail_draft_line`).
+- **A recording link from the browser (`/send`):** at most one offer per `LINK_GAP_S` (15 s), and the offer's focus is on "ביטול", so Enter does not accept what another site sent. The site's name is isolated (it read reversed).
+- **One name:** "התחלת הרצאה" in the home page, the floating window and the quick-start window (was also "התחל הרצאה" and "התחל תמלול").
+- **The floating window:** a sound-wave icon instead of a microphone (Hevanti never uses the microphone).
+- **A saved lecture with nothing in it:** no study cards (they sent an empty lecture); "מומלץ" only from 20 lines.
+- **Titles:** a lecture the student numbered ("הרצאה 3") is not shown as "הרצאה 4: הרצאה 3".
+- Smaller: the key box placeholder reads right to left, "ל-Gemini" never breaks after the hyphen, "יצירת הקובץ" no longer breaks at 320 px, the formula format moved out of the task text the student sees, one key pattern for the log and the report, the update link falls back to the releases page.
+
 ## 2.28 (30.11.2026)
 
 - **Home:** the same with or without a lecture. While one is recorded, a ghost button "למסך ההרצאה" replaces the two start buttons; a lecture that was just saved no longer changes home.
