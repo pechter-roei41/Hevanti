@@ -8759,6 +8759,12 @@ def tail_draft_line(text):
     return t + TAIL_DRAFT_MARK if len(t) >= 2 else ""
 
 
+def stop_clock_start(stop_at, now):
+    """When the time of a stop is counted from, for the black window's "עצירה: ..." lines: the moment the student asked to stop
+    (Session.stop_at), so the last seconds' transcription is in it. `now` when it is unknown (Ctrl+C, the black window closed)."""
+    return stop_at if stop_at and stop_at <= now else now
+
+
 def tail_piece_fits(now, deadline, piece_s, load):
     """Whether a piece of `piece_s` seconds of sound may still start while a lecture stops: only if it is expected to end before the
     deadline (load = how many seconds of work one second of sound took lately; 1.0 when not measured yet)."""
@@ -12134,7 +12140,7 @@ def run_live(sess, lang, course=""):
     else:
         finish_tail()
     finally:
-        t_end = time.time()
+        t_end = stop_clock_start(getattr(sess, "stop_at", None), time.time())   # (from the stop press: until 6.12.2026 it began after the last seconds and always said 0)
         def step(what):   # (where the time of a stop goes: shown in the black window, to find a slow step)
             log(f"עצירה: {what} ({time.time() - t_end:.0f} שניות מתחילת הסיום)")
         step("התמלול של הרגעים האחרונים הסתיים")

@@ -69,5 +69,16 @@ time.sleep(2.2)
 check("live now file: rewritten while nobody speaks", os.path.getmtime(L.NOW_FILE) > m1)
 ln.stop_evt.set()
 
+# the black window's "עצירה: ... (N שניות מתחילת הסיום)" counts from the stop press, not from after the last seconds (always 0, 6.12.2026)
+check("stop clock: from the stop press", L.stop_clock_start(100.0, 104.0) == 100.0, L.stop_clock_start(100.0, 104.0))
+check("stop clock: now when the press is unknown", L.stop_clock_start(None, 104.0) == 104.0)
+check("stop clock: never in the future", L.stop_clock_start(110.0, 104.0) == 104.0)
+st = app.start("live", "he", lambda sess, *a: time.sleep(0.5), course=C)
+st.ready = True
+t = time.time()
+app.stop_session()
+check("stop clock: stop_session keeps the press time", st.stop_at is not None and abs(st.stop_at - t) < 1, st.stop_at)
+st.thread.join(5)
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
