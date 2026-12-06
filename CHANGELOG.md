@@ -16,6 +16,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 - **The black window's stop lines** ("עצירה: ... (N שניות מתחילת הסיום)") count from the stop press; they always said 0 (`stop_clock_start`).
 - **Titles:** a lecture the student numbered ("הרצאה 3") is not shown as "הרצאה 4: הרצאה 3".
 - **An answer cut by a busy Google** (an error 500/503 inside the stream, after the first words): the same question once more on the next model; the page replaces the cut answer (`_ask_again`, markers `ASK_RETRYING` / `ASK_RESTART`). The "⚠" line is always right to left, also when it starts with "Gemini".
+- **Review of 6.12 (after PR 117):** a cut whole-lecture task retries on a full flash model too (`_ask_again` uses `task_model_order`); a second model that gives no words keeps the cut answer; a second `/send` link within `LINK_GAP_S` replaces the offer quietly instead of being dropped under "sent"; the stop draft is written in 8-12 s lines, newest first, within `TAIL_DRAFT_BUDGET_S`; the saved lecture opens with the free question open; "optional" in Settings > Advanced moved below the Hebrew model; "פתיחת האפליקציה" in the quick-start window; `README.txt` no longer promises the removed study cards.
 - Smaller: the key box placeholder reads right to left, "ל-Gemini" never breaks after the hyphen, "יצירת הקובץ" no longer breaks at 320 px, the formula format moved out of the task text the student sees, one key pattern for the log and the report, the update link falls back to the releases page.
 
 ## 2.28 (30.11.2026)

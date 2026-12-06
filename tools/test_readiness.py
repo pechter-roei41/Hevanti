@@ -1,6 +1,5 @@
 """Regression checks for the fixes of the readiness review (6.12.2026), in a real page against the real server (made-up library):
-- a lecture with no transcript and no slide text offers no summary/quiz/formula cards, says why, and stays so after a poll;
-  a short lecture shows the cards but no "מומלץ" tag (it comes from STUDY_RECOMMEND_LINES lines);
+- the saved lecture shows no summary/quiz/formula cards (removed 6.12.2026), only the line about the AI app;
 - a lecture named "הרצאה 3" is not titled "הרצאה N: הרצאה 3";
 - the Hebrew placeholder of the key box reads right to left (the key itself is typed left to right);
 - a link offered by the Panopto bookmark (/send) has its focus on "ביטול": Enter cancels it, it is never accepted by itself;
@@ -95,7 +94,7 @@ def launch(p):
 
 
 STUDY = """() => { const q = s => document.querySelector(s); const shown = e => !!e && !e.hidden && e.getClientRects().length > 0;
-  return {cards: document.querySelectorAll('[data-study], .tile').length, line: shown(q('#studyLine'))}; }"""
+  return {cards: document.querySelectorAll('[data-study], .tile').length, line: shown(q('#studyLine')), ask: q('#pastAskFold').open}; }"""
 
 with sync_playwright() as p:
     b = launch(p)
@@ -121,6 +120,7 @@ with sync_playwright() as p:
     for name in ("ריקה", "קצרה", "ארוכה"):
         s = open_lecture(name)
         check(f"lecture '{name}': no study cards, and the line about the AI app", s["cards"] == 0 and s["line"], s)
+        check(f"lecture '{name}': the free question is open (the tab's main action since the cards left)", s["ask"], s)
 
     # 3. no doubled lecture title
     pg.evaluate("() => { location.hash = ''; }")
@@ -142,6 +142,10 @@ with sync_playwright() as p:
     d = pg.evaluate("() => getComputedStyle(document.querySelector('#mathKey')).direction")
     check("a typed key reads left to right", d == "ltr", d)
     pg.evaluate("() => { const k = document.querySelector('#mathKey'); k.value = ''; }")
+    # the Hebrew model is not under "optional" (that line said the opposite of the model's own line, review of 6.12.2026)
+    o = pg.evaluate("""() => { const m = document.querySelector('#setModelStat'); const opt = [...document.querySelectorAll('p')].find(p => p.textContent.includes('אופציונלי'));
+      return !!m && !!opt && !!(m.compareDocumentPosition(opt) & Node.DOCUMENT_POSITION_FOLLOWING); }""")
+    check("settings, advanced: the 'optional' line comes after the Hebrew model, not above it", o, o)
 
     # 5. a link from the bookmark: focus on cancel, Enter cancels
     pg.evaluate("() => { location.hash = ''; }")

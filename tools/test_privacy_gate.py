@@ -144,9 +144,14 @@ check("bookmark: the link waits as an offer marked 'from a link', with its name"
 check("bookmark: no session was started by it", L.APP.session is None)
 check("bookmark: no cookie and no secret in the answer", "set-cookie" not in h and tok.encode() not in b, h)
 check("bookmark: the answer cannot be put in a frame", h.get("x-frame-options") == "DENY", h)
-L.APP.pending = None
-st, h, b = req("GET", "/send?" + urllib.parse.urlencode({"rec": "https://evil.example/x.mp4", "name": "שוב"}), NAV)
-check("bookmark: a second link within LINK_GAP_S offers nothing (another site cannot keep bringing Hevanti to the front)", st == 200 and L.APP.pending is None, (st, L.APP.pending))
+MP4B = "https://uni.cloud.panopto.eu/Panopto/Podcast/y.mp4"
+brought_at = L.APP._link_t
+st, h, b = req("GET", "/send?" + urllib.parse.urlencode({"rec": MP4B, "name": "הרצאה 6"}), NAV)
+p = L.APP.pending
+check("bookmark: a second link within LINK_GAP_S replaces the waiting offer (the student pressed it on the right recording)",
+      st == 200 and p and p["source"] == MP4B and p["via"] == "link" and p["title"] == "הרצאה 6", (st, p))
+check("...but does not bring Hevanti to the front again (another site cannot keep doing that)", L.APP._link_t == brought_at, (L.APP._link_t, brought_at))
+check("...and still starts nothing", L.APP.session is None)
 L.APP._link_t = -1e9
 for bad in ("http://uni.panopto.eu/x.mp4", "javascript:alert(1)", "file:///C:/x.mp4", "", "https://" + "a" * 9000 + "/x"):
     L.APP.pending = None

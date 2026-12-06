@@ -3385,6 +3385,8 @@ def _ask_again(reader, key, body, failed_model, task):
         others = [m for m in reader.models_to_try(key, quick=not task) if m != failed_model]
     except MathError:
         return None
+    if task:   # (a whole-lecture task: a full flash model first, as at its start - today's order often puts the light one first, 6.12.2026)
+        others = task_model_order(others)
     if not others:
         return None
     model, usage, info, started = others[0], {}, {}, time.monotonic()
@@ -3395,7 +3397,7 @@ def _ask_again(reader, key, body, failed_model, task):
         reader.failed(model, e)
         log_tokens(model, None, len(json.dumps(body, ensure_ascii=False)), False, started, e.kind == "quota")
         return None
-    if not first.strip() and not info.get("warn"):
+    if not first.strip():   # (no text - empty, or blocked with only a reason: the cut answer and its ⚠ line are worth more than that)
         return None
     reader.worked(model)
     return pieces, first, model, usage, info, started
@@ -8759,6 +8761,23 @@ def tail_draft_line(text):
     return t + TAIL_DRAFT_MARK if len(t) >= 2 else ""
 
 
+TAIL_DRAFT_PIECE_S = (8, 12)   # the quick draft of the skipped end is written as lines of this many seconds (cut in a pause), not one line of a minute
+TAIL_DRAFT_BUDGET_S = 8         # ...and is given at most this long too: a laptop far behind does not draft minutes of sound (review of 6.12.2026)
+
+
+def tail_draft_cuts(n, sr, cut=None):
+    """The skipped end of a stopping lecture (n samples) as (start, end) pieces of about TAIL_DRAFT_PIECE_S, in time order. The draft is made
+    newest first (the end of a lecture matters most), so what the budget leaves out is the oldest. cut(a) = the length of the piece that
+    starts at a (in a pause); without it the pieces are cut at the longest length."""
+    lo, hi = TAIL_DRAFT_PIECE_S
+    out, a = [], 0
+    while a < n:
+        b = n if n - a <= hi * sr else min(n, a + max(1, int(cut(a) if cut else hi * sr)))
+        out.append((a, b))
+        a = b
+    return out
+
+
 def stop_clock_start(stop_at, now):
     """When the time of a stop is counted from, for the black window's "עצירה: ..." lines: the moment the student asked to stop
     (Session.stop_at), so the last seconds' transcription is in it. `now` when it is unknown (Ctrl+C, the black window closed)."""
@@ -8970,10 +8989,14 @@ class App:
         if not re.match(r"https://[^\s/]+/", src, re.I) or len(src) > 8000:
             return False
         now = time.monotonic()
-        if now - getattr(self, "_link_t", -LINK_GAP_S) < LINK_GAP_S:   # another site cannot keep bringing Hevanti to the front (6.12.2026)
+        # another site cannot keep bringing Hevanti to the front (6.12.2026): the window comes forward at most once in LINK_GAP_S. A second
+        # link within it still replaces the offer on the screen, quietly - a student who pressed the bookmark on the wrong recording and at
+        # once on the right one must get the right one, not the page's "sent" over the first (review of 6.12.2026)
+        quiet = now - getattr(self, "_link_t", -LINK_GAP_S) < LINK_GAP_S
+        self.command({"action": "offer", "source": src, "name": str(name or "")[:200], "via": "link"})
+        if quiet:
             return True
         self._link_t = now
-        self.command({"action": "offer", "source": src, "name": str(name or "")[:200], "via": "link"})
         if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
             def bring():
                 try:
@@ -11914,16 +11937,24 @@ def run_live(sess, lang, course=""):
         return True
 
     def tail_draft(buf, buf_sr):
-        """The quick draft of the sound a stopping lecture has no time to transcribe ("" when there is no quick draft)."""
+        """The quick draft of the sound a stopping lecture has no time to transcribe: ([(start sample, line)] in time order, the first sample the
+        draft heard). It drafts the newest pieces first, within TAIL_DRAFT_BUDGET_S; ([], len(buf)) when there is no quick draft."""
         qd = quick[0]
         if qd is None:
-            return ""
+            return [], len(buf)
+        lo, hi = TAIL_DRAFT_PIECE_S
+        cuts = tail_draft_cuts(len(buf), buf_sr, lambda a: find_cut(buf[a:], buf_sr, lo, hi))
+        done, until = [], time.time() + TAIL_DRAFT_BUDGET_S
         try:
-            qd.restart(resample(buf, buf_sr))
-            return qd.text()
+            for a, b in reversed(cuts):
+                if done and time.time() >= until:
+                    break
+                qd.restart(resample(buf[a:b], buf_sr))
+                line = tail_draft_line(qd.text())
+                done.append((a, line))
         except Exception:
             save_error("quick draft at stop")
-            return ""
+        return [(a, line) for a, line in reversed(done) if line], (done[-1][0] if done else len(buf))
 
     def in_pieces(buf, buf_t, buf_sr, deadline=None):
         """Transcribe a long stretch piece by piece (the normal way). deadline: when stopping, the rest is skipped (and said)
@@ -11934,11 +11965,17 @@ def run_live(sess, lang, course=""):
                 secs = (len(buf) - pos) / buf_sr
                 # the quick draft (fast, a fraction of real time on the CPU) hears exactly the skipped sound: write it, marked, rather than
                 # lose what the lecturer said last
-                line = tail_draft_line(tail_draft(buf[pos:], buf_sr))
-                if line:
-                    say(buf_t + pos / buf_sr, line, secs)
-                    log(f"עצירה: {secs:.0f} השניות האחרונות נכתבו מהטיוטה המהירה, כדי לשמור את ההרצאה מיד.")
-                    note(f"{secs:.0f} השניות האחרונות נכתבו מהטיוטה המהירה: התמלול המלא לא הספיק")
+                rest = buf[pos:]
+                lines, heard = tail_draft(rest, buf_sr)
+                if lines:
+                    cuts = [a for a, _ in lines] + [len(rest)]
+                    for (a, line), b in zip(lines, cuts[1:]):
+                        say(buf_t + (pos + a) / buf_sr, line, (b - a) / buf_sr)
+                    drafted, lost = (len(rest) - heard) / buf_sr, heard / buf_sr
+                    log(f"עצירה: {drafted:.0f} השניות האחרונות נכתבו מהטיוטה המהירה, כדי לשמור את ההרצאה מיד."
+                        + (f" {lost:.0f} שניות לפניהן לא הספקתי." if lost >= 1 else ""))
+                    note(f"{drafted:.0f} השניות האחרונות נכתבו מהטיוטה המהירה: התמלול המלא לא הספיק"
+                         + (f". {lost:.0f} שניות לפניהן חסרות" if lost >= 1 else ""))
                 else:
                     log(f"עצירה: דילגתי על {secs:.0f} שניות אחרונות שלא הספקתי לתמלל, כדי לשמור את ההרצאה מיד.")
                     note(f"דילגתי על {secs:.0f} שניות אחרונות: התמלול מאחר")
