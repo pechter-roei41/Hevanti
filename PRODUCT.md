@@ -44,7 +44,7 @@ During a live lecture the student is listening, so interactions must be quick an
 - A live question tries at most two Gemini models (and the light one once more when the quota stopped them, with at most 8 seconds spent finding which models answer) and gives up within about 25 seconds; an answer that Gemini blocks or cuts shows why.
 - Transcription that falls far behind is protected: the floating window shows the delay in seconds (over 10 with a graphics card; with none, more than a whole piece of 20-28 seconds and a few seconds, since pieces are longer there), and sound that waited more than about five minutes is skipped and said so. No automatic catch-up yet (to be decided after measuring on a real student laptop).
 - One app window: "paste a key" and "to the app" in the floating window and "open the app" in the quick-start window show the window that is already open (restored from the taskbar if minimized) instead of opening another one.
-- Nothing leaves the computer without a student action; cloud sync is off until turned on; the app listens only on 127.0.0.1.
+- Nothing leaves the computer without the student's consent: questions, summaries and exports only when asked; with a saved key, pictures of slides with formulas or handwriting go to Gemini by themselves (on by default, can be turned off, written in PRIVACY.md); the model and update checks send no lecture content; cloud sync is off until turned on; the app listens only on 127.0.0.1.
 - Only computer audio is captured, not the microphone.
 - YouTube plays in YouTube's own player, never downloaded.
 - Formulas are rendered with KaTeX.

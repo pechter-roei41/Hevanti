@@ -28,9 +28,9 @@
 | מתי | מה נשלח, ולמי |
 | --- | --- |
 | אתה שואל שאלה ("תשובה כאן", או Enter בחלון הצף), ויש לך מפתח Gemini | השאלה, התמלול של הדקות האחרונות, השקופית שעל המסך והטקסט של שקופיות קודמות נשלחים ל-Google (`generativelanguage.googleapis.com`), עם המפתח שלך. במשימה על הרצאה שלמה (סיכום, מבחן) נשלח התמלול שלה. |
-| **אחרי שהזנת מפתח Gemini, בלי לחיצה** | "קריאת נוסחאות וכתב יד" פועלת מעצמה: כל תמונת שקופית שנשמרה ואינה טקסט מודפס ברור נשלחת ל-Google. אפשר לכבות בהגדרות, מתחת למפתח. בשקופית יכולים להופיע פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. |
+| **אחרי שהזנת מפתח Gemini, בלי לחיצה** | "קריאת נוסחאות וכתב יד" פועלת מעצמה: כל תמונת שקופית שנשמרה ואינה טקסט מודפס ברור נשלחת ל-Google. אפשר לכבות בהגדרות ← "התאמת התשובות" ← "קריאת נוסחאות וכתב יד". בשקופית יכולים להופיע פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. |
 | בדיקת מודלים זמינים (פעם ביום, עם מפתח) | בקשה ל-Google עם המפתח, כדי לבחור איזה מודל עונה היום. בלי תוכן. |
-| בהרצאה הראשונה, או בשפה חדשה | מודל התמלול יורד מ-Hugging Face (`huggingface.co`). לא נשלח מידע עליך. |
+| כשלוחצים "הורדה" של מודל העברית, או בהרצאה הראשונה באנגלית | מודל התמלול יורד מ-Hugging Face (`huggingface.co`). לא נשלח מידע עליך. |
 | בהתקנה | Python, חבילות הפייתון וקובץ ההתקנה של Tesseract יורדים מ-python.org, מ-PyPI (`pypi.org`) וממאגרי GitHub, ונבדקים לפי טביעה (SHA-256) לפני השימוש. |
 | פתיחת הקלטה מקישור | הקובץ יורד מהכתובת שנתת. אפשר שרכיב ההורדה `yt-dlp` יותקן או יתעדכן מ-PyPI. סרטוני YouTube לא מורדים: הם מתנגנים בנגן הרשמי של YouTube בתוך האפליקציה, שטוען סקריפטים מ-YouTube ופועל לפי התנאים שלו. |
 | התקנת התמיכה בכרטיס מסך של NVIDIA (כפתור בדף הבית, או `install_gpu`) | ספריות NVIDIA (cuBLAS ו-cuDNN) יורדות מ-PyPI, ונבדקות לפי טביעה (SHA-256). |
@@ -44,7 +44,7 @@ Google עשויה להשתמש במה שנשלח ל-Gemini לפי התנאים �
 
 ## השרת המקומי
 
-כדי שהחלונות של הבנתי ידברו עם התוכנה, היא מפעילה שרת קטן על `127.0.0.1` בלבד. הדפים וכל מה שהם מציגים (תמלולים, תמונות) ניתנים רק לדפדפן שנפתח מהבנתי עצמה (הוא מקבל סוד שמשתנה בכל הפעלה), והפקודות דורשות את הסוד וכותרת מיוחדת. כך אתר בדפדפן שלך או משתמש אחר במחשב משותף לא יכולים לקרוא את ההרצאות שלך או להפעיל את התוכנה. תוכנה שרצה תחת אותו משתמש Windows שלך יכולה למצוא את הסוד בקובץ בתיקיית המשתמש, כמו שהיא יכולה לקרוא כל קובץ שלך.
+כדי שהחלונות של הבנתי ידברו עם התוכנה, היא מפעילה שרת קטן על `127.0.0.1` בלבד. הדפים וכל מה שהם מציגים (תמלולים, תמונות) ניתנים רק לדפדפן שנפתח מהבנתי עצמה (הוא מקבל סוד שמשתנה בכל הפעלה), והפקודות דורשות את הסוד וכותרת מיוחדת. כך אתר בדפדפן שלך או משתמש אחר במחשב משותף לא יכולים לקרוא את ההרצאות שלך או להפעיל את התוכנה. תוכנה שרצה תחת אותו משתמש Windows שלך יכולה למצוא את הסוד בקובץ בתיקיית המשתמש, כמו שהיא יכולה לקרוא כל קובץ שלך. חריג אחד: הסימנייה של Panopto רצה בלשונית של האתר, שאין בה את הסוד, ולכן כתובת אחת (`/send`) פתוחה בלעדיו. היא יכולה רק להציע קישור להקלטה: הבנתי שואלת אותך אם להוסיף אותו ואומרת שהוא הגיע מקישור, שום דבר לא מתחיל בלי שתאשר, היא לא מחזירה שום מידע, ומקבלת לכל היותר קישור אחד ב-15 שניות.
 
 ## מחיקה והסרה
 
@@ -75,6 +75,6 @@ Hevanti (version 2.22, 15 Nov 2026) runs on your computer. It has no server and 
 
 **Sent to others:** (1) If you saved a Gemini key: your question, the last minutes of the transcript, the current slide and the text of earlier slides go to Google when you ask; and, without a click, slide pictures that are not clear printed text go to Google for formula and handwriting reading (can be turned off in Settings). Slides can show other people's faces and names. On the free tier Google may use this to improve its products. (2) A daily check of which Gemini models answer (with the key, no content). (3) Download of the speech model from Hugging Face, of Python and packages from python.org and PyPI, of Tesseract from GitHub (checked by SHA-256), and of yt-dlp and NVIDIA libraries from PyPI when needed. (4) On start, a request to GitHub for the latest version (can be turned off). (5) Recordings from links are downloaded from the address you give; YouTube plays in YouTube's own player under its terms and is never downloaded. (6) Cloud sync (off by default) and your own AI apps read lectures only when you turn them on or ask. "Report a problem" sends nothing: it only shows text you copy.
 
-**Local server:** it listens on `127.0.0.1` only; pages and everything they show are given only to a browser opened by Hevanti (a secret that changes every run), so other sites and other Windows users cannot read your lectures. A program that runs as you (the same Windows user) can find the secret in a file in your user folder, the same way it can read your own files.
+**Local server:** it listens on `127.0.0.1` only; pages and everything they show are given only to a browser opened by Hevanti (a secret that changes every run), so other sites and other Windows users cannot read your lectures. A program that runs as you (the same Windows user) can find the secret in a file in your user folder, the same way it can read your own files. One exception: the Panopto bookmark runs in the site's own tab, which has no secret, so one address (`/send`) is open without it. It can only offer a recording link: Hevanti asks you, says it came from a link, starts nothing until you agree, shows nothing back, and takes at most one link every 15 seconds.
 
 **Deleting:** uninstalling removes the program, the settings with the key and the models; your lectures are never deleted by an update or an uninstall. Contact: hevanti.support@gmail.com.

@@ -113,7 +113,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="color:#93AB9E;font-size:15px;line-height:1.6">Hevanti-Setup.exe · קוד פתוח, רישיון MIT</div>
 <ol class="hero-steps" style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 10px;counter-reset:st">
 <li class="step"><b>1</b> מתקינים</li>
-<li class="step"><b>2</b> לוחצים &quot;יצירת מפתח&quot;, והאפליקציה מובילה אותך (כ-2 דקות)</li>
+<li class="step"><b>2</b> לוחצים &quot;יצירת מפתח והדבקה&quot;, והאפליקציה מובילה אותך (כ-2 דקות)</li>
 <li class="step"><b>3</b> לוחצים &quot;התחלת הרצאה&quot;</li>
 </ol>
 <p class="hero-warn" style="margin:0;color:#93AB9E;font-size:14px;line-height:1.55;max-width:540px">Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>), כי הקובץ עוד לא חתום. בוחרים &quot;מידע נוסף&quot; ואז &quot;הפעל בכל זאת&quot;.</p>
@@ -166,14 +166,13 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <span id="pillsMount" style="display:contents"></span>
 </div>
 <div style="display:flex;flex-direction:column;gap:10px">
-<div style="background:#16291F;border:1px solid #2C4337;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.5;min-height:44px;box-sizing:border-box;display:flex;align-items:center;color:#E4EDE7">מה זה דלתא ואפסילון?</div>
-<button type="button" id="askBtn" style="min-height:44px;width:100%;padding:0 18px;border-radius:12px;background:#3DDC97;color:#06140E;border:0;font-family:inherit;font-weight:800;font-size:16px;cursor:pointer">תשובה כאן</button>
+<div style="background:#16291F;border:1px solid #2C4337;border-radius:12px;padding:6px 14px 6px 6px;font-size:16px;line-height:1.5;min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:8px;color:#E4EDE7"><span style="flex:1">מה זה דלתא ואפסילון?</span><button type="button" id="askBtn" aria-label="שליחה" title="שליחה (Enter)" style="flex:none;width:36px;height:36px;border-radius:50%;background:#3DDC97;color:#06140E;border:0;display:grid;place-items:center;cursor:pointer;padding:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div>
 </div>
 <div id="ansBox" hidden role="status" style="background:#1B3B2D;border:1px solid #2F6B50;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.55;color:#F5F0E3">
 <div id="ansText"></div>
 <div id="ansSrc" style="margin-top:6px;font-size:14px;color:#8EF0C3;font-weight:700"></div>
 </div>
-<div id="hintBox" style="background:#16291F;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;color:#A9BDB2">לחצו על &quot;תשובה כאן&quot;, על אחד מכפתורי הדקות, על ★ כדי לסמן רגע, או על ⋯ לתפריט.</div>
+<div id="hintBox" style="background:#16291F;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;color:#A9BDB2">לחצו על החץ העגול בתיבה, על אחד מכפתורי הדקות, על ★ כדי לסמן רגע, או על ⋯ לתפריט.</div>
 <div style="position:relative;height:0;margin-top:-13px"><div id="winToast" role="status" aria-live="polite"><span class="star" aria-hidden="true">★</span><span id="winToastTxt"></span></div></div>
 </div>
 <p style="margin:16px 4px 0;font-size:14px;line-height:1.5;color:#93AB9E">דוגמה להמחשה: החלון מעל הרצאה במסך מלא. בהרצאה אמיתית התשובה נשענת על התמלול ועל השקף שלכם.</p>
