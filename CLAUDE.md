@@ -73,7 +73,6 @@ Read before larger changes:
 - `CHANGELOG.md`: short English history; `docs/building.md`: running from source and building the packages.
 - `System/VERSION.txt`: release notes in Hebrew, newest first. Setup and removal: `Install.bat`, `System/get_python.ps1`, `System/install_ocr.*`, `System/install_gpu.bat`, `System/uninstall.bat`.
 - Packaging: `tools/build_zip.py`, `tools/build_setup_dir.py`, `installer/hevanti.iss` (Inno Setup). Workflows: `tests.yml`, `release.yml` (tag `v*` builds the ZIP and the installer), `installer-smoke.yml` (installs on a clean Windows runner; runs only when `installer/**`, the setup build/smoke tools or the workflow change, so a merge of pages-only changes does not start it, use `gh workflow run installer-smoke.yml --ref <branch>`).
-- Design files for the Impeccable tool: `.impeccable/config.json`, `design.json` (shared). Private ones are ignored.
 
 ## The in-app guide ("איך משתמשים")
 

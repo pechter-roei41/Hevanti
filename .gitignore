@@ -17,13 +17,10 @@ System/loading_stuck.txt
 /TASKS.md
 /DECISIONS.md
 
-# AI-tool folders (Impeccable and its agents): installed per developer, not part of the product
+# AI-tool folders: installed per developer, not part of the product
 .claude/
 .agents/
 .codex/
-# Impeccable: the shared design files (config.json, design.json) are committed; the private ones are not
-.impeccable/config.local.json
-.impeccable/hook.cache.json
 
 # results of tools/lag-test (a real lecture is played and heard there)
 tools/lag-test/results/
