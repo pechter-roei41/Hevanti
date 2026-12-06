@@ -130,6 +130,22 @@ with sync_playwright() as p:
     check("marks tab: ...and from a few seconds BEFORE the mark (a mark is made after the lecturer said it)",
           pg.evaluate("[MARK_LEAD_S, document.querySelector('#pastLines li.hit')._x.t]") == [8, 10], pg.evaluate("document.querySelector('#pastLines li.hit')._x.t"))
     check("marks tab: no script errors", pg.errs == [], pg.errs)
+    # the study cards (6.12.2026): none when there is nothing to work from; "מומלץ" only from STUDY_RECOMMEND_LINES lines of text
+    STUDY = "() => ({tiles: !document.querySelector('#pastStudy .tiles').hidden, rec: !!document.querySelector('#pastStudy .rectag').offsetParent, note: (document.querySelector('#studyEmpty') || {}).offsetParent ? document.querySelector('#studyEmpty').textContent : ''})"
+    st = pg.evaluate(STUDY)
+    check("study cards: a lecture of 12 lines shows the cards, without 'מומלץ' (under STUDY_RECOMMEND_LINES)",
+          st["tiles"] and not st["rec"] and pg.evaluate("STUDY_RECOMMEND_LINES") == 20, st)
+    for data, want, name in (
+            ({"entry": entry, "lines": [{"t": i, "c": "00:%02d" % i, "x": "שורה %d" % i} for i in range(20)], "summary": ""}, (True, True), "20 lines of transcript: the cards and 'מומלץ'"),
+            ({"entry": entry, "lines": [{"t": 0, "c": "00:00", "note": "סימון: חשוב"}, {"t": 5, "c": "00:05", "img": "a.png"}], "summary": ""}, (False, False),
+             "no transcript and no slide text (only a mark and a picture): no summary, quiz or formula cards, and the line says why"),
+            ({"entry": entry, "lines": [{"t": 5, "c": "00:05", "img": "a.png", "ocr": "משפט פיתגורס"}], "summary": ""}, (True, False), "only slide text: the cards, without 'מומלץ'")):
+        sp = page(data)
+        sp.evaluate("openPast('c/t')")
+        sp.wait_for_timeout(800)
+        st = sp.evaluate(STUDY)
+        check("study cards: " + name, (st["tiles"], st["rec"]) == want and (want[0] or "אין תמלול" in st["note"]) and sp.errs == [], (st, sp.errs))
+        sp.context.close()
     # a marked moment: the highlighter band over the line said before the mark and over the mark row, a ★ and "מסומנת" for the screen reader
     MARKED = """() => { const probe = document.createElement('i'); probe.style.background = 'var(--mark-line)'; probe.style.color = 'var(--fg)'; document.body.appendChild(probe);
         const band = getComputedStyle(probe).backgroundColor, ink = getComputedStyle(probe).color; probe.remove();
