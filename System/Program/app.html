@@ -1099,7 +1099,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
-          <li>ב<b>הקורסים שלי</b> פותחים הרצאה, ובלשונית <b>לימוד</b> יש שלושה כרטיסים: <b>סיכום</b> (הכרטיס עם התג <b>מומלץ</b>), <b>מבחן דמה</b> ו<b>דף נוסחאות</b>. כרטיס אחד לוחץ והמשימה יוצאת לדרך. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה רק מזהירה שהמשימה עלולה לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך, או מריצים את זה באפליקציה של ה-AI שלך (לא על חשבון המכסה של Gemini). השורה מעל הכרטיסים אומרת לאן היא נשלחת: ל-Gemini, והתשובה מופיעה מתחת, או לאפליקציית ה-AI שלך. בלי מפתח Gemini מופיעים מתחת כפתורים לשליחה ל-ChatGPT, Gemini או Claude, ולידם <b>הדבקת מפתח</b>.</li>
+          <li>ב<b>הקורסים שלי</b> פותחים הרצאה, ובלשונית <b>לימוד</b> יש שלושה כרטיסים: <b>סיכום</b> (הכרטיס עם התג <b>מומלץ</b>), <b>מבחן דמה</b> ו<b>דף נוסחאות</b>. כרטיס אחד לוחץ והמשימה יוצאת לדרך. בהרצאה שאין בה תמלול וגם לא טקסט מהשקופיות אין ממה להכין אותם, ולכן הכרטיסים לא מופיעים. התג <b>מומלץ</b> מופיע רק מ-20 שורות של תמלול או של טקסט מהשקופיות. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה רק מזהירה שהמשימה עלולה לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך, או מריצים את זה באפליקציה של ה-AI שלך (לא על חשבון המכסה של Gemini). השורה מעל הכרטיסים אומרת לאן היא נשלחת: ל-Gemini, והתשובה מופיעה מתחת, או לאפליקציית ה-AI שלך. בלי מפתח Gemini מופיעים מתחת כפתורים לשליחה ל-ChatGPT, Gemini או Claude, ולידם <b>הדבקת מפתח</b>.</li>
           <li>בדף ההרצאה הלשונית הראשונה היא <b>לימוד</b>. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן), ויש גם <b>הסימונים שלי</b> והתמלול. כל הרגעים שסימנת ★ נמצאים רק ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>.</li>
           <li><b>חיפוש</b> ב"הקורסים שלי" מוצא כל מילה בכל ההרצאות, ופותח בדיוק שם.</li>
           <li><b>דף הקורס</b> בנוי משלוש לשוניות: <b>ההרצאות</b>, <b>סימונים</b> (כל הרגעים שסימנת, עם "פתיחה ברגע הזה") ו<b>סילבוס ומילון</b>. סילבוס שמעלים שם משפר את התמלול של מונחים ושמות.</li>
@@ -3224,6 +3224,9 @@ const STUDY = {
 // Whole-lecture tasks are what uses the free quota most. With a free key the student chooses where they run:
 // inside Hevanti (the free Gemini quota) or in their own AI app (no quota). A paid plan starts on the app.
 const STUDY_BIG = 40000;   // characters of transcript from which a task is called "big" for the free quota
+const STUDY_RECOMMEND_LINES = 20;   // lines of transcript or slide text from which the summary card carries "מומלץ" (a few lines make a thin summary)
+// the lines a study task can work from: what was said, or the text read from a slide (marks are not content)
+const studyLines = () => pastData ? pastData.lines.filter(x => !markOf(x) && (x.x || x.ocr)).length : 0;
 function studyWhere() {
   const m = (app && app.math) || {};
   if (!m.ask) return "app";
@@ -3233,6 +3236,14 @@ function studyWhere() {
 }
 function drawStudyWhere() {
   const m = (app && app.math) || {}, box = $("#studyWhere"), hint = $("#studyHint");
+  const n = studyLines(), empty = !!pastData && !n;   // nothing said and nothing read from a slide: no summary, quiz or formula sheet to make
+  $("#pastStudy .tiles").hidden = empty;
+  $("#pastStudy .rectag").hidden = n < STUDY_RECOMMEND_LINES;
+  if (empty) {
+    box.hidden = true; hint.hidden = true;
+    $("#studyLead").textContent = "בהרצאה הזו אין תמלול ואין טקסט מהשקופיות, אז אין ממה להכין סיכום, מבחן דמה או דף נוסחאות.";
+    return;
+  }
   box.hidden = !(m.ask && m.external);   // (without a key there is only "the app"; without "external AI" only "here")
   const w = studyWhere();
   box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === w ? "true" : "false"));
@@ -3265,7 +3276,7 @@ function runStudy(k, title) {
     studyArmed = k; clearTimeout(studyArmT); studyArmT = setTimeout(studyDisarm, 8000);
     const h = $("#studyHint"); h.hidden = false;
     h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), והמשימה \"" + title + "\" שולחת את כולה ל-Gemini ועלולה לצרוך חלק גדול מהמכסה החינמית של היום. כדי להמשיך כאן, לוחצים שוב על אותו כרטיס. " +
-      (m.external ? "אפשר גם לבחור למעלה \"באפליקציית ה-AI שלי\" (לא על חשבון המכסה של Gemini)." : "לא על חשבון המכסה: להפעיל \"AI אחר\" בהגדרות ← מתקדם, ולהריץ את זה באפליקציה של ChatGPT, Claude או Gemini.");
+      (m.external ? "אפשר גם לבחור למעלה \"באפליקציית ה-AI שלי\" (לא על חשבון המכסה של Gemini)." : "לא על חשבון המכסה: להפעיל בהגדרות ← מתקדם את \"להציג גם כפתורים שמעתיקים את השאלה ל-ChatGPT, Gemini או Claude\", ולהריץ את זה באפליקציה של ChatGPT, Claude או Gemini.");
     return;
   }
   clearTimeout(studyArmT); studyArmed = ""; drawStudyWhere();

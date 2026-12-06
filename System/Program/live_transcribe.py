@@ -7306,7 +7306,7 @@ RELEASES_URL = os.environ.get("BZM_RELEASES_URL") or f"https://api.github.com/re
 def check_update():
     """A release tag looks like v2.0 or v2.0-20261014 (same number, newer build: the date tells them apart)."""
     import urllib.request
-    if not load_settings().get("check_updates", True):   # turned off in "חיבור AI"
+    if not load_settings().get("check_updates", True):   # turned off in Settings, the "פרטיות" tab (checkUpd)
         return None
     try:
         req = urllib.request.Request(RELEASES_URL, headers={"User-Agent": "Hevanti/" + VERSION,
