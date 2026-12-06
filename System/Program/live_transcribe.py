@@ -3339,6 +3339,10 @@ PROBE_LIVE_S = 8             # looking for the models that answer, when a live q
 GEMINI_LIVE_MODELS = 2        # a live question tries at most this many models (each try is a request of the free quota)
 GEMINI_LIVE_DEADLINE_S = 25   # ...and at most this long, all together, before the answer starts
 GEMINI_TASK_DEADLINE_S = 90
+# Google's servers busy in the middle of an answer (an error 500/503 after the first words): the same question once more, on
+# another model, and the page replaces the cut answer with the new one (6.12.2026). Markers in the answer's text stream:
+ASK_RETRYING = "\x1d"         # "the answer was cut, trying another model" (the page shows a short line under the cut answer)
+ASK_RESTART = "\x1e"          # "the answer starts again here": the page drops everything before it
 
 _FINISH_WHY = {   # why Gemini stopped, in words (finishReason / promptFeedback.blockReason)
     "SAFETY": "מסנן הבטיחות של Gemini עצר אותה",
@@ -3366,6 +3370,29 @@ def _stream_warning(text_seen, block, finish):
     if text_seen:
         return "התשובה נקטעה: " + why + "."
     return ("Gemini לא ענה: השאלה נחסמה. " if block else "Gemini לא ענה: ") + why + "."
+
+
+def _ask_again(reader, key, body, failed_model, task):
+    """The answer of `failed_model` was cut because Google was busy: the same question on another model.
+    (pieces, first, model, usage, info, started) when it started to answer, None when no other model did."""
+    try:
+        others = [m for m in reader.models_to_try(key, quick=not task) if m != failed_model]
+    except MathError:
+        return None
+    if not others:
+        return None
+    model, usage, info, started = others[0], {}, {}, time.monotonic()
+    try:
+        pieces = gemini_stream(key, model, body, usage, GEMINI_TASK_START_S if task else GEMINI_START_S, info=info)
+        first = next(pieces, "")
+    except MathError as e:
+        reader.failed(model, e)
+        log_tokens(model, None, len(json.dumps(body, ensure_ascii=False)), False, started, e.kind == "quota")
+        return None
+    if not first.strip() and not info.get("warn"):
+        return None
+    reader.worked(model)
+    return pieces, first, model, usage, info, started
 
 
 def _set_read_timeout(r, secs):
@@ -3429,8 +3456,8 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
                 except (TypeError, ValueError):
                     code = 500
                 log(f"Gemini שלח שגיאה באמצע התשובה: {code} {err.get('status') or ''}".rstrip())
-                if text_seen:
-                    raise MathError("Gemini הפסיק באמצע התשובה. לנסות שוב.")
+                if text_seen:   # (500/503...: Google's servers are busy right now - another model may answer the question whole)
+                    raise MathError("Gemini הפסיק באמצע התשובה. לנסות שוב.", kind="busy" if code >= 500 else "")
                 raise _gemini_error(code, json.dumps(d))
             if usage is not None and isinstance(d.get("usageMetadata"), dict):
                 usage.update(d["usageMetadata"])
@@ -10553,16 +10580,34 @@ def _app_handler():
                 except Exception:
                     save_error("answer sources")
             self.end_headers()
-            if d.get("_cut"):
-                first = ("(ההרצאה ארוכה מאוד, ולכן נשלח רק " + ("הקטע הראשון שלה" if d.get("task") else "הקטע האחרון שלה") + ".)\n\n") + first
-            out, ok = [first], True
+            lead = ("(ההרצאה ארוכה מאוד, ולכן נשלח רק " + ("הקטע הראשון שלה" if d.get("task") else "הקטע האחרון שלה") + ".)\n\n") if d.get("_cut") else ""
+            first = lead + first
+            out, ok, retried = [first], True, False
             try:
                 self.wfile.write(first.encode("utf-8"))
                 self.wfile.flush()
-                for piece in pieces:
-                    out.append(piece)
-                    self.wfile.write(piece.encode("utf-8"))
-                    self.wfile.flush()
+                while True:
+                    try:
+                        for piece in pieces:
+                            out.append(piece)
+                            self.wfile.write(piece.encode("utf-8"))
+                            self.wfile.flush()
+                        break
+                    except MathError as e:
+                        if retried or e.kind != "busy":
+                            raise
+                        retried = True   # (once per question: each try is a request of the free quota)
+                        log_tokens(used, usage, chars, False, started)
+                        reader.failed(used, e)
+                        self.wfile.write(ASK_RETRYING.encode("utf-8"))   # the page: "Gemini עמוס, מנסה שוב..." under the cut answer
+                        self.wfile.flush()
+                        again = _ask_again(reader, key, body, used, task)
+                        if again is None:
+                            raise e   # (no other model answered: the cut answer stays, with its ⚠ line)
+                        pieces, first, used, usage, info, started = again
+                        out = [lead + first]
+                        self.wfile.write((ASK_RESTART + out[0]).encode("utf-8"))   # the page drops the cut answer
+                        self.wfile.flush()
             except MathError as e:
                 ok = False
                 try:

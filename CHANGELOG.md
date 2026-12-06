@@ -11,6 +11,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 - **The floating window:** a sound-wave icon instead of a microphone (Hevanti never uses the microphone).
 - **A saved lecture with nothing in it:** no study cards (they sent an empty lecture); "מומלץ" only from 20 lines.
 - **Titles:** a lecture the student numbered ("הרצאה 3") is not shown as "הרצאה 4: הרצאה 3".
+- **An answer cut by a busy Google** (an error 500/503 inside the stream, after the first words): the same question once more on the next model; the page replaces the cut answer (`_ask_again`, markers `ASK_RETRYING` / `ASK_RESTART`). The "⚠" line is always right to left, also when it starts with "Gemini".
 - Smaller: the key box placeholder reads right to left, "ל-Gemini" never breaks after the hyphen, "יצירת הקובץ" no longer breaks at 320 px, the formula format moved out of the task text the student sees, one key pattern for the log and the report, the update link falls back to the releases page.
 
 ## 2.28 (30.11.2026)
