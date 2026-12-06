@@ -279,6 +279,20 @@ for m in MODELS:
 code, body, _ = ask(task="summary")
 check("a whole lecture (a task) may try all the models", len(LOG) == 3, LOG)
 
+reset()   # today's check found the light model fastest (it leads the order): a live question starts with it, a whole-lecture task does not (6.12.2026)
+reader.order, reader.model = [MODELS[2], MODELS[0], MODELS[1]], MODELS[2]
+for m in MODELS:
+    BEHAVE[m] = "503"
+code, body, _ = ask(task="marks")
+check("a whole-lecture task tries the full flash models first and the light one last, whatever today's order", LOG == [MODELS[0], MODELS[1], MODELS[2]], LOG)
+check("...task_model_order keeps the order inside each group", L.task_model_order(["a-lite", "b", "c-lite", "d"]) == ["b", "d", "a-lite", "c-lite"])
+reset()
+reader.order, reader.model = [MODELS[2], MODELS[0], MODELS[1]], MODELS[2]
+for m in MODELS:
+    BEHAVE[m] = "503"
+code, body, _ = ask()
+check("...while a live question keeps today's order (the fastest first)", LOG[:1] == [MODELS[2]], LOG)
+
 reset()
 L.GEMINI_START_S, L.GEMINI_LIVE_DEADLINE_S = 1.0, 2.5
 for m in MODELS:

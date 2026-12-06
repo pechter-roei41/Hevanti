@@ -2758,6 +2758,12 @@ def gemini_candidates(names):
             [b for b in ("gemini-flash-lite-latest",) if b in short] + lite)
 
 
+def task_model_order(models):
+    """A whole-lecture task (the marks explained...) is rare and long: the full flash models first, the light ones only
+    after them (when the quota stopped the others). A live question keeps today's order: the fastest first."""
+    return [m for m in models if "lite" not in m] + [m for m in models if "lite" in m]
+
+
 class MathError(Exception):
     def __init__(self, text, wait=0, other=False, kind=""):
         super().__init__(text)
@@ -10532,6 +10538,8 @@ def _app_handler():
                 if not task:
                     spare = [m for m in models[GEMINI_LIVE_MODELS:] if "lite" in m][:1]
                     models = models[:GEMINI_LIVE_MODELS]   # a live question: two models at most - each try costs quota and time
+                else:   # a whole-lecture task: the full flash models first, even when today's check found the light one faster - it made
+                    models = task_model_order(models)   # spelling mistakes and Cyrillic/Arabic letters in 2 of 3 tasks; it answers when the others hit the quota (6.12.2026)
                 deadline = started + (GEMINI_TASK_DEADLINE_S if task else GEMINI_LIVE_DEADLINE_S)   # ...and this long all together
                 for model in models:   # busy / retired / slow today: the next model
                     left = deadline - time.monotonic()
