@@ -412,5 +412,117 @@ check("GPU install: ...still exact versions with their SHA-256", "--require-hash
 check("GPU install: a slow line has hours, not 30 minutes", kw.get("timeout", 0) >= 3 * 3600, kw.get("timeout"))
 L.GPU["state"] = ""
 
+# --- 11: P3 of 7.12.2026 - the quick draft's files by SHA-256, the hint about a Wi-Fi login page or a blocked site, reading the slides
+import hashlib  # noqa: E402
+import urllib.error  # noqa: E402
+import ssl  # noqa: E402
+
+L.MODEL_DIR = tempfile.mkdtemp()
+zd = L.zip_dir()
+os.makedirs(zd)
+good = {f: (f * 50).encode() for f in L.ZIP_FILES}
+real_sha = dict(L.ZIP_SHA)
+L.ZIP_SHA.clear()
+L.ZIP_SHA.update({f: hashlib.sha256(b).hexdigest() for f, b in good.items()})
+check("quick draft: every file has its SHA-256 (pinned)", set(real_sha) == set(L.ZIP_FILES) and all(len(v) == 64 for v in real_sha.values()), real_sha)
+for f, b in good.items():
+    with open(os.path.join(zd, f), "wb") as fh:
+        fh.write(b if f != "encoder.int8.onnx" else b"cut short")
+with open(os.path.join(zd, ".complete"), "w", encoding="utf-8") as fh:
+    _json.dump({"repo": L.ZIP_REPO, "revision": L.ZIP_REV}, fh)   # (a folder from before the pins)
+check("quick draft: a folder from before the pins with a wrong file is not used", L.zip_ready() is False)
+check("quick draft: ...the wrong file and the mark are removed (it is downloaded again), the good ones stay",
+      not os.path.exists(os.path.join(zd, "encoder.int8.onnx")) and not os.path.exists(os.path.join(zd, ".complete"))
+      and os.path.exists(os.path.join(zd, "tokens.txt")))
+L.ZIP_RETRY_WAITS = (0, 0)
+served = {"bad": True}
+
+
+def fake_small(repo, rev, fname, dest):
+    f = fname.split("/")[-1]
+    with open(dest, "wb") as fh:
+        fh.write(b"not it" if served["bad"] and f == "encoder.int8.onnx" else good[f])
+
+
+real_small = L._fetch_small
+L._fetch_small = fake_small
+check("quick draft: a downloaded file that is not the pinned one is never kept (all tries fail, nothing is marked ready)",
+      L.zip_download() is False and not os.path.exists(os.path.join(zd, ".complete")) and not os.path.exists(os.path.join(zd, "encoder.int8.onnx")))
+served["bad"] = False
+check("quick draft: the right files are downloaded and marked ready", L.zip_download() is True and L.zip_ready())
+hashed = []
+real_hash = L._sha256_file
+L._sha256_file = lambda path: (hashed.append(path), real_hash(path))[1]
+check("quick draft: once checked it is not read again on every lecture", L.zip_ready() and not hashed, hashed)
+L._sha256_file = real_hash
+L._fetch_small = real_small
+L.ZIP_SHA.clear()
+L.ZIP_SHA.update(real_sha)
+
+# a network that wants a login first shows as a certificate that does not match
+L.NET_LAST[0] = ""
+cert = urllib.error.URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate"))
+check("Wi-Fi login: a certificate error is a failure of the line (it waits and tries again)", L.is_network_error(cert))
+w = L.net_wait_line(10 << 20, 100 << 20)
+check("Wi-Fi login: the page says to open a browser and log in, and it goes on by itself", L.net_portal() and "מבקשת להתחבר" in w and "דפדפן" in w and w.startswith("אין חיבור"), w)
+L.is_network_error(OSError("getaddrinfo failed"))
+w = L.net_wait_line(10 << 20, 100 << 20)
+check("no internet at all: the usual line, with what came down", not L.net_portal() and "ירדו 10 מתוך 100MB" in w and w.startswith("אין חיבור"), w)
+L.model_path, L.model_on_disk = (lambda name, cancel=None: (_ for _ in ()).throw(L.NetworkDown("no connection"))), (lambda lang: False)
+L.NET_GIVE_UP_S = 0.2
+L.MODEL_DL["he"].update(state="missing", error="", last="", cancel=None)
+L.model_download("he")
+for _ in range(50):
+    if L.MODEL_DL["he"]["state"] != "downloading":
+        break
+    time.sleep(0.1)
+err = L.MODEL_DL["he"]["error"]
+check("blocked site: after the give-up time it says the network may block huggingface.co and suggests another network",
+      "huggingface.co" in err and "נקודה חמה" in err, err)
+L.model_path, L.model_on_disk = real_path, real_disk
+L.MODEL_DL["he"].update(state="missing", error="", last="")
+
+# reading the slides: one click in the settings, its failures in words
+check("OCR install: Windows' permission window closed is said plainly", "אישור" in L.ocr_fail_note("Start-Process : This command cannot be run due to the error: The operation was canceled by the user."))
+check("OCR install: a file that is not the pinned one", "לא תקין" in L.ocr_fail_note("The file C:/tmp/x is not the expected one (SHA-256). Nothing was installed."))
+check("OCR install: no internet", L.ocr_fail_note("Invoke-WebRequest : Unable to connect to the remote server. The operation has timed out.") == "אין חיבור יציב לאינטרנט.")
+
+
+class _R:
+    def __init__(self, rc, err=""):
+        self.returncode, self.stdout, self.stderr = rc, "", err
+
+
+def ocr_run(result, ok_after):
+    real = _sp.run
+    seen = []
+    _sp.run = lambda args, **kw: (seen.append(args), result)[1]
+    real_ok = L.ocr_ok
+    L.ocr_ok = lambda refresh=False: ok_after
+    L.OCR_INSTALL.update(state="", msg="")
+    L.ocr_install()
+    for _ in range(50):
+        if L.OCR_INSTALL["state"] != "installing":
+            break
+        time.sleep(0.05)
+    _sp.run, L.ocr_ok = real, real_ok
+    return seen
+
+
+if os.name == "nt":
+    seen = ocr_run(_R(0), True)
+    check("OCR install: one click runs install_ocr.ps1 and ends 'done'", L.OCR_INSTALL["state"] == "done" and seen and seen[0][-1].endswith("install_ocr.ps1"), (L.OCR_INSTALL, seen))
+    ocr_run(_R(1, "The operation was canceled by the user."), False)
+    check("OCR install: a failure is shown with its reason (failed, in Hebrew)", L.OCR_INSTALL["state"] == "failed" and "אישור" in L.OCR_INSTALL["msg"], L.OCR_INSTALL)
+    ocr_run(_R(0), False)
+    check("OCR install: ended but Tesseract is not found - said too", L.OCR_INSTALL["state"] == "failed" and "Tesseract" in L.OCR_INSTALL["msg"], L.OCR_INSTALL)
+else:
+    L.OCR_INSTALL.update(state="", msg="")
+    L.ocr_install()
+    check("OCR install: elsewhere than Windows it says it works only there", L.OCR_INSTALL["state"] == "failed" and "Windows" in L.OCR_INSTALL["msg"], L.OCR_INSTALL)
+pub = L.ocr_public()
+check("OCR state for the page: ok, checked, state, msg", set(pub) == {"ok", "checked", "state", "msg"}, pub)
+L.OCR_INSTALL.update(state="", msg="", ok=None)
+
 print("all passed" if not fails else f"{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

@@ -799,8 +799,34 @@ class NetworkDown(IOError):
     and never switch to the regular download for it (found 7.12.2026: 20 s without internet sent 1.6 GB down the slow way)."""
 
 
+NET_LAST = [""]   # the words of the last failure of the line (a Wi-Fi login page shows as a certificate that does not match)
+
+
+def net_portal():
+    """True when the line fails on a certificate: usually a network that wants a login first (a university's or a cafe's Wi-Fi)."""
+    low = NET_LAST[0].lower()
+    return "certificate" in low or "ssl" in low
+
+
+def net_wait_line(got=None, size=None):
+    """The line on the page while there is no internet (always starts with "אין חיבור": the page knows it by that)."""
+    if net_portal():
+        return "אין חיבור לאינטרנט: נראה שהרשת מבקשת להתחבר (למשל ה-Wi-Fi של האוניברסיטה). פותחים דפדפן ומתחברים, וההורדה תמשיך לבד."
+    done = f" (ירדו {got >> 20} מתוך {size >> 20}MB)" if got is not None and size else ""
+    return f"אין חיבור לאינטרנט. ההורדה תמשיך לבד כשהחיבור יחזור{done}."
+
+
 def is_network_error(e):
-    """True for a failure of the line (no internet, a cut, a timeout, a busy server), False for one that waiting will not fix."""
+    """True for a failure of the line (no internet, a cut, a timeout, a busy server), False for one that waiting will not fix.
+    (Its words are kept in NET_LAST, for the hint about a Wi-Fi login page.)"""
+    if _is_network_error(e):
+        if not isinstance(e, NetworkDown):
+            NET_LAST[0] = f"{type(e).__name__}: {e}"[:300]
+        return True
+    return False
+
+
+def _is_network_error(e):
     import socket
     import urllib.error
     if isinstance(e, NetworkDown):
@@ -1067,7 +1093,7 @@ def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
     while any(t.is_alive() for t in threads):
         time.sleep(1)
         if time.time() - last_byte[0] > min(10, NET_PATIENCE_S / 2):   # (no internet: said in words, without a percent the page would keep as "the last one")
-            _progress_line(f"אין חיבור לאינטרנט. ההורדה תמשיך לבד כשהחיבור יחזור (ירדו {got[0] >> 20} מתוך {size >> 20}MB).")
+            _progress_line(net_wait_line(got[0], size))
             continue
         el = max(0.5, time.time() - t0)
         rate = (got[0] - b0) / el
@@ -1591,11 +1617,13 @@ def model_download(lang):
                     if time.time() - quiet_since < NET_GIVE_UP_S:
                         wait = NET_RETRY_S[min(tries, len(NET_RETRY_S) - 1)]
                         tries += 1
-                        _progress_line(f"אין חיבור לאינטרנט. מה שכבר ירד נשמר, וההורדה תנסה שוב לבד בעוד {wait} שניות.")
+                        _progress_line(net_wait_line() if net_portal() else
+                                       f"אין חיבור לאינטרנט. מה שכבר ירד נשמר, וההורדה תנסה שוב לבד בעוד {wait} שניות.")
                         if cancel.wait(wait):
                             return
                         continue
-                    err = "אין חיבור לאינטרנט כבר שעה. מה שכבר ירד נשמר, וההורדה תמשיך ממנו."
+                    err = ("אין חיבור לאינטרנט כבר שעה. אם האינטרנט עובד בדפדפן, ייתכן שהרשת חוסמת את huggingface.co (משם יורד המודל): "
+                           "אפשר לנסות ברשת אחרת, למשל נקודה חמה מהטלפון. מה שכבר ירד נשמר, וההורדה תמשיך ממנו.")
                 elif isinstance(e, DiskFull):
                     err = str(e)
                 else:
@@ -1835,6 +1863,12 @@ def transcribe_batch(model, beam, audio16, prev_text):
 # +3% CPU, +170 MB. Hebrew only; only the draft - the transcript is still Whisper's.
 ZIP_REPO, ZIP_REV = "ivrit-ai/zipformer2-66m-streaming-he", "ee769a2a13b887f91572eec349458bfb0fe79e7a"   # (a fixed version)
 ZIP_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+# their SHA-256 at that version (from Hugging Face, checked against a copy downloaded on 15.11.2026; 7.12.2026): a file that is not
+# exactly this one is downloaded again, never loaded (a cut or changed file used to stay, and the draft failed in every lecture)
+ZIP_SHA = {"encoder.int8.onnx": "6c6febcb74a09435315a1d872a6539f6e7fc2c333533f14c74edc0e85c49ffcd",
+           "decoder.int8.onnx": "feb03e7c8aa761593a9284a6fa1e91259be3702de75f630062256c1a59c5a906",
+           "joiner.int8.onnx": "1d2c6d8e6dabc5eb52de52e95718e9bdfbffbfe7ead3808fb5ffd74e83bd9cae",
+           "tokens.txt": "e4ebb5e72a6aeef47437a55fa2308ebbedb7c51c557de7a89bf965c23ea9af4a"}
 QUICK_DRAFT = os.environ.get("LT_QUICK_DRAFT", "1") != "0"
 
 
@@ -1842,8 +1876,42 @@ def zip_dir():
     return os.path.join(MODEL_DIR, "zipformer-he")
 
 
+def _zip_file_ok(f):
+    path = os.path.join(zip_dir(), f)
+    return os.path.isfile(path) and _sha256_file(path) == ZIP_SHA[f]
+
+
 def zip_ready():
-    return os.path.exists(os.path.join(zip_dir(), ".complete"))
+    """The quick draft's files are there and are exactly the pinned ones. Checked in full once (about 70 MB, a fraction of a
+    second), then remembered in .complete; a folder from before the pins is checked on its first use, and a wrong file is removed."""
+    mark = os.path.join(zip_dir(), ".complete")
+    if not os.path.exists(mark):
+        return False
+    try:
+        with open(mark, encoding="utf-8") as f:
+            if json.load(f).get("sha") == ZIP_SHA:
+                return True
+    except Exception:
+        pass
+    bad = [f for f in ZIP_FILES if not _zip_file_ok(f)]
+    for f in bad:
+        try:
+            os.remove(os.path.join(zip_dir(), f))
+        except OSError:
+            pass
+    if bad:
+        try:
+            os.remove(mark)
+        except OSError:
+            pass
+        log("קובץ של הטיוטה המהירה לא תקין. מוריד אותו שוב.")
+        return False
+    try:
+        with open(mark, "w", encoding="utf-8") as f:
+            json.dump({"repo": ZIP_REPO, "revision": ZIP_REV, "sha": ZIP_SHA}, f)
+    except OSError:
+        pass
+    return True
 
 
 ZIP_RETRY_WAITS = (20, 60)   # seconds before the 2nd and the 3rd try (a slow line, or one that dropped for a moment)
@@ -1863,8 +1931,11 @@ def zip_download():
                 path = os.path.join(zip_dir(), f)
                 if not os.path.exists(path):
                     _fetch_small(ZIP_REPO, ZIP_REV, "sherpa-onnx/" + f, path)
+                if not _zip_file_ok(f):
+                    os.remove(path)   # (the next try downloads it again from the start)
+                    raise IOError(f"{f} is not the pinned file")
             with open(os.path.join(zip_dir(), ".complete"), "w", encoding="utf-8") as fm:
-                json.dump({"repo": ZIP_REPO, "revision": ZIP_REV}, fm)
+                json.dump({"repo": ZIP_REPO, "revision": ZIP_REV, "sha": ZIP_SHA}, fm)
             if n:
                 log("הטיוטה המהירה ירדה ופועלת.")
             return True
@@ -2774,6 +2845,59 @@ class OcrWorker(threading.Thread):
                             cb(text)
             except Exception:
                 save_error("ocr")
+
+
+OCR_INSTALL = {"state": "", "msg": "", "ok": None}   # state: "" | "installing" | "done" | "failed"; ok: Tesseract with Hebrew/English (None: not checked yet)
+
+
+def ocr_ok(refresh=False):
+    """Can the slides be read (Tesseract with Hebrew or English)? Checked once (it runs Tesseract), again after an install."""
+    if OCR_INSTALL["ok"] is None or refresh:
+        exe = find_tesseract()
+        OCR_INSTALL["ok"] = bool(exe and ocr_config(exe))
+    return OCR_INSTALL["ok"]
+
+
+def ocr_public():
+    """For the settings page (צילום וטשטוש): whether the slides are read, and the install in its own words. The installer of
+    Hevanti-Setup runs install_ocr hidden, so a failed download there was never seen (7.12.2026)."""
+    return {"ok": bool(OCR_INSTALL["ok"]), "checked": OCR_INSTALL["ok"] is not None, "state": OCR_INSTALL["state"], "msg": OCR_INSTALL["msg"]}
+
+
+def ocr_fail_note(out):
+    low = (out or "").lower()
+    if "canceled by the user" in low or "cancelled by the user" in low or "operation was canceled" in low:
+        return "Windows לא קיבלה אישור להתקנה. אפשר ללחוץ שוב ולאשר בחלון של Windows."
+    if "not the expected one" in low:
+        return "קובץ ההתקנה שירד לא תקין, ולכן לא הותקן כלום. אפשר לנסות שוב מאוחר יותר."
+    return gpu_fail_note(out)
+
+
+def ocr_install():
+    """One click: install_ocr.ps1 (the language files, and Tesseract, whose installer asks Windows for permission once)."""
+    if OCR_INSTALL["state"] == "installing":
+        return
+    if os.name != "nt":
+        OCR_INSTALL.update(state="failed", msg="ההתקנה מכאן עובדת רק ב-Windows.")
+        return
+    OCR_INSTALL.update(state="installing", msg="")
+
+    def run():
+        import subprocess
+        try:
+            r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(SYSTEM_DIR, "install_ocr.ps1")],
+                               capture_output=True, text=True, timeout=1800, creationflags=0x08000000)
+            if r.returncode == 0 and ocr_ok(refresh=True):
+                OCR_INSTALL.update(state="done", msg="")
+                if _OCR is not None:
+                    _OCR.ready = None   # (the reader looks for Tesseract again on its next slide)
+            else:
+                out = (r.stderr or r.stdout or "").strip()
+                save_error("OCR install failed: " + out[-1500:])
+                OCR_INSTALL.update(state="failed", msg=ocr_fail_note(out) if r.returncode else "ההתקנה הסתיימה, אבל Tesseract לא נמצא. אפשר לנסות שוב.")
+        except Exception as e:
+            OCR_INSTALL.update(state="failed", msg=ocr_fail_note(f"{e.__class__.__name__}: {e}"))
+    threading.Thread(target=run, daemon=True).start()
 
 
 def ocr_worker():
@@ -9085,7 +9209,7 @@ class App:
                     "progress": progress, "question": self.question, "pending": self.pending,
                     "notes": [n for n in self.notes if n["id"] > notes_since],
                     "lib_rev": self.lib_rev, "first_view": self.first_view, "go": dict(self.go),
-                    "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "models": model_public(progress),
+                    "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "ocr": ocr_public(), "models": model_public(progress),
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
                     "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID}
@@ -9406,6 +9530,12 @@ class App:
             t = d.get("theme") if d.get("theme") in ("light", "dark") else ""
             save_settings(theme=t)
             return {"ok": True, "theme": t}
+        if a == "install_ocr":   # reading the slides (Tesseract), one click in the settings (צילום וטשטוש)
+            ocr_install()
+            return {"ok": True, "ocr": ocr_public()}
+        if a == "check_ocr":   # the settings page asks once whether the slides can be read (it runs Tesseract: not on every poll)
+            threading.Thread(target=ocr_ok, daemon=True).start()
+            return {"ok": True, "ocr": ocr_public()}
         if a == "install_gpu":   # the NVIDIA libraries, one click (home page banner)
             gpu_install()
             return {"ok": True, "gpu": gpu_public()}
