@@ -7510,7 +7510,7 @@ def _settings_damaged():
 def _write_settings(d):
     """A temporary file, then one replace: a crash in the middle leaves the old file whole. The last good file is kept as .bak."""
     import shutil
-    os.makedirs(LOCAL_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)   # (the folder it writes into, not LOCAL_DIR: the two can differ)
     tmp = SETTINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)

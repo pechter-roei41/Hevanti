@@ -67,6 +67,9 @@ def setup():
     put(os.path.join(d["lib"], "קורס", "הרצאה", "הרצאה.txt"), "[10:00:00 | +0:00:00] שלום")
     put(L.ERROR_LOG)
     setup.n = getattr(setup, "n", 0) + 1
+    if os.path.isdir(os.path.dirname(L.SETTINGS_FILE)):   # (Linux CI: the settings folder may not exist yet - saving must make it)
+        import shutil
+        shutil.rmtree(os.path.dirname(L.SETTINGS_FILE))
     L.save_settings(consent_ok=True, check_updates=True, mini_opacity=50 + setup.n)   # (a new value each time: it is really written)
     return d, ours
 
