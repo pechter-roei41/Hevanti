@@ -817,6 +817,64 @@ def is_network_error(e):
                                   "max retries", "connection reset", "connection aborted", "network is unreachable"))
 
 
+MODEL_SPACE_SPARE = 300 << 20   # room left on the disk after a model download (Windows and the lectures need some too)
+MODEL_SIZE_GUESS = 1700 << 20    # a model's size before Hugging Face has told it (the Hebrew model.bin is about 1.6 GB)
+
+
+class DiskFull(IOError):
+    """Not enough room on the disk for the model: said in Hebrew before anything is written (7.12.2026)."""
+
+
+def ensure_space(folder, need):
+    """Raise DiskFull when `folder`'s disk has less than `need` bytes (plus a spare) free."""
+    import shutil
+    os.makedirs(folder, exist_ok=True)
+    free = shutil.disk_usage(folder).free
+    if free < need + MODEL_SPACE_SPARE:
+        more = (need + MODEL_SPACE_SPARE - free) / 1e9
+        raise DiskFull(f"אין מספיק מקום בכונן (צריך לפנות עוד כ-{max(more, 0.1):.1f}GB). מה שכבר ירד נשמר.")
+
+
+REGULAR_CODE = ("import sys; from faster_whisper.utils import download_model; "
+                "print(download_model(sys.argv[1], cache_dir=sys.argv[2], revision=sys.argv[3]))")
+REGULAR_PROCS = set()   # the regular downloads running in their own process (stopped on restart and on quit)
+
+
+def _regular_download(repo, rev, cancel=None):
+    """The regular (huggingface_hub) download in a process of its own, so "start again" and quitting can stop it in the middle
+    (in a thread it could not be stopped, and "start again" ran a second download beside it; 7.12.2026). Returns the folder."""
+    import subprocess
+    import tempfile
+    code = REGULAR_CODE
+    out_f, err_f = tempfile.TemporaryFile(), tempfile.TemporaryFile()   # (files, not pipes: a full pipe would stop the child)
+    env = dict(os.environ, PYTHONUTF8="1", HF_HUB_DISABLE_PROGRESS_BARS="1")
+    p = subprocess.Popen([sys.executable, "-c", code, repo, MODEL_DIR, rev], stdout=out_f, stderr=err_f, env=env,
+                         cwd=SCRIPT_DIR, creationflags=0x08000000 if os.name == "nt" else 0)
+    REGULAR_PROCS.add(p)
+    try:
+        while p.poll() is None:
+            if _wait_net(cancel, 1):
+                p.kill()
+                p.wait()
+                raise IOError("cancelled")
+    finally:
+        REGULAR_PROCS.discard(p)
+    out_f.seek(0)
+    err_f.seek(0)
+    out = out_f.read().decode("utf-8", "replace")
+    err = err_f.read().decode("utf-8", "replace")
+    if p.returncode != 0:
+        last = ([l for l in err.splitlines() if l.strip()] or [f"exit {p.returncode}"])[-1][-300:]
+        e = IOError(last)
+        if is_network_error(e):
+            raise NetworkDown(last)
+        if "no space" in last.lower() or "not enough space" in last.lower() or "errno 28" in last.lower():
+            raise DiskFull("אין מספיק מקום בכונן. מה שכבר ירד נשמר.")
+        save_error("regular model download: " + err[-1500:])
+        raise e
+    return ([l for l in out.splitlines() if l.strip()] or [""])[-1].strip()
+
+
 def _wait_net(cancel, seconds):
     """Wait for the line to come back; True when the download was cancelled meanwhile."""
     if cancel is not None:
@@ -1143,6 +1201,10 @@ def fast_download(name, cancel=None):
             return None
         MODEL_SIZE[repo] = files["model.bin"]
         os.makedirs(dest_dir, exist_ok=True)
+        mb_path = os.path.join(dest_dir, "model.bin")
+        if not (os.path.exists(mb_path) and os.path.getsize(mb_path) == files["model.bin"]):
+            have = os.path.getsize(mb_path + ".part") if os.path.exists(mb_path + ".part") else 0   # (the part is made full size at once)
+            ensure_space(dest_dir, max(0, files["model.bin"] - have))
         log(f"מוריד את {label} (כ-{files['model.bin'] / 1e9:.1f}GB). פעם אחת בלבד. אם סוגרים באמצע, ההורדה ממשיכה מאותה נקודה בפעם הבאה.")
         for f in wanted:
             path = os.path.join(dest_dir, f)
@@ -1164,6 +1226,8 @@ def fast_download(name, cancel=None):
         _drop_unresumable(dest_dir)
         if cancel is not None and cancel.is_set():
             return None
+        if isinstance(e, DiskFull):
+            raise
         if is_network_error(e):   # (the line, not the way: wait and go on here, never start again from zero the slow way)
             raise NetworkDown(str(e)[:120]) if not isinstance(e, NetworkDown) else e
         save_error("fast download")
@@ -1232,12 +1296,12 @@ def model_path(name, cancel=None):
         return fast
     if cancel is not None and cancel.is_set():
         raise IOError("cancelled")
-    if pin:   # the normal download, at the pinned version, and checked
-        from faster_whisper.utils import download_model
+    if pin:   # the normal download, at the pinned version, and checked (in its own process: it can be stopped)
+        ensure_space(MODEL_DIR, MODEL_SIZE.get(repo) or MODEL_SIZE_GUESS)
         watch_stop = threading.Event()
         threading.Thread(target=_watch_regular_download, args=(repo, watch_stop), daemon=True).start()
         try:
-            p = download_model(repo, cache_dir=MODEL_DIR, revision=pin[0])
+            p = _regular_download(repo, pin[0], cancel)
         finally:
             watch_stop.set()
         if not verify_model(p, repo):
@@ -1262,7 +1326,7 @@ def gpu_fail_note(out):
         return "קובץ ההתקנה של הכרטיס לא תקין. אפשר לדווח על תקלה."
     if any(w in low for w in ("connection", "timed out", "timeout", "temporary failure", "name resolution", "ssl", "proxy", "max retries")):
         return "אין חיבור יציב לאינטרנט."
-    if "no space left" in low or "disk full" in low or "errno 28" in low:
+    if "no space left" in low or "disk full" in low or "errno 28" in low or "not enough space" in low or "winerror 112" in low:
         return "אין מספיק מקום בכונן."
     if "permission" in low or "access is denied" in low or "errno 13" in low:
         return "אין הרשאה לכתוב בתיקייה של הבנתי."
@@ -1270,6 +1334,9 @@ def gpu_fail_note(out):
     last = re.sub(r"https?://\S+", "", last)
     last = re.sub(r"\s+", " ", last).strip(" (:,-")
     return last[:80] + ("..." if len(last) > 80 else "")
+
+
+GPU_INSTALL_S = 4 * 3600   # about 1 GB: on a slow line it can take hours (it was cut after 30 minutes and began again from zero)
 
 
 def gpu_install():
@@ -1282,8 +1349,10 @@ def gpu_install():
         import subprocess
         try:
             r = subprocess.run([sys.executable, "-m", "pip", "install", "-r", os.path.join(SYSTEM_DIR, "requirements-gpu.txt"),
-                                "--require-hashes", "--only-binary=:all:"],   # (exact versions with SHA-256: see requirements-gpu.txt - audit #25)
-                               capture_output=True, text=True, timeout=1800,
+                                "--require-hashes", "--only-binary=:all:",   # (exact versions with SHA-256: see requirements-gpu.txt - audit #25)
+                                # a weak line: a cut file goes on from where it stopped (pip 25.1+, Hevanti's is 26), more tries, a longer wait
+                                "--resume-retries", "20", "--retries", "10", "--timeout", "60"],
+                               capture_output=True, text=True, timeout=GPU_INSTALL_S,
                                creationflags=0x08000000 if os.name == "nt" else 0)
             if r.returncode == 0:
                 GPU["state"], GPU["msg"] = "done", ""
@@ -1527,6 +1596,8 @@ def model_download(lang):
                             return
                         continue
                     err = "אין חיבור לאינטרנט כבר שעה. מה שכבר ירד נשמר, וההורדה תמשיך ממנו."
+                elif isinstance(e, DiskFull):
+                    err = str(e)
                 else:
                     save_error("model download")
                     err = gpu_fail_note(str(e)) or "ההורדה נכשלה."
@@ -1537,8 +1608,8 @@ def model_download(lang):
 
 
 def model_restart(lang):
-    """A download that looks stuck: stop it (the fast download stops at once; a regular one is left to end by itself, and the new
-    one goes on from the same unfinished file) and start again. Only a running download is restarted; nothing is deleted."""
+    """A download that looks stuck: stop it (the fast one stops at once, the regular one's process is ended) and start again from
+    the same unfinished file. Only a running download is restarted; nothing is deleted."""
     lang = model_lang(lang)
     with MODEL_DL["lock"]:
         d = MODEL_DL[lang]
@@ -12471,7 +12542,13 @@ def uninstall():
 
 def hard_exit(code=0):
     """End the process now, after the output is flushed. A normal exit waits for the threads of a normal (huggingface_hub) model
-    download, which can sit in a network call for minutes; what it has fetched stays in .incomplete / .part and the next run goes on from there."""
+    download, which can sit in a network call for minutes; what it has fetched stays in .incomplete / .part and the next run goes on from there.
+    A regular download running in its own process is ended too (it would go on with no window to show it)."""
+    for p in list(REGULAR_PROCS):
+        try:
+            p.kill()
+        except Exception:
+            pass
     for f in (sys.stdout, sys.stderr):
         try:
             f.flush()
