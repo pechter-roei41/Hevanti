@@ -317,5 +317,100 @@ check("no internet: the page shows that line, not the last percent as if all wer
 L.MODEL_DL["he"].update(state="missing", last="")
 srv.shutdown()
 
+# --- 10: P2 of 7.12.2026 - room on the disk, a regular download that can be stopped, the GPU install on a weak line
+import shutil as _shutil  # noqa: E402
+import collections  # noqa: E402
+
+real_usage = _shutil.disk_usage
+Usage = collections.namedtuple("Usage", "total used free")
+srv2 = Srv(("127.0.0.1", 0), FakeHF)
+threading.Thread(target=srv2.serve_forever, daemon=True).start()
+L._http = REAL_HTTP
+L.HF = f"http://127.0.0.1:{srv2.server_address[1]}"
+fresh()
+_shutil.disk_usage = lambda path: Usage(10 << 30, 10 << 30, 50 << 20)   # 50 MB free
+try:
+    L.fast_download(REPO)
+    r = "went on"
+except L.DiskFull as e:
+    r = str(e)
+check("disk: with too little room the download says so in Hebrew, before writing anything", "אין מספיק מקום בכונן" in r and "GB" in r, r)
+check("disk: ...no 1.6 GB file is made, and it does not go the regular way for it",
+      not os.path.exists(os.path.join(DEST(), "model.bin.part")) and not any("הורדה רגילה" in x for x in lines), lines[-2:])
+_shutil.disk_usage = real_usage
+r = L.fast_download(REPO)
+check("disk: with room it downloads as usual", r and same(r))
+srv2.shutdown()
+
+real_path, real_disk = L.model_path, L.model_on_disk
+L.model_path = lambda name, cancel=None: (_ for _ in ()).throw(L.DiskFull("אין מספיק מקום בכונן (צריך לפנות עוד כ-1.2GB). מה שכבר ירד נשמר."))
+L.MODEL_DL["he"].update(state="missing", error="", last="", cancel=None)
+L.model_download("he")
+for _ in range(50):
+    if L.MODEL_DL["he"]["state"] != "downloading":
+        break
+    time.sleep(0.1)
+check("disk: the page gets that sentence as the reason (failed, no automatic retry: waiting will not make room)",
+      L.MODEL_DL["he"]["state"] == "failed" and "אין מספיק מקום" in L.MODEL_DL["he"]["error"], L.MODEL_DL["he"])
+L.model_path, L.model_on_disk = real_path, real_disk
+L.MODEL_DL["he"].update(state="missing", error="", last="")
+check("disk: Windows' own words for a full disk are understood too", L.gpu_fail_note("[WinError 112] There is not enough space on the disk") == "אין מספיק מקום בכונן.")
+
+# the regular download runs in a process of its own: it can be stopped in the middle, and its failures are sorted
+real_code = L.REGULAR_CODE
+L.REGULAR_CODE = "import time; time.sleep(60)"
+cancel = threading.Event()
+threading.Timer(1.0, cancel.set).start()
+t = time.time()
+try:
+    L._regular_download("x/y", "abc", cancel)
+    r = "ended"
+except IOError as e:
+    r = str(e)
+check("regular download: 'start again' stops it in the middle (its process is ended), within a couple of seconds",
+      r == "cancelled" and time.time() - t < 5 and not L.REGULAR_PROCS, (r, time.time() - t))
+L.REGULAR_CODE = "import sys; print('noise'); print(sys.argv[2] + '/done')"
+check("regular download: the folder is the last line it prints", L._regular_download("x/y", "abc").endswith("/done"))
+L.REGULAR_CODE = "import sys; sys.stderr.write('requests.exceptions.ConnectionError: Max retries exceeded with url'); sys.exit(1)"
+try:
+    L._regular_download("x/y", "abc")
+    r = None
+except Exception as e:
+    r = e
+check("regular download: a cut line is 'the line is down' (the automatic retry goes on)", isinstance(r, L.NetworkDown), repr(r))
+L.REGULAR_CODE = "import sys; sys.stderr.write('OSError: [Errno 28] No space left on device'); sys.exit(1)"
+try:
+    L._regular_download("x/y", "abc")
+    r = None
+except Exception as e:
+    r = e
+check("regular download: a full disk is said in Hebrew", isinstance(r, L.DiskFull) and "מקום" in str(r), repr(r))
+L.REGULAR_CODE = real_code
+
+# the GPU libraries (about 1 GB through pip): a cut file goes on, more tries, and hours instead of 30 minutes
+import subprocess as _sp  # noqa: E402
+seen_args = []
+
+
+class _Done:
+    returncode, stdout, stderr = 0, "", ""
+
+
+real_run = _sp.run
+_sp.run = lambda args, **kw: (seen_args.append((args, kw)), _Done())[1]
+L.GPU["state"] = ""
+L.gpu_install()
+for _ in range(50):
+    if L.GPU["state"] != "installing":
+        break
+    time.sleep(0.05)
+_sp.run = real_run
+args, kw = seen_args[0] if seen_args else ([], {})
+check("GPU install: pip goes on from where a cut file stopped, with more tries and a longer wait",
+      "--resume-retries" in args and "--retries" in args and "--timeout" in args, args)
+check("GPU install: ...still exact versions with their SHA-256", "--require-hashes" in args)
+check("GPU install: a slow line has hours, not 30 minutes", kw.get("timeout", 0) >= 3 * 3600, kw.get("timeout"))
+L.GPU["state"] = ""
+
 print("all passed" if not fails else f"{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
