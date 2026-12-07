@@ -3348,6 +3348,8 @@ PROBE_LIVE_S = 8             # looking for the models that answer, when a live q
 GEMINI_LIVE_MODELS = 2        # a live question tries at most this many models (each try is a request of the free quota)
 GEMINI_LIVE_DEADLINE_S = 25   # ...and at most this long, all together, before the answer starts
 GEMINI_TASK_DEADLINE_S = 90
+GEMINI_LIVE_RETRY_S = 8       # a live answer cut by a busy Google: the next model has this long to start (the student already reads the
+                              # cut answer under "trying again"; it waited the whole GEMINI_START_S, 15 s, outside the 25 s total - 7.12.2026)
 # Google's servers busy in the middle of an answer (an error 500/503 after the first words): the same question once more, on
 # another model, and the page replaces the cut answer with the new one (6.12.2026). Markers in the answer's text stream:
 ASK_RETRYING = "\x1d"         # "the answer was cut, trying another model" (the page shows a short line under the cut answer)
@@ -3394,7 +3396,7 @@ def _ask_again(reader, key, body, failed_model, task):
         return None
     model, usage, info, started = others[0], {}, {}, time.monotonic()
     try:
-        pieces = gemini_stream(key, model, body, usage, GEMINI_TASK_START_S if task else GEMINI_START_S, info=info)
+        pieces = gemini_stream(key, model, body, usage, GEMINI_TASK_START_S if task else GEMINI_LIVE_RETRY_S, info=info)
         first = next(pieces, "")
     except MathError as e:
         reader.failed(model, e)
@@ -8955,6 +8957,8 @@ class App:
             sess.error = friendly_error(tb)
             log(sess.error.split("\n")[0])
         finally:
+            if getattr(sess, "hotkey", None) is not None:   # (the keys are given back however it ended: also cancelled while the model loaded)
+                sess.hotkey.stop()
             sess.done = True
             with self.lock:
                 if self.rec is not None and sess.kind == "rec":
@@ -11586,6 +11590,11 @@ def run_live(sess, lang, course=""):
         _ensure_packages([("comtypes", "comtypes")], "למעבר בין אוזניות לרמקולים")
     if sess.stop.is_set():
         return   # stopped while loading: no lecture folder
+    capture_control().set_paused(False)   # a new lecture always starts un-paused (before the keys: a Ctrl+Alt+P while the model loads counts)
+    # the keys from the start, also while the model loads (about 25 s): a Ctrl+Alt+M then is kept and written at its time (App.mark_moment,
+    # early_marks); before 7.12.2026 they were registered only when the transcript started. App._run stops them however the lecture ends.
+    sess.hotkey = PauseHotkey()   # Ctrl+Alt+P: pause the pictures, Ctrl+Alt+M: mark ★
+    sess.hotkey.start()
     model, beam, model_desc = get_model(lang, stub_av=True)
     if sess.stop.is_set():
         log("ההרצאה בוטלה לפני שהתחילה - לא נשמר כלום.")
@@ -11703,7 +11712,6 @@ def run_live(sess, lang, course=""):
         watcher = ScreenWatcher(ldir, lecture_rel, start.timestamp(), write_line, now_file.add_shot,
                                 region_fn=yt_area if yt else None)
         watcher.start()
-        capture_control().set_paused(False)   # a new lecture always starts un-paused
     else:
         log("צילום מסך כבוי - רק תמלול")
     if yt:
@@ -11726,9 +11734,6 @@ def run_live(sess, lang, course=""):
     if watcher is not None and course == NO_COURSE and not yt:   # no course chosen: the first slide may say which one it is (offered, not applied)
         threading.Thread(target=suggest_course_from_slide, args=(sess, ldir), daemon=True).start()
     sess.watcher = watcher   # a question begun in the small window / the page asks it for a picture (App.command: snap_question)
-    hotkey = PauseHotkey()   # Ctrl+Alt+P: pause the pictures, Ctrl+Alt+M: mark ★
-    hotkey.start()
-    sess.hotkey = hotkey
     ended = [False]
 
     def closing():

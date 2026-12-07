@@ -227,6 +227,28 @@ BEHAVE.clear()
 code, body, sec = ask()
 check("a model that hit the quota rests: the next question goes to another one", code == 200 and MODELS[0] not in LOG, (code, LOG))
 
+# a live answer cut by a busy Google (7.12.2026): the next model had the whole start limit (15 s) on top of the 25 s total; it has its own short one now
+class _Reader:
+    def models_to_try(self, key, quick=True):
+        return ["m-cut", "m-next", "m-lite"]
+
+    def worked(self, m):
+        pass
+
+    def failed(self, m, e):
+        pass
+
+
+_waits, _real_stream = [], L.gemini_stream
+L.gemini_stream = lambda key, model, body, usage=None, timeout=None, read_timeout=None, info=None: (_waits.append((model, timeout)), iter(["שלום"]))[1]
+_live = L._ask_again(_Reader(), "k", {}, "m-cut", False)
+_task = L._ask_again(_Reader(), "k", {}, "m-cut", True)
+L.gemini_stream = _real_stream
+check("a cut live answer: the next model has GEMINI_LIVE_RETRY_S (8 s) to start, not the whole start limit",
+      _waits and _waits[0] == ("m-next", L.GEMINI_LIVE_RETRY_S) and L.GEMINI_LIVE_RETRY_S == 8 and _live and _live[1] == "שלום", (_waits, _live and _live[:3]))
+check("...shorter than the first try's start limit, and the cut answer plus the retry fit in about 25 + 8 seconds", L.GEMINI_LIVE_RETRY_S < L.GEMINI_START_S)
+check("a cut whole-lecture task keeps its long start limit", len(_waits) == 2 and _waits[1][1] == L.GEMINI_TASK_START_S, _waits)
+
 srv.stop()
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
