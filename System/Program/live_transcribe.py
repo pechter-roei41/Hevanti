@@ -787,6 +787,42 @@ def _add_nvidia_dlls():
 HF = "https://huggingface.co"
 FAST_WORKERS = 8
 FAST_CHUNK = 16 * 1024 * 1024
+FAST_READ_S = 30        # a piece that sends nothing for this long is asked again (from the byte it reached)
+NET_PATIENCE_S = 90     # with no byte arriving anywhere for this long, a try ends (NetworkDown); what came down stays
+NET_RETRY_S = (20, 40, 60, 120)   # model_download tries again by itself after a network failure: these waits, then every 2 minutes
+NET_GIVE_UP_S = 3600    # an hour with no byte at all: the page says so and offers "נסו שוב" (everything that came down stays)
+DL_BYTES = [0]          # bytes that arrived in this run (a try that moved anything starts the hour again)
+
+
+class NetworkDown(IOError):
+    """The internet dropped (or is too weak to move anything): wait and go on from the same place, never start again from zero
+    and never switch to the regular download for it (found 7.12.2026: 20 s without internet sent 1.6 GB down the slow way)."""
+
+
+def is_network_error(e):
+    """True for a failure of the line (no internet, a cut, a timeout, a busy server), False for one that waiting will not fix."""
+    import socket
+    import urllib.error
+    if isinstance(e, NetworkDown):
+        return True
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in (408, 429, 500, 502, 503, 504)
+    if isinstance(e, (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError)):
+        return True
+    if type(e).__name__ in ("ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "ChunkedEncodingError", "ProtocolError",
+                            "IncompleteRead", "RemoteDisconnected", "LocalEntryNotFoundError", "OfflineModeIsEnabled"):
+        return True
+    low = str(e).lower()
+    return any(w in low for w in ("connection closed", "getaddrinfo", "timed out", "temporary failure", "name resolution",
+                                  "max retries", "connection reset", "connection aborted", "network is unreachable"))
+
+
+def _wait_net(cancel, seconds):
+    """Wait for the line to come back; True when the download was cancelled meanwhile."""
+    if cancel is not None:
+        return cancel.wait(seconds)
+    time.sleep(seconds)
+    return False
 MODEL_FILES = ("config.json", "preprocessor_config.json", "model.bin", "tokenizer.json")
 FALLBACK_REPOS = {"large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
                   "turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo"}
@@ -855,27 +891,50 @@ def _fetch_small(repo, rev, fname, dest):
     os.replace(tmp, dest)
 
 
+def _fetch_small_patient(repo, rev, fname, dest, cancel=None):
+    """_fetch_small, tried again while the line is down (each try goes on from what arrived). A small file that failed once
+    used to throw away the whole fast download (7.12.2026)."""
+    tmp, last, k = dest + ".part", time.time(), 0
+    seen = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+    while True:
+        try:
+            return _fetch_small(repo, rev, fname, dest)
+        except Exception as e:
+            if not is_network_error(e) or (cancel is not None and cancel.is_set()):
+                raise
+            now_have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
+            if now_have > seen:
+                seen, last = now_have, time.time()
+            if time.time() - last > NET_PATIENCE_S:
+                raise NetworkDown(f"{fname}: no connection")
+            if _wait_net(cancel, min(15, 2 + 3 * k)):
+                raise IOError("cancelled")
+            k += 1
+
+
 def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
     """Download one big file in parallel pieces into dest (resumable)."""
     import json
     url = f"{HF}/{repo}/resolve/{rev}/{fname}"
     part, state_path = dest + ".part", dest + ".progress.json"
     n = (size + FAST_CHUNK - 1) // FAST_CHUNK
-    done = set()
+    done, partial = set(), {}   # partial: piece -> bytes of it already in the file (a cut piece goes on from there, also next time)
     if os.path.exists(part) and os.path.getsize(part) == size and os.path.exists(state_path):
         try:
             with open(state_path, encoding="utf-8") as f:
                 st = json.load(f)
             if st.get("size") == size and st.get("chunk") == FAST_CHUNK:
                 done = set(st.get("done", []))
+                partial = {int(k): int(v) for k, v in (st.get("part") or {}).items() if int(k) not in done and 0 < int(v) < FAST_CHUNK}
         except Exception:
-            done = set()
+            done, partial = set(), {}
     if not os.path.exists(part) or os.path.getsize(part) != size:
         with open(part, "wb") as f:
             f.truncate(size)
-        done = set()
+        done, partial = set(), {}
     lock = threading.Lock()
-    got = [sum(min(FAST_CHUNK, size - i * FAST_CHUNK) for i in done)]
+    got = [sum(min(FAST_CHUNK, size - i * FAST_CHUNK) for i in done) + sum(partial.values())]
+    last_byte = [time.time()]
     todo = queue.Queue()
     for i in range(n):
         if i not in done:
@@ -885,11 +944,11 @@ def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
     def save_state():
         tmp = state_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"size": size, "chunk": FAST_CHUNK, "done": sorted(done)}, f)
+            json.dump({"size": size, "chunk": FAST_CHUNK, "done": sorted(done), "part": {str(k): v for k, v in partial.items()}}, f)
         os.replace(tmp, state_path)
 
     def worker():
-        with open(part, "r+b") as fh:
+        with open(part, "r+b", buffering=0) as fh:   # (unbuffered: what the state says is in the file is really there)
             while not errors and not (cancel is not None and cancel.is_set()):
                 try:
                     i = todo.get_nowait()
@@ -897,10 +956,10 @@ def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
                     return
                 start = i * FAST_CHUNK
                 end = min(size, start + FAST_CHUNK) - 1
-                for attempt in range(4):
-                    pos, added = start, 0
+                pos, k, saved_at = start + partial.get(i, 0), 0, 0
+                while True:
                     try:
-                        with _http(url, {"Range": f"bytes={start}-{end}"}, timeout=60) as r:
+                        with _http(url, {"Range": f"bytes={pos}-{end}"}, timeout=FAST_READ_S) as r:   # (from the byte it reached)
                             if r.status != 206:
                                 raise IOError(f"HTTP {r.status} (no ranges)")
                             while pos <= end:
@@ -912,20 +971,36 @@ def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
                                 fh.seek(pos)
                                 fh.write(buf)
                                 pos += len(buf)
-                                added += len(buf)
                                 with lock:
                                     got[0] += len(buf)
+                                    DL_BYTES[0] += len(buf)
+                                    last_byte[0] = time.time()
+                                    partial[i] = pos - start
+                                    if pos - saved_at >= (4 << 20):   # (now and then, so a closed window keeps most of a piece too)
+                                        saved_at = pos
+                                        save_state()
                         with lock:
                             done.add(i)
+                            partial.pop(i, None)
                             save_state()
                         break
                     except Exception as e:
-                        with lock:
-                            got[0] -= added
-                        if attempt == 3 or (cancel is not None and cancel.is_set()):
+                        if cancel is not None and cancel.is_set():
                             errors.append(e)
                             return
-                        time.sleep(1 + attempt * 2)
+                        if not is_network_error(e):   # (a server with no ranges, a full disk: waiting will not help)
+                            errors.append(e)
+                            return
+                        with lock:
+                            save_state()
+                            quiet = time.time() - last_byte[0]
+                        if quiet > NET_PATIENCE_S:
+                            errors.append(NetworkDown(f"no byte for {quiet:.0f} s"))
+                            return
+                        if _wait_net(cancel, min(15, 1 + 2 * k)):
+                            errors.append(IOError("cancelled"))
+                            return
+                        k += 1
 
     threads = [threading.Thread(target=worker, daemon=True) for _ in range(FAST_WORKERS)]
     for t in threads:
@@ -933,6 +1008,9 @@ def _fetch_big(repo, rev, fname, dest, size, label, cancel=None):
     t0, b0 = time.time(), got[0]
     while any(t.is_alive() for t in threads):
         time.sleep(1)
+        if time.time() - last_byte[0] > min(10, NET_PATIENCE_S / 2):   # (no internet: said in words, without a percent the page would keep as "the last one")
+            _progress_line(f"אין חיבור לאינטרנט. ההורדה תמשיך לבד כשהחיבור יחזור (ירדו {got[0] >> 20} מתוך {size >> 20}MB).")
+            continue
         el = max(0.5, time.time() - t0)
         rate = (got[0] - b0) / el
         pct = 100.0 * got[0] / size
@@ -1047,9 +1125,11 @@ def fast_download(name, cancel=None):
                 with _http(f"{HF}/api/models/{repo}?blobs=true") as r:
                     info = json.load(r)
                 break
-            except Exception:
-                if wait is None or (cancel is not None and cancel.is_set()):
+            except Exception as e:
+                if cancel is not None and cancel.is_set():
                     raise
+                if wait is None:
+                    raise NetworkDown("no connection to the download server") if is_network_error(e) else e
                 _progress_line(f"אין חיבור לשרת ההורדה. מנסה שוב בעוד {wait} שניות...")
                 if cancel is not None:
                     if cancel.wait(wait):
@@ -1070,7 +1150,7 @@ def fast_download(name, cancel=None):
                 if not (os.path.exists(path) and os.path.getsize(path) == files[f]):
                     _fetch_big(repo, rev, f, path, files[f], label, cancel)
             elif not os.path.exists(path):
-                _fetch_small(repo, rev, f, path)
+                _fetch_small_patient(repo, rev, f, path, cancel)
         if os.path.getsize(os.path.join(dest_dir, "model.bin")) != files["model.bin"]:
             raise IOError("size mismatch")
         if not verify_model(dest_dir, repo):
@@ -1082,9 +1162,11 @@ def fast_download(name, cancel=None):
         return dest_dir
     except Exception as e:
         _drop_unresumable(dest_dir)
-        save_error("fast download")
         if cancel is not None and cancel.is_set():
             return None
+        if is_network_error(e):   # (the line, not the way: wait and go on here, never start again from zero the slow way)
+            raise NetworkDown(str(e)[:120]) if not isinstance(e, NetworkDown) else e
+        save_error("fast download")
         log(f"ההורדה המהירה לא הצליחה ({e.__class__.__name__}: {str(e)[:120]}) - מוריד בדרך הרגילה, זה עלול לקחת יותר זמן...")
         _progress_line("ההורדה המהירה לא הצליחה. עוברים להורדה רגילה, והיא איטית יותר.")
         return None
@@ -1096,7 +1178,8 @@ def _drop_unresumable(dest_dir):
     state = os.path.join(dest_dir, "model.bin.progress.json")
     try:
         with open(state, encoding="utf-8") as f:
-            if json.load(f).get("done"):
+            st = json.load(f)
+            if st.get("done") or st.get("part"):
                 return
     except Exception:
         pass
@@ -1422,14 +1505,32 @@ def model_download(lang):
 
     def work():
         ok, err = False, ""
-        try:
-            model_path(model_name(lang), cancel)
-            ok = model_on_disk(lang)
-            if not ok:
-                err = "ההורדה לא הסתיימה כראוי."
-        except Exception as e:
-            save_error("model download")
-            err = gpu_fail_note(str(e)) or "ההורדה נכשלה."
+        quiet_since, tries, moved = None, 0, DL_BYTES[0]
+        while True:
+            try:
+                model_path(model_name(lang), cancel)
+                ok = model_on_disk(lang)
+                if not ok:
+                    err = "ההורדה לא הסתיימה כראוי."
+            except Exception as e:
+                if cancel.is_set():
+                    return
+                if is_network_error(e):   # no internet: wait and try again by itself (what came down stays), up to an hour of nothing
+                    if DL_BYTES[0] != moved:
+                        quiet_since, tries, moved = None, 0, DL_BYTES[0]
+                    quiet_since = quiet_since or time.time()
+                    if time.time() - quiet_since < NET_GIVE_UP_S:
+                        wait = NET_RETRY_S[min(tries, len(NET_RETRY_S) - 1)]
+                        tries += 1
+                        _progress_line(f"אין חיבור לאינטרנט. מה שכבר ירד נשמר, וההורדה תנסה שוב לבד בעוד {wait} שניות.")
+                        if cancel.wait(wait):
+                            return
+                        continue
+                    err = "אין חיבור לאינטרנט כבר שעה. מה שכבר ירד נשמר, וההורדה תמשיך ממנו."
+                else:
+                    save_error("model download")
+                    err = gpu_fail_note(str(e)) or "ההורדה נכשלה."
+            break
         if not cancel.is_set():
             model_set(lang, "ready" if ok else "failed", err, gen)
     threading.Thread(target=work, daemon=True).start()
@@ -1484,7 +1585,7 @@ def model_public(progress=""):
                 msg = progress if progress and "ההקלטה" not in progress else ""
                 if "%" in msg:
                     d["last"] = msg   # the last line with a percent: a line without one (the first second, a retry) must not take the page back to "starting"
-                elif d["last"] and "MB" not in msg:
+                elif d["last"] and "MB" not in msg and "אין חיבור" not in msg:
                     msg = d["last"]
                 msg = msg or "מוריד..."
             out[l] = {"state": "checking" if st == "unknown" else st, "msg": msg, "error": d["error"] if st == "failed" else ""}
