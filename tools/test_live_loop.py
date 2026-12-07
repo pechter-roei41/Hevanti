@@ -419,6 +419,24 @@ check("CPU, stopped with a backlog: the last seconds are written from the quick 
 check("...and the transcript says they came from the draft (not 'skipped')", any("נכתבו מהטיוטה המהירה" in x for x in tr) and not any("אחרונות: התמלול מאחר" in x for x in tr), tr[-4:])
 check("...and the lecture is still saved with its end", tr and tr[-1].startswith("# סוף"), tr[-2:])
 check("a draft line is marked; an empty draft writes nothing", L.tail_draft_line("  שיעורי  בית\nלשבוע הבא ") == "שיעורי בית לשבוע הבא" + L.TAIL_DRAFT_MARK and L.tail_draft_line(" ") == "", L.tail_draft_line("א ב"))
+# the draft of a long skipped end: lines of a few seconds each (not one line of a minute), and its own budget, newest first (review of 6.12.2026)
+cuts = L.tail_draft_cuts(65 * SR, SR)
+check("the skipped end is cut in pieces of at most 12 s, in time order, covering all of it",
+      cuts[0][0] == 0 and cuts[-1][1] == 65 * SR and all(b - a <= 12 * SR for a, b in cuts) and all(x[1] == y[0] for x, y in zip(cuts, cuts[1:])), cuts)
+check("...cut where the given cut says (in a pause), and a short end is one piece",
+      L.tail_draft_cuts(30 * SR, SR, lambda a: 9 * SR)[0] == (0, 9 * SR) and L.tail_draft_cuts(5 * SR, SR) == [(0, 5 * SR)])
+L.TAIL_DRAFT_PIECE_S = (1, 2)
+wJ4 = FakeWhisper(delay=1.5)
+live, audio, tr = run("זנב בשורות", [np.concatenate([speech(3.8), silence(0.2)] * 8)], wJ4, speed=400, wait_s=5, during=stop_timed)
+n_draft = sum(1 for x in tr if x.rstrip().endswith(L.TAIL_DRAFT_MARK.strip()))
+check("a skipped end longer than a piece is written as several draft lines, each with its own time", n_draft >= 2, tr[-8:])
+L.TAIL_DRAFT_BUDGET_S = 0
+wJ5 = FakeWhisper(delay=1.5)
+live, audio, tr = run("זנב בתקציב", [np.concatenate([speech(3.8), silence(0.2)] * 8)], wJ5, speed=400, wait_s=5, during=stop_timed)
+n_draft = sum(1 for x in tr if x.rstrip().endswith(L.TAIL_DRAFT_MARK.strip()))
+check("with no time left for the draft, only the newest piece is drafted, and the transcript says what is missing before it",
+      n_draft == 1 and any("שניות לפניהן חסרות" in x for x in tr), tr[-6:])
+L.TAIL_DRAFT_PIECE_S, L.TAIL_DRAFT_BUDGET_S = (8, 12), 8
 L.TAIL_BUDGET_S = 20
 
 L.CPU_MIN_CHUNK_S, L.CPU_MAX_CHUNK_S = 20, 100   # (a value over the cap: it is cut to what Whisper's window holds)

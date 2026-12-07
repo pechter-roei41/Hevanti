@@ -246,7 +246,7 @@ with sync_playwright() as p:
     t = pg.evaluate(r"""() => [BZMAsk.answerText("התשובה שנקטעה \x1d"), BZMAsk.answerText("התשובה שנקטעה \x1d\x1eשלום"),
       BZMAsk.answerText("התשובה שנקטעה \x1d\n\n⚠ Gemini הפסיק באמצע התשובה. לנסות שוב."), BZMAsk.answerText("שלום")]""")
     check("answer cut by a busy Google: while another model is asked, the cut answer with a Hebrew line under it; then only the new answer",
-          t[0].startswith("התשובה שנקטעה") and t[0].endswith("מנסה שוב במודל אחר…") and t[0].split("\n")[-1].startswith("השרתים של Gemini")
+          t[0].startswith("התשובה שנקטעה") and t[0].endswith("מנסה שוב בדגם אחר…") and t[0].split("\n")[-1].startswith("השרתים של Gemini")
           and t[1] == "שלום" and t[2] == "התשובה שנקטעה \n\n⚠ Gemini הפסיק באמצע התשובה. לנסות שוב." and t[3] == "שלום", t)
     check("answer: '---' is a thin divider line, not text", a["cls"][3] == "hr" and a["text"][3] == "" and a["hr"] == "1px solid", a)
     check("answer: **bold** that holds a formula is bold, with no stars shown", a["bold"] == [True, True, True] and "**" not in a["text"][4], a)
@@ -1288,7 +1288,7 @@ with sync_playwright() as p:
     q = quick_page(guess={})
     q.click("#app")
     q.wait_for_timeout(400)
-    check("quick start: \"פתח את האפליקציה\" opens the app and starts nothing",
+    check("quick start: \"פתיחת האפליקציה\" opens the app and starts nothing",
           any(p_.get("action") == "quick_open_app" and not p_.get("view") for p_ in q.posts) and not any(p_.get("action") == "start_live" for p_ in q.posts), q.posts)
     q.context.close()
 

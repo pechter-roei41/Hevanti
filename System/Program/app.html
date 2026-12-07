@@ -1049,7 +1049,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <section id="g-live" aria-labelledby="g-liveT">
         <h2 id="g-liveT">בהרצאה</h2>
         <ol class="gsteps">
-          <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתח את האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
+          <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתיחת האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
           <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועלת, וסגירת חלון האפליקציה לא סוגרת אותה. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
@@ -1168,7 +1168,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <p class="cstate" id="connMsg" role="status"></p>
   <div class="cloud" id="cloudBox">
     <b>סנכרון לענן: ChatGPT ו‑Gemini באתר, בטלפון ובפרויקטים</b>
-    <p>אתרים ואפליקציות שלא קוראים מהמחשב (פרויקט ב‑ChatGPT, Gem או Gemini Notebook) קוראים את הקורס מ‑Google Drive. כשהסנכרון פועל, הבנתי שומרת בתיקייה "הבנתי" ב-Drive, לכל קורס: "עכשיו.txt" (מה שקורה עכשיו, מתעדכן כל כמה שניות) ו"כל ההרצאות.txt". <b>זה מעלה את התמלולים לחשבון ה‑Google שלך</b>, ולכן זה כבוי עד שמפעילים. צריך את Google Drive למחשב (או OneDrive).</p>
+    <p>אתרים ואפליקציות שלא קוראים מהמחשב (פרויקט ב‑ChatGPT, Gem או Gemini Notebook) קוראים את הקורס מ‑Google Drive. כשהסנכרון פועל, הבנתי שומרת בתיקייה "הבנתי" ב‑Drive, לכל קורס: "עכשיו.txt" (מה שקורה עכשיו, מתעדכן כל כמה שניות) ו"כל ההרצאות.txt". <b>זה מעלה את התמלולים לחשבון ה‑Google שלך</b>, ולכן זה כבוי עד שמפעילים. צריך את Google Drive למחשב (או OneDrive).</p>
     <p class="cstate" id="cloudState"></p>
     <div class="row" id="cloudBtns"></div>
     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="placeAi"> לפתוח את ה‑AI בשליש השמאלי של המסך (ההרצאה בשני השלישים)</label>
@@ -1270,7 +1270,7 @@ async function drawCloud() {
 }
 async function setCloud(path) {
   let r; try { r = await api("/api/cmd", {action: "set_mirror", path}); } catch (e) { r = {ok: false}; }
-  toast(r.ok ? (path ? "הסנכרון לענן פועל. בתיקייה \"הבנתי\" ב-Drive יש עכשיו תיקייה לכל קורס." : "הסנכרון לענן כבוי. הקבצים שכבר ב-Drive נשארו שם.") : (r.error || "לא הצלחתי."));
+  toast(r.ok ? (path ? "הסנכרון לענן פועל. בתיקייה \"הבנתי\" ב‑Drive יש עכשיו תיקייה לכל קורס." : "הסנכרון לענן כבוי. הקבצים שכבר ב‑Drive נשארו שם.") : (r.error || "לא הצלחתי."));
   drawCloud();
   if (view === "course" && courseName) openCourse(courseName);
 }
@@ -1833,7 +1833,6 @@ const setPanels = {};
   setPanels.a11y.appendChild(el("h2", "", "תצוגה ונגישות"));   // (the other tabs open with a title)
   for (const x of [...card.children]) if (x.id !== "a11yT" && !x.querySelector("#a11yClose")) setPanels.a11y.appendChild(x);
   const ai = setPanels.ai;   // advanced: everything that is not the floating window and the marks
-  ai.append(el("p", "sub", "אלה דברים אופציונליים. בלי אף אחד מהם הבנתי עובדת במלואה: שואלים בחלון הצף, מסמנים ★, והתשובות מגיעות בתוך הבנתי."));
   // the Hebrew transcription model, here too: a student who pressed "דלגו" in the first-run step can download it from the settings (6.12.2026)
   { const st = el("p", "capstat", ""), r = el("div", "row"), g = el("button", "btn ghost", "הורדת מודל העברית"), rs = el("button", "btn ghost", "נראה תקוע? להתחיל מחדש");
     st.id = "setModelStat"; st.setAttribute("role", "status"); g.type = rs.type = "button"; g.id = "setModelGo"; rs.id = "setModelRestart"; rs.hidden = true;
@@ -1841,6 +1840,9 @@ const setPanels = {};
     rs.addEventListener("click", async () => { rs.disabled = true; try { await api("/api/cmd", {action: "restart_model", lang: "he"}); } catch (e) {} rs.disabled = false; modelSigAt = Date.now(); rs.hidden = true; });
     r.append(g, rs);
     ai.append(el("h3", "", "מודל התמלול בעברית"), el("p", "sub", "צריך אותו כדי לתמלל הרצאות בעברית (כ-1.6GB, פעם אחת). מי שמתמלל רק באנגלית לא צריך אותו."), st, r); }
+  // (below the model, which a Hebrew lecture needs: "optional" was right above it and said the opposite - review of 6.12.2026)
+  { const opt = el("p", "sub", "כל השאר כאן אופציונלי. בלי אף אחד מהדברים שלמטה הבנתי עובדת במלואה: שואלים בחלון הצף, מסמנים ★, והתשובות מגיעות בתוך הבנתי.");
+    opt.style.marginTop = "24px"; ai.append(opt); }   // (apart from the model's button: it is about what comes below)
   { const tp = el("p", "capstat", ""); tp.id = "mathTech"; tp.hidden = true; ai.append(el("h3", "", "פרטים טכניים של Gemini"), tp); }
   const exl = el("label", "row miniopt"), exc = el("input"); exc.type = "checkbox"; exc.id = "extAi";
   exc.addEventListener("change", async () => { await api("/api/cmd", {action: "external_ai", on: exc.checked}); if (window.BZMAsk) BZMAsk.setExternal(exc.checked); try { app = await api("/api/app"); } catch (e) {} drawMath(); });
@@ -3067,7 +3069,7 @@ async function openPast(f, at) {
   box.replaceChildren(frag); box.scrollTop = 0;
   $("#pastTrCount").textContent = langName(e.lang) + " · " + nLine(e.lines);   // (what the line under the title no longer says: it is here, with the transcript)
   $("#pastTrFold").open = at != null;   // the transcript opens when the student came to a moment in it
-  $("#pastAskFold").open = false;
+  $("#pastAskFold").open = at == null;   // the free question is this tab's main action since the study cards left (6.12.2026): open, unless the student came to a moment in the transcript
   if (at != null) {
     const li = [...box.children].find(x => x._x && x._x.t >= at - 0.5);
     if (li) { li.classList.add("hit"); li.scrollIntoView({block: "center"}); }
@@ -3236,8 +3238,8 @@ function runStudy(k, title) {
   if (studyWhere() === "here" && pastAskBox.builtin() && big >= STUDY_BIG && studyArmed !== k) {
     studyArmed = k; clearTimeout(studyArmT); studyArmT = setTimeout(studyDisarm, 8000);
     const h = $("#studyHint"); h.hidden = false;
-    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה ל-Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום. כדי להמשיך, לוחצים שוב. " +
-      "לא על חשבון המכסה: באפליקציית ה-AI שלך, אחרי שמחברים אותה להבנתי (הגדרות ← מתקדם).";
+    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה ל‑Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום. כדי להמשיך, לוחצים שוב. " +
+      "לא על חשבון המכסה: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי (הגדרות ← מתקדם).";
     return;
   }
   clearTimeout(studyArmT); studyArmed = ""; drawStudyWhere();

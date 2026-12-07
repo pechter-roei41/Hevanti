@@ -310,6 +310,23 @@ reset()
 code, body = ask("סכם", f=rel, task="summary")
 summ = os.path.join(lecdir, L.SUMMARY_NAME)
 check("a summary of a lecture becomes its summary file", code == 200 and os.path.isfile(summ) and "שלום לכולם" in open(summ, encoding="utf-8").read(), code)
+# a whole-lecture task cut by a busy Google, on a day the light model is first in the order: the retry goes to a full flash model as well,
+# never to the light one (it made mistakes in these tasks; review of 6.12.2026)
+reset()
+LITE = MODELS[2]
+reader.order, reader.model = [LITE, MODELS[0], MODELS[1]], LITE
+BEHAVE[MODELS[0]] = "busy-mid"
+code, body = ask("סכם", f=rel, task="summary")
+check("a task cut in the middle is asked again on the next full model, not the light one",
+      code == 200 and [x["model"] for x in asked()] == [MODELS[0], MODELS[1]] and body.endswith(L.ASK_RESTART + "שלום לכולם"),
+      (code, repr(body), [x["model"] for x in asked()]))
+# the second model is blocked (no words, only a reason): the cut answer is worth more than an empty one, so it stays with its ⚠ line
+reset()
+BEHAVE[MODELS[0]] = "busy-mid"
+BEHAVE[MODELS[1]] = "empty"
+code, body = ask("שאלה שנקטעת")
+check("503 in the middle, and the second model gives no words: no restart, the cut answer stays with its ⚠ line",
+      code == 200 and L.ASK_RESTART not in body and body.startswith("התשובה שנקטעה ") and "⚠ " in body, (code, repr(body)))
 
 # ---------------------------------------------------------------------------------- 6. no key, or the answers turned off
 settings = L.math_settings()

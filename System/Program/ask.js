@@ -177,7 +177,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
   // an answer as a few simple blocks: "# heading", "- item", **bold** - always as text (never HTML)
   // Google was busy in the middle of the answer: the server says "\x1d" (trying another model) and then "\x1e" (the answer
   // starts again here). What is shown: the new answer only; while it is coming, the cut one with a short line under it.
-  const RETRY_LINE = "השרתים של Gemini עמוסים כרגע. מנסה שוב במודל אחר…";
+  const RETRY_LINE = "השרתים של Gemini עמוסים כרגע. מנסה שוב בדגם אחר…";
   function answerText(raw) {
     const at = raw.lastIndexOf("\x1e");
     if (at >= 0) return raw.slice(at + 1).replace(/\x1d/g, "");
