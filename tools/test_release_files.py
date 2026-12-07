@@ -89,9 +89,15 @@ urls = re.findall(r"https://[^\s\"']+", ocr)
 check("install_ocr.ps1: every address names a fixed version (a tag or a release number), never latest, main or master",
       urls and all(not re.search(r"/(latest|main|master)(/|$)", u) for u in urls) and any("tessdata_fast/4.1.0/" in u for u in urls) and any("/download/5.5.3/" in u for u in urls), urls)
 for name, text in (("get_python.ps1", gp), ("install_ocr.ps1", ocr)):
-    dl = len(re.findall(r"Invoke-WebRequest", text))
+    # a download is a line that starts with Invoke-WebRequest or a call of the retry wrapper (Get-WithRetry)
+    dl = len(re.findall(r"^\s*(?:Invoke-WebRequest|Get-WithRetry) ", text, re.M))
     ck = len(re.findall(r"^\s*Assert-Sha \$", text, re.M))
     check(f"{name}: every download is followed by its SHA-256 check ({dl} downloads, {ck} checks)", dl >= 2 and dl == ck, (dl, ck))
+    if "function Get-WithRetry" in text:
+        body = text[text.index("function Get-WithRetry"):]
+        body = re.split(r"\r?\n}", body, maxsplit=1)[0]
+        check(f"{name}: the retry wrapper downloads to the file it is given, and gives up after a few tries (throws)",
+              body.count("Invoke-WebRequest") == 1 and "-OutFile $out" in body and "throw" in body, body)
     check(f"{name}: a file that is not the expected one is deleted and stops the install", "Remove-Item $path" in text and "throw" in text)
     check(f"{name}: stops at the first error", "$ErrorActionPreference = 'Stop'" in text)
 
