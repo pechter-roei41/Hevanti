@@ -5,6 +5,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Next (not released yet)
 
+- **Model download on a weak line:** a cut piece goes on from the byte it reached (also after a restart), a network drop is waited out instead of switching to the slow regular download from zero, small files are tried again too, and the download tries again by itself when the internet comes back ("אין חיבור לאינטרנט" on the page, "try again" only after an hour with nothing arriving).
 - **Stopping on a laptop with no graphics card:** the last seconds Whisper has no time for are written from the quick draft, marked "[טיוטה מהירה]", instead of being skipped (`tail_draft_line`).
 - **A recording link from the browser (`/send`):** at most one offer per `LINK_GAP_S` (15 s), and the offer's focus is on "ביטול", so Enter does not accept what another site sent. The site's name is isolated (it read reversed).
 - **One name:** "התחלת הרצאה" in the home page, the floating window and the quick-start window (was also "התחל הרצאה" and "התחל תמלול").

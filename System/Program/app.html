@@ -1058,7 +1058,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
           <li>יש לכם מנוי ל‑ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
-          <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
+          <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
           <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
         </ol>
@@ -1656,19 +1656,21 @@ function drawSetup() {
   stepState($("#stModel"), modelDone, keyDone && !modelDone);
   $("#stModelDone").textContent = st === "ready" ? "✓ מודל העברית במחשב." : st === "downloading" ? "דילגתם, וההורדה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב, ואפשר גם בהגדרות ← מתקדם.";
   const down = st === "downloading";
-  if (down) { const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || ""); if (p) modelPct = Math.min(100, Math.round(+p[1])); } else if (st !== "ready") modelPct = 0;
+  if (down) { const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || ""), of = /(\d+) מתוך (\d+)MB/.exec(he.msg || "");   // (no internet: "ירדו X מתוך YMB", no percent)
+    if (p) modelPct = Math.min(100, Math.round(+p[1])); else if (of && +of[2]) modelPct = Math.min(100, Math.round(100 * of[1] / of[2])); } else if (st !== "ready") modelPct = 0;
   $("#modelProg").hidden = !down;
   $("#modelBar").firstElementChild.style.width = modelPct + "%";
   $("#modelBar").setAttribute("aria-valuenow", String(modelPct));
   $("#modelBar").setAttribute("aria-valuetext", modelPct ? modelPct + " אחוזים" : "מתחיל");
-  $("#modelStat").textContent = down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים."
+  const offline = down && /אין חיבור/.test(he.msg || "");   // (no internet: the line says so in words; it goes on by itself, nothing to restart)
+  $("#modelStat").textContent = offline ? he.msg : down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים."
       : modelPct > 0 ? "ההורדה נמשכת (" + modelPct + "%). אפשר להשאיר את החלון פתוח." + (/הרגילה/.test(he.msg || "") ? " " + he.msg : "") : (/לא הצליחה|אין חיבור|ירדו/.test(he.msg || "") ? he.msg : "מתחיל להוריד..."))
     : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב."
     : st === "checking" ? "בודק אם המודל כבר במחשב..." : "";
   // a download that has not moved for a minute can be started again (what already came down stays)
   const gotMb = /\((\d+)\//.exec(he.msg || ""), sig = st + "|" + (gotMb ? gotMb[1] : he.msg || ""), nowMs = Date.now();
   if (sig !== modelSig) { modelSig = sig; modelSigAt = nowMs; }
-  $("#modelRestart").hidden = !(down && nowMs - modelSigAt > 60000);
+  $("#modelRestart").hidden = !(down && !offline && nowMs - modelSigAt > 60000);
   $("#modelGo").hidden = down || st === "checking";
   $("#modelGo").textContent = st === "failed" ? "נסו שוב" : "הורדה";
   // step 3: the NVIDIA card (only when there is one that cannot be used yet)
@@ -1686,11 +1688,12 @@ function drawSetup() {
 function drawSetModel() {   // the Hebrew model in the settings (מתקדם): its state, and a download button while it is not on the computer
   const he = (app && app.models && app.models.he) || {state: "checking"}, st = he.state, down = st === "downloading";
   const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || "");
-  $("#setModelStat").textContent = st === "ready" ? "✓ מודל העברית במחשב." : down ? (p ? "מוריד... " + Math.round(+p[1]) + "%. אפשר להמשיך בינתיים." : "מוריד...")
+  const offline = down && /אין חיבור/.test(he.msg || "");
+  $("#setModelStat").textContent = st === "ready" ? "✓ מודל העברית במחשב." : offline ? he.msg : down ? (p ? "מוריד... " + Math.round(+p[1]) + "%. אפשר להמשיך בינתיים." : "מוריד...")
     : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב." : st === "checking" ? "בודק אם המודל כבר במחשב..." : "המודל עוד לא במחשב.";
   $("#setModelGo").hidden = st === "ready" || down || st === "checking";
   $("#setModelGo").textContent = st === "failed" ? "נסו שוב" : "הורדת מודל העברית";
-  $("#setModelRestart").hidden = !(down && Date.now() - modelSigAt > 60000);
+  $("#setModelRestart").hidden = !(down && !offline && Date.now() - modelSigAt > 60000);
 }
 let setupHadFocus = false;   // the keyboard was last inside the first-run steps (a mouse press elsewhere ends it)
 document.addEventListener("focusin", e => { setupHadFocus = !!(e.target.closest && e.target.closest("#hFirst")); });
