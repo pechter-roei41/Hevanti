@@ -1125,6 +1125,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
+          <dt>אי אפשר לחפש בטקסט של השקופיות</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
+          <dt>הורדת המודל עומדת על "אין חיבור לאינטרנט"</dt><dd>היא ממשיכה לבד כשהחיבור חוזר, ומה שכבר ירד נשמר. אם כתוב שהרשת מבקשת להתחבר, פותחים דפדפן ומתחברים (למשל ל-Wi-Fi של האוניברסיטה). אם האינטרנט עובד בדפדפן וההורדה עדיין לא זזה, אפשר לנסות ברשת אחרת, למשל נקודה חמה מהטלפון.</dd>
           <dt>"Gemini עמוס" / "הגעת למכסה"</dt><dd>מחכים דקה ומנסים שוב.</dd>
           <dt>התמלול איטי, ויש כרטיס מסך של NVIDIA</dt><dd>בדף הבית מופיע פס מתחת לכפתורי ההרצאות, ובשאר המסכים כפתור בסרגל העליון. לחיצה על <b>להתקין עכשיו</b> (בסרגל העליון: <b>התקנה</b>) מתקינה את מה שהכרטיס צריך (כ-1GB, פעם אחת), ואז סוגרים את הבנתי ופותחים אותה שוב. ה-X בפס סוגר אותו עד הפעם הבאה שפותחים את הבנתי.</dd>
           <dt>שורת ⚠ במקום תשובה</dt><dd>Gemini חסם את השאלה או קטע את התשובה. הסיבה כתובה בשורה: אפשר לנסח את השאלה אחרת או לקצר אותה. כשהשרתים של Gemini עמוסים והתשובה נקטעת באמצע, הבנתי שואלת פעם אחת דגם אחר, והתשובה החדשה מחליפה את זו שנקטעה.</dd>
@@ -1685,6 +1687,17 @@ function drawSetup() {
   $("#stFirstNum").textContent = gpuOn ? "4" : "3";
   stepState($("#stFirst"), false, keyDone && !need.model && !need.gpu);   // (grey until the steps before it are done; then home turns into a regular day, with "התחלת הרצאה")
 }
+function drawSetOcr() {   // reading the slides (settings, צילום וטשטוש): works, is being installed, failed, or not installed
+  const st = $("#setOcrStat"), g = $("#setOcrGo"); if (!st || !g) return;
+  const o = (app && app.ocr) || {};
+  st.textContent = o.state === "installing" ? "מתקין... אם Windows מבקשת אישור, צריך לאשר."
+    : o.ok ? "✓ הבנתי קוראת את הטקסט בשקופיות."
+    : o.state === "failed" ? "ההתקנה לא הצליחה" + (o.msg ? ": " + o.msg : ".")
+    : !o.checked ? "בודק..." : "לא מותקן. בלי זה הכול עובד, רק בלי חיפוש בטקסט של השקופיות.";
+  g.hidden = !!o.ok || o.state === "installing" || !o.checked;
+  g.textContent = o.state === "failed" ? "נסו שוב" : "התקנה";
+  if (!o.checked && !drawSetOcr.asked && setTab === "cap") { drawSetOcr.asked = true; api("/api/cmd", {action: "check_ocr"}).catch(() => {}); }
+}
 function drawSetModel() {   // the Hebrew model in the settings (מתקדם): its state, and a download button while it is not on the computer
   const he = (app && app.models && app.models.he) || {state: "checking"}, st = he.state, down = st === "downloading";
   const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || "");
@@ -1859,6 +1872,14 @@ const setPanels = {};
   });
   ol.append(el("b", "", "אטימות החלון הצף (שמאלה: יותר שקוף)"), oc, ov);
   setPanels.cap.appendChild(ol);
+  // reading the text on the slides (Tesseract): whether it works, and a one-click install. The installer of Hevanti-Setup runs it
+  // hidden, so a download that failed there was never seen (7.12.2026)
+  { const st = el("p", "capstat", ""), r = el("div", "row"), g = el("button", "btn ghost", "התקנה");
+    st.id = "setOcrStat"; st.setAttribute("role", "status"); g.type = "button"; g.id = "setOcrGo"; g.hidden = true;
+    g.addEventListener("click", async () => { g.disabled = true; let x; try { x = await api("/api/cmd", {action: "install_ocr"}); } catch (e) { x = {}; } g.disabled = false; if (x.ocr && app) app.ocr = x.ocr; drawSetOcr(); });
+    r.append(g);
+    setPanels.cap.append(el("h3", "", "קריאת הטקסט בשקופיות"),
+      el("p", "sub", "הבנתי קוראת את הטקסט בכל שקופית שנשמרה, כאן במחשב: אפשר לחפש בו, והמילים באנגלית עוזרות לתמלול. מתקינים פעם אחת, ומאשרים בחלון של Windows."), st, r); }
   const pb = $("#privBox"); pb.open = true; setPanels.priv.appendChild(pb);
   setPanels.priv.insertBefore($("#checkUpd").closest("label"), pb);   // the update check: here (first), not in "AI connection"
   const card = $("#a11y .card");   // accessibility: its choices (not its own title and close button)
@@ -1899,7 +1920,7 @@ function openSettings(id) {
   setTab = id;
   if (view !== "settings") { if (location.hash !== "#settings") history.pushState(null, "", "#settings"); show("settings"); }
   for (const [t] of SET_TABS) { setPanels[t].hidden = t !== id; $("#settab-" + t).setAttribute("aria-selected", t === id ? "true" : "false"); }
-  if (id === "cap") { api("/api/mirror").then(m => { $("#miniAuto").checked = m.mini_auto === true; $("#quickStart").checked = m.quick_start !== false; drawCorner(m.mini_btn_corner || "br"); const o = m.mini_opacity || 80; $("#miniOp").value = o; $("#miniOp").nextElementSibling.textContent = o + "%"; }).catch(() => {}); capSig = ""; drawCaps(); if (capOf().mode === "window" && !capWinsAt) capLoadWins(); }
+  if (id === "cap") { api("/api/mirror").then(m => { $("#miniAuto").checked = m.mini_auto === true; $("#quickStart").checked = m.quick_start !== false; drawCorner(m.mini_btn_corner || "br"); const o = m.mini_opacity || 80; $("#miniOp").value = o; $("#miniOp").nextElementSibling.textContent = o + "%"; }).catch(() => {}); capSig = ""; drawCaps(); drawSetOcr(); if (capOf().mode === "window" && !capWinsAt) capLoadWins(); }
   if (id === "key" || id === "tune") { mathSig = ""; drawMath(); }
   if (id === "a11y") a11yDraw();
   if (id === "ai") api("/api/mirror").then(m => { $("#extAi").checked = m.external_ai === true; $("#mathEvery").checked = m.math_every === true; }).catch(() => {});
@@ -2296,7 +2317,7 @@ function render(d) {
   drawCaps(); drawMath();
   document.documentElement.classList.toggle("plan-paid", !!(d.math && d.math.plan === "paid")); drawConnBar();
   if (view === "past") drawStudyWhere();
-  drawSetup(); drawSetModel(); drawHome(); if (view === "home") setupFocus();
+  drawSetup(); drawSetModel(); drawSetOcr(); drawHome(); if (view === "home") setupFocus();
   if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external)); }
   if (view === "yt") ytHead(s);
   floatHead(s);

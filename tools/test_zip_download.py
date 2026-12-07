@@ -22,6 +22,7 @@ def check(name, ok, detail=""):
 
 
 DATA = {f: (f.encode() * 40000)[:200000] for f in L.ZIP_FILES}   # 200 KB each: several 64 KB pieces
+L.ZIP_SHA = {f: __import__("hashlib").sha256(d).hexdigest() for f, d in DATA.items()}   # the pins of the made-up files
 mode = {"cut_first": True, "always_cut": False, "seen": {}, "ranges": []}
 
 

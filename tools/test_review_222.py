@@ -5,6 +5,7 @@
  - the star in the small window says something when there is no lecture.
 Needs Playwright and Edge or Chrome; skips when missing.
   python tools/test_review_222.py"""
+import json
 import os
 import sys
 import tempfile
@@ -153,6 +154,28 @@ with sync_playwright() as p:
         pg.wait_for_timeout(300)
         h = pg.evaluate("(() => { const h = document.querySelector('#set-a11y h2'); return h ? h.textContent : '' })()")
         check("settings: the accessibility tab opens with a title", "נגישות" in h, h)
+        pg.context.close()
+
+    # ---- reading the slides (Tesseract) in the settings: its state in words, and the install button (7.12.2026) ----
+    def ocr_state(o):
+        def handler(route):
+            r = route.fetch()
+            d = json.loads(r.text())
+            d["ocr"] = o
+            route.fulfill(response=r, body=json.dumps(d))
+        return handler
+    for o, want, btn in (({"ok": False, "checked": True, "state": "", "msg": ""}, "לא מותקן", "התקנה"),
+                         ({"ok": False, "checked": True, "state": "failed", "msg": "אין חיבור יציב לאינטרנט."}, "ההתקנה לא הצליחה: אין חיבור", "נסו שוב"),
+                         ({"ok": False, "checked": True, "state": "installing", "msg": ""}, "מתקין", None),
+                         ({"ok": True, "checked": True, "state": "done", "msg": ""}, "✓", None)):
+        pg = page()
+        pg.route("**/api/app*", ocr_state(o))
+        pg.evaluate("openSettings('cap')")
+        pg.wait_for_timeout(2500)
+        got = pg.evaluate("[document.querySelector('#setOcrStat').textContent, document.querySelector('#setOcrGo').hidden ? null : document.querySelector('#setOcrGo').textContent, document.querySelector('#setOcrGo').className]")
+        check(f"settings, reading the slides ({o['state'] or ('ok' if o['ok'] else 'missing')}): the line says it and the button is right",
+              want in got[0] and got[1] == btn and "ghost" in got[2], got)
+        pg.unroute_all(behavior="wait")
         pg.context.close()
 
     # ---- the star in the small window without a lecture ----
