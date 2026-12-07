@@ -13,8 +13,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -68,8 +70,8 @@ VIS = "s => { const e = document.querySelector(s); return !!(e && e.offsetParent
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
 
     pg = page_for(b, None, LAST)
     check("the title row says there is no active lecture", pg.inner_text("#lec").strip() == "אין הרצאה פעילה", pg.inner_text("#lec"))

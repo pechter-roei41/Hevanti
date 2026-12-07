@@ -43,9 +43,13 @@ check("quick.html: the start button says 'התחלת הרצאה'", "התחלת �
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP the page checks: playwright is not installed")
+    import _browser
+    if _browser.missing("the page checks: playwright is not installed"):
+        fails.append("no browser")
     print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
     sys.exit(1 if fails else 0)
+import _browser
+_browser.quiet_close()
 
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
@@ -99,7 +103,9 @@ STUDY = """() => { const q = s => document.querySelector(s); const shown = e => 
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP the page checks: no browser for Playwright")
+        import _browser
+        if _browser.missing("the page checks: no browser for Playwright"):
+            fails.append("no browser")
         print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
         sys.exit(1 if fails else 0)
     ctx = b.new_context(viewport={"width": 1280, "height": 900}, locale="he-IL")

@@ -13,8 +13,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -66,6 +68,17 @@ GEOM = """(sel) => { const box = document.querySelector(sel), g = box.querySelec
           gBg: getComputedStyle(g).backgroundColor, tr: getComputedStyle(g).transitionDuration}; }"""
 
 
+def settle(pg, sel, limit_ms=3000):
+    """The glide's place once it has got there: a busy computer can start the slide late (the page draws the new screen first), so wait for it, up to `limit_ms`, instead of one fixed pause."""
+    gm = None
+    for _ in range(limit_ms // 100):
+        pg.wait_for_timeout(100)
+        gm = pg.evaluate(GEOM, sel)
+        if at(gm):
+            return gm
+    return gm
+
+
 def at(gm):
     return gm and all(abs(gm[a] - gm[b]) < 1.5 for a, b in (("x", "cx"), ("y", "cy"), ("w", "cw"), ("h", "ch")))
 
@@ -73,8 +86,8 @@ def at(gm):
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
 
     def page(motion="no-preference", scheme="light", path="/", w=1100):
         pg = b.new_context(viewport={"width": w, "height": 900}, locale="he-IL", reduced_motion=motion, color_scheme=scheme).new_page()
@@ -94,14 +107,13 @@ with sync_playwright() as p:
         pg.click('[data-nav="courses"]')
         pg.wait_for_timeout(120)
         mid = pg.evaluate(GEOM, ".nav")
-        pg.wait_for_timeout(500)
-        end = pg.evaluate(GEOM, ".nav")
+        end = settle(pg, ".nav")
         check(f"top tabs, {scheme}: after the click it slides (still on its way a moment later) and ends exactly under the new tab",
               mid and end and not at(mid) and at(end) and mid["tr"] != "0s", (mid, end))
         for tab in ("how", "settings", "home"):
             pg.click(f'[data-nav="{tab}"]')
-            pg.wait_for_timeout(450)
-            check(f"top tabs, {scheme}: '{tab}' ends under its tab", at(pg.evaluate(GEOM, ".nav")), pg.evaluate(GEOM, ".nav"))
+            gm = settle(pg, ".nav")
+            check(f"top tabs, {scheme}: '{tab}' ends under its tab", at(gm), gm)
         check(f"top tabs, {scheme}: no script errors", pg.errs == [], pg.errs)
         pg.context.close()
 
@@ -123,8 +135,8 @@ with sync_playwright() as p:
     # ---- a narrow window: the tabs wrap onto their own row, the glide still follows ----
     pg = page(w=360)
     pg.click('[data-nav="settings"]')
-    pg.wait_for_timeout(450)
-    check("360px: the tabs wrap and the glide ends under the current tab", at(pg.evaluate(GEOM, ".nav")), pg.evaluate(GEOM, ".nav"))
+    gm = settle(pg, ".nav")
+    check("360px: the tabs wrap and the glide ends under the current tab", at(gm), gm)
     check("360px: nothing scrolls sideways", pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
     pg.context.close()
 
@@ -136,21 +148,18 @@ with sync_playwright() as p:
     g = pg.evaluate(GEOM, LANG)
     check("choice group: the glide sits under the chosen button, soft green with the green edge", g and g["on"] and at(g) and g["curBg"] == "rgba(0, 0, 0, 0)", g)
     pg.evaluate("document.querySelector('.seg [data-lang=en]').click()")
-    pg.wait_for_timeout(450)
     check("choice group: choosing the other one ends the glide under it, and only one button is chosen",
-          at(pg.evaluate(GEOM, LANG)) and pg.evaluate("document.querySelectorAll('.seg [data-lang][aria-pressed=true]').length") == 1)
+          at(settle(pg, LANG)) and pg.evaluate("document.querySelectorAll('.seg [data-lang][aria-pressed=true]').length") == 1)
     hidden = pg.evaluate("""() => { const z = document.querySelector('#a11yZoom'); return {glide: !!z.querySelector(':scope > .glide'), on: z.classList.contains('glide-on'),
         bg: getComputedStyle(z.querySelector('[aria-pressed=true]') || z.querySelector('button')).backgroundColor, w: z.offsetWidth}; }""")
     check("a group that is not on screen cannot be measured: it does nothing, the button keeps its own soft green", hidden["w"] == 0 and not hidden["on"] and hidden["bg"] != "rgba(0, 0, 0, 0)", hidden)
     pg.evaluate("document.querySelector('[data-nav=settings]').click()")
     pg.wait_for_timeout(300)
     pg.evaluate("document.querySelectorAll('#setTabs > *').forEach(x => { if (/נגישות/.test(x.textContent)) x.click() })")
-    pg.wait_for_timeout(600)
-    g = pg.evaluate(GEOM, "#a11yZoom")
+    g = settle(pg, "#a11yZoom")
     check("...and when it is shown (settings, accessibility) the glide appears under the chosen button", g and g["on"] and at(g), g)
     pg.evaluate("document.querySelector('#a11yZoom [data-v=\"1.25\"]') && document.querySelector('#a11yZoom [data-v=\"1.25\"]').click()")
-    pg.wait_for_timeout(500)
-    g = pg.evaluate(GEOM, "#a11yZoom")
+    g = settle(pg, "#a11yZoom")
     check("...and it follows a choice made there (zoom changes the sizes: the glide is measured again)", g and at(g), g)
     check("choice group: no script errors", pg.errs == [], pg.errs)
     pg.context.close()

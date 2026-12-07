@@ -190,6 +190,9 @@ try:
     from playwright.sync_api import sync_playwright
 except ImportError:
     sync_playwright = None
+    import _browser
+    if _browser.missing("the browser part: playwright is not installed"):
+        fails.append("no playwright")
 if sync_playwright:
     with sync_playwright() as p:
         b = None
@@ -200,7 +203,9 @@ if sync_playwright:
             except Exception:
                 continue
         if b is None:
-            print("SKIP the player page: no browser for Playwright")
+            import _browser
+            if _browser.missing("the player page: no browser for Playwright"):
+                fails.append("no browser")
         else:
             pg = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL").new_page()
             errs = []

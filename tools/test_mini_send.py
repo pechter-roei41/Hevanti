@@ -12,8 +12,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -51,8 +53,8 @@ def launch(p):
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
     pg = b.new_context(viewport={"width": 380, "height": 640}, locale="he-IL").new_page()
     errs, asks = [], []
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -198,6 +200,12 @@ with sync_playwright() as p:
     pg.wait_for_function("!document.querySelector('.inbox button.send').classList.contains('stop')", timeout=5000)
     check("a click on it stops, and it goes back to 'שליחה'", pg.get_attribute(BTN, "aria-label") == "שליחה")
     check("no script errors", not errs, errs)
+    for r in slow:   # (the request held on purpose: answered, so closing does not leave it pending)
+        try:
+            r.abort()
+        except Exception:
+            pass
+    pg.context.close()
     b.close()
 srv.stop()
 print()

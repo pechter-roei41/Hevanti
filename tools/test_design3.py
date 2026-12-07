@@ -10,8 +10,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1", PYTHONUTF8="1")
 LECT = "2026-11-05 10-00 הרצאה"
@@ -51,8 +53,8 @@ L.save_settings(consent_ok=True, math={"key": L.keep_secret("AQ.fake"), "ask": T
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
     for theme in ("light", "dark"):
         def page(w=1280, h=900, hash_="#"):
             pg = b.new_context(viewport={"width": w, "height": h}, locale="he-IL", color_scheme=theme).new_page()

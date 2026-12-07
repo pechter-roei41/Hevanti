@@ -14,8 +14,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -59,20 +61,25 @@ def launch(p):
 
 
 def hold(which, held):
-    """A request whose URL has `which` is held until the test lets it go (the page keeps running meanwhile)."""
+    """A request whose URL has `which` is held until the test lets it go (the page keeps running meanwhile). Once `held.released`
+    is set, every request goes straight through (the page asks /api/app again every few seconds)."""
     def handler(route, request=None):
-        if which in route.request.url:
+        if which in route.request.url and not getattr(held, "released", False):
             held.append(route)
         else:
             route.continue_()
     return handler
 
 
+class Held(list):
+    released = False
+
+
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
 
     def page(path="/", width=1100, held=None, which=None):
         ctx = b.new_context(viewport={"width": width, "height": 900}, locale="he-IL")
@@ -86,14 +93,18 @@ with sync_playwright() as p:
         return pg
 
     def late(path, which, sel, expect, note):
-        held = []
+        held = Held()
         pg = page(path, held=held, which=which)
         pg.wait_for_timeout(1500)   # (the other answer is in; this one is still held)
         early = pg.evaluate("typeof curCourse === 'undefined' ? null : curCourse")
-        for r in held:
-            r.continue_()
+        # let go of everything held, and hold nothing more: the page asks /api/app again every few seconds, and a request held after
+        # the release stayed pending until the window closed (CancelledError tracebacks in the output, 7.12.2026)
+        held.released = True
+        while held:
+            held.pop(0).continue_()
         pg.wait_for_timeout(2500)
         v = pg.eval_on_selector(sel, "e => e.value")
+        pg.unroute_all(behavior="wait")   # (every request handler finishes before the window closes: no pending task left)
         pg.context.close()
         return early, v
 
