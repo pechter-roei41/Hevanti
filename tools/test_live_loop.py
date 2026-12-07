@@ -83,14 +83,17 @@ class NoSpeakers:
 
 
 class NoHotkey:
+    made = []   # every one made, to see when it starts and that it is stopped
+
     def __init__(self, *a, **k):
-        pass
+        self.started = self.stopped = None
+        NoHotkey.made.append(self)
 
     def start(self):
-        pass
+        self.started = time.time()
 
     def stop(self):
-        pass
+        self.stopped = time.time()
 
 
 class FakeWhisper:
@@ -455,8 +458,12 @@ wK, pressed = FakeWhisper(), []
 FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [speech(2.5)], SPEED, threading.Event(), []
 
 
+model_done = []
+
+
 def slow_model(lang, stub_av=False):
     time.sleep(1.5)
+    model_done.append(time.time())
     return wK, 1, "fake CPU"
 
 
@@ -480,6 +487,22 @@ check("...written once in the transcript when it starts, at the time it was pres
       len(mk) == 1 and abs((L.datetime.datetime.strptime(mk[0][1:9], "%H:%M:%S") - pressed[0].replace(microsecond=0, year=1900, month=1, day=1)).total_seconds()) <= 1,
       (mk, pressed))
 check("...before the first words", bool(mk) and bool(spoken(trK)) and trK.index(mk[0]) < trK.index(spoken(trK)[0]), trK[:4])
+hk = NoHotkey.made[-1] if NoHotkey.made else None
+check("the keys (Ctrl+Alt+M, Ctrl+Alt+P) are registered while the model loads, not only when the transcript starts",
+      hk is not None and hk.started and model_done and hk.started < model_done[-1], (hk and hk.started, model_done))
+check("...and given back when the lecture is stopped", hk is not None and hk.stopped, hk and hk.stopped)
+
+# a lecture stopped while the model still loads: the keys are given back too (App._run), and nothing is written
+del NoHotkey.made[:]
+FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [speech(2.5)], SPEED, threading.Event(), []
+L.get_model = slow_model
+L.create_course("בדיקה ביטול בטעינה")
+sC = app.start("live", "he", L.run_live, "he", "בדיקה ביטול בטעינה", course="בדיקה ביטול בטעינה")
+time.sleep(0.4)
+app.command({"action": "stop"})
+sC.thread.join(30)
+check("stopped while the model loads: the keys were registered and are given back",
+      NoHotkey.made and NoHotkey.made[-1].started and NoHotkey.made[-1].stopped and sC.done, [(h.started, h.stopped) for h in NoHotkey.made])
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
