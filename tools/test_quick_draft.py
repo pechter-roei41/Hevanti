@@ -32,6 +32,8 @@ if len(sys.argv) < 2 or not os.path.isfile(sys.argv[1]):
     print("SKIP no clip given")
     sys.exit(0)
 snap = glob.glob(os.path.join(L.MODEL_DIR, "models--ivrit-ai--whisper-large-v3-turbo-ct2", "snapshots", "*"))
+# since the fast download (2.21) the model is in MODEL_DIR/fast/<repo with __>, marked whole by .complete
+snap += [d for d in glob.glob(os.path.join(L.MODEL_DIR, "fast", "ivrit-ai__whisper-large-v3-turbo-ct2")) if os.path.exists(os.path.join(d, ".complete"))]
 if not snap:
     print("SKIP the Hebrew model is not downloaded")
     sys.exit(0)
