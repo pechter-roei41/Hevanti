@@ -10,8 +10,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1", PYTHONUTF8="1")
 os.makedirs(os.path.join(TMP, "data", "הקורסים שלי", "פיזיקה 1"))
@@ -46,8 +48,8 @@ INSIDE = "(id) => { const m = document.getElementById(id); return !!m && m.conta
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
     pg = b.new_context(viewport={"width": 1100, "height": 800}, locale="he-IL").new_page()
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))

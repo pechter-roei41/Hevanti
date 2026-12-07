@@ -13,8 +13,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright, Page, BrowserContext
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
 
 
 def _quiet_route(handler):
@@ -37,6 +37,9 @@ def _quiet_route(handler):
 for _cls in (Page, BrowserContext):
     _route = _cls.route
     _cls.route = (lambda orig: lambda self, url, handler, **kw: orig(self, url, _quiet_route(handler), **kw))(_route)
+
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -81,8 +84,8 @@ def launch(p):
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
 
     def page(data=None):
         pg = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL").new_page()

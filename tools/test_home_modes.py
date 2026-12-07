@@ -17,8 +17,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -38,6 +40,7 @@ def check(name, ok, detail=""):
         fails.append(name)
         if os.environ.get("GITHUB_ACTIONS"):
             print(f"::error title={name}::" + str(detail)[:300].replace("\n", " | "))
+    return ok
 
 
 # a made-up library: two courses, the newest lecture has two marks (★) and a slide
@@ -126,8 +129,8 @@ COUNT_JS = """() => {
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
     cmds = []
 
     def page(width=1280, scheme="light"):
@@ -570,7 +573,10 @@ with sync_playwright() as p:
     state.update(math=KEY, session=None)
     for scheme in ("light", "dark"):
         ctx, pg = page(1280, scheme)
-        wait_mode(pg, "day")
+        if not check(f"home, {scheme}: the regular day is shown (the two outline buttons are there)", wait_mode(pg, "day", 15000),
+                     pg.evaluate("document.querySelector('#vHome').dataset.mode")):
+            ctx.close()
+            continue   # (on a busy computer the first answer of /api/app can come late; waiting 15 s is enough, a crash 30 s later said nothing)
         pg.wait_for_timeout(500)
         soft = pg.evaluate("(() => { const d = document.createElement('i'); d.style.background = 'var(--accent-soft)'; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })()")
         for sel, nm in (("#startQuick", "start"), ("#recTile", "recorded")):

@@ -16,8 +16,10 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
     from playwright.sync_api import sync_playwright
 except ImportError:
-    print("SKIP playwright is not installed")
-    sys.exit(0)
+    import _browser
+    _browser.skip_or_fail("playwright is not installed")
+import _browser
+_browser.quiet_close()
 TMP = tempfile.mkdtemp()
 os.environ["BZM_DATA_DIR"] = os.path.join(TMP, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
@@ -128,12 +130,8 @@ def launch(p):
 with sync_playwright() as p:
     b = launch(p)
     if b is None:
-        if os.environ.get("GITHUB_ACTIONS"):   # in CI a missing browser is a failure: a skip would look green and test nothing
-            print("::error title=no browser::the browser test could not start a browser")
-            print("FAILED: no browser")
-            sys.exit(1)
-        print("SKIP no browser for Playwright")
-        sys.exit(0)
+        import _browser
+        _browser.skip_or_fail("no browser for Playwright")
     ctx = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL", permissions=["clipboard-read", "clipboard-write"])
     # the AI sites are not opened for real: whatever is not this computer gets an empty page
     ctx.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), lambda r: r.fulfill(status=200, content_type="text/html", body="<html></html>"))
