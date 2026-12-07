@@ -54,7 +54,7 @@ body.on #lec{color:var(--fg)}
 body.on #lec::before{background:var(--rec)}
 @media (prefers-reduced-motion:no-preference){body.on #lec::before{animation:pulse 1.6s ease-in-out infinite}}
 @keyframes pulse{50%{opacity:.3}}
-.hb{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);background:none;border-radius:10px;padding:0;cursor:pointer;font-size:16px;line-height:1}
+.hb{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);background:none;border-radius:12px;padding:0;cursor:pointer;font-size:16px;line-height:1}
 .hb:hover{background:var(--accent-soft)}
 /* the star says it was marked on the button itself, with the mark colour (the highlighter) for a moment: the eyes stay on the slide */
 #markImp.done{background:var(--mark-line);color:var(--fg);border-color:var(--mark-line)}
@@ -69,7 +69,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #menuBtn svg{width:18px;height:18px;fill:currentColor}
 #menuBtn[aria-expanded="true"]{border-color:var(--accent);background:var(--accent-soft)}
 #menu{position:absolute;top:calc(100% + 4px);left:8px;z-index:6;min-width:min(250px,calc(100% - 16px));max-width:calc(100% - 16px);padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:2px}
-#menu .mi{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;border:1.5px solid transparent;background:none;border-radius:10px;padding:8px 12px;min-height:40px;font:inherit;font-size:15px;font-weight:700;color:var(--fg);text-align:start;cursor:pointer}
+#menu .mi{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;border:1.5px solid transparent;background:none;border-radius:12px;padding:8px 12px;min-height:40px;font:inherit;font-size:15px;font-weight:700;color:var(--fg);text-align:start;cursor:pointer}
 #menu .mi svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 #menu .mi svg.solid{fill:currentColor;stroke:none}
 #menu .mi:hover,#menu .mi:focus{background:var(--accent-soft);border-color:var(--accent)}   /* the item with the focus is lit, as the one under the pointer (it is the first one when the menu opens) */
@@ -88,16 +88,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #short{margin:14px 10px;padding:18px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-wrap:wrap;gap:10px}
 #short b,#short p{flex:1 1 100%}
 #short b{font-size:18px}
-#short p{margin:0;color:var(--muted);font-size:15px}
-#short button{flex:1 1 130px;border:1.5px solid var(--line);background:none;color:var(--fg);border-radius:12px;padding:8px 14px;min-height:40px;font-size:15px;font-weight:600;cursor:pointer}
+#short p{margin:0;color:var(--muted);font-size:14px}
+#short button{flex:1 1 130px;border:1.5px solid var(--line);background:none;color:var(--fg);border-radius:12px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:700;cursor:pointer}
 #short button:hover{background:var(--accent-soft)}
 #saved{margin:14px 10px;padding:18px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
 #saved .tick{width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:20px;font-weight:800}
 #saved b{font-size:18px}
-#saved p{margin:0;color:var(--muted);font-size:15px}
-#saved button{border:1.5px solid var(--accent);background:none;color:var(--accent);border-radius:12px;padding:8px 14px;min-height:40px;font-size:15px;font-weight:600;cursor:pointer}
+#saved p{margin:0;color:var(--muted);font-size:14px}
+#saved button{border:1.5px solid var(--accent);background:none;color:var(--accent);border-radius:12px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:700;cursor:pointer}
 #saved button:hover{background:var(--accent-soft)}
-#sug{margin:8px 10px 0;padding:8px 10px;border-radius:10px;background:var(--sunk);color:var(--fg);font-size:14px;line-height:1.45;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#sug{margin:8px 10px 0;padding:8px 10px;border-radius:12px;background:var(--sunk);color:var(--fg);font-size:14px;line-height:1.45;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #sug span{flex:1 1 150px}
 #sug button{border:1px solid var(--accent);background:none;color:var(--accent);border-radius:999px;padding:4px 14px;min-height:36px;cursor:pointer;font-size:14px;font-weight:600}
 #sug button:hover{background:var(--accent-soft)}
@@ -121,9 +121,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #box.askp .head{display:none}
 #box.askp textarea{font-size:17px}   /* (one line to start; the ask box grows it to 4 lines, with the round send button inside the box at its left) */
 #box.askp .inbox{border-radius:14px;margin-top:auto}   /* with no answer yet the box still sits at the bottom */
+#box .qa .a > .lead{font-weight:700}   /* the answer's first short line, its gist, reads first (design review) */
 #box.askp .inbox button.send{width:38px;height:38px}   /* a trackpad in a dark lecture hall: 38 px */
-#toast{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 20px);width:max-content;box-sizing:border-box;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.18);padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.4;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast .star{display:inline-block;background:var(--mark-line);color:var(--fg);border-radius:6px;padding:0 7px;margin-inline-end:8px}   /* the ★ is the only yellow: the highlighter of a mark */
+#toast{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);max-width:calc(100% - 20px);width:max-content;box-sizing:border-box;background:var(--surface);color:var(--fg);border:1px solid var(--line);padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.4;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast .star{display:inline-block;background:var(--mark-line);color:var(--fg);border-radius:5px;padding:0 7px;margin-inline-end:8px}   /* the ★ is the only yellow: the highlighter of a mark */
 #toast.on{opacity:1}
 /* motion (2.22): short and quiet; the system setting and the app's "no animations and motion" turn it off */
 #saved .tick svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -158,7 +159,7 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
 </header>
 <div id="short" role="alertdialog" aria-labelledby="shortT" hidden>
   <b id="shortT">עצרת מיד אחרי שהתחלת</b><p id="shortInfo"></p>
-  <button type="button" id="shortDel">עצירה ומחיקה</button><button type="button" id="shortSave">לעצור ולשמור</button>
+  <button type="button" id="shortDel">לעצור ולמחוק</button><button type="button" id="shortSave">לעצור ולשמור</button>
 </div>
 <div id="saved" role="status" hidden>
   <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.5 12.8l4.3 4.3L18.5 7.4"/></svg></div><b>ההרצאה נשמרה בהצלחה</b><p id="savedInfo"></p>

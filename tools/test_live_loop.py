@@ -450,6 +450,37 @@ live, audio, tr = run("בלי טיוטה", [clipJ], wJ2)
 check("CPU, no quick draft: the short pieces (2-4 s here)", wJ2.calls and all(c["sec"] <= 4.05 for c in wJ2.calls[:-1]), [round(c["sec"], 1) for c in wJ2.calls])
 L.CPU_MIN_CHUNK_S, L.CPU_MAX_CHUNK_S = 20, 28
 
+# ------------------------------------------- K: a ★ pressed while the model still loads (7.12.2026: it was refused and lost)
+wK, pressed = FakeWhisper(), []
+FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [speech(2.5)], SPEED, threading.Event(), []
+
+
+def slow_model(lang, stub_av=False):
+    time.sleep(1.5)
+    return wK, 1, "fake CPU"
+
+
+L.get_model = slow_model
+L.create_course("בדיקה סימון מוקדם")
+sK = app.start("live", "he", L.run_live, "he", "בדיקה סימון מוקדם", course="בדיקה סימון מוקדם")
+time.sleep(0.4)
+rK = app.mark_moment("important")
+pressed.append(L.datetime.datetime.now())
+end = time.time() + 20
+while time.time() < end and not (sK.ready and app.live is not None):
+    time.sleep(0.05)
+FakeAudio.fed.wait(20)
+time.sleep(0.5)
+app.command({"action": "stop"})
+sK.thread.join(30)
+trK = lines_of(sK.transcript) if sK.transcript and os.path.isfile(sK.transcript) else []
+mk = [x for x in trK if x.endswith("[סימון: חשוב]")]
+check("a ★ while the model loads: accepted and held", rK.get("ok") and rK.get("held"), rK)
+check("...written once in the transcript when it starts, at the time it was pressed (not when the model was ready)",
+      len(mk) == 1 and abs((L.datetime.datetime.strptime(mk[0][1:9], "%H:%M:%S") - pressed[0].replace(microsecond=0, year=1900, month=1, day=1)).total_seconds()) <= 1,
+      (mk, pressed))
+check("...before the first words", bool(mk) and bool(spoken(trK)) and trK.index(mk[0]) < trK.index(spoken(trK)[0]), trK[:4])
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)

@@ -92,9 +92,10 @@
 .askp .empty .ex button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:9px 12px;font:inherit;font-size:calc(14px * var(--tx, 1));cursor:pointer}
 .askp .empty .ex button:hover{border-color:var(--accent)}
 .askp .ais button.here.alt{background:transparent;color:var(--accent);font-weight:600}
-.askp .basis{justify-self:end;max-width:96%;font-size:calc(13px * var(--tx, 1));line-height:1.5;color:var(--muted)}
-.askp .basis .btog{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;padding:2px 6px;min-height:28px;border-radius:6px}
-.askp .basis .btog:hover{color:var(--fg)}
+.askp .basis{justify-self:end;max-width:96%;font-size:calc(14px * var(--tx, 1));line-height:1.5;color:var(--muted)}
+/* a small pill (it read as grey text before, design review): the green of a ghost action, the label size */
+.askp .basis .btog{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:3px 12px;min-height:30px;border-radius:999px}
+.askp .basis .btog:hover{border-color:var(--accent)}
 .askp .basis .btog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .basis .btog svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .askp .basis .btog[aria-expanded=true] svg{transform:rotate(-90deg)}
@@ -119,11 +120,11 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 @media (prefers-reduced-motion: no-preference){html:not(.a-still) .askp .sk{background:linear-gradient(90deg,var(--sk) 30%,var(--sk-shine) 50%,var(--sk) 70%) 100% 0/300% 100%;animation:hv-skshine 1.6s linear infinite}}   /* the one loop besides the recording dot: short, quiet, gone with the first text */
 @keyframes hv-skshine{from{background-position:100% 0}to{background-position:0 0}}
 .askp .qa.err .a{border-color:var(--rec)}
-.askp .src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:none;padding:0 7px;margin-inline:2px;border-radius:999px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.78em;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap;vertical-align:baseline}
-.askp .src::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
-.askp button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
-.askp button.src:hover{background:var(--accent);color:var(--accent-ink)}
-.askp button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.askp .src,.qalist .src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:none;padding:0 7px;margin-inline:2px;border-radius:999px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.78em;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap;vertical-align:baseline}
+.askp .src::before,.qalist .src::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
+.askp button.src,.qalist button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
+.askp button.src:hover,.qalist button.src:hover{background:var(--accent);color:var(--accent-ink)}
+.askp button.src:focus-visible,.qalist button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto}
 .askp math{font-size:1.12em}
@@ -139,6 +140,17 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     return s;
   }
   const MATH_RE = /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\(.+?\\\)|\$(?=\S)[^$\n]*?\S\$(?!\d)|\$\S\$(?!\d))/;
+  // a short line of text with formulas in it (what was said before a mark): the text as text, every formula drawn inline (never HTML)
+  function inlineMath(doc, text) {
+    const f = doc.createDocumentFragment();
+    String(text || "").split(MATH_RE).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 0) { f.appendChild(doc.createTextNode(part)); return; }
+      const tex = part.replace(/^\$\$|\$\$$/g, "").replace(/^\\[\[(]|\\[\])]$/g, "").replace(/^\$|\$$/g, "");
+      f.appendChild(mathNode(doc, tex, false));
+    });
+    return f;
+  }
   // builtin: answers inside Hevanti with the student's free Gemini key (set from Hevanti's state)
   // plan: "paid" = the student has a paid ChatGPT / Claude / Gemini plan - questions and whole-lecture tasks go to that
   // AI's app (no quota); "free" = answers inside Hevanti, with the free Gemini quota; "" = not asked yet (asked once)
@@ -225,6 +237,9 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       });
       box.appendChild(p);
     }
+    // the gist: a short first line of plain text (no heading, list or warning) is marked; the floating window shows it bold (design review)
+    const first = [...box.children].find(x => x.className !== "sp");
+    if (first && !first.className && first.textContent.trim().length <= 140) first.classList.add("lead");
   }   // apps: the AI apps installed on this computer (from Hevanti)
   // the project links of the course the page is about now: {claude: "https://claude.ai/project/...", ...}
   async function courseLinks() {
@@ -410,7 +425,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       const url = body.img ? "/shot?p=" + encodeURIComponent(body.img) : (body.n && body.where === "rec" ? "/shots/" + encodeURIComponent(body.n) : "");
       if (!url && !lines.length) return;
       // hidden until the student opens it: a button with a small arrow ("על מה זה מבוסס ›"), a click opens it and another closes it
-      const bx = mk("div", "basis"), bl = mk("div", "bl"), body2 = mk("div", "bbody"), tog = mk("button", "btog", "על מה זה מבוסס");
+      const bx = mk("div", "basis"), bl = mk("div", "bl"), body2 = mk("div", "bbody"), tog = mk("button", "btog", "על מה זה מבוסס?");
       tog.type = "button"; tog.setAttribute("aria-expanded", "false"); body2.hidden = true;
       body2.id = "basis" + (++basisN); tog.setAttribute("aria-controls", body2.id);
       tog.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>');
@@ -643,5 +658,5 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const secs = s.ready_at ? (now || Date.now() / 1000) - s.ready_at : 1e9;
     return secs <= (s.quick_stop_s || 10) ? {kind: "short", secs} : {kind: "normal", secs};
   }
-  window.BZMAsk = {stopKind, render: renderAnswer, answerText, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setPlan, setExternal};
+  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setPlan, setExternal};
 })();

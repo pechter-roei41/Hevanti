@@ -1024,6 +1024,17 @@ _qs = {}
 for i in range(4): L.quiet_sound_warning(_qs, 0.0006, 10.0, 3000.0 + i)
 L.quiet_sound_warning(_qs, 0.05, 10.0, 3005.0)
 check("a loud piece resets the count of quiet seconds", _qs["quiet_s"] == 0.0)
+# 7.12.2026: the warning showed at an ordinary YouTube volume - the pauses of a lecture pulled a piece's average down. The level is the
+# loudest half-seconds of the piece now: speech with long pauses at a normal level is not "quiet", speech at 6% volume still is
+np = L.np
+_sr = 16000
+_burst = lambda amp: np.concatenate([np.sin(np.linspace(0, 400 * np.pi, _sr * 2)).astype(np.float32) * amp, np.zeros(_sr * 3, np.float32)])
+_talk = np.concatenate([_burst(0.012)] * 2)   # 2 s of speech, 3 s of pause, twice: the average is low, the speech is not
+check("a piece of normal speech with long pauses: its average looks quiet, its level (loudest half-seconds) does not",
+      L.rms(_talk) < 0.006 and L.loud_level(_talk, _sr) > 3 * L.QUIET_RMS, (L.rms(_talk), L.loud_level(_talk, _sr)))
+_low = np.concatenate([_burst(0.0012)] * 2)
+check("the same speech at about 6% volume is still quiet, and not silence", L.SILENCE_RMS * 0.1 < L.loud_level(_low, _sr) < L.QUIET_RMS, L.loud_level(_low, _sr))
+check("a piece shorter than a second is measured as a whole", abs(L.loud_level(_talk[:_sr // 2], _sr) - L.rms(_talk[:_sr // 2])) < 1e-9)
 check("speech at 6% volume (0.0006) is not skipped as silence any more", 0.0006 >= L.SILENCE_RMS and 0.0 < L.SILENCE_RMS)
 _yp = L.yt_mark(76.8, "חשוב")
 check("a star in a YouTube lecture: a line at the video's own time, in the form the course page lists",

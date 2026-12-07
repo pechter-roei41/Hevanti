@@ -202,7 +202,10 @@ CPU_MIN_CHUNK_S = 20
 CPU_MAX_CHUNK_S = 28
 IDLE_FLUSH_S = float(os.environ.get("LT_IDLE_FLUSH_S") or 4.0)   # no sound at all for this long (the speakers went idle: a paused video, the lecturer stopped and Zoom sends nothing): the piece that is still filling is written now, not when the next sound arrives (found 26.11.2026: the last sentence of an English lecture came a minute late, with a false "late by 60 seconds")
 SILENCE_RMS = 0.0002 # chunks quieter than this are skipped (was 0.0015: at 6% playback volume speech is 0.0006 and a whole lecture was skipped, 15.11.2026)
-QUIET_RMS = 0.003    # sound that reaches us but is this quiet (and not silent): the playback volume is probably very low
+QUIET_RMS = 0.0015   # sound that reaches us but is this quiet (and not silent): the playback volume is probably very low. Measured on the
+                     # loudest half-seconds of a piece (`loud_level`), not its average: a lecture's pauses pulled the average of a piece at a normal
+                     # volume under the old 0.003 (the warning showed twice at an ordinary YouTube volume, 30.11.2026; estimated with the Windows voice
+                     # and pauses on 7.12.2026, not on a real lecture: the real-lecture checklist says to look)
 QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
 FAST_ON_LAG_S = 10   # on a GPU, falling this far behind -> fast mode (1 option per sentence instead of 5)
 FAST_OFF_LAG_S = 4   # caught up for 3 pieces in a row -> back to full accuracy
@@ -4682,6 +4685,16 @@ MEDIA_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".
                ".ogg": "audio/ogg", ".opus": "audio/ogg", ".flac": "audio/flac", ".wma": "audio/x-ms-wma"}
 
 
+def loud_level(chunk, sr):
+    """How loud the speech in a piece is: the RMS of its half-seconds, at the 90th percentile (pauses between sentences do not pull it down)."""
+    n = max(1, int(sr) // 2)
+    if len(chunk) < 2 * n:
+        return rms(chunk)
+    k = len(chunk) // n
+    w = np.sqrt(np.mean(np.asarray(chunk[:k * n], dtype=np.float32).reshape(k, n) ** 2, axis=1))
+    return float(np.percentile(w, 90))
+
+
 def quiet_sound_warning(state, level, seconds, now):
     """The sound arrives but is very quiet (playback volume low - the capture follows the volume of the speakers): after QUIET_WARN_S seconds
     of it, the text to tell the student (at most once in 3 minutes); None otherwise. `state` keeps the count."""
@@ -5163,8 +5176,9 @@ def claude_config_paths():
         out.append(os.path.join(appdata, "Claude", "claude_desktop_config.json"))
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        out += glob.glob(os.path.join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude",
-                                      "claude_desktop_config.json"))
+        # the folder, not the file: a Store copy that has not written its config yet was not found, so it could not be connected (7.12.2026)
+        out += [os.path.join(d, "claude_desktop_config.json")
+                for d in glob.glob(os.path.join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude")) if os.path.isdir(d)]
     return out
 
 
@@ -7350,6 +7364,8 @@ def check_update():
             d = json.loads(r.read().decode("utf-8"))
     except Exception:
         return None
+    if not isinstance(d, dict):   # (a list or a number raised here)
+        return None
     tag = str(d.get("tag_name") or "")
     m = re.fullmatch(r"v?(\d+(?:\.\d+){0,2})(?:-(\d{4})(\d\d)(\d\d))?", tag)
     if not m:
@@ -7365,7 +7381,10 @@ def check_update():
     theirs = key(version, date)
     if theirs[0] < mine[0] or (theirs[0] == mine[0] and (not theirs[1] or theirs[1] <= mine[1])):
         return None
-    APP.update = {"version": version, "date": date, "url": str(d.get("html_url") or RELEASES_PAGE),
+    url = str(d.get("html_url") or "")
+    if not url.startswith(f"https://github.com/{GITHUB_REPO}/"):   # the page opens only the project's own GitHub page (7.12.2026)
+        url = RELEASES_PAGE
+    APP.update = {"version": version, "date": date, "url": url,
                   "notes": str(d.get("name") or "")[:300]}
     return APP.update
 
@@ -7491,7 +7510,7 @@ def _settings_damaged():
 def _write_settings(d):
     """A temporary file, then one replace: a crash in the middle leaves the old file whole. The last good file is kept as .bak."""
     import shutil
-    os.makedirs(LOCAL_DIR, exist_ok=True)
+    os.makedirs(os.path.dirname(SETTINGS_FILE), exist_ok=True)   # (the folder it writes into, not LOCAL_DIR: the two can differ)
     tmp = SETTINGS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
@@ -8814,6 +8833,7 @@ class Session:
         self.pending_course = ""   # the student chose another course while it records: the lecture moves there when it is stopped and saved
         self.suggest = None        # {"course", "why": "slide", "detail"}: a course read from the first slide (offered, never applied by itself)
         self.suggest_off = False   # the student said no (or chose a course himself)
+        self.early_marks = []      # times of a ★ pressed while the model still loads: written when the transcript starts (7.12.2026: it was lost)
         self.saved = None          # {"course", "minutes", "slides", "f"}: the lecture was saved (the small window and a card above the floating button say so)
 
     def info(self):
@@ -9339,6 +9359,12 @@ class App:
             s = self.session
             rec = self.rec
         fn = getattr(s, "mark_fn", None) if s is not None and not s.done and s.ready else None
+        if fn is None and s is not None and s.kind == "live" and not s.done and not s.ready and not s.stop.is_set():
+            # the lecture started and the model still loads (about 25 s): the press is kept with its time and written when the transcript starts
+            with self.lock:
+                s.early_marks.append(time.time())
+                self.mark_n += 1
+            return {"ok": True, "kind": kind, "held": True}
         if fn is None and s is not None and s.kind == "rec" and rec is not None and not s.done:
             r = mark_recording(rec, kind)
             if r.get("ok"):
@@ -10210,7 +10236,8 @@ def _app_handler():
                 got = c["bzm"].value if "bzm" in c else ""
             except Exception:
                 got = ""
-            return bool(got) and hmac.compare_digest(got, self.server_token())
+            # (as bytes: compare_digest raises on text that is not ASCII, and a cookie in Hebrew dropped the connection with no answer)
+            return bool(got) and hmac.compare_digest(got.encode("utf-8", "replace"), self.server_token().encode())
 
         def server_token(self):
             return TOKEN_OF[self.server.server_address[1]]
@@ -10225,7 +10252,7 @@ def _app_handler():
             pages = ("/", "/index.html", "/mini", "/quick", "/player")
             if p in pages:
                 given = (query.get("bzm") or [""])[0]
-                if given and hmac.compare_digest(given, self.server_token()):
+                if given and hmac.compare_digest(given.encode("utf-8", "replace"), self.server_token().encode()):   # (bytes: see _cookie_ok)
                     rest = urllib.parse.urlencode([(k, v) for k, vs in query.items() if k != "bzm" for v in vs])
                     self.close_connection = False
                     self.send_response(302)
@@ -10333,7 +10360,7 @@ def _app_handler():
                     left -= len(buf)
 
         def _body(self, limit=65536):
-            n = min(int(self.headers.get("Content-Length") or 0), limit)
+            n = max(0, min(int(self.headers.get("Content-Length") or 0), limit))   # (a negative length read until the connection closed)
             return self.rfile.read(n) if n else b""
 
         def _body_json(self, limit=65536):
@@ -11687,9 +11714,10 @@ def run_live(sess, lang, course=""):
             now_file.add(float(pos), text)
         sess.mark_fn = mark
     else:
-        def mark(kind):
-            """The student marked this moment (★ = "חשוב"): a line in the transcript - the AI sees it too."""
-            t = time.time()
+        def mark(kind, t=None):
+            """The student marked this moment (★ = "חשוב"): a line in the transcript - the AI sees it too. `t`: when it was pressed
+            (a ★ pressed while the model was still loading is written later with its own time)."""
+            t = time.time() if t is None else t
             text = f"[סימון: {kind}]"
             write_line(f"[{datetime.datetime.fromtimestamp(t):%H:%M:%S} | "
                        f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
@@ -11740,7 +11768,14 @@ def run_live(sess, lang, course=""):
     else:
         log(f"מוכן לתמלול {'באנגלית' if LANG == 'en' else 'בעברית'}{' (על כרטיס המסך)' if on_gpu else ''}. תפעיל את ההרצאה.")
     sess.ready_at = time.time()
-    sess.ready = True
+    with APP.lock:
+        sess.ready = True
+        early, sess.early_marks = sess.early_marks, []
+    for t in early:   # a ★ pressed before the transcript was ready (a video: at the place it is at now)
+        if yt:
+            mark("חשוב")
+        else:
+            mark("חשוב", t)
 
     blocks, n, t0 = [], 0, None
     heard_end = None   # (when the newest sound we have arrived)
@@ -11856,7 +11891,7 @@ def run_live(sess, lang, course=""):
         heard_until: when the newest sound we already have arrived - the delay is measured from there
         (not from the end of this piece: waiting for a piece to fill up is not being late)."""
         if len(chunk) >= chunk_sr:
-            qmsg = quiet_sound_warning(state, rms(chunk), len(chunk) / chunk_sr, time.time())
+            qmsg = quiet_sound_warning(state, loud_level(chunk, chunk_sr), len(chunk) / chunk_sr, time.time())
             if qmsg:
                 log("אזהרה: " + qmsg)
                 note("קול שקט מאוד")

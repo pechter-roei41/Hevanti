@@ -228,6 +228,11 @@ html.a-contrast .hcourses button{border-width:2px}
 .sumtext .li{padding-inline-start:6px}
 .sumtext .sp{height:.5em}
 .sumtext .hr,.qalist .qa .a .hr{border-top:1px solid var(--line);margin:8px 0}
+.qalist .qa .a .h{font-weight:800;margin-top:8px}   /* "### heading" in a saved answer (it was plain text) */
+.qalist .qa .a .li{padding-inline-start:6px}
+.qalist .qa .a .sp{height:.5em}
+.qalist .qa .a .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
+.qalist .qa .a .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto}
 .lib li{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center}
 .lib .k{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--sunk);color:var(--muted)}
 .lib .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -341,8 +346,12 @@ select.small{padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);
 .ptabs button small{font-weight:400;color:var(--muted);margin-inline-start:4px}
 .ptabs button[aria-selected="true"]{background:var(--sunk);font-weight:800}
 .mklist{display:grid;gap:10px;margin-top:12px}
-.mklist .mk .ts{color:var(--muted);font-weight:400;margin-inline-start:10px}
-.mklist .mk .acts{display:flex;gap:8px}
+.mk .mkh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;min-width:0}
+.mk .mkt{font-family:var(--f-mono);font-size:14px;color:var(--muted);unicode-bidi:isolate}
+.mk .mkw{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.mk .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.mk p.sa{margin:0}
+.mk .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
 .moremenu{position:relative}
 .moremenu summary{list-style:none;cursor:pointer}
 .moremenu summary::-webkit-details-marker{display:none}
@@ -449,6 +458,7 @@ body.pipbody{min-height:0;font-size:15px;padding:10px;display:grid;gap:8px;grid-
 .modal h3{margin:0;font-size:19px}
 .big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:20px;z-index:30;cursor:zoom-out}
 .big img{max-width:100%;max-height:100%;border-radius:8px}
+.big .bigx{position:absolute;top:14px;inset-inline-start:14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);cursor:pointer}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:14px;font-weight:600;max-width:min(92vw,520px);text-align:center;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 /* what is photographed (2.2) */
@@ -476,6 +486,7 @@ body.pipbody{min-height:0;font-size:15px;padding:10px;display:grid;gap:8px;grid-
 #confirm,#ask,#capModal,#lecMenu{z-index:30}
 .foot [data-how],.foot #connBtn{display:none}
 .quitrow{display:flex;justify-content:flex-start;margin-top:12px;padding-bottom:24px}
+@media (max-width:600px){.quitrow{padding-bottom:96px}}   /* (a phone-width window: a toast of two lines sits at the bottom; scrolled to the end, "סגירת האפליקציה" stays above it, design review) */
 .quitrow .btn{background:transparent;color:var(--muted);font-weight:600}
 .quitrow .btn:hover{background:var(--sunk);color:var(--fg)}
 .optbox{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:grid;gap:8px}
@@ -512,8 +523,15 @@ label.miniopt{align-items:flex-start;flex-wrap:nowrap}label.miniopt>input[type="
 .chips button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:4px 14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .chips button:hover{border-color:var(--accent)}
 .guide{max-width:70ch;display:grid;gap:8px;margin-top:20px}   /* about 70 characters a line (DESIGN.md: 65 to 75); it was 720px, about 98 */
-.guide section{padding:18px 0 6px;border-top:1px solid var(--line);scroll-margin-top:90px}
-.guide h2{margin:0 0 8px}
+.guide .gpart{border-top:1px solid var(--line);scroll-margin-top:90px}   /* each part folds (design review: the guide was 35 points, 4,160px): the titles are the table of contents */
+.guide .gpart > summary{display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;list-style:none;border-radius:8px}
+.guide .gpart > summary::-webkit-details-marker{display:none}
+.guide .gpart > summary::before{content:"◂" / "";flex:none;width:14px;color:var(--muted);font-size:14px}   /* closed: points the way the text reads (right to left) */
+.guide .gpart[open] > summary::before{content:"▾" / "";color:var(--fg)}
+.guide .gpart > summary:hover h2{color:var(--accent)}
+.guide .gpart > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.guide .gpart[open]{padding-bottom:8px}
+.guide h2{margin:0}
 .guide p{margin:0 0 10px}
 .gsteps{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px;counter-reset:s}
 .gsteps li{counter-increment:s;position:relative;padding-inline-start:40px;min-height:28px}
@@ -691,7 +709,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <div class="card">
             <h2 class="hsmall">איך זה נראה בהרצאה</h2>
             <p class="sub">סרטון של 40 שניות, בלי קול.</p>
-            <video class="hvideo" src="/teaser.mp4" poster="/teaser.jpg" controls muted playsinline preload="none" aria-label="סרטון הדגמה של 40 שניות, בלי קול"></video>
+            <video class="hvideo" src="/teaser.mp4" poster="/teaser.jpg" controls muted playsinline preload="metadata" aria-label="סרטון הדגמה של 40 שניות, בלי קול"></video>
             <small class="sub">הרצאה: דביר רוס (CC BY)</small>
           </div>
           <div class="card">
@@ -942,8 +960,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="ppanel" id="pastPanelMarks" hidden>
       <div class="card">
         <h2>הרגעים שסימנתי</h2>
-        <p class="sub">★ רגע שסימנת (בהרצאות ישנות יכול להופיע גם ? "לא הבנתי"). לכל סימון מופיע מה נאמר רגע לפניו. "בתמלול" קופץ אל הרגע הזה.</p>
-        <div class="row"><button class="btn ghost small" id="pastMarksAsk" type="button">הסבר לכל הרגעים (AI)</button></div>
+        <p class="sub">★ רגע שסימנת<span id="pastMkOld" hidden> (בהרצאות ישנות יכול להופיע גם ? "לא הבנתי")</span>. לכל סימון מופיע מה נאמר רגע לפניו. "בתמלול" קופץ אל הרגע הזה.</p>
+        <div class="row"><button class="btn small" id="pastMarksAsk" type="button">הסבר לכל הרגעים (AI)</button></div>
         <p class="sub2" id="studyHint" hidden></p>
         <div id="pastMkList" class="mklist"></div>
       </div>
@@ -993,7 +1011,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     </div>
     <div class="cpanel card" data-cp="marks" hidden>
       <h2>הרגעים שסימנתי</h2>
-      <p class="sub">בחלון הצף, ★ מסמן את הרגע (גם Ctrl+Alt+M מכל תוכנה). כאן יש את כל הסימונים מכל ההרצאות של הקורס. לחיצה על "פתיחה" מפתחת את ההרצאה בדיוק ברגע הזה.</p>
+      <p class="sub">בחלון הצף, ★ מסמן את הרגע (גם Ctrl+Alt+M מכל תוכנה). כאן יש את כל הסימונים מכל ההרצאות של הקורס. "פתיחה ברגע הזה" פותחת את ההרצאה כמה שניות לפני הסימון.<span id="mkOld" hidden> (בהרצאות ישנות יכול להופיע גם ? "לא הבנתי".)</span></p>
       <div class="row"><button class="btn small" id="marksAsk" type="button" hidden>הסבר לכל הרגעים (AI)</button></div>
       <div class="mklist" id="mkList"></div>
       <div id="cAsk"></div>
@@ -1025,19 +1043,19 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     </nav>
     <span id="g-video"></span>
     <figure class="howteaser">
-      <video controls preload="none" poster="/teaser.jpg" src="/teaser.mp4" aria-label="סרטון קצר: 40 שניות של הבנתי בהרצאה"></video>
+      <video controls preload="metadata" poster="/teaser.jpg" src="/teaser.mp4" aria-label="סרטון קצר: 40 שניות של הבנתי בהרצאה"></video>
       <figcaption>40 שניות, בלי קול: הרצאה במסך מלא, העיגול הירוק נשאר בקצה המסך, שאלה על מה שנאמר, "מה פספסתי" של 7 דקות, וסימון ★ שמחכה במסך הבית אחרי ההרצאה ונפתח בתמלול רגע לפני. ההרצאה בסרטון: דביר רוס, רישיון CC BY (הפרטים למטה).</figcaption>
     </figure>
     <p class="howcredit">ההרצאה בסרטון: <a href="https://www.youtube.com/watch?v=F1_uOZeYLVE" target="_blank" rel="noopener">"פתרון משוואה דיפרנציאלית מסדר ראשון בעזרת הפרדת משתנים"</a> של דביר רוס (Dvir Ross), ברישיון <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY</a>. בסרטון מוצג קטע קצר ממנה, בלי קול, עם החלון של הבנתי מעליה, והפנים של המרצה מטושטשות.</p>
     <p class="howcredit">תמלול העברית נעשה בעזרת מודלים של <a href="https://huggingface.co/ivrit-ai" target="_blank" rel="noopener">ivrit.ai</a>, והטיוטה המהירה בעזרת מודל של ivrit.ai ושל Yakov Kolani (CC BY 4.0). הרישיונות של כל הרכיבים נמצאים בקובץ THIRD-PARTY-NOTICES.txt בתיקיית System.</p>
 
     <div class="guide">
-      <section id="g-key" aria-labelledby="g-keyT">
-        <h2 id="g-keyT">חיבור לתשובות (דקה, פעם אחת)</h2>
+      <details class="gpart" id="g-key">
+        <summary><h2 id="g-keyT">חיבור לתשובות (דקה, פעם אחת)</h2></summary>
         <p>את התשובות כותב Gemini של Google, במפתח החינמי שלה. צריך רק "מפתח": קוד שמאפשר להבנתי לשאול בשמך. בלי כרטיס אשראי.</p>
         <ol class="gsteps">
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
-          <li>לוחצים <span class="say">Create API key</span> ואז <span class="say">Copy key</span>.</li>
+          <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
           <li>יש לכם מנוי ל‑ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
           <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
@@ -1045,9 +1063,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
         </ol>
         <p class="gnote">המפתח הוא כמו סיסמה: לא שולחים אותו לאף אחד. הבנתי שומרת אותו מוצפן במחשב.</p>
-      </section>
-      <section id="g-live" aria-labelledby="g-liveT">
-        <h2 id="g-liveT">בהרצאה</h2>
+      </details>
+      <details class="gpart" id="g-live">
+        <summary><h2 id="g-liveT">בהרצאה</h2></summary>
         <ol class="gsteps">
           <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתיחת האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
@@ -1068,9 +1086,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>משהו פרטי על המסך?</b> <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עוצר את הצילום. התמלול ממשיך.</li>
           <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך.</li>
         </ul>
-      </section>
-      <section id="g-after" aria-labelledby="g-afterT">
-        <h2 id="g-afterT">אחרי ההרצאה</h2>
+      </details>
+      <details class="gpart" id="g-after">
+        <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
@@ -1083,26 +1101,26 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>כל שאלה ותשובה נשמרות בתיקיית ההרצאה (<span class="say">שאלות ותשובות.md</span>).</li>
           <li><b>גיבוי:</b> ב"הקורסים שלי", הכפתור <b>שמירת עותק של הספרייה</b> שומר את כל ההרצאות, השקופיות והשאלות בקובץ ZIP אחד בתיקיית המסמכים. כדאי להעתיק אותו גם לכונן חיצוני או לענן. מחיקת הרצאה או קורס מוחקת גם את ההקלטה שהבנתי הורידה להם, לצמיתות.</li>
         </ul>
-      </section>
-      <section id="g-look" aria-labelledby="g-lookT">
-        <h2 id="g-lookT">מראה ונגישות</h2>
+      </details>
+      <details class="gpart" id="g-look">
+        <summary><h2 id="g-lookT">מראה ונגישות</h2></summary>
         <ul class="glist">
           <li><b>בהיר או כהה:</b> הכפתור בצד שמאל של הסרגל העליון. הבחירה נשמרת, והחלון הצף עוקב אחריה.</li>
           <li><b>גודל טקסט, ניגודיות גבוהה, בלי תנועה</b> ועוד: <b>הגדרות ← נגישות</b>. בפעם הראשונה מופיעה בבית הערה שמזכירה את ההגדרות. סוגרים אותה ב-✕ והיא לא חוזרת.</li>
           <li><b>הקלדה:</b> בכל תיבה הכתיבה מתחילה מימין, ועוברת לשמאל לבד כשכותבים באנגלית.</li>
         </ul>
-      </section>
-      <section id="g-priv" aria-labelledby="g-privT">
-        <h2 id="g-privT">פרטיות</h2>
+      </details>
+      <details class="gpart" id="g-priv">
+        <summary><h2 id="g-privT">פרטיות</h2></summary>
         <ul class="glist">
           <li>התמלול והשקופיות נשמרים <b>רק במחשב שלך</b>. אין חשבון ואין שרת של הבנתי.</li>
           <li>ל‑Google נשלחים: השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. עם מפתח נשלחות גם תמונות של שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד), בלי לחיצה (אפשר לכבות ב<b>הגדרות ← התאמת התשובות</b>).</li>
           <li>כדאי לצלם חלון אחד ולא את כל המסך: <b>הגדרות ← צילום וטשטוש</b>.</li>
           <li>לפני שמקליטים: לבדוק את הכללים של המוסד ושל המרצה. השימוש באחריותך.</li>
         </ul>
-      </section>
-      <section id="g-fix" aria-labelledby="g-fixT">
-        <h2 id="g-fixT">משהו לא עובד</h2>
+      </details>
+      <details class="gpart" id="g-fix">
+        <summary><h2 id="g-fixT">משהו לא עובד</h2></summary>
         <dl class="gfix">
           <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
@@ -1115,7 +1133,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <dt>האפליקציה לא נפתחת</dt><dd>לוחצים שוב על "הבנתי" (בתפריט התחל או על הכפתור העגול). כתובת שהועתקה ידנית לא תיפתח</dd>
           <dt>משהו אחר</dt><dd>ב<b>בית</b>, למטה: <b>דיווח על תקלה</b>. אפשר לשלוח את הפרטים ב‑GitHub או במייל.</dd>
         </dl>
-      </section>
+      </details>
       <p class="howcredit">הבנתי · קוד פתוח (MIT) © 2026 הבנתי · <a href="https://github.com/pechter-roei41/hevanti" target="_blank" rel="noopener">GitHub</a></p>
     </div>
   </section>
@@ -1218,7 +1236,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <div class="row"><button class="btn" id="a11yClose" type="button">סגירה</button></div>
 </div></div>
 <div class="sr-only" id="srLive" aria-live="polite"></div>
-<div class="big" id="big" hidden role="dialog" aria-modal="true" aria-label="צילום מסך מוגדל. Esc לסגירה" tabindex="-1"><img alt="צילום מסך מוגדל"></div>
+<div class="big" id="big" hidden role="dialog" aria-modal="true" aria-label="צילום מסך מוגדל. Esc לסגירה" tabindex="-1"><button class="iconbtn bigx" id="bigX" type="button" aria-label="סגירה" title="סגירה (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><img alt="צילום מסך מוגדל"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="gone" id="gone" hidden><div><h1>האפליקציה סגורה</h1><p class="lead">כדי לפתוח אותה שוב: פותחים אותה מהקיצור של הבנתי (בתפריט התחל), או ב-Hevanti.bat אם הורדתם ZIP.<br>אפשר לסגור את הלשונית הזו.</p></div></div>
 
@@ -1300,7 +1318,16 @@ if (window.BZMAsk) BZMAsk.setCourseFn(() => {
 });
 $("#connClose").addEventListener("click", () => { $("#conn").hidden = true; });
 
-function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), Math.max(2800, t.length * 55)); }
+// A course or lecture name may be English, Hebrew or both ("Physics 1 - פיזיקה"): every name in a line is isolated, so its words keep their order
+// and the " · " between names stays where it belongs (design review #40)
+const fsi = t => "⁨" + String(t == null ? "" : t) + "⁩";
+function bidiJoin(box, parts) {
+  const out = [];
+  parts.filter(Boolean).forEach((x, i) => { if (i) out.push(document.createTextNode(" · ")); out.push(el("bdi", "", x)); });
+  box.replaceChildren(...out);
+}
+// (Latin names inside the Hebrew text - ChatGPT, Gemini, Claude - each in its own <bdi>, so a line break or a comma never reverses them)
+function toast(t) { const e = $("#toast"); e.replaceChildren(...String(t).split(/([A-Za-z](?:[A-Za-z0-9+\-]|\.(?=[A-Za-z0-9]))*(?: [A-Z](?:[A-Za-z0-9+\-]|\.(?=[A-Za-z0-9]))*)*)/).map((x, i) => i % 2 ? el("bdi", "", x) : document.createTextNode(x))); e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), Math.max(2800, t.length * 55)); }
 function hms(t) { t = Math.max(0, Math.floor(t || 0)); return [t / 3600 | 0, (t % 3600) / 60 | 0, t % 60].map(x => String(x).padStart(2, "0")).join(":"); }
 function langName(l) { return l === "en" ? "אנגלית" : "עברית"; }
 // counts in Hebrew: "הרצאה אחת", "שתי הרצאות", "5 הרצאות" - never "1 הרצאות"
@@ -1312,9 +1339,11 @@ const nLine = n => heN(n, "שורה אחת", "שתי שורות", "שורות");
 const nShot = n => heN(n, "צילום אחד", "שני צילומים", "צילומים");
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 let bigFrom = null;
-function big(src) { bigFrom = document.activeElement; $("#big img").src = src; $("#big").hidden = false; $("#big").focus(); }
+function big(src) { bigFrom = document.activeElement; $("#big img").src = src; $("#big").hidden = false; $("#bigX").focus(); }
 function bigClose() { if ($("#big").hidden) return; $("#big").hidden = true; if (bigFrom && bigFrom.focus) bigFrom.focus(); bigFrom = null; }
 $("#big").addEventListener("click", bigClose);
+// Tab stays on the close button while the picture is open (the only control in it)
+$("#big").addEventListener("keydown", e => { if (e.key === "Tab") { e.preventDefault(); $("#bigX").focus(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" || ((e.key === "Enter" || e.key === " ") && document.activeElement === $("#big"))) { if (!$("#big").hidden) e.preventDefault(); bigClose(); } });
 // a picture that opens bigger: reachable and pressable with the keyboard too
 function zoomable(im, label) { im.tabIndex = 0; im.setAttribute("role", "button"); im.setAttribute("aria-label", label); im.onclick = () => big(im.src); im.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); big(im.src); } }; }
@@ -1957,6 +1986,16 @@ $("#pastBack").addEventListener("click", () => { location.hash = backTo; });
 
 // tabs (settings, a lecture, a course): one stop in the Tab order, arrows move between them (reversed in right-to-left), Home / End
 (function () {
+  // each tab names its panel (aria-controls) and each panel its tab (a screen reader says which part is open; design review #40)
+  const panelOf = b => b.dataset.pt ? $("#pastPanel" + b.dataset.pt[0].toUpperCase() + b.dataset.pt.slice(1))
+    : b.dataset.ct ? document.querySelector('.cpanel[data-cp="' + b.dataset.ct + '"]')
+    : b.id && b.id.startsWith("settab-") ? document.getElementById("set-" + b.id.slice(7)) : null;
+  for (const b of document.querySelectorAll('#pastTabs [role="tab"], #cTabs [role="tab"], #setTabs [role="tab"]')) {
+    const pn = panelOf(b); if (!pn) continue;
+    if (!b.id) b.id = "tab-" + (b.dataset.pt || "c-" + b.dataset.ct);
+    if (!pn.id) pn.id = "panel-" + (b.dataset.pt || "c-" + b.dataset.ct);
+    b.setAttribute("aria-controls", pn.id); pn.setAttribute("role", "tabpanel"); pn.setAttribute("aria-labelledby", b.id);
+  }
   for (const id of ["setTabs", "pastTabs", "cTabs"]) {
     const list = document.getElementById(id); if (!list) continue;
     const tabs = () => [...list.querySelectorAll('[role="tab"]')];
@@ -2108,7 +2147,7 @@ function drawHomeDay() {
   box.hidden = !e || !$("#recBox").hidden;   // (while the recording box is open, it is the one thing to do here)
   if (e) {
     const course = e.course && e.course !== NO_COURSE ? e.course : "";
-    $("#resTitle").textContent = [course, lecName(e)].filter(Boolean).join(" · ");
+    bidiJoin($("#resTitle"), [course, lecName(e)]);
     $("#resSub").textContent = [whenWords(e.when), e.marks ? nMarks(e.marks) : ""].filter(Boolean).join(" · ");
     $("#resMain").setAttribute("aria-label", "להמשיך מאיפה שעצרת: " + $("#resTitle").textContent + ". " + $("#resSub").textContent + (e.marks ? ". נפתח בסימון הראשון" : ""));
     $("#resMain").onclick = () => openFirstMark(e);
@@ -2400,7 +2439,7 @@ async function stopSession() {
   const secs = sk.secs;
   if (sk.kind === "short") {
     const del = await confirmBox("עצרת מיד אחרי שהתחלת", "עברו רק " + Math.max(1, Math.round(secs)) +
-      " שניות, אז כמעט אין בה כלום. למחוק אותה?", "עצירה ומחיקה", "לעצור ולשמור");
+      " שניות, אז כמעט אין בה כלום. למחוק אותה?", "לעצור ולמחוק", "לעצור ולשמור");
     await api("/api/cmd", {action: "stop", discard: del});
     if (del) { toast("ההרצאה נעצרה ונמחקה."); location.hash = ""; }
     return;
@@ -2694,7 +2733,7 @@ function lectureMenu(e) {
 let courseName = "", courseTextCache = "", courseChars = null, courseAsk = null;
 async function openCourse(name) {
   show("course"); if (courseAsk && courseName !== name) courseAsk.reset(); courseName = name; courseTextCache = ""; courseChars = null;
-  $("#cTitle").textContent = name; $("#cSub").textContent = "טוען..."; $("#glossIn").value = ""; $("#cSize").textContent = "";
+  $("#cTitle").replaceChildren(el("bdi", "", name)); $("#cSub").textContent = "טוען..."; $("#glossIn").value = ""; $("#cSize").textContent = "";
   $("#cSug").hidden = true; $("#cSug").replaceChildren();
   let d; try { d = await api("/api/course?c=" + encodeURIComponent(name)); } catch (e) { d = {none: true}; }
   if (d.none) { $("#cSub").textContent = "הקורס לא נמצא."; return; }
@@ -2735,6 +2774,21 @@ function drawGlCount() { const n = $("#glossIn").value.split(/\n+/).filter(x => 
 $("#glossIn").addEventListener("input", drawGlCount);
 // the marked moments of the course (★, set in the small window or with Ctrl+Alt+M; older lectures may also hold "לא הבנתי" marks)
 let courseMarks = [];
+// One row for a mark, the same in the course page and in the lecture page (design review: they were two different rows): the ★ (or an old
+// "?"), the kind and the time (the time apart, in its own direction: it was glued to the word), the lecture's name where it is not obvious,
+// what was said just before (its formulas drawn), and the actions - ghost buttons; the one green action of the tab is "הסבר לכל הרגעים".
+function markRow(kind, time, where, said, acts) {
+  const lost = kind !== "חשוב", row = el("div", "mk");
+  const head = el("div", "mkh"), k = el("b", "", kind), ts = el("span", "mkt", time);
+  ts.dir = "ltr"; head.append(k, ts);
+  if (where) { const w = el("span", "mkw", where); w.dir = "auto"; head.append(w); }
+  const sa = el("p", "sa");
+  if (said) { sa.append("לפני הסימון נאמר: "); sa.append(window.BZMAsk && BZMAsk.inlineMath ? BZMAsk.inlineMath(document, said) : said); }
+  else sa.textContent = "(אין תמלול סמוך)";
+  const box = el("div", "acts"); box.append(...acts);
+  row.append(el("span", "ic " + (lost ? "lost" : "imp"), lost ? "?" : "★"), head, box, sa);
+  return row;
+}
 async function drawMarks(name) {
   let r; try { r = await api("/api/marks?c=" + encodeURIComponent(name)); } catch (e) { r = {marks: []}; }
   if (name !== courseName) return;
@@ -2744,13 +2798,12 @@ async function drawMarks(name) {
   $("#marksAsk").hidden = !courseMarks.length;
   const box = $("#mkList");
   if (!courseMarks.length) { box.replaceChildren(el("p", "sub", "עוד לא סימנת רגעים. בהרצאה חיה, ★ בחלון הצף מסמן את הרגע (גם Ctrl+Alt+M).")); return; }
+  $("#mkOld").hidden = !lost;
   box.replaceChildren(...courseMarks.map(m => {
-    const lostM = m.kind !== "חשוב", row = el("div", "mk");
-    const ic = el("span", "ic " + (lostM ? "lost" : "imp"), lostM ? "?" : "★");
     const open = el("button", "btn ghost small", "פתיחה ברגע הזה"); open.type = "button";
+    open.setAttribute("aria-label", "פתיחה ברגע הזה: " + m.title + ", " + m.c);
     open.addEventListener("click", () => { location.hash = "t=" + encodeURIComponent(m.f) + "&at=" + Math.max(0, m.t - MARK_LEAD_S); });
-    row.append(ic, el("b", "", m.kind + " · " + m.title + " · " + m.c), open, el("span", "sa", m.said ? "לפני הסימון נאמר: " + m.said : "(אין תמלול סמוך)"));
-    return row;
+    return markRow(m.kind, m.c, m.title, m.said, [open]);
   }));
 }
 $("#marksAsk").addEventListener("click", () => {
@@ -2883,10 +2936,10 @@ function drawLiveCourse(s) {
     sel.replaceChildren(...names.map(n => { const o = el("option", "", n); o.value = n; return o; }));
   }
   if (document.activeElement !== sel) sel.value = names.includes(s.course) ? s.course : NO_COURSE;
-  $("#liveCourseNote").textContent = s.moving ? "ההרצאה תועבר לקורס \"" + s.course + "\" כשתיעצר ותישמר." : "";
+  $("#liveCourseNote").textContent = s.moving ? "ההרצאה תועבר לקורס \"" + fsi(s.course) + "\" כשתיעצר ותישמר." : "";
   const sg = s.suggest;
   $("#liveSug").hidden = !sg;
-  if (sg) { $("#liveSugText").textContent = "נראה שזה הקורס \"" + sg.course + "\" (לפי השקף הראשון). להעביר?"; $("#liveSug").dataset.course = sg.course; }
+  if (sg) { $("#liveSugText").textContent = "נראה שזה הקורס \"" + fsi(sg.course) + "\" (לפי השקף הראשון). להעביר?"; $("#liveSug").dataset.course = sg.course; }
 }
 $("#liveCourse").addEventListener("change", async () => { await api("/api/cmd", {action: "set_lecture_course", course: $("#liveCourse").value}); });
 $("#liveSugYes").addEventListener("click", async () => { await api("/api/cmd", {action: "set_lecture_course", course: $("#liveSug").dataset.course}); $("#liveSug").hidden = true; });
@@ -3061,7 +3114,7 @@ async function openPast(f, at) {
   drawPastMarks(d.lines);
   drawStudyWhere();
   $("#pastTitle").textContent = e.title;
-  $("#pastSub").textContent = [e.course && e.course !== NO_COURSE ? e.course : "", ...lecInfo(e)].filter(Boolean).join(" · ");
+  bidiJoin($("#pastSub"), [e.course && e.course !== NO_COURSE ? e.course : "", ...lecInfo(e)]);
   $("#pastPlay").hidden = !(e.kind === "rec" && e.has_media);
   const box = $("#pastLines"), frag = document.createDocumentFragment();
   for (const x of d.lines) appendLine(frag, x);
@@ -3102,6 +3155,15 @@ function markContext(m) {
   return out + ANSWER_HINT + "\nהשאלה שלי: " + markQuestion(m);
 }
 const markQuestion = m => "סימנתי ★ ברגע " + m.x.c + " כי לא הבנתי. תסביר בפשטות מה נאמר ברגע הזה ובדקה-שתיים שלפניו, עם דוגמה, ולמה זה חשוב. ענה קצר.";
+// a time in an answer ("[00:20:44]"): the transcript of the saved lecture opens at that line
+function pastGoTo(label) {
+  setPTab("study"); $("#pastTrFold").open = true;
+  const box = $("#pastLines");
+  const li = [...box.children].find(y => y._x && y._x.c === label);
+  if (!li) { toast("לא מצאתי את השורה הזו בתמלול."); return; }
+  box.querySelectorAll(".hit").forEach(y => y.classList.remove("hit"));
+  li.classList.add("hit"); li.scrollIntoView({block: "center"});
+}
 function drawPastQa(qa) {
   pastQa = Array.isArray(qa) ? qa : [];
   $("#ptQa").textContent = pastQa.length ? "(" + pastQa.length + ")" : "";
@@ -3109,7 +3171,9 @@ function drawPastQa(qa) {
   $("#pastQaList").replaceChildren(...pastQa.map(it => {
     const row = el("div", "qa"), q = el("p", "q", it.q), a = el("div", "a");
     q.dir = "auto";
-    if (window.BZMAsk && BZMAsk.render) BZMAsk.render(document, a, it.a); else a.textContent = it.a;
+    // times in a saved answer are chips too (they were plain text): only the times of this transcript open it, a made-up one stays text
+    const known = new Set(((pastData && pastData.lines) || []).map(y => y.c).filter(Boolean));
+    if (window.BZMAsk && BZMAsk.render) BZMAsk.render(document, a, it.a, {go: pastGoTo, known}); else a.textContent = it.a;
     const meta = el("small", "sub", [it.when, it.at ? "ברגע " + it.at : ""].filter(Boolean).join(" · "));
     row.append(meta, q, a);
     return row;
@@ -3142,8 +3206,6 @@ function drawPastMarks(lines) {
 // "in the transcript" and "explain" (one question about the minutes around it; the answer is kept in "שאלות ותשובות")
 function drawPastMarkRows() {
   $("#pastMkList").replaceChildren(...pastMarkList.map(m => {
-    const lostM = m.kind !== "חשוב", row = el("div", "mk");
-    const head = el("b", "", m.kind); head.appendChild(el("span", "ts", m.x.c));
     const go = el("button", "btn ghost small", "בתמלול"); go.type = "button";
     go.addEventListener("click", () => {
       setPTab("study"); $("#pastTrFold").open = true;
@@ -3161,10 +3223,10 @@ function drawPastMarkRows() {
         onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
       $("#pastAsk").scrollIntoView({block: "start", behavior: "smooth"});
     });
-    row.append(el("span", "ic " + (lostM ? "lost" : "imp"), lostM ? "?" : "★"), head, go, ex,
-      el("span", "sa", m.said ? "לפני הסימון נאמר: " + m.said : "(אין תמלול סמוך)"));
-    return row;
+    go.setAttribute("aria-label", "בתמלול: הסימון של " + m.x.c); ex.setAttribute("aria-label", ex.textContent + ": הסימון של " + m.x.c);
+    return markRow(m.kind, m.x.c, "", m.said, [go, ex]);
   }));
+  $("#pastMkOld").hidden = !pastMarkList.some(m => m.kind !== "חשוב");
 }
 $("#pastMarksAsk").addEventListener("click", () => runStudy("marks", "הסבר לכל הרגעים"));
 $("#pastMore").addEventListener("click", () => { if (pastData) lectureMenu(pastData.entry); });
@@ -3203,14 +3265,7 @@ if (window.BZMAsk) pastAskBox = BZMAsk.mount($("#pastAsk"), {
   chips: ["מה הרעיון המרכזי של ההרצאה?", "תסביר את החלק הכי קשה", "תן תרגיל לדוגמה עם פתרון"],
   context: q => (pastData ? pastText() : "") + ANSWER_HINT + "\nהשאלה שלי: " + q,
   // a source in an answer ("[00:20:44]"): the transcript opens at that line
-  onSource: label => {
-    $("#pastTrFold").open = true;
-    const box = $("#pastLines");
-    const li = [...box.children].find(y => y._x && y._x.c === label);
-    if (!li) { toast("לא מצאתי את השורה הזו בתמלול."); return; }
-    box.querySelectorAll(".hit").forEach(y => y.classList.remove("hit"));
-    li.classList.add("hit"); li.scrollIntoView({block: "center"});
-  },
+  onSource: pastGoTo,
   toast});
 // The study cards (summary, mock exam, formula sheet) were removed on 6.12.2026: a task on a whole lecture spent most of the day's free
 // quota, and the light model made mistakes in it. A summary or an exam is made in the student's own AI app, which reads the lecture
@@ -3558,7 +3613,8 @@ const HOW = {open() {}, stop() {}};
 document.querySelectorAll("[data-how]").forEach(b => b.addEventListener("click", () => { location.hash = "how"; }));
 // the guide's chips: scroll to a part of it (an #anchor would change the page instead)
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => {
-  const t = document.getElementById(b.dataset.go); if (t) t.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+  const t = document.getElementById(b.dataset.go); if (t && t.tagName === "DETAILS") t.open = true;   // (a part of the guide opens when its chip is pressed)
+  if (t) t.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
 }));
 
 

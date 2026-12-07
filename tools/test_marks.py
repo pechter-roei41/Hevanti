@@ -32,7 +32,7 @@ sys.modules["winsound"] = types.SimpleNamespace(Beep=lambda *a: None)   # (a tes
 
 def with_session(kind="live", ready=True, done=False, rec=None, fn=True):
     calls = []
-    s = types.SimpleNamespace(kind=kind, ready=ready, done=done, transcript=None)
+    s = types.SimpleNamespace(kind=kind, ready=ready, done=done, transcript=None, stop=threading.Event(), early_marks=[])
     if fn:
         s.mark_fn = lambda k: calls.append(k)
     with APP.lock:
@@ -59,8 +59,18 @@ for kind in ("lost", "לא הבנתי", "", None):
     check(f"an older page that sends {kind!r}: it is a ★ ('חשוב') all the same", r.get("kind") == "חשוב" and calls == ["חשוב"], (r, calls))
 s, calls = with_session(ready=False)
 n1 = n()
+t0 = L.time.time()
 r = APP.mark_moment("important")
-check("a lecture that is not ready yet (the model is loading): refused, nothing written, not counted", r.get("ok") is False and calls == [] and n() == n1, (r, calls))
+# 7.12.2026: a ★ pressed in the first ~25 s (the model loads) was refused and lost; it is kept with its time, written when the transcript starts
+check("a lecture that is not ready yet (the model is loading): the ★ is kept with its time and counted, nothing written yet",
+      r.get("ok") is True and r.get("held") and calls == [] and len(s.early_marks) == 1 and abs(s.early_marks[0] - t0) < 2 and n() == n1 + 1, (r, calls, s.early_marks))
+s.stop.set()
+r = APP.mark_moment("important")
+check("...but not once the student pressed stop", r.get("ok") is False and len(s.early_marks) == 1, (r, s.early_marks))
+s, calls = with_session(kind="rec", ready=False, fn=False)
+r = APP.mark_moment("important")
+check("a recording that is not open yet is not held like a live lecture", r.get("ok") is False and s.early_marks == [], r)
+n1 = n()
 s, calls = with_session(done=True)
 r = APP.mark_moment("important")
 check("a lecture that is over: refused, nothing written, not counted", r.get("ok") is False and calls == [] and n() == n1, (r, calls))
