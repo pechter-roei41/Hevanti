@@ -657,7 +657,7 @@ with sync_playwright() as p:
     mini.evaluate("pollApp()"); mini.wait_for_timeout(300)
     mclick("#stopBtn"); mclick("#stopBtn"); mini.wait_for_timeout(300)
     mini.click("#shortDel"); mini.wait_for_timeout(400)
-    check("floating window: \"עצירה ומחיקה\" stops and deletes it", any(m.get("action") == "stop" and m.get("discard") is True for m in marked), marked)
+    check("floating window: \"לעצור ולמחוק\" stops and deletes it", any(m.get("action") == "stop" and m.get("discard") is True for m in marked), marked)
     sk = mini.evaluate("""() => { const f = (t) => BZMAsk.stopKind({kind: "live", ready: true, ready_at: 1000, quick_stop_s: 10}, 1000 + t).kind;
         return [f(4), f(10), f(10.5), f(300), BZMAsk.stopKind({kind: "live", ready: false}).kind, BZMAsk.stopKind({kind: "rec"}).kind]; }""")
     check("stop rule (one function, ask.js): under the limit and exactly on it ask; over it saves; still loading cancels; a recording is never asked",
@@ -751,7 +751,7 @@ with sync_playwright() as p:
     bs = lambda: mini.evaluate("""() => { const t = document.querySelector('.basis .btog'), b = document.querySelector('.basis .bbody');
         return {exp: t.getAttribute('aria-expanded'), hidden: b.hidden, shown: b.offsetParent !== null, ctl: t.getAttribute('aria-controls') === b.id, text: t.textContent.trim()}; }""")
     st0 = bs()
-    check("floating window: 'על מה זה מבוסס' is closed at first (a button with the title only)", st0["exp"] == "false" and st0["hidden"] and not st0["shown"] and st0["ctl"] and st0["text"] == "על מה זה מבוסס", st0)
+    check("floating window: 'על מה זה מבוסס' is closed at first (a button with the title only)", st0["exp"] == "false" and st0["hidden"] and not st0["shown"] and st0["ctl"] and st0["text"] == "על מה זה מבוסס?", st0)
     mini.click(".basis .btog")
     st1 = bs()
     check("floating window: a click opens it and shows the time and the line", st1["exp"] == "true" and st1["shown"] and "12:41" in mini.evaluate("document.querySelector('.basis .bbody').textContent"), st1)

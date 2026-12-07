@@ -117,6 +117,14 @@ jobs:
         run: python tools/test_release_files.py
       - name: The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before
         run: python tools/test_marks.py
+      - name: The global shortcuts - each key's action on its own thread, the pause and the mark, the keys in the guide; on Windows the real registration and release
+        run: python tools/test_hotkeys.py
+      - name: Removing Hevanti - "no" deletes nothing, the key always goes, the lectures only after their own "yes", the shared models folder keeps others' files
+        run: python tools/test_uninstall.py
+      - name: The update check - newer, same and older versions, a broken answer, turned off sends nothing, only the project's GitHub page is opened
+        run: python tools/test_update.py
+      - name: The AI apps' settings and the cloud copy - only our entry changes, one backup, a broken file is not touched, the cloud copy is text only
+        run: python tools/test_ai_config.py
       - name: The free quota and the paid-plan question
         run: python tools/test_quota.py
       - name: Photographing the YouTube player

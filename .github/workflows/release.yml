@@ -139,7 +139,9 @@ jobs:
           $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
           Set-Content -NoNewline -Path Hevanti-Setup.exe.sha256 -Value "$h  Hevanti-Setup.exe"
           gh release upload "$env:TAG" Hevanti-Setup.exe.sha256 --clobber
-          $body = gh release view "$env:TAG" --json body -q .body
           $nl = [Environment]::NewLine
-          Set-Content -Path notes.md -Value ($body + $nl + "- Hevanti-Setup.exe: ``" + $h + "``" + $nl)
+          # (gh's output is a list of lines in PowerShell: joined first, or every "+" below became a line of its own and the hash
+          # stood alone between two lone backticks, 2.28)
+          $body = (gh release view "$env:TAG" --json body -q .body) -join $nl
+          Set-Content -Path notes.md -Value ($body + $nl + "- Hevanti-Setup.exe: ``$h``" + $nl)
           gh release edit "$env:TAG" --notes-file notes.md

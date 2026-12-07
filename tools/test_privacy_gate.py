@@ -3,6 +3,8 @@ the server listens on 127.0.0.1 only; a page and everything it shows need the se
 another site, another Host name and a wrong or empty secret get 403; the secret is never put in an address or a refusal page.
 No browser, no key, no network.   python tools/test_privacy_gate.py"""
 import http.client
+import time
+import urllib.parse
 import json
 import os
 import sys
@@ -113,6 +115,51 @@ st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "1", "Origin": f"htt
 check("a command from our own address goes through", st == 200, st)
 st, h, _ = req("POST", "/api/cmd", dict(COOKIE, **{"X-BZM": "0"}), {"action": "nothing"})
 check("a command with X-BZM other than 1 is refused", st == 403, st)
+
+# 6b. (7.12.2026) the commands and odd requests that were not tested: no cookie, no X-BZM at all, a Host with no port, a secret or a cookie
+# that is not ASCII (hmac.compare_digest raises on it), a Content-Length that is negative or too big
+st, h, _ = req("POST", "/api/cmd", {"X-BZM": "1", "Origin": f"http://127.0.0.1:{port}"}, {"action": "nothing"})
+check("a command with X-BZM but no cookie is refused", st == 403, st)
+st, h, _ = req("POST", "/api/cmd", dict(COOKIE), {"action": "nothing"})
+check("a command with the cookie but no X-BZM at all is refused", st == 403, st)
+st, h, _ = req("POST", "/api/place", dict(COOKIE), {"pos": 1})
+check("the one command without X-BZM (where you are in a recording) still needs the cookie: with it, it goes through", st in (200, 204), st)
+st, h, _ = req("POST", "/api/place", {}, {"pos": 1})
+check("...and without the cookie it is refused", st == 403, st)
+st, h, _ = req("GET", "/api/app", dict(COOKIE, Host="127.0.0.1"))
+check("Host 127.0.0.1 with no port is ours", st == 200, st)
+st, h, _ = req("GET", "/api/app", dict(COOKIE, Host="localhost.evil.example"))
+check("a Host that only starts with localhost is refused", st in (400, 403, 421), st)
+st, h, _ = req("GET", "/?bzm=" + urllib.parse.quote("סוד" + tok[3:]))
+check("page /: a ?bzm= that is not ASCII -> 403 (not an error page), no cookie", st == 403 and "set-cookie" not in h, (st, h.get("set-cookie")))
+st, h, _ = req("GET", "/api/app", {"Cookie": "bzm=" + urllib.parse.quote("סוד")})
+check("/api/app: a cookie that is not ASCII (quoted) -> 403", st == 403, st)
+import socket  # noqa: E402
+
+
+def raw(lines, wait=6):
+    """Send a request by hand (http.client would fix the headers) and return the status line, or '' when nothing came within `wait` seconds."""
+    s = socket.create_connection(("127.0.0.1", port), timeout=wait)
+    try:
+        s.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("utf-8"))
+        return s.recv(200).split(b"\r\n", 1)[0].decode("latin-1")
+    except socket.timeout:
+        return ""
+    finally:
+        s.close()
+
+
+st = raw([f"GET /api/app HTTP/1.1", f"Host: 127.0.0.1:{port}", "Cookie: bzm=\u05e1\u05d5\u05d3"])
+check("/api/app: a raw cookie in Hebrew (UTF-8) -> 403, not a broken connection", " 403 " in st, st)
+t0 = time.time()
+st = raw(["POST /api/cmd HTTP/1.1", f"Host: 127.0.0.1:{port}", "Cookie: bzm=" + tok, "X-BZM: 1", "Content-Type: application/json", "Content-Length: -5"])
+check("a command with a negative Content-Length answers at once (it used to wait for the connection to close)", st.startswith("HTTP/1.") and time.time() - t0 < 3, (st, time.time() - t0))
+st = raw(["POST /api/cmd HTTP/1.1", f"Host: 127.0.0.1:{port}", "Cookie: bzm=" + tok, "X-BZM: 1", "Content-Type: application/json", "Content-Length: 99999999999"])
+check("a command that says it is huge is answered without reading it", st.startswith("HTTP/1."), st)
+st = raw(["POST /api/cmd HTTP/1.1", f"Host: 127.0.0.1:{port}", "Cookie: bzm=" + tok, "X-BZM: 1", "Content-Length: abc"])
+check("a Content-Length that is not a number is answered, not left hanging", st.startswith("HTTP/1."), st)
+st, h, _ = req("GET", "/api/app", COOKIE)
+check("...and the server still answers after all of these", st == 200, st)
 
 # 7. two runs, two secrets; one run's secret does not open the other's server
 srv2 = L.AppServer()
