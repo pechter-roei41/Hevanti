@@ -36,8 +36,8 @@ try:
 except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
-VERSION = "2.28"
-VERSION_DATE = "30.11.2026"
+VERSION = "2.29"
+VERSION_DATE = "07.12.2026"
 PRODUCT = "הבנתי"
 
 # ---------------- settings ----------------

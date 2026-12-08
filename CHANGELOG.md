@@ -3,7 +3,7 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Next (not released yet)
+## 2.29 (7.12.2026)
 
 - **Model download on a weak line:** a cut piece goes on from the byte it reached (also after a restart), a network drop is waited out instead of switching to the slow regular download from zero, small files are tried again too, and the download tries again by itself when the internet comes back ("אין חיבור לאינטרנט" on the page, "try again" only after an hour with nothing arriving).
 - **Reading the slides (Tesseract):** settings, tab "צילום וטשטוש", say whether it works and install it with one click (`install_ocr`, `ocr_public`); a failure in the hidden install of Hevanti-Setup was seen nowhere. `install_ocr.ps1` tries each download 3 times.
