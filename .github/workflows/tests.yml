@@ -87,6 +87,8 @@ jobs:
         run: python tools/test_settings.py
       - name: The connection to Gemini - every error Google gives, a stream that stops, is cut or is slow, at most two models for a live question
         run: python tools/test_gemini.py
+      - name: No internet or a network that interferes mid-lecture - what the student is told, and a formula slide read once the connection is back
+        run: python tools/test_offline_lecture.py
       - name: Colours - the pages use the tokens of DESIGN.md, and every colour pair keeps its contrast (computed)
         run: python tools/test_contrast.py
       - name: The AI connector
