@@ -5,6 +5,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Next (not released yet)
 
+- **Demo video, new ending:** `teaser.mp4` (app and `site/assets/`) no longer shows the saved-lecture home state that was removed on 30.11.2026. From 0:25 it shows the home card "להמשיך מאיפה שעצרת", the "הסימונים שלי" tab, and a mark opened in the transcript; 0:00-0:25, the captions and the poster are unchanged. Filmed on a test copy; no frame shows a version number.
 - **Smooth screen capture:** slides are photographed with DXGI Desktop Duplication (`SmoothGrab`, pure ctypes, no new package) instead of mss's GDI BitBlt, which stopped Windows from drawing for ~25 ms at every look: a video on the screen skipped 3-4 frames every 3 s (measured 8.12.2026 at 144 Hz: 23-24 long gaps in 20 pictures with mss, 3-4 with Desktop Duplication, the same as with no capture; a picture takes 5 ms instead of 23). An area across two screens, a rotated or HDR screen, or a screen on another graphics card than the one Windows lets us use, goes to mss for that picture; three failures in a row switch to mss for the lecture and say so once. `LT_SMOOTH_CAPTURE=0` turns it off. Test: `test_smooth_capture.py`.
 
 ## 2.29 (7.12.2026)
