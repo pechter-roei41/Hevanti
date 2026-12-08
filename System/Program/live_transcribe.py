@@ -2945,6 +2945,7 @@ MATH_NAME = ".math.json"
 GEMINI_URL = os.environ.get("HEVANTI_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta")
 MATH_EMPTY = "(אין תוכן)"
 MATH_GAP_S = 7          # at most ~8 slides a minute (the free tier's limit)
+MATH_NET_RETRY_S = 120   # with no new slide, a slide left unread for lack of internet is tried again this often
 MATH_PROMPT = (
     "This picture is a screenshot taken during a university lecture (a slide, a whiteboard, handwriting on a "
     "tablet, or a document). Transcribe only the lecture content, in reading order: all text in its original "
@@ -3068,7 +3069,7 @@ class MathError(Exception):
         super().__init__(text)
         self.wait = wait     # seconds to wait before trying again (0: don't)
         self.other = other   # this model is busy / gone / slow: another model may answer
-        self.kind = kind     # "quota": the free quota is used up - the page then offers another AI app
+        self.kind = kind     # "quota": the free quota is used up - the page then offers another AI app; "net": never reached Google
 
 
 def gemini_call(path, key, body=None, timeout=90):
@@ -3085,7 +3086,7 @@ def gemini_call(path, key, body=None, timeout=90):
     except TimeoutError:
         raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", 60, other=True)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise _net_error(e) or MathError("אין חיבור ל-Gemini. ממשיך לבד אחר כך.", 60)
+        raise _net_error(e) or MathError("אין חיבור לאינטרנט. לנסות שוב כשהחיבור יחזור.", 60, kind="net")
 
 
 def _net_error(e):
@@ -3094,7 +3095,8 @@ def _net_error(e):
     import ssl
     reason = getattr(e, "reason", e)
     if isinstance(reason, ssl.SSLError) or "CERTIFICATE" in str(reason).upper() or "proxy" in str(reason).lower():
-        return MathError("הרשת מתערבת בחיבור המאובטח ל-Google (למשל רשת של מוסד או סינון). אפשר לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.")
+        return MathError("הרשת מתערבת בחיבור המאובטח ל-Google (למשל רשת של מוסד או סינון). אם הרשת מבקשת להתחבר, "
+                         "להתחבר אליה בדפדפן ולנסות שוב. אפשר גם לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.", 60, kind="net")
     return None
 
 
@@ -3199,6 +3201,7 @@ class MathReader(threading.Thread):
         self.order = []   # the models to try, the one that answered first (see probe)
         self.cool = {}    # model -> (until, the quota error): said "quota" a moment ago - not asked again until then
         self.quota_err, self.quota_until = None, 0.0   # probe found every model out of quota (not "no model")
+        self.pending = []   # slides left unread because the internet was down: sent again once it is back (MATH_NET_RETRY_S)
 
     def status(self):
         s = math_settings()
@@ -3309,6 +3312,9 @@ class MathReader(threading.Thread):
         with self.lock:
             self.model, self.error, self.misses = model, "", 0
             self.cool.pop(model, None)
+            back, self.pending = self.pending, []
+        for p in back:   # the connection is back: the slides it took away go to the queue again
+            self.q.put(p)
 
     def worth_sending(self, path):
         """Only a slide that looks like it has formulas or handwriting goes to Gemini (the student can ask for every
@@ -3331,7 +3337,13 @@ class MathReader(threading.Thread):
     def run(self):
         last = 0.0
         while True:
-            path = self.q.get()
+            try:
+                path = self.q.get(timeout=MATH_NET_RETRY_S)
+            except queue.Empty:   # nothing new: try again a slide that the internet took away (costs no quota while offline)
+                with self.lock:
+                    if not self.pending:
+                        continue
+                    path = self.pending.pop(0)
             s = math_settings()
             key = read_secret(s.get("key"))
             if not math_on(s) or not key:
@@ -3371,6 +3383,11 @@ class MathReader(threading.Thread):
                     break
                 except MathError as e:
                     self.set_error(str(e))
+                    if e.kind == "net" and _ == 3:   # four tries with no internet: kept, read once the connection is back
+                        with self.lock:
+                            if path not in self.pending:
+                                self.pending.append(path)
+                        break
                     if not e.wait:
                         break
                     time.sleep(e.wait)
@@ -3732,7 +3749,7 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
     except (urllib.error.URLError, OSError) as e:
         if isinstance(getattr(e, "reason", None), TimeoutError):
             raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", other=True)
-        raise _net_error(e) or MathError("אין חיבור ל-Gemini. לבדוק את האינטרנט.")
+        raise _net_error(e) or MathError("אין חיבור לאינטרנט. לנסות שוב כשהחיבור יחזור.", kind="net")
     text_seen, block, finish = False, "", ""
     with r:
         lines = iter(r)
