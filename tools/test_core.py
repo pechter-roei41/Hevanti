@@ -606,6 +606,10 @@ check("hover halo: halfway in is between none and full (it fades in)", L._button
 check("hover halo: the bytes for Windows are premultiplied BGRA, W x W x 4", len(L._button_rgba(56, 0.0, True, "right", False, 1.0, 9, 1.0)) == 74 * 74 * 4)
 ease = [L._bezier_ease(k / 20.0) for k in range(21)]
 check("animation: the easing curve cubic-bezier(0.2, 0.8, 0.2, 1) starts at 0, ends at 1, never goes back, and starts fast", ease[0] == 0.0 and ease[-1] == 1.0 and all(b >= a for a, b in zip(ease, ease[1:])) and ease[2] > 0.3 and ease[10] > 0.9, ease)
+shut = [L._close_size(k / 10.0) for k in range(11)]
+steps = [a - b for a, b in zip(shut, shut[1:])]
+check("animation: closing starts to shrink at once and no frame jumps more than a quarter of the window (it fell into the button in its last frames, 8.12.2026)",
+      shut[0] == 1.0 and shut[-1] == 0.0 and all(s >= 0 for s in steps) and shut[2] < 0.95 and max(steps) <= 0.25 and shut[8] < 0.1, shut)
 g0, g1 = L._glyph_params(0.0), L._glyph_params(1.0)
 check("animation: the logo turns a quarter, shrinks to 0.6 and fades out while the X turns in, grows from 0.6 to 1 and fades in",
       g0["logo"] == (0.0, 1.0, 1.0) and g0["x"][2] == 0.0 and g1["logo"][2] == 0.0 and g1["logo"][0] == -90.0 and abs(g1["logo"][1] - 0.6) < 1e-9 and g1["x"] == (0.0, 1.0, 1.0) and abs(g0["x"][1] - 0.6) < 1e-9 and g0["x"][0] == 90.0, (g0, g1))
@@ -1143,6 +1147,27 @@ try:
     L.show_open_app_window = lambda: False
     _r = L.APP.command({"action": "quick_open_app", "view": "rec"})
     check("quick_open_app with no app window: one opens, at the recording box", _r.get("opened") and not _r.get("reused") and len(_opened) == 1 and _opened[0][0].endswith("#rec"), (_r, _opened))
+    # (the command above started its own wait for the app's window: it may close the made-up quick window too, so only the times are checked)
+    # ...and the quick window stays until the app's window is up (it closed at once, and the screen stayed empty while the browser started)
+    _closed, _s_close = [], L.close_quick_window
+    L.close_quick_window = lambda: _closed.append(time.monotonic()) or True
+    try:
+        L._APP_WIN["hwnd"] = 0
+        _t = threading.Thread(target=L._close_quick_when_app_up, kwargs={"wait": 3, "settle": 0.05})
+        _t0 = time.monotonic()
+        _t.start()
+        time.sleep(0.3)
+        _early = list(_closed)
+        L._APP_WIN["hwnd"] = 12345
+        _t.join(2)
+        check("quick_open_app: the quick window closes only once the app's window is found, and right after it",
+              not _early and _closed and 0.3 <= _closed[0] - _t0 < 1.0, (_early, [c - _t0 for c in _closed]))
+        L._APP_WIN["hwnd"], _closed[:] = 0, []
+        _t0 = time.monotonic()
+        L._close_quick_when_app_up(wait=0.3, settle=0.05)
+        check("...and when the app never shows, it closes anyway after the wait", _closed and min(_closed) - _t0 >= 0.29, [c - _t0 for c in _closed])
+    finally:
+        L.close_quick_window, L._APP_WIN["hwnd"] = _s_close, 0
     _opened.clear()
     _r = L.APP.command({"action": "open_settings"})
     check("open_settings with no app window: one opens, on the settings", _r.get("opened") and len(_opened) == 1 and "settings" in _opened[0][0] and not _r.get("reused"), (_r, _opened))

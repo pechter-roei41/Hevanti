@@ -215,8 +215,8 @@ $("#go").addEventListener("click", async () => {
   say("");
   const course = $("#course").value === NO_COURSE ? "" : $("#course").value;
   if (kind === "rec") {   // a recording needs a file or a link: the app opens at that place, nothing starts
-    $("#go").disabled = true;
-    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = false; }
+    $("#go").disabled = $("#app").disabled = true;   // (this window stays until the app is up: no second window from the other button)
+    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = $("#app").disabled = false; }
     return;
   }
   if ($("#go").dataset.dl) {   // the model is not here: this button downloads it
@@ -233,8 +233,8 @@ $("#go").addEventListener("click", async () => {
   try { await post({action: "quick_close"}); } catch (e) {}   // the lecture runs in the background; the floating button stays
 });
 $("#app").addEventListener("click", async () => {
-  $("#app").disabled = true;
-  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = false; }
+  $("#app").disabled = $("#go").disabled = true;   // (this window stays until the app is up: no second window from the other button)
+  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = $("#go").disabled = false; }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#newc").hidden) window.close(); });
 $("#go").focus();

@@ -6540,6 +6540,7 @@ def _mini_user32():
     u.IsWindow.argtypes = [H]
     u.ShowWindow.argtypes = [H, ctypes.c_int]
     u.SetForegroundWindow.argtypes = [H]
+    u.GetForegroundWindow.restype = H
     u.GetWindowRect.argtypes = [H, ctypes.POINTER(wintypes.RECT)]
     u.MoveWindow.argtypes = [H, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.BOOL]
     u.SetWindowPos.argtypes = [H, H, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
@@ -6637,6 +6638,22 @@ def _find_quick(u):
             except Exception:
                 pass
     return found[0] if found else 0
+
+
+APP_UP_WAIT_S = 8   # "open the app" in the quick window: it waits at most this long for the app's window before it closes anyway
+
+
+def _close_quick_when_app_up(wait=APP_UP_WAIT_S, settle=0.35):
+    """"Open the app" in the quick-start window: it closed at once, and the screen stayed empty (or showed the lecture) until the browser
+    brought the app up, a second or more (8.12.2026). Now it closes when the app's window has its page's title (the watcher found it and
+    brought it to the front) and a moment more for its first picture; after `wait` seconds it closes anyway."""
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if _APP_WIN.get("hwnd"):
+            time.sleep(settle)
+            break
+        time.sleep(0.05)
+    close_quick_window()
 
 
 def close_quick_window():
@@ -6906,6 +6923,25 @@ def _mini_anim_geometry(u, hwnd):
     return w, h, (bx + S / 2 - r.left, by + S / 2 - r.top), S, sc
 
 
+def _close_size(e):
+    """How much of the window still shows at e (0..1 of the closing time). Not the opening played backwards: that curve is fast at its
+    start, so backwards the window stood still for most of the time and fell into the button in its last two or three frames (8.12.2026).
+    An even ease in and out, cubic-bezier(0.4, 0, 0.6, 1): it starts at once, the movement is spread over all the frames, and the window
+    reaches the button just as it fades out."""
+    return 1.0 - _bezier_ease(e, 0.4, 0.0, 0.6, 1.0)
+
+
+def _next_frame():
+    """Wait for the next frame of the screen (DwmFlush), so every step of the animation is seen once and evenly; a short sleep if that fails."""
+    try:
+        import ctypes
+        if ctypes.WinDLL("dwmapi").DwmFlush() == 0:
+            return
+    except Exception:
+        pass
+    time.sleep(0.008)
+
+
 def _animate_mini(u, hwnd, opening):
     """The window grows from the circle (opening) or shrinks into it (closing), MINI_ANIM_S seconds, with the easing of the design: the
     visible part of the window is a rounded rectangle that grows from the point nearest to the button, and the content comes in after a
@@ -6919,13 +6955,13 @@ def _animate_mini(u, hwnd, opening):
                 e = (time.perf_counter() - t0) / MINI_ANIM_S
                 if e >= 1:
                     break
-                p = _bezier_ease(e if opening else 1 - e)
+                p = _bezier_ease(e) if opening else _close_size(e)
                 rad = int((S / 2) * (1 - p) + 10 * sc * p)
                 _mini_region(u, hwnd, _grow_rect(p, w, h, ax, ay), max(2, rad))
                 d = 0.45 * MINI_ANIM_S   # the content fades in after about the first half
                 fade = min(max((e * MINI_ANIM_S - d) / (MINI_ANIM_S - d), 0.0), 1.0)
                 _mini_alpha(u, hwnd, int(target * (fade if opening else 1 - e)))
-                time.sleep(0.008)
+                _next_frame()
         finally:
             if opening:
                 _mini_region(u, hwnd, None, 0)
@@ -6935,6 +6971,12 @@ def _animate_mini(u, hwnd, opening):
 def _hide_mini(u, hwnd):
     """Hide the small window: it shrinks into the button first (when motion is allowed)."""
     MINI_UI["closing_until"], MINI_UI["opening_until"] = time.time() + MINI_ANIM_S + 0.4, 0.0
+    try:   # the keyboard goes back to the window it was taken from (the lecture), not to whatever Windows picks when this one hides
+        prev = MINI_UI.get("prev_fg")
+        if prev and u.GetForegroundWindow() == hwnd and u.IsWindow(prev) and u.IsWindowVisible(prev) and not u.IsIconic(prev):
+            u.SetForegroundWindow(prev)
+    except Exception:
+        pass
     try:
         if _motion_allowed() and u.IsWindowVisible(hwnd) and not u.IsIconic(hwnd):
             _animate_mini(u, hwnd, opening=False)
@@ -6991,6 +7033,12 @@ def _show_mini(u, hwnd, place=False, fresh=False):
         except Exception:
             grow = False
             save_error("open animation of the small window")
+    try:
+        fg = u.GetForegroundWindow()
+        if fg and fg != hwnd:   # (given back when the window closes)
+            MINI_UI["prev_fg"] = fg
+    except Exception:
+        pass
     u.ShowWindow(hwnd, 9)   # SW_RESTORE
     if not grow:
         _mini_alpha(u, hwnd, mini_opacity())
@@ -7709,6 +7757,7 @@ class MiniButton(threading.Thread):
                     MINI_UI["closing_until"], MINI_UI["opening_until"] = time.time() + MINI_ANIM_S + 0.4, 0.0
                 else:
                     MINI_UI["opening_until"], MINI_UI["closing_until"] = time.time() + 20, 0.0
+                _wndproc(hwnd, 0x0113, 1, 0)   # the turn starts now, not at the next tick (up to a tenth of a second later)
                 threading.Thread(target=self.on_click, daemon=True).start()
                 return 0
             if msg == 0x0113 and wp == 2:   # WM_TIMER 2 (about 60 times a second, only while the button turns)
@@ -9810,7 +9859,10 @@ class App:
                 return {"ok": True, "opened": True, "reused": True}
             _APP_WIN["hwnd"] = 0   # (the app's window is found again by the watcher: until then nothing is "closed")
             ok = open_app_window(self.link("#rec" if view == "rec" else "")) if self.url and os.environ.get("BZM_NO_BROWSER") != "1" else False
-            close_quick_window()
+            if ok:   # the quick window goes once the app is up, not before: the screen stayed empty while the browser started
+                threading.Thread(target=_close_quick_when_app_up, daemon=True).start()
+            else:
+                close_quick_window()
             return {"ok": True, "opened": ok}
         if a == "mini_button":   # (the floating button can no longer be turned off: an old page that still sends this changes nothing)
             return {"ok": True}
