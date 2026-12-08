@@ -171,6 +171,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div id="ansBox" hidden role="status" style="background:#1B3B2D;border:1px solid #2F6B50;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.55;color:#F5F0E3">
 <div id="ansText"></div>
 <div id="ansSrc" style="margin-top:6px;font-size:14px;color:#8EF0C3;font-weight:700"></div>
+<div id="fuMount" role="group" aria-label="המשך" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button type="button" data-f="more" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F5F0E3;background:transparent;border:1.5px solid #5A9C7C">עוד פרטים</button><button type="button" data-f="ex" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F5F0E3;background:transparent;border:1.5px solid #5A9C7C">תן דוגמה</button></div>
 </div>
 <div id="hintBox" style="background:#16291F;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;color:#A9BDB2">לחצו על החץ העגול בתיבה, על אחד מכפתורי הדקות, על ★ כדי לסמן רגע, או על ⋯ לתפריט.</div>
 <div style="position:relative;height:0;margin-top:-13px"><div id="winToast" role="status" aria-live="polite"><span class="star" aria-hidden="true">★</span><span id="winToastTxt"></span></div></div>
@@ -257,7 +258,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
 <div style="width:48px;height:48px;flex:none;border-radius:14px;background:#FF8A6B;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3">בלי מנוי AI</h3>
-<p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">התשובות מגיעות מ-Gemini של גוגל. בפעם הראשונה הבנתי מובילה אותך צעד אחר צעד, עם כפתור שפותח את הדף הנכון אצל גוגל: בלי כרטיס אשראי ובלי לשלם על ChatGPT או Claude. כשהמכסה של גוגל נגמרת אפשר להעתיק את השאלה לאפליקציית ה-AI שלך.</p></div>
+<p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">התשובות מגיעות מ-Gemini של גוגל. בפעם הראשונה הבנתי מובילה אותך צעד אחר צעד, עם כפתור שפותח את הדף הנכון אצל גוגל: בלי כרטיס אשראי ובלי לשלם על ChatGPT או Claude. כשהמכסה של גוגל נגמרת אפשר להעתיק את השאלה לאפליקציית ה-AI שלך. יש לך מנוי ל-Claude או ל-ChatGPT? מחברים אותו להבנתי פעם אחת ושואלים אותו ישר.</p></div>
 </div>
 </div>
 </div>
@@ -304,7 +305,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
 <div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#3DDC97">1</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">לוחצים &quot;התחלת הרצאה&quot;</h3>
-<p style="margin:0;color:#C9D8CF">פותחים את הזום או מנגנים הקלטה. חלון ההתחלה המהירה באמצע המסך: בוחרים קורס וסוג הרצאה, ולוחצים. הבנתי מתמללת ושומרת תמונה של כל שקף חדש.</p>
+<p style="margin:0;color:#C9D8CF">חלון קטן נפתח באמצע המסך: בוחרים קורס וסוג הרצאה (חיה בעברית, חיה באנגלית או מוקלטת), ולוחצים. הבנתי מתמללת ושומרת תמונה של כל שקף חדש.</p>
 </div>
 
 <div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
@@ -316,7 +317,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
 <div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#FF8A6B">3</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">מסמנים ★ וממשיכים להקשיב</h3>
-<p style="margin:0;color:#C9D8CF">לחיצה אחת, או <span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#0D1B16;color:#8EF0C3;padding:1px 8px;border-radius:5px">Ctrl+Alt+M</span>, ועוברים הלאה. אחרי ההרצאה מחכה רשימת סימונים עם מה שנאמר רגע לפני, וההקלטה נפתחת 8 שניות מוקדם יותר.</p>
+<p style="margin:0;color:#C9D8CF">לחיצה אחת, או <span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#0D1B16;color:#8EF0C3;padding:1px 8px;border-radius:5px">Ctrl+Alt+M</span>, ועוברים הלאה. אחרי ההרצאה מחכה רשימת סימונים עם מה שנאמר רגע לפני, וכל סימון נפתח 8 שניות לפניו, בתמלול או בהקלטה.</p>
 </div>
 
 </div>
@@ -330,9 +331,9 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <h2 id="h-after" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">ואחרי ההרצאה, לפני המבחן</h2>
 <p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">כל ההרצאות של קורס נשמרות יחד: התמלול, תמונות השקפים והרגעים שסימנתם ב-★, כל אחד עם מה שנאמר רגע לפניו. נסו בדוגמה: לחצו על כוכב ליד שורה.</p>
 <ul style="margin:0;padding:0 22px 0 0;display:flex;flex-direction:column;gap:10px;color:#33433B;font-size:18px">
-<li>סיכום, מבחן לדוגמה ודף נוסחאות, לכל קורס בנפרד</li>
-<li>חיפוש בכל מה שנאמר בקורס</li>
-<li>אפשר לחבר את אפליקציית ה-AI שלך לתיקיית הקורסים, והיא תקרא את ההרצאה בעצמה</li>
+<li>חיפוש בכל מה שנאמר בקורס, שפותח בדיוק את הרגע</li>
+<li>&quot;הסבר לכל הרגעים&quot;: מה היה חשוב בכל ★ שסימנתם</li>
+<li>סיכום, מבחן דמה ודף נוסחאות: באפליקציית ה-AI שלך. מחברים אותה להבנתי פעם אחת, והיא קוראת את ההרצאות בעצמה. עובד עם <span dir="ltr" style="unicode-bidi:isolate">Claude</span>, <span dir="ltr" style="unicode-bidi:isolate">ChatGPT</span> ו-<span dir="ltr" style="unicode-bidi:isolate">Gemini</span>.</li>
 </ul>
 </div>
 <div style="flex:1.1 1 460px;min-width:0">
@@ -403,17 +404,21 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>צריך מפתח Gemini?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כדי לקבל תשובות בתוך הבנתי, כן, אבל אין צורך להבין בזה כלום: בפעם הראשונה לוחצים &quot;יצירת מפתח והדבקה&quot;, והבנתי פותחת את הדף הנכון אצל גוגל ומסבירה מה ללחוץ. המפתח אישי, בלי כרטיס אשראי, והמכסה היא של גוגל. בלי מפתח אפשר להעתיק את השאלה עם חמש הדקות האחרונות ל-ChatGPT, Gemini או Claude.</p>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כדי לקבל תשובות בתוך הבנתי, כן, אבל אין צורך להבין בזה כלום: בפעם הראשונה לוחצים &quot;יצירת מפתח והדבקה&quot;, והבנתי פותחת את הדף הנכון אצל גוגל ומסבירה מה ללחוץ. המפתח אישי, בלי כרטיס אשראי, והמכסה היא של גוגל. בלי מפתח אפשר להעתיק את השאלה עם חמש הדקות האחרונות ל-ChatGPT, Gemini או Claude, או לחבר אליה את Claude או ChatGPT שיש לך עליהם מנוי.</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>מה קורה בהפעלה הראשונה?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">בהפעלה הראשונה הבנתי מורידה את מודל התמלול (<span dir="ltr" style="unicode-bidi:isolate">1.6 GB</span> בערך לכל שפה, עברית ואנגלית בנפרד, צריך אינטרנט). בהתקנה היא מבקשת רשות פעם אחת להתקין את Tesseract, שקורא טקסט משקפים. תמיכה בכרטיס מסך היא התקנה אופציונלית, חד-פעמית. בכל הפעלה היא גם בודקת ב-GitHub מהי הגרסה האחרונה, בלי לשלוח מידע עליך.</p>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">בהפעלה הראשונה הבנתי מורידה את מודל התמלול (<span dir="ltr" style="unicode-bidi:isolate">1.6 GB</span> בערך לכל שפה, עברית ואנגלית בנפרד, צריך אינטרנט). בהתקנה היא מבקשת רשות פעם אחת להתקין את Tesseract, שקורא טקסט משקפים. תמיכה בכרטיס מסך היא התקנה אופציונלית, חד-פעמית. אם האינטרנט נקטע באמצע ההורדה, היא ממשיכה מאותה נקודה כשהוא חוזר. בכל הפעלה היא גם בודקת ב-GitHub מהי הגרסה האחרונה, בלי לשלוח מידע עליך (אפשר לכבות את זה בהגדרות).</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>יש לי מחשב נייד רגיל. זה יעבוד?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הבנתי נבנתה למחשב נייד רגיל, בלי כרטיס מסך. התמלול רץ על המעבד. עם כרטיס NVIDIA הוא מהיר יותר ומדביק קצב גם בהרצאות ארוכות, והבנתי תציע התקנה בלחיצה אחת.</p>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הבנתי נבנתה למחשב נייד רגיל, בלי כרטיס מסך. התמלול רץ על המעבד. בהרצאה חיה בעברית, טיוטה מהירה מראה מה נאמר עכשיו עד שהתמלול המלא מגיע. עם כרטיס NVIDIA התמלול מהיר יותר ומדביק קצב גם בהרצאות ארוכות, והבנתי תציע התקנה בלחיצה אחת.</p>
+</details>
+<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>מה קורה כשהאינטרנט נופל באמצע הרצאה?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">התמלול ממשיך: הוא רץ על המחשב שלך ולא צריך אינטרנט, וגם השקפים ממשיכים להישמר. רק שאלות צריכות חיבור, והחלון אומר שאין אינטרנט ושאפשר לשאול שוב כשהוא חוזר. שקף עם נוסחאות שלא נקרא בינתיים נקרא לבד כשהחיבור חוזר.</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
@@ -485,7 +490,9 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     q:{t:'דלתא ואפסילון הם שני ״שטחי ביטחון״ בהגדרת הגבול: אפסילון הוא כמה קרוב ל-L רוצים להיות, ודלתא היא כמה קרוב ל-a צריך להישאר כדי להבטיח את זה.',s:'מבוסס על 12:38'},
     '3':{t:'ב-3 הדקות האחרונות: המרצה הסביר שהערכים מתקרבים ל-L, הדגיש שהערך בנקודה עצמה לא משנה, ואמר שזה יהיה במבחן.',s:'מבוסס על 12:43 עד 12:46'},
     '7':{t:'ב-7 הדקות האחרונות: עברו להגדרת הגבול בנקודה, הוסבר הקשר בין אפסילון לדלתא, והודגש שהערך בנקודה עצמה לא חשוב.',s:'מבוסס על 12:38 עד 12:46'},
-    '15':{t:'ב-15 הדקות האחרונות: סיום הנושא הקודם, מעבר להגדרת הגבול, הסבר על הקשר בין אפסילון לדלתא, ודגש למבחן.',s:'מבוסס על 12:31 עד 12:46'}
+    '15':{t:'ב-15 הדקות האחרונות: סיום הנושא הקודם, מעבר להגדרת הגבול, הסבר על הקשר בין אפסילון לדלתא, ודגש למבחן.',s:'מבוסס על 12:31 עד 12:46'},
+more:{t:'בהרצאה הוסבר שהסדר חשוב: קודם בוחרים אפסילון, כמה קרוב ל-L, ורק אז מוצאים דלתא שמתאימה לו. אם לכל אפסילון יש דלתא כזאת, הגבול הוא L. המרצה הוסיף שהערך בנקודה a עצמה לא נכנס לחשבון.',s:'מבוסס על 12:38 עד 12:43'},
+ex:{t:'דוגמה: f(x)=2x ו-a=1, אז L=2. רוצים ש-f תהיה במרחק פחות מ-0.1 מ-2? מספיק ש-x יהיה במרחק פחות מ-0.05 מ-1. כלומר לאפסילון 0.1 מתאימה דלתא 0.05. זו דוגמה להמחשה, לא משהו שנאמר בהרצאה.',s:'מבוסס על 12:38'}
   };
   var STAR='M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z';
   function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
@@ -555,6 +562,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     var again=document.querySelector('#pillsMount button[data-k="'+ans+'"]'); if(again) again.focus();
   });
   document.getElementById('askBtn').addEventListener('click',function(){ans='q';renderPills();renderAns();});
+document.getElementById('fuMount').addEventListener('click',function(e){var b=e.target.closest('button[data-f]'); if(!b) return; ans=b.dataset.f; renderPills(); renderAns(); var again=document.querySelector('#fuMount button[data-f="'+ans+'"]'); if(again) again.focus();});
   var toastEl=document.getElementById('winToast'), toastTimer=null;
   function markToast(){
     document.getElementById('winToastTxt').textContent='סומן';
