@@ -151,3 +151,7 @@ jobs:
         run: python tools/test_course_guess.py
       - name: Slides and questions - only stable slides, a picture when a question begins, "what I missed" (3, 7, 15 minutes)
         run: python tools/test_slides.py
+      - name: Smooth screen capture - Desktop Duplication, and mss when it cannot (a video does not jump at every look)
+        run: |
+          python -m pip install mss==10.2.0
+          python tools/test_smooth_capture.py

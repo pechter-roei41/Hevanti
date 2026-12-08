@@ -3,6 +3,10 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next (not released yet)
+
+- **Smooth screen capture:** slides are photographed with DXGI Desktop Duplication (`SmoothGrab`, pure ctypes, no new package) instead of mss's GDI BitBlt, which stopped Windows from drawing for ~25 ms at every look: a video on the screen skipped 3-4 frames every 3 s (measured 8.12.2026 at 144 Hz: 23-24 long gaps in 20 pictures with mss, 3-4 with Desktop Duplication, the same as with no capture; a picture takes 5 ms instead of 23). An area across two screens, a rotated or HDR screen, or a screen on another graphics card than the one Windows lets us use, goes to mss for that picture; three failures in a row switch to mss for the lecture and say so once. `LT_SMOOTH_CAPTURE=0` turns it off. Test: `test_smooth_capture.py`.
+
 ## 2.29 (7.12.2026)
 
 - **Model download on a weak line:** a cut piece goes on from the byte it reached (also after a restart), a network drop is waited out instead of switching to the slow regular download from zero, small files are tried again too, and the download tries again by itself when the internet comes back ("אין חיבור לאינטרנט" on the page, "try again" only after an hour with nothing arriving).
