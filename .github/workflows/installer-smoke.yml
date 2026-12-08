@@ -1,5 +1,7 @@
-# Builds Hevanti-Setup.exe exactly as release.yml does, but publishes nothing: installs it on a clean Windows machine,
+# Builds Hevanti-Setup.exe exactly as release.yml does, but publishes no release: installs it on a clean Windows machine,
 # starts the program with its own Python, checks that the pages are served, and uninstalls it.
+# When the smoke test passes, the installer is kept as a workflow artifact (14 days, visible only to people with access
+# to the repository's Actions), so a build of main can be tried on a real computer before it is released.
 # Runs when the installer, its build or the smoke test change (and by hand: Actions > installer-smoke > Run workflow).
 # Keep the build steps the same as in release.yml (job "setup").
 name: installer-smoke
@@ -50,3 +52,15 @@ jobs:
       - name: Smoke test - install, start, uninstall
         shell: pwsh
         run: ./tools/smoke_install.ps1 dist/Hevanti-Setup.exe
+      - name: SHA-256 of the installer
+        shell: pwsh
+        run: (Get-FileHash dist/Hevanti-Setup.exe -Algorithm SHA256).Hash.ToLower() + "  Hevanti-Setup.exe" | Out-File -Encoding ascii dist/Hevanti-Setup.exe.sha256
+      - name: Keep the installer (not a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hevanti-Setup-${{ github.sha }}
+          path: |
+            dist/Hevanti-Setup.exe
+            dist/Hevanti-Setup.exe.sha256
+          retention-days: 14
+          if-no-files-found: error
