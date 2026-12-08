@@ -191,10 +191,14 @@ check("ScreenWatcher takes every picture through SmoothGrab (none straight from 
 check("...and closes it when the lecture ends", "grab.close()" in body)
 
 # 9. Windows: a real picture (the real code, not the fakes)
-if sys.platform == "win32":
+try:
+    import mss
+except ImportError:
+    mss = None
+    print("SKIP the real picture: mss is not installed (pip install mss)")
+if sys.platform == "win32" and mss is not None:
     importlib.reload(L)
     L.log = lambda m: said.append(m)
-    import mss
     with (getattr(mss, "MSS", None) or mss.mss)() as sct:
         mon = sct.monitors[1]
         g = L.SmoothGrab(sct)
