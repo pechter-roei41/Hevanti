@@ -117,9 +117,14 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200)
 
     def open_lecture(name):
-        pg.evaluate("h => { location.hash = h; }", "t=" + urllib.parse.quote(COURSE + "/" + name))
+        # (the title says "טוען..." from here until this lecture has loaded, so the wait below never sees the previous one)
+        pg.evaluate("h => { const t = document.querySelector('#pastTitle'); if (t) t.textContent = 'טוען...'; location.hash = h; }",
+                    "t=" + urllib.parse.quote(COURSE + "/" + name))
         pg.wait_for_function("() => document.querySelector('#vPast') && !document.querySelector('#vPast').hidden", timeout=8000)
-        pg.wait_for_timeout(700)
+        # the folds are set only when the transcript has come from the server (the title stops saying "טוען..."): a fixed
+        # wait was too short on a slow CI runner (main, 8.12.2026: the free question looked closed)
+        pg.wait_for_function("() => { const t = document.querySelector('#pastTitle'); return t && t.textContent && t.textContent !== 'טוען...'; }", timeout=10000)
+        pg.wait_for_timeout(300)
         return pg.evaluate(STUDY)
 
     # 2. the study cards were removed (6.12.2026): no lecture shows them, every lecture shows the line about the AI app
