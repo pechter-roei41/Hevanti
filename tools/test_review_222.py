@@ -109,6 +109,29 @@ with sync_playwright() as p:
         pg.context.close()
         return early, v
 
+    # ---- home shows whole, not in parts: a half-built home showed first and then jumped down as each answer came (8.12.2026) ----
+    L.save_settings(math={"plan": "paid"})   # (a regular day: with no key home is "first", which needs no lectures and shows at once)
+    held = Held()
+    pg = page("/", held=held, which="/api/library")
+    vis = "() => getComputedStyle(document.querySelector('#vHome')).visibility"
+    hidden_early = pg.evaluate(vis)
+    held.released = True
+    while held:
+        held.pop(0).continue_()
+    pg.wait_for_timeout(600)
+    check("home: not shown while its lectures are still on the way, shown whole once they come", hidden_early == "hidden" and pg.evaluate(vis) == "visible", (hidden_early, pg.evaluate(vis)))
+    pg.unroute_all(behavior="wait")
+    pg.context.close()
+    held = Held()
+    pg = page("/", held=held, which="/api/library")
+    pg.wait_for_timeout(1300)
+    check("home: an answer that never comes does not leave it blank (it shows after 1.5 s)", pg.evaluate(vis) == "visible", pg.evaluate(vis))
+    held.released = True
+    while held:
+        held.pop(0).continue_()
+    pg.unroute_all(behavior="wait")
+    pg.context.close()
+    L.save_settings(math={})
     # ---- P1: the saved course at home, whichever answer comes first ----
     for which in ("/api/app", "/api/library"):
         early, v = late("/", which, "#courseSel", "פיזיקה 1", which)

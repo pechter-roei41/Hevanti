@@ -309,7 +309,7 @@ select.small{padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);
 .ctabs button{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;text-align:start;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;color:var(--fg)}
 .ctabs button .ic{grid-row:span 2;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
 .ctabs button b{font-size:16px}
-.ctabs button small{color:var(--muted);font-size:14px;line-height:1.3}
+.ctabs button small{color:var(--muted);font-size:14px;line-height:1.3;min-height:1.3em}   /* (the count's line is kept while it is still empty: the tabs grew 6 px when it came, and the page under them jumped) */
 .ctabs button small.warn{color:var(--rec);font-weight:700}
 .ctabs button small.ok{color:var(--ok);font-weight:700}
 .ctabs button[aria-selected="true"]{background:var(--sunk)}   /* design 3: "where am I" is one shape everywhere: sunk paper, ink, 800 */
@@ -627,6 +627,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .nav .glide{background:var(--sunk);border-radius:999px}
 .nav.glide-on button[aria-current="page"]{background:transparent}
 .nav.glide-on button[aria-current="page"]:hover{background:transparent}
+#vHome:not([data-mode]),#vHome:not([data-mode]) ~ .quitrow,main:has(#vHome:not([data-mode])) > .tip{visibility:hidden}   /* home shows once it knows its state: before, a half-built home showed for a moment and then jumped down (8.12.2026) */
 .seg.glide-box{background:var(--surface)}
 .seg .glide{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:999px}
 .seg.glide-on button,.seg.glide-on button[aria-pressed="true"]{background:transparent;box-shadow:none}
@@ -2098,7 +2099,7 @@ function drawHome() {   // home looks the same with or without a lecture; a lect
   const mode = m0 === "first" || (m0 === "ended" && setupWanted(app)) ? "first" : "day";
   homeNow = mode;
   for (const [k, id] of [["first", "#hFirst"], ["day", "#hDay"]]) $(id).hidden = k !== mode;
-  $("#vHome").dataset.mode = mode;
+  if (mode !== "day" || libSeen || $("#vHome").dataset.mode) $("#vHome").dataset.mode = mode;   // (a regular day waits for its lectures too: they came a moment later and pushed half the screen down)
   const s = app.session, go = $("#goLecture");
   go.hidden = m0 !== "live";
   $("#startQuick").hidden = $("#recTile").hidden = m0 === "live";   // (a lecture runs: nothing else to start from here)
@@ -2107,6 +2108,7 @@ function drawHome() {   // home looks the same with or without a lecture; a lect
   if (mode === "day") drawHomeDay();
   drawHomeBars(app);
 }
+setTimeout(() => { const h = $("#vHome"); if (!h.dataset.mode) h.dataset.mode = "wait"; }, 1500);   // (the server did not answer yet: home shows as it is, never stays blank)
 // the bars above the state: at most one at a time, the most urgent first (an update, the NVIDIA card, "answer here" off, the settings tip)
 function drawHomeBars(d) {
   const m = (d && d.math) || {}, s = d && d.session, mode = homeNow;
@@ -2759,6 +2761,7 @@ async function openCourse(name) {
   show("course"); if (courseAsk && courseName !== name) courseAsk.reset(); courseName = name; courseTextCache = ""; courseChars = null;
   $("#cTitle").replaceChildren(el("bdi", "", name)); $("#cSub").textContent = "טוען..."; $("#glossIn").value = ""; $("#cSize").textContent = "";
   $("#cSug").hidden = true; $("#cSug").replaceChildren();
+  setCTab("lec"); drawCourseLib();   // (the lectures are known already: shown at once, not after the course's details come - the card under them jumped down)
   let d; try { d = await api("/api/course?c=" + encodeURIComponent(name)); } catch (e) { d = {none: true}; }
   if (d.none) { $("#cSub").textContent = "הקורס לא נמצא."; return; }
   $("#glossIn").value = d.glossary || ""; $("#sylStat").textContent = "";
