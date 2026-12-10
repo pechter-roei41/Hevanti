@@ -504,6 +504,39 @@ sC.thread.join(30)
 check("stopped while the model loads: the keys were registered and are given back",
       NoHotkey.made and NoHotkey.made[-1].started and NoHotkey.made[-1].stopped and sC.done, [(h.started, h.stopped) for h in NoHotkey.made])
 
+# Hevanti closed right after a lecture started (the menu's "close Hevanti", the black window, the app's window): the lecture is not
+# saved, as a stop within QUICK_STOP_S that the student chose to delete (10.12.2026: it was saved). An older lecture is saved as always.
+L.close_our_windows = lambda wait=True: None   # (emergency_close would close the browser windows of Hevanti)
+L.get_model = lambda lang, stub_av=False: (FakeWhisper(), 1, "fake CPU")
+
+
+def quit_lecture(name, age, how):
+    FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [speech(2.5)], SPEED, threading.Event(), []
+    course = "בדיקה סגירה " + name
+    L.create_course(course)
+    s = app.start("live", "he", L.run_live, "he", course, course=course)
+    end = time.time() + 20
+    while time.time() < end and not (s.ready and s.ready_at and s.closing):
+        time.sleep(0.05)
+    s.ready_at -= age
+    if how == "black":
+        app.emergency_close()
+    else:
+        app.stop_session(wait=30, quitting=True)
+    s.thread.join(30)
+    left = [n for n in os.listdir(L.course_dir(course)) if os.path.isdir(os.path.join(L.course_dir(course), n))]
+    return s, left
+
+
+sQ, leftQ = quit_lecture("קצרה", 0, "quit")
+check("Hevanti closed 2 seconds after the lecture started: no lecture folder, not reported as saved", leftQ == [] and sQ.discard and not sQ.saved, (leftQ, sQ.discard, sQ.saved))
+sQ, leftQ = quit_lecture("ארוכה", L.QUICK_STOP_S + 5, "quit")
+check("Hevanti closed after QUICK_STOP_S: the lecture is saved", len(leftQ) == 1 and not sQ.discard and sQ.saved, (leftQ, sQ.discard, sQ.saved))
+sQ, leftQ = quit_lecture("חלון שחור", 0, "black")
+check("the black window closed right after the lecture started: no lecture folder", leftQ == [] and sQ.discard, (leftQ, sQ.discard))
+sQ, leftQ = quit_lecture("חלון שחור ארוכה", L.QUICK_STOP_S + 5, "black")
+check("the black window closed after QUICK_STOP_S: the lecture is saved", len(leftQ) == 1 and not sQ.discard, (leftQ, sQ.discard))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)

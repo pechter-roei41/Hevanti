@@ -6545,6 +6545,14 @@ QUICK_SIZE = (380, 520)   # (96-dpi pixels, the title bar included; 520 since th
 _MINI_LOCK = threading.Lock()
 
 
+def short_on_quit(s, now=None):
+    """Hevanti is closing (the menu's "close Hevanti", the black window, the app's window) while a live lecture is only QUICK_STOP_S seconds old:
+    it is not saved (there is nobody to ask). The same rule as stopKind in ask.js; a stop the student already chose (stop.is_set) is kept."""
+    if s is None or s.done or s.kind != "live" or not s.ready or not s.ready_at or s.stop.is_set():
+        return False
+    return (now if now is not None else time.time()) - s.ready_at <= QUICK_STOP_S
+
+
 def _browser_exe():
     rel = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
     for r in rel:
@@ -9794,11 +9802,14 @@ class App:
                 else:
                     log(f"לא הצלחתי להעביר את ההקלטה לקורס \"{sess.pending_course}\" ({r.get('error', '')}). אפשר להעביר אותה מדף ההרצאה.")
 
-    def stop_session(self, wait=0, discard=False):
+    def stop_session(self, wait=0, discard=False, quitting=False):
         with self.lock:
             s = self.session
+        if quitting and short_on_quit(s):   # Hevanti closes right after a lecture started: it is not saved (10.12.2026: it was)
+            discard = True
+            log("ההרצאה נמחקה (הבנתי נסגרה מיד אחרי שההרצאה התחילה).")
         if s is not None and not s.done:
-            s.discard = bool(discard)
+            s.discard = bool(discard) or (quitting and s.discard)
             if not s.stop.is_set():
                 s.stop_at = time.time()
             s.stop.set()
@@ -10387,6 +10398,8 @@ class App:
         with self.lock:
             s = self.session
         if s is not None:
+            if short_on_quit(s):   # closed right after a lecture started: not saved
+                s.discard = True
             s.stop.set()
             if s.closing:
                 try:
@@ -12395,7 +12408,7 @@ def main():
         log("עוצר...")
     # The lecture is saved first, with the small window and the button still on screen ("שומר וסוגר..."); only then they close.
     # (Before: they closed at once and the student saw nothing while a slow computer finished the last seconds.)
-    APP.stop_session(wait=90)
+    APP.stop_session(wait=90, quitting=True)
     close_our_windows()
     server.stop()
     _remove_quietly(APP_FILE)
