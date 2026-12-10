@@ -97,6 +97,8 @@ PAIRS = [
     ("home: the line said now (now-ink) on the now-line, in the 'מה נאמר עכשיו' box", "css:--now-ink", "css:--now", "cssdark:--now-ink", "cssdark:--now", TEXT),
     ("home: the earlier lines (ink) and the box title (ink-muted) on sunk paper", "ink-muted", "sunk-paper", "night-muted", "night-sunk", TEXT),
     ("home: 'עצירת התמלול' (recording red text, ghost) on a sheet", "recording-red", "sheet", "night-recording", "night-sheet", TEXT),
+    # the floating button (9.12.2026): its red dot (the same C2412D in both themes) sits in a ring of the page's colour (red on the green is only 1.21:1)
+    ("floating button: the red dot against its ring of paper (by day) and of night paper (at night)", "recording-red", "paper", "recording-red", "night-paper", GRAPHIC),
 ]
 for what, lf, lb, df, db, need in PAIRS:
     r_light, r_dark = C.ratio(col(lf), col(lb)), C.ratio(col(df), col(db))

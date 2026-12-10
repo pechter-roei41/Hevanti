@@ -7449,10 +7449,49 @@ def _button_halo(S, P, hv):
     return im
 
 
+BTN_SHADOW = ((1.0, 1.2, 0.22), (4.0, 4.0, 0.30))   # (down, blur, darkness) per 56 px: a small tight shadow under the circle and a wide soft one (9.12.2026)
+
+
+def _button_shadow(S, SP):
+    """The soft shadow under the floating button, on a transparent square of S + 2*SP (the circle sits in its middle): two black
+    layers, a tight one just under the circle and a wide soft one lower down. It lives in its own click-through window under the
+    button, because a layered window catches the mouse on every pixel that is not fully transparent (a shadow in the button's own
+    picture would take the clicks meant for the lecture round it)."""
+    key = ("shadow", S, SP)
+    if key in _BTN_CACHE:
+        return _BTN_CACHE[key]
+    from PIL import Image, ImageDraw, ImageFilter
+    W = S + 2 * SP
+    u_ = S / 56.0
+    K = 4
+    disc = Image.new("L", (S * K, S * K), 0)
+    ImageDraw.Draw(disc).ellipse([0, 0, S * K - 1, S * K - 1], fill=255)
+    disc = disc.resize((S, S), Image.LANCZOS)
+    alpha = Image.new("L", (W, W), 0)
+    for dy, blur, dark in BTN_SHADOW:
+        m = Image.new("L", (W, W), 0)
+        m.paste(disc, (SP, SP + int(round(dy * u_))))
+        m = m.filter(ImageFilter.GaussianBlur(blur * u_)).point(lambda v, d=dark: int(v * d))
+        alpha = _alpha_over(alpha, m)
+    im = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    im.putalpha(alpha)
+    _BTN_CACHE[key] = im
+    return im
+
+
+def _alpha_over(a, b):
+    """Two alpha masks (PIL "L") laid one over the other: a + b * (1 - a)."""
+    import numpy as np
+    from PIL import Image
+    x, y = np.asarray(a, dtype=np.float32) / 255.0, np.asarray(b, dtype=np.float32) / 255.0
+    return Image.fromarray(np.clip((x + y * (1.0 - x)) * 255.0 + 0.5, 0, 255).astype(np.uint8), "L")
+
+
 def _button_image(S, p=0.0, rec=True, side="right", dark=False, dot_scale=1.0, K=8, pad=0, hover=0.0):
     """The floating button as a picture (RGBA, S x S): a solid green circle, and on it the logo (p = 0) or the X (p = 1) - or a moment of the
     turn between them (0 < p < 1, already eased) - and, when a lecture is being recorded, the red dot with a ring in the page's colour, at the
-    top on the side of the screen's edge. Outside the circle it is transparent."""
+    bottom on the side of the screen's edge (at the top it read as an "unread message" badge on the bubble; 9.12.2026). Outside the circle
+    it is transparent."""
     p = round(min(max(p, 0.0), 1.0) * 16) / 16.0   # (17 pictures of the turn: kept, so a frame of the animation costs about a millisecond)
     key = ("base", S, p, K)
     base = _BTN_CACHE.get(key)
@@ -7479,15 +7518,15 @@ def _button_image(S, p=0.0, rec=True, side="right", dark=False, dot_scale=1.0, K
         base = base.resize((S, S), Image.LANCZOS)
         _BTN_CACHE[key] = base
     im = base.copy()
-    if rec:   # the red dot: on the top, on the side of the screen's edge; a ring in the colour of the page keeps it apart from the green
+    if rec:   # the red dot: at the bottom, on the side of the screen's edge; a ring in the colour of the page keeps it apart from the green (red on the green is only 1.21:1)
         from PIL import Image, ImageDraw
         K2 = 4
         layer = Image.new("RGBA", (S * K2, S * K2), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         u_ = S / 56.0
-        cx, cy = S * (0.80 if side == "right" else 0.20) * K2, S * 0.20 * K2
-        r = 7 * u_ * dot_scale * K2
-        rr = r + 2 * u_ * K2
+        cx, cy = S * (0.80 if side == "right" else 0.20) * K2, S * 0.80 * K2   # (always at the bottom, also in the top corners of the screen)
+        r = 5.5 * u_ * dot_scale * K2   # (11 across on a button of 56)
+        rr = r + 1.6 * u_ * K2
         d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=BTN_RING[1 if dark else 0] + (255,))
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BTN_REC + (255,))
         im.alpha_composite(layer.resize((S, S), Image.LANCZOS))
@@ -7632,6 +7671,8 @@ class MiniButton(threading.Thread):
         S, margin = max(self.SIZE, int(round(self.SIZE * scale))), int(round(12 * scale))
         P = int(round(9 * scale))   # room round the circle for the halo (less than the margin to the edge of the screen, so it is never cut off); the transparent part lets clicks through
         W = S + 2 * P
+        SP = int(round(14 * scale))   # room round the circle for its shadow (sideways it fades out within the 12 px margin to the edge of the screen)
+        SW = S + 2 * SP
         proc_t = ctypes.WINFUNCTYPE(LR, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
 
         class WNDCLASS(ctypes.Structure):
@@ -7673,6 +7714,7 @@ class MiniButton(threading.Thread):
         u.TrackMouseEvent.argtypes = [ctypes.c_void_p]
         st = {"hover": False, "hv": 0.0, "hv_t": 0.0, "hv_last": 0.0, "hv_timer": False, "down": None, "shown": False, "corner": "", "pulsed": None, "pulse_until": 0.0, "pulse_on": False,
               "pt": 0.0, "target": 0, "a_t": 0.0, "anim_timer": False, "anim_last": 0.0, "err_logged": False, "sig": None,
+              "shadow_hwnd": 0, "shadow_alpha": None, "shadow_bad": False,
               "mark_n": APP.mark_n, "saved_n": APP.saved_n, "toast_hwnd": 0, "toast_on": False, "toast_until": 0.0, "toast_kind": ""}
 
         def look():
@@ -7687,12 +7729,60 @@ class MiniButton(threading.Thread):
             dot = 1.0 + (0.07 * math.sin(time.time() * 2 * math.pi / 2.4) if (rec and _motion_allowed()) else 0.0)
             return _bezier_ease(st["pt"]), rec, side, dark, round(dot, 2)
 
-        def draw(alpha=235, force=False):
-            """Put the picture on the window (per-pixel alpha: a smooth round edge, and the corners are see-through)."""
+        def shadow_off():
+            """The shadow failed (once): logged, hidden for good, and the button goes on working without it."""
+            st["shadow_bad"] = True
+            save_error("floating button shadow")
+            try:
+                if st["shadow_hwnd"]:
+                    u.ShowWindow(st["shadow_hwnd"], 0)
+            except Exception:
+                pass
+
+        def draw_shadow(alpha, force=False):
+            """The shadow window under the button (click-through), drawn with the same overall alpha as the button (so it blinks with it)."""
+            h = st["shadow_hwnd"]
+            if not h or st["shadow_bad"] or (alpha == st["shadow_alpha"] and not force):
+                return
+            st["shadow_alpha"] = alpha
+            screen = u.GetDC(None)
+            mdc = hbm = old = None
+            try:
+                data = _premultiplied_bgra(_button_shadow(S, SP))
+                mdc = g.CreateCompatibleDC(screen)
+                bmi = BMIH(ctypes.sizeof(BMIH), SW, -SW, 1, 32, 0, 0, 0, 0, 0, 0)
+                bits = ctypes.c_void_p()
+                hbm = g.CreateDIBSection(mdc, ctypes.byref(bmi), 0, ctypes.byref(bits), None, 0) if mdc else None
+                if not (mdc and hbm and bits.value):   # out of GDI objects: try again next time
+                    st["shadow_alpha"] = None
+                    return
+                ctypes.memmove(bits, data, len(data))
+                old = g.SelectObject(mdc, hbm)
+                blend = BLEND(0, 0, alpha, 1)
+                if not u.UpdateLayeredWindow(h, screen, None, ctypes.byref(wintypes.SIZE(SW, SW)), mdc, ctypes.byref(wintypes.POINT(0, 0)), 0, ctypes.byref(blend), 2):
+                    raise OSError("UpdateLayeredWindow failed for the shadow")
+            except Exception:
+                shadow_off()
+            finally:
+                if mdc and old:
+                    g.SelectObject(mdc, old)
+                if hbm:
+                    g.DeleteObject(hbm)
+                if mdc:
+                    g.DeleteDC(mdc)
+                u.ReleaseDC(None, screen)
+
+        def shadow_under():
+            """The shadow sits right under the button in the z-order (both are topmost)."""
+            if st["shadow_hwnd"] and not st["shadow_bad"]:
+                u.SetWindowPos(st["shadow_hwnd"], self.hwnd, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+
+        def draw(alpha=255, force=False):
+            """Put the picture on the window (per-pixel alpha: a smooth round edge, and the corners are see-through). Solid at rest (alpha 255),
+            less only while it blinks; the shadow window gets the same alpha."""
             p, rec, side, dark, dot = look()
             hv = round(st["hv"] * 8) / 8.0
-            if hv > 0:   # hovered: fully solid, a little more than the resting "a little see-through"
-                alpha = int(round(alpha + (255 - alpha) * hv))
+            draw_shadow(alpha, force)
             sig = (round(p, 3), rec, side, dark, dot, alpha, hv)
             if sig == st["sig"] and not force:
                 return
@@ -7711,7 +7801,7 @@ class MiniButton(threading.Thread):
                 ctypes.memmove(bits, data, len(data))
                 old = g.SelectObject(mdc, hbm)
                 size, src = wintypes.SIZE(W, W), wintypes.POINT(0, 0)
-                blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, a little see-through overall, AC_SRC_ALPHA
+                blend = BLEND(0, 0, alpha, 1)   # AC_SRC_OVER, solid (less only while it blinks), AC_SRC_ALPHA
                 u.UpdateLayeredWindow(self.hwnd, screen, None, ctypes.byref(size), mdc, ctypes.byref(src), 0, ctypes.byref(blend), 2)
             finally:
                 if mdc and old:
@@ -7730,6 +7820,8 @@ class MiniButton(threading.Thread):
             corner = mini_btn_corner()
             x, y = _mini_btn_xy(area, corner, S, margin)
             u.MoveWindow(self.hwnd, x - P, y - P, W, W, True)
+            if st["shadow_hwnd"]:
+                u.MoveWindow(st["shadow_hwnd"], x - SP, y - SP, SW, SW, True)
             st["corner"] = corner
 
         def hover_to(target):
@@ -7810,13 +7902,18 @@ class MiniButton(threading.Thread):
                     place()
                     st["pt"], st["target"] = float(target), target
                     draw(force=True)
+                    if st["shadow_hwnd"] and not st["shadow_bad"]:
+                        u.ShowWindow(st["shadow_hwnd"], 4)
                     u.ShowWindow(hwnd, 4)   # SW_SHOWNOACTIVATE
+                    shadow_under()
                     st["shown"] = True
                     key = _mini_session_key()
                     if key is not None and key != st["pulsed"] and not mini_up:   # the first time in each lecture: it blinks for a few seconds
                         st["pulsed"], st["pulse_until"] = key, time.time() + 3.6
                 elif not want and st["shown"]:
                     u.ShowWindow(hwnd, 0)
+                    if st["shadow_hwnd"]:
+                        u.ShowWindow(st["shadow_hwnd"], 0)
                     st["shown"] = False
                     st["hover"], st["hv"], st["hv_t"] = False, 0.0, 0.0   # (hidden: no WM_MOUSELEAVE comes, so the halo is reset here)
                 if st["shown"] and target != st["target"]:   # the window opened or closed (from the button, Ctrl+Alt+Q, or its own button): the logo turns to an X, or back
@@ -7833,13 +7930,14 @@ class MiniButton(threading.Thread):
                     if (time.time() < st["pulse_until"] or st["pulse_on"]) and not mini_up:
                         left = st["pulse_until"] - time.time()
                         st["pulse_on"] = left > 0
-                        draw(235 if left <= 0 else (235 if int(left * 2.5) % 2 else 70))
+                        draw(255 if left <= 0 else (255 if int(left * 2.5) % 2 else 70))
                     else:
                         draw()   # (only when something changed: the gentle beat of the dot)
                 if st["shown"]:   # (stays above a full-screen lecture; moves when the corner is changed in the settings)
                     if mini_btn_corner() != st["corner"]:
                         place()
                     u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+                    shadow_under()
                 toast_tick()
                 return 0
             return u.DefWindowProcW(hwnd, msg, wp, lp)
@@ -7953,6 +8051,17 @@ class MiniButton(threading.Thread):
         # WS_EX_TOPMOST | TOOLWINDOW | LAYERED | NOACTIVATE, WS_POPUP
         self.hwnd = u.CreateWindowExW(0x8 | 0x80 | 0x80000 | 0x08000000, "HevantiMiniButton", "הבנתי - כפתור שאלות", 0x80000000,
                                       0, 0, W, W, None, None, None, None)
+        try:   # the shadow: its own window, TOPMOST | TOOLWINDOW | LAYERED | TRANSPARENT (clicks go through) | NOACTIVATE
+            swc = WNDCLASS()
+            st["shadow_cb"] = proc_t(lambda h, m, w, l: u.DefWindowProcW(h, m, w, l))   # (kept: it must not be collected)
+            swc.lpfnWndProc, swc.lpszClassName, swc.hbrBackground = st["shadow_cb"], "HevantiMiniButtonShadow", None
+            u.RegisterClassW(ctypes.byref(swc))
+            st["shadow_hwnd"] = u.CreateWindowExW(0x8 | 0x80 | 0x80000 | 0x20 | 0x08000000, "HevantiMiniButtonShadow", "הבנתי - צל הכפתור",
+                                                  0x80000000, 0, 0, SW, SW, None, None, None, None) or 0
+            if not st["shadow_hwnd"]:
+                raise OSError("CreateWindowExW failed for the shadow")
+        except Exception:
+            shadow_off()
         threading.Thread(target=_warm_button, args=(S,), daemon=True).start()   # (the pictures of the turn, once, in the background)
         draw(force=True)
         u.SetTimer(self.hwnd, 1, 100, None)

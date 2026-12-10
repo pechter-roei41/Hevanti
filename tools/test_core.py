@@ -575,7 +575,8 @@ b_mid = L._button_image(56, 0.5, True, "right")
 check("floating button: the circle is solid green (1B6E4B) with nothing round it, and the corners are see-through", _is_green(b_logo.getpixel((5, 28))) and _is_green(b_logo.getpixel((50, 28))) and b_logo.getpixel((0, 0))[3] == 0 and b_logo.getpixel((55, 55))[3] == 0 and b_logo.getpixel((28, 0))[3] > 150, [b_logo.getpixel(q) for q in ((5, 28), (0, 0), (28, 0))])
 check("floating button: the logo is a thin cream line (no cream disc, no fill) with the cream letter ה inside, its left leg soft green, and no yellow", _near(b_logo, 12, 25, _is_cream) and _near(b_logo, 28, 20, _is_cream) and _near(b_logo, 33, 26, _is_cream) and _near(b_logo, 23, 28, lambda c: abs(c[0] - 220) < 14 and abs(c[1] - 235) < 14 and c[3] == 255) and not any(_is_yellow(b_logo.getpixel((x, y))) for x in range(56) for y in range(56)) and _is_green(b_logo.getpixel((18, 34))) and not _near(b_logo, 28, 28, _is_cream), [b_logo.getpixel(q) for q in ((12, 25), (28, 20), (33, 26), (23, 28))])
 check("floating button: open, the logo is gone and a white X is in its place (no yellow, no cream)", _near(b_x, 28, 28, _is_white) and _near(b_x, 20, 20, _is_white) and _near(b_x, 36, 20, _is_white) and not any(_is_yellow(b_x.getpixel((x, y))) for x in range(56) for y in range(56)) and not _near(b_x, 12, 25, _is_cream), [b_x.getpixel(q) for q in ((28, 28), (20, 20), (36, 20))])
-check("floating button: the red dot (C2412D) is at the top, on the side of the screen's edge, and not when nothing is recorded", _near(b_dot, 45, 11, _is_red) and not _near(b_dot, 11, 11, _is_red) and _near(b_left, 11, 11, _is_red) and not _near(b_left, 45, 11, _is_red) and not _near(b_logo, 45, 11, _is_red) and _near(b_x, 45, 11, _is_red))
+check("floating button: the red dot (C2412D) is at the bottom, on the side of the screen's edge (not at the top, where it read as an unread badge), and not when nothing is recorded", _near(b_dot, 45, 45, _is_red) and not _near(b_dot, 11, 45, _is_red) and not _near(b_dot, 45, 11, _is_red) and _near(b_left, 11, 45, _is_red) and not _near(b_left, 45, 45, _is_red) and not _near(b_logo, 45, 45, _is_red) and _near(b_x, 45, 45, _is_red))
+check("floating button: the red dot is 11 across on a button of 56 (radius 5.5): red 4 px from its centre, the ring (not red) 7 px away", _is_red(b_dot.getpixel((48, 45))) and not _is_red(b_dot.getpixel((51, 45))), [b_dot.getpixel(q) for q in ((48, 45), (51, 45))])
 import tempfile as _tf
 from PIL import Image
 _ico = os.path.join(_tf.mkdtemp(), "w.ico")
@@ -583,10 +584,10 @@ L._write_window_icon(_ico)
 _ic = Image.open(_ico)
 _isz = sorted(_ic.info.get("sizes", []))
 check("window icon: a .ico of 7 sizes (16 to 256), the logo is a green bubble with a white letter ה and a soft left leg, a thin light outline, no yellow", _isz == [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)] and (lambda f: _is_white(f.getpixel((128, 67))) and _is_white(f.getpixel((169, 103))) and abs(f.getpixel((87, 130))[0] - 220) < 14 and _is_cream(f.getpixel((128, 7))) and abs(f.getpixel((60, 100))[1] - 122) < 12 and not any(_is_yellow(f.getpixel((x, y))) for x in range(0, 256, 3) for y in range(0, 256, 3)))(_ic.ico.getimage((256, 256)).convert("RGBA")), _isz)
-ring_light, ring_night = L._button_image(56, 0.0, True, "right", False).getpixel((53, 11)), L._button_image(56, 0.0, True, "right", True).getpixel((53, 11))
+ring_light, ring_night = L._button_image(56, 0.0, True, "right", False).getpixel((51, 45)), L._button_image(56, 0.0, True, "right", True).getpixel((51, 45))
 check("floating button: the ring round the dot is the colour of the page (paper by day, night paper at night)", ring_light[0] > 235 and ring_light[2] > 220 and ring_light[3] > 230 and ring_night[0] < 60 and ring_night[3] > 230, (ring_light, ring_night))
 check("floating button: a moment of the turn is neither the logo nor the X", b_mid.tobytes() != b_logo.tobytes() and b_mid.tobytes() != b_x.tobytes())
-check("floating button: it is drawn the same at 125% and 150% (a bigger picture, the same shape: green, the dot, the X)", all(_is_green(L._button_image(S_, 0.0, False).getpixel((int(S_ * 5 / 56), S_ // 2))) and _near(L._button_image(S_, 1.0, False), S_ // 2, S_ // 2, _is_white) and _near(L._button_image(S_, 0.0, True, "right"), int(S_ * 0.8), int(S_ * 0.2), _is_red) for S_ in (70, 84)))
+check("floating button: it is drawn the same at 125% and 150% (a bigger picture, the same shape: green, the dot, the X)", all(_is_green(L._button_image(S_, 0.0, False).getpixel((int(S_ * 5 / 56), S_ // 2))) and _near(L._button_image(S_, 1.0, False), S_ // 2, S_ // 2, _is_white) and _near(L._button_image(S_, 0.0, True, "right"), int(S_ * 0.8), int(S_ * 0.8), _is_red) for S_ in (70, 84)))
 check("floating button: the bytes for Windows are premultiplied BGRA, S x S x 4", len(L._button_rgba(56, 0.0, True)) == 56 * 56 * 4 and L._button_rgba(56, 0.0, True)[3] == 0)
 # the hovered button: a halo round the circle, in a window a little bigger than the circle (the circle stays where it was)
 for S_ in (56, 70, 84):
@@ -604,6 +605,18 @@ for S_ in (56, 70, 84):
 mid_h = L._button_image(56, 0.0, False, pad=9, hover=0.5)
 check("hover halo: halfway in is between none and full (it fades in)", L._button_image(56, 0.0, False, pad=9).getpixel((37, 8))[3] < mid_h.getpixel((37, 8))[3] < L._button_image(56, 0.0, False, pad=9, hover=1.0).getpixel((37, 8))[3])
 check("hover halo: the bytes for Windows are premultiplied BGRA, W x W x 4", len(L._button_rgba(56, 0.0, True, "right", False, 1.0, 9, 1.0)) == 74 * 74 * 4)
+# the shadow under the button (9.12.2026): its own click-through window, S + 2*SP wide, black, darker below the circle than above it
+for S_, SP_ in ((56, 14), (70, 18), (84, 21)):
+    sh = L._button_shadow(S_, SP_)
+    W_ = S_ + 2 * SP_
+    c_ = W_ // 2
+    below, above, side_ = sh.getpixel((c_, SP_ + S_ + 2))[3], sh.getpixel((c_, SP_ - 2))[3], sh.getpixel((SP_ - 2, c_))[3]
+    check(f"button shadow at {S_}: S + 2*SP wide, black, a soft shadow just under the circle that is darker than above it, and see-through at the far edges",
+          sh.size == (W_, W_) and max(sh.getpixel((c_, c_))[:3]) == 0 and below > 40 and below > above and side_ > 0
+          and sh.getpixel((0, 0))[3] == 0 and sh.getpixel((0, c_))[3] < 4 and sh.getpixel((W_ - 1, c_))[3] < 4,
+          (sh.size, below, above, side_, sh.getpixel((0, c_))[3]))
+check("button shadow: the two layers are laid with alpha-over (a + b(1 - a))", L._alpha_over(Image.new("L", (1, 1), 128), Image.new("L", (1, 1), 128)).getpixel((0, 0)) == 192)
+check("button shadow: kept (the same picture object the second time)", L._button_shadow(56, 14) is L._button_shadow(56, 14))
 ease = [L._bezier_ease(k / 20.0) for k in range(21)]
 check("animation: the easing curve cubic-bezier(0.2, 0.8, 0.2, 1) starts at 0, ends at 1, never goes back, and starts fast", ease[0] == 0.0 and ease[-1] == 1.0 and all(b >= a for a, b in zip(ease, ease[1:])) and ease[2] > 0.3 and ease[10] > 0.9, ease)
 shut = [L._close_size(k / 10.0) for k in range(11)]
