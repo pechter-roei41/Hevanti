@@ -3965,6 +3965,7 @@ GEMINI_LIVE_RETRY_S = 8       # a live answer cut by a busy Google: the next mod
 # another model, and the page replaces the cut answer with the new one (6.12.2026). Markers in the answer's text stream:
 ASK_RETRYING = "\x1d"         # "the answer was cut, trying another model" (the page shows a short line under the cut answer)
 ASK_RESTART = "\x1e"          # "the answer starts again here": the page drops everything before it
+ASK_CITED = "\x1f"            # the end of the answer: after it, JSON of the lines the answer cited (cited_sources), not text to show
 
 _FINISH_WHY = {   # why Gemini stopped, in words (finishReason / promptFeedback.blockReason)
     "SAFETY": "מסנן הבטיחות של Gemini עצר אותה",
@@ -4166,6 +4167,31 @@ def answer_sources(context, question, n=2):
     best = [i for i in scored if words and any(w in lines[i][1] for w in words)][:n]
     pick = sorted(best or range(max(0, len(lines) - n), len(lines)))
     return [{"t": lines[i][0], "x": lines[i][1][:160]} for i in pick]
+
+
+def _norm_time(t):
+    return ":".join(p.zfill(2) for p in str(t).split(":"))
+
+
+def cited_sources(context, answer, n=6):
+    """The lines an answer cited: each "[hh:mm:ss]" in the answer, in its order, with the line of the transcript that was sent at that
+    time (the page shows them under "על מה זה מבוסס?" and takes the times out of the answer's text, 10.12.2026). A time with no line
+    that was sent (the AI made it up) is left out. Returns [{"t": "11:12:25", "x": "..."}]."""
+    text = str(context or "").split("\nהשאלה שלי:")[0].split("\nמה הופיע על השקופיות")[0]
+    said = {}
+    for ln in text.splitlines():
+        m = _SRC_LINE.match(ln.strip())
+        if m and not m.group(2).startswith(("[על השקופית", "[כאן הופיעה", "(")):
+            said.setdefault(_norm_time(m.group(1)), m.group(2).strip()[:160])
+    out, seen = [], set()
+    for t in re.findall(r"\d{1,2}:\d{2}(?::\d{2})?", " ".join(re.findall(r"\[[^\[\]\n]{4,60}\]", str(answer or "")))):
+        t = _norm_time(t)
+        if t in said and t not in seen:
+            seen.add(t)
+            out.append({"t": t, "x": said[t]})
+            if len(out) >= n:
+                break
+    return out
 
 
 def tutor_lecture_dir(d):
@@ -11496,6 +11522,15 @@ def _app_handler():
                     self.wfile.write(("\n\n⚠ " + info["warn"]).encode("utf-8"))
                 except OSError:
                     pass
+            if ok and answer and not d.get("task"):   # the lines the answer cited, after "\x1f" at the very end (the page shows them under the answer)
+                try:
+                    cited = cited_sources(d.get("context"), answer)
+                    if cited:
+                        self.wfile.write((ASK_CITED + json.dumps(cited, ensure_ascii=False)).encode("utf-8"))
+                except OSError:
+                    pass
+                except Exception:
+                    save_error("answer cited")
             log_tokens(used, usage, chars, ok and bool(answer) and not info.get("warn"), started)   # (a cut answer is not "ok")
             if ok and answer and not info.get("warn"):   # (a cut or blocked answer is not kept: a cut summary must not replace a good one)
                 tutor_save(d, answer, ld_at_start)

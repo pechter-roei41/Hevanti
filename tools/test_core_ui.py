@@ -202,6 +202,11 @@ with sync_playwright() as p:
           r2["buttons"] == ["12:36:33", "12:40:58", "12:36:54", "12:40:11", "12:36:33"] and r2["plain"] == ["99:99:99"]
           and "[12" not in r2["text"] and "[ממש]" in r2["text"], r2)
     check("sources: a click goes to that line of the transcript", r["went"] == ["00:20:44"], r)
+    r3 = pg.evaluate("""() => { const t = document.createElement('div'); document.body.appendChild(t); const src = {collect: []};
+      BZMAsk.render(document, t, "אין לחץ עליה [11:12:25]. לכן לא מתפתח מאמץ (11:13:46) ו[11:13:46] גם ([09:00]) כאן.", src);
+      return {text: t.textContent, chips: t.querySelectorAll('.src').length, got: src.collect}; }""")
+    check("an answer in the ask box: its times leave the text (no chip, bracket or empty brackets) and are kept for 'על מה זה מבוסס'",
+          r3["chips"] == 0 and "[" not in r3["text"] and "()" not in r3["text"] and "עליה." in r3["text"] and r3["got"] == ["11:12:25", "11:13:46", "09:00"], r3)
     ask_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "System", "Program", "ask.js"), encoding="utf-8").read()
     check("question bubble: dir=auto (an English question keeps its question mark at the end)", 'qe.dir = "auto"' in ask_src and 'mk("p", "q", shown)' in ask_src)
     mini_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "System", "Program", "mini.html"), encoding="utf-8").read()

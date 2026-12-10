@@ -519,6 +519,10 @@ except urllib.error.URLError:
     hdr = None
 from urllib.parse import unquote  # noqa: E402
 check("sources: sent with the answer in a header (ASCII), as a list of lines", hdr and json.loads(unquote(hdr))[0]["t"] == "00:41:10", hdr)
+cit = L.cited_sources(ctx, "מעבירים את y לאגף אחד [0:41:10] ואז אינטגרל [00:41:40, 00:41:10] ולא [00:41:32] וגם [00:99:99] או [00:10:00].")
+check("cited lines: each time the answer cited, once, in its order, with the line that was sent; never a slide, a made-up time or an older slide",
+      cit == [{"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, {"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}], cit)
+check("cited lines: an answer with no times - nothing", L.cited_sources(ctx, "סתם תשובה") == [])
 
 srv.stop()
 print()

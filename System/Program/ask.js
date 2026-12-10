@@ -99,11 +99,20 @@
 .askp .basis .btog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .basis .btog svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .askp .basis .btog[aria-expanded=true] svg{transform:rotate(-90deg)}
-.askp .basis .bbody{display:flex;gap:10px;align-items:flex-start;padding:4px 6px 0}
+.askp .basis .bbody{display:flex;gap:8px;align-items:flex-start;padding:6px 0 0}
 .askp .basis .bbody[hidden]{display:none}
-.askp .basis img{width:56px;height:38px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none;background:var(--bg)}
-.askp .basis .bl{display:grid;gap:2px;min-width:0}
-.askp .basis .bl span{overflow-wrap:anywhere}
+.askp .basis img{width:64px;height:42px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;background:var(--bg)}
+.askp .basis .bl{display:grid;gap:6px;min-width:0;flex:1 1 auto}
+.askp .basis .bnone{overflow-wrap:anywhere;padding-top:10px}
+/* the sources of an answer: a framed card for each line - the time in a frame of its own, then what was said then */
+.askp .basis .bsrc{display:flex;align-items:flex-start;gap:9px;width:100%;box-sizing:border-box;text-align:start;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg);padding:7px 10px;font:inherit;line-height:1.5}
+.askp .basis button.bsrc{cursor:pointer}
+.askp .basis button.bsrc:hover{border-color:var(--accent)}
+.askp .basis button.bsrc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.askp .basis .btime{flex:none;display:inline-flex;align-items:center;gap:4px;margin-top:1px;padding:1px 8px;border:1px solid var(--line);border-radius:8px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.82em;font-weight:700;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.askp .basis button.bsrc .btime{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}   /* a time that opens the transcript: the green of a link */
+.askp .basis button.bsrc:hover .btime{background:var(--accent);color:var(--accent-ink)}
+.askp .basis .btxt{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .askp .alt-box{margin-top:6px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:var(--fg)}
 .askp .conv{gap:12px;padding-block:4px;grid-template-columns:minmax(0,1fr);overflow-x:hidden}   /* a long line wraps; the window never scrolls sideways */
 .askp .qa{display:grid;gap:6px;background:none;border:0;padding:0;grid-template-columns:minmax(0,1fr)}
@@ -121,7 +130,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 @keyframes hv-skshine{from{background-position:100% 0}to{background-position:0 0}}
 .askp .qa.err .a{border-color:var(--rec)}
 .askp .src,.qalist .src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:none;padding:0 7px;margin-inline:2px;border-radius:999px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.78em;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap;vertical-align:baseline}
-.askp .src::before,.qalist .src::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
+.askp .src::before,.qalist .src::before,.askp .basis .btime::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
 .askp button.src,.qalist button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
 .askp button.src:hover,.qalist button.src:hover{background:var(--accent);color:var(--accent-ink)}
 .askp button.src:focus-visible,.qalist button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -191,6 +200,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
   // starts again here). What is shown: the new answer only; while it is coming, the cut one with a short line under it.
   const RETRY_LINE = "השרתים של Gemini עמוסים כרגע. מנסה שוב בדגם אחר…";
   function answerText(raw) {
+    raw = raw.split("\x1f")[0];   // (after "\x1f" at the end: the lines the answer cited, as JSON - see citedOf)
     const at = raw.lastIndexOf("\x1e");
     if (at >= 0) return raw.slice(at + 1).replace(/\x1d/g, "");
     if (raw.endsWith("\x1d")) return raw.slice(0, -1) + "\n\n" + RETRY_LINE;
@@ -203,6 +213,13 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       (_, inner) => inner.match(/\d{1,2}:\d{2}(?::\d{2})?/g).map(t => "[" + t + "]").join(" "));
     // a time that the AI put before the full stop of a sentence goes after it: "...נאמר [00:20:44]." -> "...נאמר. [00:20:44]"
     text = text.replace(/((?:[ \t]*\[\d{1,2}:\d{2}(?::\d{2})?\])+)[ \t]*([.!?])(?=\s|$)/g, "$2$1");
+    // an answer in the ask box (src.collect): the times leave the text and are kept for "על מה זה מבוסס?" (10.12.2026: the answer reads
+    // as plain text; whoever wants the source opens it there)
+    if (src && src.collect) {
+      src.collect.length = 0;
+      text = text.replace(/[ \t]*\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g, (_, t) => { const l = normT(t); if (!src.collect.includes(l)) src.collect.push(l); return "\u0001"; })
+        .replace(/[ \t]*\(\s*\u0001[\s\u0001]*\)/g, "").replace(/\u0001/g, "");   // ("... (11:12:25)" leaves no empty brackets)
+    }
     text = text.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]/g, m => m.replace(/\n+/g, " "));   // a formula over several lines is one
     for (let line of text.split("\n")) {
       const p = doc.createElement("div");
@@ -416,12 +433,20 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       }
       bx.appendChild(rw); qa.appendChild(bx);
     }
-    // "What it is based on": under the answer, a small picture of the slide that was sent and one or two transcript lines with their times
-    // (the server picks the lines from what was really sent; the header is missing when there is nothing to show)
+    // "What it is based on": under the answer, a small picture of the slide that was sent and the transcript lines with their times.
+    // The lines are the ones the answer cited (its times left the text, see renderAnswer), each with what was said then; an answer
+    // that cited none gets the one or two lines the server picked from what was really sent (the header is missing when there is none).
+    // A time is never shown unless its line was sent: a time the AI made up is dropped.
     let basisN = 0;
-    function addBasis(qa, body, hdr) {
+    function citedOf(raw) {   // the server's list of the lines the answer cited, at the end of the stream after "\x1f"
+      const k = raw.indexOf("\x1f");
+      try { const v = k >= 0 ? JSON.parse(raw.slice(k + 1)) : []; return Array.isArray(v) ? v.filter(l => l && l.t && l.x) : []; } catch (e) { return []; }
+    }
+    function addBasis(qa, body, hdr, src, cited) {
       let lines = [];
       try { lines = hdr ? JSON.parse(decodeURIComponent(hdr)) : []; } catch (e) { lines = []; }
+      cited = (cited || []).slice(0, 6);
+      if (cited.length) lines = cited;
       const url = body.img ? "/shot?p=" + encodeURIComponent(body.img) : (body.n && body.where === "rec" ? "/shots/" + encodeURIComponent(body.n) : "");
       if (!url && !lines.length) return;
       // hidden until the student opens it: a button with a small arrow ("על מה זה מבוסס ›"), a click opens it and another closes it
@@ -431,11 +456,15 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       tog.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>');
       tog.addEventListener("click", () => { const open = body2.hidden; body2.hidden = !open; tog.setAttribute("aria-expanded", String(open)); });
       if (url) { const im = doc.createElement("img"); im.src = url; im.alt = "השקופית שהתשובה מתבססת עליה"; im.loading = "lazy"; im.addEventListener("error", () => im.remove()); body2.appendChild(im); }
-      for (const l of lines.slice(0, 2)) {   // the time stays left-to-right and the words take their own direction (a Hebrew line with English in it keeps its order)
-        const row = mk("span", ""), tm = mk("span", "", String(l.t)), tx = mk("span", "", "  " + String(l.x));
+      // each line is a framed card: the time in its own frame (a clock, left to right) and what was said then (its own direction);
+      // where the page can open the transcript, the whole card is a button that goes to that line
+      for (const l of lines.slice(0, cited.length ? 6 : 2)) {
+        const t = normT(String(l.t)), go = !!(src && src.go && (!src.known || src.known.has(t)));
+        const row = mk(go ? "button" : "div", "bsrc"), tm = mk("span", "btime", t), tx = mk("span", "btxt", String(l.x));
         tm.dir = "ltr"; tx.dir = "auto"; row.append(tm, tx); bl.appendChild(row);
+        if (go) { row.type = "button"; row.title = "לפתוח בתמלול ברגע הזה"; row.addEventListener("click", () => src.go(t)); }
       }
-      if (!lines.length) bl.appendChild(mk("span", "", "השקופית שעל המסך"));
+      if (!lines.length) bl.appendChild(mk("span", "bnone", "השקופית שעל המסך"));
       body2.appendChild(bl); bx.append(tog, body2); qa.appendChild(bx);
     }
     // ask Gemini through Hevanti; the answer appears here as it is written
@@ -450,6 +479,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       catch (e) { context = q; }
       // the sources in the answer: clickable only where the page can open the transcript, and only for times that were sent
       const known = timesIn(context), src = {go: opts.onSource || null, known: known.size ? known : null};
+      if (!extra.task) src.collect = [];   // (a whole-lecture task keeps its times in the text: there they are the way around it)
       const qa = mk("div", "qa"), ae = mk("div", "a wait"), qe = mk("p", "q", shown); qe.dir = "auto"; qa.append(qe, ae);   // dir=auto: a question in English keeps its "?" at the end
       for (let i = 0; i < 3; i++) { const l = mk("span", "sk"); l.setAttribute("aria-hidden", "true"); ae.appendChild(l); }   // the waiting look: three quiet lines (the screen reader gets the word "חושב" from the status line below)
       sayReady("חושב");
@@ -476,7 +506,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           raw += dec.decode(value, {stream: true}); text = answerText(raw); renderAnswer(doc, ae, text, src); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
         }
         raw += dec.decode(); text = answerText(raw); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
-        if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, r.headers.get("X-BZM-Src"));
+        if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, r.headers.get("X-BZM-Src"), src, citedOf(raw));
         if (opts.compact) follow();
         if (text && !text.includes("\n\n⚠ ")) { hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
         sayReady(text ? "התשובה מוכנה" : "לא התקבלה תשובה");
