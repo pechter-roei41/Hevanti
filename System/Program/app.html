@@ -45,6 +45,8 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0}
+body{text-wrap:balance}   /* no paragraph ends with one or two lonely words on its last line (9.12.2026, Roei); inherited by everything */
+.guide{text-wrap:pretty}   /* (the guide's running text keeps its full measure of 60-80 characters; pretty still keeps a lonely word off its last line) */
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:17px;line-height:1.6;min-height:100vh}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent)}
@@ -650,7 +652,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </header>
 
 <main>
-  <div class="tip" id="tipSet" role="note" hidden><span>כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים: גודל כתב, אטימות החלון הצף, מקום העיגול הירוק ומה לצלם. זה לוקח דקה.</span><button class="btn ghost small" id="tipSetGo" type="button">לפתוח את ההגדרות</button><button class="iconbtn" id="tipSetX" type="button" aria-label="סגירת ההערה" title="סגירה">✕</button></div>
+  <div class="tip" id="tipSet" role="note" hidden><span>כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים:<br>גודל כתב, אטימות החלון הצף, מקום העיגול הירוק ומה לצלם. זה לוקח דקה.</span><button class="btn ghost small" id="tipSetGo" type="button">לפתוח את ההגדרות</button><button class="iconbtn" id="tipSetX" type="button" aria-label="סגירת ההערה" title="סגירה">✕</button></div>
   <!-- HOME -->
   <section id="vHome" aria-label="מסך הבית">
     <!-- The home page shows what matters now, in one of four states (decided 17.11.2026); it never starts a lecture itself:

@@ -6515,7 +6515,7 @@ MINI_SIZE = (380, 460)   # small: it stays in a corner of the screen
 QUICK_HTML = os.path.join(SCRIPT_DIR, "quick.html")   # the quick-start window (F1): a small window in the middle of the screen when Hevanti opens
 QUICK_TITLE = "הבנתי · חלון התחלה מהירה"   # its page's title (found by an exact match; the app-window watcher takes it as the app's window too)
 QUICK_STOP_S = 10   # a lecture stopped this many seconds after it started transcribing (or sooner) is almost empty: the student is asked whether to delete it. One number for the app and the small window (both read it from /api/app)
-QUICK_SIZE = (380, 500)   # (96-dpi pixels, the title bar included)
+QUICK_SIZE = (380, 520)   # (96-dpi pixels, the title bar included; 520 since the larger text of 9.12.2026)
 _MINI_LOCK = threading.Lock()
 
 
@@ -6640,20 +6640,43 @@ def _find_quick(u):
     return found[0] if found else 0
 
 
-APP_UP_WAIT_S = 8   # "open the app" in the quick window: it waits at most this long for the app's window before it closes anyway
+APP_BORN_WAIT_S = 30   # "open the app": at most this long for the app's window to appear (a slow laptop took ~9 s) before the quick window goes anyway
 
 
-def _close_quick_when_app_up(wait=APP_UP_WAIT_S, settle=0.35):
-    """"Open the app" in the quick-start window: it closed at once, and the screen stayed empty (or showed the lecture) until the browser
-    brought the app up, a second or more (8.12.2026). Now it closes when the app's window has its page's title (the watcher found it and
-    brought it to the front) and a moment more for its first picture; after `wait` seconds it closes anyway."""
+def _hide_quick_when_app_born(before, wait=APP_BORN_WAIT_S, poll=0.03):
+    """"Open the app" when no app window is open: the quick window stays (its button says it is opening) until the app's new browser
+    window is born, and then goes at once, before the app has drawn anything. On 9.12.2026 it went at the click, and on a laptop held
+    to one core the screen then stayed empty for 9 seconds; on 8.12.2026 it waited for the app's page, and the app was seen first."""
+    u = _mini_user32() if os.name == "nt" else None
     end = time.monotonic() + wait
-    while time.monotonic() < end:
-        if _APP_WIN.get("hwnd"):
-            time.sleep(settle)
+    while u is not None and time.monotonic() < end:
+        try:
+            if any(h not in before and (("127.0.0.1" in t and "/mini" not in t and "/quick" not in t) or is_page_title(t))   # (not the small window's browser, which may start meanwhile)
+                   for h, t in _chrome_windows(u).items()):
+                break
+        except Exception:
             break
-        time.sleep(0.05)
+        time.sleep(poll)
+    hide_quick_window()
     close_quick_window()
+
+
+def hide_quick_window():
+    """"Open the app" in the quick-start window: the window disappears at once (hidden, which is immediate; it is closed right after),
+    and only then the app comes. On 8.12.2026 it waited for the app, and the student saw the app open behind a window that was still
+    there (9.12.2026, Roei: "it should be the other way round"). A no-op when it is not open, and everywhere but Windows."""
+    if os.name != "nt":
+        return False
+    try:
+        u = _mini_user32()
+        hwnd = _find_quick(u)
+        if not hwnd:
+            return False
+        u.ShowWindow(hwnd, 0)   # SW_HIDE
+        return True
+    except Exception:
+        save_error("hide quick window")
+        return False
 
 
 def close_quick_window():
@@ -9961,15 +9984,18 @@ class App:
             return {"ok": True, "closed": close_quick_window()}
         if a == "quick_open_app":   # "open the app": the home screen in its own window, and the small one goes away; nothing starts
             view = "rec" if d.get("view") == "rec" else "home"
+            if app_window_is_open():   # the app is there: the quick window goes FIRST, then the app comes up (9.12.2026, Roei)
+                hide_quick_window()
             if self.url and os.environ.get("BZM_NO_BROWSER") != "1" and show_open_app_window():
                 with self.lock:   # the app is already open (minimized, or behind): it is shown, and no second window opens (found on a real run, 18.11.2026)
                     self.go = {"view": view, "n": self.go["n"] + 1}
                 close_quick_window()
                 return {"ok": True, "opened": True, "reused": True}
             _APP_WIN["hwnd"] = 0   # (the app's window is found again by the watcher: until then nothing is "closed")
+            before = set(_chrome_windows(_mini_user32())) if os.name == "nt" else set()
             ok = open_app_window(self.link("#rec" if view == "rec" else "")) if self.url and os.environ.get("BZM_NO_BROWSER") != "1" else False
-            if ok:   # the quick window goes once the app is up, not before: the screen stayed empty while the browser started
-                threading.Thread(target=_close_quick_when_app_up, daemon=True).start()
+            if ok:   # the quick window (its button says "opening...") goes the moment the app's window is born, before the app draws itself
+                threading.Thread(target=_hide_quick_when_app_born, args=(before,), daemon=True).start()
             else:
                 close_quick_window()
             return {"ok": True, "opened": ok}
@@ -11774,6 +11800,18 @@ def _watch_app_window(u, before):
                 return
 
 
+def app_window_is_open():
+    """True when the app's window is open (found by its title), without touching it."""
+    if os.name != "nt":
+        return False
+    try:
+        u = _mini_user32()
+        h = _APP_WIN.get("hwnd") or 0
+        return bool(h and u.IsWindow(h) and is_page_title(_chrome_windows(u).get(h, "")))
+    except Exception:
+        return False
+
+
 def show_open_app_window():
     """Windows: the app window that is already open (found by its title, not guessed) is brought to the front, out of the taskbar if it was
     minimized. False when there is none: the caller opens one."""
@@ -11932,11 +11970,31 @@ def _kill_profile_browsers():
 def open_start_window(link, act=None):
     """What opens when Hevanti starts (or is started again): the quick-start window, or the home screen of the app."""
     wanted, why = quick_start_wanted(act)
-    if wanted and open_app_window(link("quick"), size=QUICK_SIZE, center=True, profile=quick_profile_dir()):
-        return True
+    if wanted:
+        QUICK_READY.clear()   # (set again when its page has drawn itself: the round button waits for that, _after_first_window)
+        if open_app_window(link("quick"), size=QUICK_SIZE, center=True, profile=quick_profile_dir()):
+            return "quick"
     if not wanted:
         log(f"נפתח מסך הבית ולא חלון ההתחלה המהירה ({why}).")
     return open_browser(link("#rec" if (act or {}).get("view") == "rec" else ""))
+
+
+QUICK_FIRST_WAIT_S = 10   # at start: the round button waits at most this long for the quick-start window to draw itself
+
+
+def _after_first_window(quick):
+    """At start, after the first window was asked for: the round button, the small window's browser (started off the screen, so even the
+    first press of the button shows it at once) and the heavy background work. When the quick-start window opens, all of it waits until
+    its page has drawn itself (QUICK_READY, at most QUICK_FIRST_WAIT_S): the button used to appear first, and a second browser starting
+    at the same moment made the quick-start window come up later (9.12.2026, Roei: "it looks amateurish")."""
+    if quick:
+        QUICK_READY.wait(QUICK_FIRST_WAIT_S)
+    if os.name == "nt":
+        MiniButton(mini_button_wanted, _mini_button_click).start()   # the floating button
+        threading.Timer(0.3 if not quick else 1.5, prewarm_mini).start()   # (after the quick window: a moment more, so it is not slowed while the student looks at it)
+    threading.Thread(target=write_all_course_ai_files, daemon=True).start()   # also courses made before 2.1
+    MIRROR.start()
+    threading.Thread(target=ocr_backfill, daemon=True).start()
 
 
 def open_browser(url):
@@ -12249,9 +12307,7 @@ def main():
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
     model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
     if os.name == "nt":
-        MiniHotkey(daemon=True).start()   # Ctrl+Alt+Q
-        MiniButton(mini_button_wanted, _mini_button_click).start()   # the floating button
-        threading.Timer(0.3, prewarm_mini).start()   # the small window's browser starts in the background right away (off the screen), so even the first press of the button, before any lecture, shows it at once
+        MiniHotkey(daemon=True).start()   # Ctrl+Alt+Q (the round button and the small window's browser come after the first window: _after_first_window)
     on_window_close(APP.emergency_close)
     os.makedirs(LIB_DIR, exist_ok=True)
     try:
@@ -12262,9 +12318,6 @@ def main():
         log(f"{APP.migrated} הרצאות מגרסה קודמת הועברו לתיקייה \"{LIB_NAME}\\{NO_COURSE}\". אפשר להעביר אותן לקורסים.")
     threading.Thread(target=check_update, daemon=True).start()
     threading.Thread(target=refresh_connections, daemon=True).start()
-    threading.Thread(target=write_all_course_ai_files, daemon=True).start()   # also courses made before 2.1
-    MIRROR.start()
-    threading.Thread(target=ocr_backfill, daemon=True).start()
     threading.Thread(target=drop_old_mini_profile, daemon=True).start()   # (it moved out of Documents in 2.11)
     with _AI_APPS_LOCK:
         _AI_APPS["busy"] = True
@@ -12278,9 +12331,10 @@ def main():
     elif act["kind"] == "offer":
         APP.pending = {"source": act["source"], "name": display_name(act["source"])}
     APP.first_view = act.get("view", "")
-    if not open_start_window(APP.link, act) and \
-            os.environ.get("BZM_NO_BROWSER") != "1":
+    first = open_start_window(APP.link, act)
+    if not first and os.environ.get("BZM_NO_BROWSER") != "1":
         console_show()  # no browser opened: the address is written in this window
+    threading.Thread(target=_after_first_window, args=(first == "quick",), daemon=True).start()
     show("=" * 50)
     show(f"{PRODUCT} פועלת. האפליקציה נפתחה בדפדפן. אם לא נפתחה: {APP.link()}")
     show("החלון הזה הוא הסימן שהאפליקציה פועלת. אפשר למזער אותו. סגירה שלו עוצרת אותה.")
