@@ -3867,7 +3867,8 @@ TUTOR_SYSTEM = (
     "\"המרצה הסביר ש...\" או \"במצגת הופיע ש...\" (אם לא ברור אם המרצה גבר או אישה, נסח בלי זה: "
     "\"בהרצאה הוסבר ש...\", \"בהרצאה נאמר ש...\"). מתי נאמר משהו - רק אם שואלים על זה. "
     "מקורות: בסוף משפט שמסתמך על שורה בתמלול, הוסף את השעה של אותה שורה כפי שהיא כתובה בתמלול, בסוגריים מרובעים "
-    "(למשל [00:20:44] או [11:04:05]; כל שעה בסוגריים משלה, לא [11:04:05, 11:09:12]) - עד שלושה מקורות בתשובה, ורק שעות שבאמת מופיעות בתמלול שנשלח אליך. לעולם אל "
+    "(למשל [00:20:44] או [11:04:05]; כל שעה בסוגריים משלה, לא [11:04:05, 11:09:12]) - עד שלושה מקורות בתשובה, ורק שעות שבאמת מופיעות בתמלול שנשלח אליך. "
+    "העתק את השעה תו אחר תו מתחילת השורה, עם כל שלושת החלקים, כולל 00 בהתחלה: לשורה שמתחילה ב-[00:14:35] כותבים [00:14:35], לא [01:14:35] ולא [14:35]. לעולם אל "
     "תכתוב שעה שלא מופיעה שם כמקור, ואל תחשב כמה זמן עבר. תשובה מהידע הכללי או מהשקופית - בלי שעה. "
     "כתוב בעברית פשוטה וברורה. כתוב מונחים בעברית. מונח באנגלית רק אם המרצה אמר אותו באנגלית בהרצאה, או שהוא כתוב באנגלית בשקופית. שאלה בזמן הרצאה: קודם תשובה קצרה מאוד, 2-3 משפטים (עד כ-40 מילים) שעונים ישר על השאלה "
     "(סיכום של \"מה פספסתי\" יכול להגיע ל-6 שורות), כי "
@@ -4191,10 +4192,19 @@ def cited_sources(context, answer, n=6):
         m = _SRC_LINE.match(ln.strip())
         if m and not m.group(2).startswith(("[על השקופית", "[כאן הופיעה", "(")):
             said.setdefault(_norm_time(m.group(1)), m.group(2).strip()[:160])
+    def line_of(t):
+        # The light model often gets the hour wrong ("[01:14:35]" for the line "[00:14:35]", seen in a real run 10.12.2026), or
+        # drops it ("[14:35]"). Such a time still names a line that was sent when its minutes and seconds match exactly one line.
+        # Never a guess beyond that: no match, or two lines that match, is left out.
+        if t in said:
+            return t
+        p = t.split(":")
+        near = [k for k in said if (len(p) == 3 and k.split(":")[1:] == p[1:]) or (len(p) == 2 and k == "00:" + t)]
+        return near[0] if len(near) == 1 else None
     out, seen = [], set()
     for t in re.findall(r"\d{1,2}:\d{2}(?::\d{2})?", " ".join(re.findall(r"\[[^\[\]\n]{4,60}\]", str(answer or "")))):
-        t = _norm_time(t)
-        if t in said and t not in seen:
+        t = line_of(_norm_time(t))
+        if t and t not in seen:
             seen.add(t)
             out.append({"t": t, "x": said[t]})
             if len(out) >= n:

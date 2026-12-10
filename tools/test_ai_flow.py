@@ -531,6 +531,13 @@ cit = L.cited_sources(ctx, "מעבירים את y לאגף אחד [0:41:10] וא
 check("cited lines: each time the answer cited, once, in its order, with the line that was sent; never a slide, a made-up time or an older slide",
       cit == [{"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, {"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}], cit)
 check("cited lines: an answer with no times - nothing", L.cited_sources(ctx, "סתם תשובה") == [])
+lenient = L.cited_sources(ctx, "אינטגרל [01:41:40] והעברה [41:10]")
+check("cited lines (10.12.2026): a wrong hour or a missing one still names the line when minutes and seconds match exactly one",
+      lenient == [{"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}, {"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}], lenient)
+two = "[00:41:10] שורה ראשונה כאן\n[01:41:10] שורה שנייה כאן\nהשאלה שלי: x"
+check("cited lines: ...never when two lines match (no guessing), never a slide's time", L.cited_sources(two, "[02:41:10]") == []
+      and L.cited_sources(ctx, "[01:41:32]") == [], L.cited_sources(two, "[02:41:10]"))
+check("the instructions say to copy the time exactly, with its 00", "תו אחר תו" in L.TUTOR_SYSTEM and "לא [01:14:35]" in L.TUTOR_SYSTEM)
 
 srv.stop()
 print()

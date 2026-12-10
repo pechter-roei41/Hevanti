@@ -447,11 +447,14 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // the slide and the last lines under it made such an answer look as if it came from the lecture.
     const isGeneral = text => /^[\s*_#>"«]*מהידע הכללי/.test(String(text || ""));
     const SLIDE_WORDS = /שקופית|שקף|מצגת|הלוח|על הלוח|בלוח/;
+    // an answer about the lecture (it starts from the source, as the instructions say: "המרצה הסביר...", "בהרצאה נאמר...",
+    // "במצגת הופיע...") keeps the slide that was sent even when it cited no time; "מה השעה?" does not get it
+    const FROM_LECTURE = /^[\s*_#>"«]*(המרצה|בהרצאה|במצגת|בשקופית|על הלוח|בלוח)/;
     function addBasis(qa, body, src, cited, text) {
       if (isGeneral(text)) return;
       const lines = (cited || []).slice(0, 6);
       let url = body.img ? "/shot?p=" + encodeURIComponent(body.img) : (body.n && body.where === "rec" ? "/shots/" + encodeURIComponent(body.n) : "");
-      if (!lines.length && !SLIDE_WORDS.test(String(text || ""))) url = "";
+      if (!lines.length && !SLIDE_WORDS.test(String(text || "")) && !FROM_LECTURE.test(String(text || ""))) url = "";
       if (!url && !lines.length) return;
       // hidden until the student opens it: a button with a small arrow ("על מה זה מבוסס ›"), a click opens it and another closes it
       const bx = mk("div", "basis"), bl = mk("div", "bl"), body2 = mk("div", "bbody"), tog = mk("button", "btog", "על מה זה מבוסס?");
