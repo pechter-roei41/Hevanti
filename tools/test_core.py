@@ -1203,7 +1203,9 @@ try:
     _wins = {1: "הבנתי · חלון התחלה מהירה"}
     _s_cw, _s_u = L._chrome_windows, L._mini_user32
     L._chrome_windows, L._mini_user32 = (lambda u: dict(_wins)), (lambda: object())
-    L.hide_quick_window, L.close_quick_window = (lambda: _order.append("hide") or True), (lambda: _order.append("close") or True)
+    _mine = lambda: threading.current_thread() is _t   # (only this wait counts: a wait started by an earlier step may end now on a slow runner and call these too)
+    L.hide_quick_window, L.close_quick_window = (lambda: _mine() and _order.append("hide") or True), (lambda: _mine() and _order.append("close") or True)
+    _t = None
     try:
         _osn = L.os.name
         _t = threading.Thread(target=L._hide_quick_when_app_born, args=({1},), kwargs={"wait": 3, "poll": 0.02}); _t0 = time.monotonic(); _t.start()
