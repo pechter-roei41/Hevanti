@@ -3,6 +3,10 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Unreleased
+
+- **Floating button:** opaque at rest (alpha 255, was 235) with a soft two-layer black shadow, drawn in its own click-through layered window (`HevantiMiniButtonShadow`, `_button_shadow`) so clicks round the circle still reach the lecture. The recording dot moved to the bottom corner on the screen-edge side, 11 px with a 1.6 px ring (was 14 px at the top, where it read as an unread badge). Tests in `test_core.py`; a contrast pair for the dot and its ring in `test_contrast.py`.
+
 ## 2.30 (8.12.2026)
 
 - **No internet mid-lecture:** a formula slide that could not be read for lack of internet is kept and read once the connection is back (`MATH_NET_RETRY_S`); clearer "no internet" and Wi-Fi login messages. Test: `test_offline_lecture.py`.
