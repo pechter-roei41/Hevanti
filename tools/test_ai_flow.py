@@ -200,6 +200,20 @@ check("...the newest ones", sent["body"]["contents"][0]["parts"][0]["text"] == "
 check("the fixed instructions are sent, with the rule of never inventing what the lecturer said",
       sent["body"]["systemInstruction"]["parts"][0]["text"] == L.tutor_system(False) and "לעולם אל תמציא מה המרצה אמר" in L.tutor_system(False), L.tutor_system(False)[:200])
 
+sysi = L.TUTOR_SYSTEM
+check("off-topic questions (10.12.2026): the instructions first sort the question - the lecture, the course from general knowledge, not about studies",
+      sysi.index("החלט איזו שאלה זו") < sysi.index("המרצה הסביר ש") and "(א)" in sysi and "(ב)" in sysi and "(ג)" in sysi, sysi[:400])
+check("...a course question the lecture did not cover is answered from general knowledge and says so, with fixed words, no lecturer and no times",
+      L.GENERAL_MARK == "מהידע הכללי (לא מההרצאה):" and ("\"" + L.GENERAL_MARK + "\"") in sysi and "ואל תוסיף שעות" in sysi)
+check("...it knows what it runs on (no exact model: it changes between tries)", "Gemini של Google" in sysi)
+check("...each question starts with the time now, before what was said (not a transcript line: never a source)",
+      user_text(sent).startswith("(השעה עכשיו במחשב של הסטודנט: ") and user_text(sent).index("השעה עכשיו") < user_text(sent).index("הנגזרת")
+      and L.cited_sources("(השעה עכשיו במחשב של הסטודנט: 11:52, יום שני, 7.12.2026)\n[11:50:00] משהו", "[11:52]") == [], user_text(sent)[:120])
+import datetime as _dt  # noqa: E402
+check("...the time line in words", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)) == "(השעה עכשיו במחשב של הסטודנט: 09:05, יום חמישי, 10.12.2026)", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)))
+check("...the course is named in the instructions (for a question on the course), not when there is none",
+      "\n\nהקורס: פיזיקה 1" in L.tutor_system(False, "פיזיקה 1") and "הקורס:" not in L.tutor_system(False, "") and "הקורס:" not in L.tutor_system(False, L.NO_COURSE))
+
 L.math_set({"notes": "תענה בשורה אחת, באנגלית"})
 reset()
 ask()
@@ -349,7 +363,8 @@ check("the floating window with no lecture running: still answered, and Gemini i
 code, c = post_ctx({"question": "מה אמר?"})
 check("copy to another AI with no lecture: the question, and a line saying there is no lecture",
       code == 200 and "אין עכשיו הרצאה פעילה" in c and c.endswith("השאלה שלי: מה אמר?"), (code, c))
-check("...it is the same text 'answer here' sends from the floating window", c == user_text(asked()[0]), (c, user_text(asked()[0])))
+check("...it is the same text 'answer here' sends from the floating window (which adds only the line of the time now)",
+      user_text(asked()[0]).startswith("(השעה עכשיו") and c == user_text(asked()[0]).split("\n", 1)[1], (c, user_text(asked()[0])))
 n_before = len(asked())
 post_ctx({"question": "עוד שאלה"})
 check("...and copying sends nothing to Gemini", len(asked()) == n_before, (len(asked()), n_before))
@@ -505,7 +520,8 @@ check("sources: the line that shares words with the question, with its time", sr
 check("sources: never a slide's text, a note, an older slide or the question itself",
       all("על השקופית" not in s["x"] and "שקף ישן" not in s["x"] and "השאלה שלי" not in s["x"] and "ממש עכשיו" not in s["x"] for s in src), src)
 src2 = L.answer_sources(ctx, "תסביר בפשטות את מה שנאמר עכשיו")
-check("sources: no shared words - the newest two lines, oldest first", [s["t"] for s in src2] == ["00:41:10", "00:41:40"], src2)
+check("sources: no shared words - no lines (the newest lines made a general answer look as if it came from the lecture)", src2 == [], src2)
+check("sources: 'מה השעה?' - no lines", L.answer_sources(ctx, "מה השעה עכשיו?") == [])
 check("sources: nothing was sent - nothing is shown", L.answer_sources("(עוד אין תמלול)\nהשאלה שלי: x", "x") == [])
 code, body, hdr = None, None, None
 reset()
