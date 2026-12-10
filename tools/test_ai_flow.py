@@ -200,6 +200,20 @@ check("...the newest ones", sent["body"]["contents"][0]["parts"][0]["text"] == "
 check("the fixed instructions are sent, with the rule of never inventing what the lecturer said",
       sent["body"]["systemInstruction"]["parts"][0]["text"] == L.tutor_system(False) and "לעולם אל תמציא מה המרצה אמר" in L.tutor_system(False), L.tutor_system(False)[:200])
 
+sysi = L.TUTOR_SYSTEM
+check("off-topic questions (10.12.2026): the instructions first sort the question - the lecture, the course from general knowledge, not about studies",
+      sysi.index("החלט איזו שאלה זו") < sysi.index("המרצה הסביר ש") and "(א)" in sysi and "(ב)" in sysi and "(ג)" in sysi, sysi[:400])
+check("...a course question the lecture did not cover is answered from general knowledge and says so, with fixed words, no lecturer and no times",
+      L.GENERAL_MARK == "מהידע הכללי (לא מההרצאה):" and ("\"" + L.GENERAL_MARK + "\"") in sysi and "ואל תוסיף שעות" in sysi)
+check("...it knows what it runs on (no exact model: it changes between tries)", "Gemini של Google" in sysi)
+check("...the time now is sent just before the question (at the top it spoiled the cited times) (not a transcript line: never a source)",
+      "(השעה עכשיו במחשב של הסטודנט: " in user_text(sent) and user_text(sent).index("הנגזרת") < user_text(sent).index("השעה עכשיו") < user_text(sent).index("השאלה שלי:")
+      and L.cited_sources("(השעה עכשיו במחשב של הסטודנט: 11:52, יום שני, 7.12.2026)\n[11:50:00] משהו", "[11:52]") == [], user_text(sent)[:120])
+import datetime as _dt  # noqa: E402
+check("...the time line in words", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)) == "(השעה עכשיו במחשב של הסטודנט: 09:05, יום חמישי, 10.12.2026)", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)))
+check("...the course is named in the instructions (for a question on the course), not when there is none",
+      "\n\nהקורס: פיזיקה 1" in L.tutor_system(False, "פיזיקה 1") and "הקורס:" not in L.tutor_system(False, "") and "הקורס:" not in L.tutor_system(False, L.NO_COURSE))
+
 L.math_set({"notes": "תענה בשורה אחת, באנגלית"})
 reset()
 ask()
@@ -349,7 +363,8 @@ check("the floating window with no lecture running: still answered, and Gemini i
 code, c = post_ctx({"question": "מה אמר?"})
 check("copy to another AI with no lecture: the question, and a line saying there is no lecture",
       code == 200 and "אין עכשיו הרצאה פעילה" in c and c.endswith("השאלה שלי: מה אמר?"), (code, c))
-check("...it is the same text 'answer here' sends from the floating window", c == user_text(asked()[0]), (c, user_text(asked()[0])))
+check("...it is the same text 'answer here' sends from the floating window (which adds only the line of the time now)",
+      "(השעה עכשיו" in user_text(asked()[0]) and c == re.sub(r"\n\(השעה עכשיו[^\n]*\)", "", user_text(asked()[0])), (c, user_text(asked()[0])))
 n_before = len(asked())
 post_ctx({"question": "עוד שאלה"})
 check("...and copying sends nothing to Gemini", len(asked()) == n_before, (len(asked()), n_before))
@@ -500,13 +515,6 @@ check("...and it ends properly, with everything that was said", tr and tr[0].sta
 ctx = ("אני בהרצאה חיה. זה התמלול:\n\n[00:40:01] בוקר טוב לכולם ברוכים הבאים\n[00:41:10] הפרדת משתנים זה להעביר את y לאגף אחד\n"
        "[00:41:32] [על השקופית כתוב: dy/dx = y]\n[00:41:40] ואז עושים אינטגרל על שני האגפים\n(ממש עכשיו, עוד לא סופי: משהו)\n"
        "\nמה הופיע על השקופיות והלוח קודם בהרצאה:\n[00:10:00] שקף ישן עם הפרדת משתנים\n\nהשאלה שלי: מה זה הפרדת משתנים?")
-src = L.answer_sources(ctx, "מה זה הפרדת משתנים?")
-check("sources: the line that shares words with the question, with its time", src and src[0] == {"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, src)
-check("sources: never a slide's text, a note, an older slide or the question itself",
-      all("על השקופית" not in s["x"] and "שקף ישן" not in s["x"] and "השאלה שלי" not in s["x"] and "ממש עכשיו" not in s["x"] for s in src), src)
-src2 = L.answer_sources(ctx, "תסביר בפשטות את מה שנאמר עכשיו")
-check("sources: no shared words - the newest two lines, oldest first", [s["t"] for s in src2] == ["00:41:10", "00:41:40"], src2)
-check("sources: nothing was sent - nothing is shown", L.answer_sources("(עוד אין תמלול)\nהשאלה שלי: x", "x") == [])
 code, body, hdr = None, None, None
 reset()
 req = urllib.request.Request(srv.url.rstrip("/") + "/api/ask", method="POST", headers={"Content-Type": "application/json", "X-BZM": "1"},
@@ -517,12 +525,21 @@ try:
         r.read()
 except urllib.error.URLError:
     hdr = None
-from urllib.parse import unquote  # noqa: E402
-check("sources: sent with the answer in a header (ASCII), as a list of lines", hdr and json.loads(unquote(hdr))[0]["t"] == "00:41:10", hdr)
+check("sources (10.12.2026): no lines guessed from the question's words any more ('עכשיו' put the lecture under 'מה השעה עכשיו?'): no header, no answer_sources",
+      hdr is None and not hasattr(L, "answer_sources"), hdr)
 cit = L.cited_sources(ctx, "מעבירים את y לאגף אחד [0:41:10] ואז אינטגרל [00:41:40, 00:41:10] ולא [00:41:32] וגם [00:99:99] או [00:10:00].")
 check("cited lines: each time the answer cited, once, in its order, with the line that was sent; never a slide, a made-up time or an older slide",
       cit == [{"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, {"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}], cit)
 check("cited lines: an answer with no times - nothing", L.cited_sources(ctx, "סתם תשובה") == [])
+lenient = L.cited_sources(ctx, "אינטגרל [01:41:40] והעברה [41:10]")
+check("cited lines (10.12.2026): a wrong hour or a missing one still names the line when minutes and seconds match exactly one",
+      lenient == [{"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}, {"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}], lenient)
+two = "[00:41:10] שורה ראשונה כאן\n[01:41:10] שורה שנייה כאן\nהשאלה שלי: x"
+long = "[00:14:35] שורה בשעה הראשונה\n[01:30:00] שורה בשעה השנייה\nהשאלה שלי: x"
+check("cited lines: what was sent spans over an hour (a whole saved lecture) - only an exact time", L.cited_sources(long, "[01:14:35]") == [] and L.cited_sources(long, "[00:14:35]") != [])
+check("cited lines: ...never when two lines match (no guessing), never a slide's time", L.cited_sources(two, "[02:41:10]") == []
+      and L.cited_sources(ctx, "[01:41:32]") == [], L.cited_sources(two, "[02:41:10]"))
+check("the instructions say to copy the time exactly, with its 00", "תו אחר תו" in L.TUTOR_SYSTEM and "לא [01:14:35]" in L.TUTOR_SYSTEM)
 
 srv.stop()
 print()
