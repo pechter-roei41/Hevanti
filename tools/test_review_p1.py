@@ -101,7 +101,7 @@ attempts = []
 saved = {k: getattr(L, k) for k in ("ensure_ytdlp", "_ytdlp_info", "_ytdlp_get", "problem", "show_status", "draft_clear")}
 try:
     L.ensure_ytdlp = lambda upgrade=False: True
-    L._ytdlp_info = lambda url: ({"title": "t", "extractor_key": "Youtube", "webpage_url": "https://www.youtube.com/watch?v=x",
+    L._ytdlp_info = lambda url: ({"title": "t", "extractor_key": "Youtube", "webpage_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                                   "formats": [], "duration": 5}, None)
     L._ytdlp_get = lambda url, *a, **k: attempts.append(url) or None
     shown = []
@@ -109,8 +109,12 @@ try:
     L.show_status = lambda *a, **k: None
     L.draft_clear = lambda *a, **k: None
     L.site_download("https://example-frontend.test/watch?v=x")
-    check("P1 site_download: a link that yt-dlp resolves to YouTube is refused with no download", not attempts and L.YOUTUBE_MSG in shown,
+    check("P1 site_download: a link that yt-dlp resolves to YouTube is refused with no download", not attempts and any(L.YOUTUBE_MSG in t for t in shown),
           (attempts, shown))
+    # (10.12.2026) the message says to paste the YouTube link here (it opens in the official player), not "open it in YouTube and choose
+    # live lecture"; and it gives the YouTube link that yt-dlp found inside the page
+    check("P1 site_download: ...the message says to paste the YouTube link here, with the link it found",
+          "להדביק כאן את הקישור" in L.YOUTUBE_MSG and "הרצאה חיה" not in L.YOUTUBE_MSG and any("https://www.youtube.com/watch?v=dQw4w9WgXcQ" in t for t in shown), shown)
 finally:
     for k, v in saved.items():
         setattr(L, k, v)

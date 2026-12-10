@@ -295,6 +295,21 @@ check("...a ★ does not go to a recording nobody watches", not app.mark_moment(
 model.delay = 0.0
 check("...it closes by itself when the transcript is done", wait(lambda: s4.done, 60) and rec4.complete(), (s4.done, rec4.progress()))
 
+# a player that never reports (it did not load, or its window was killed with no pagehide): the recording closes as if it was left
+# (10.12.2026: it stayed open for good, and home had no way back to it)
+L.PLAYER_SILENT_S = 2.0
+s5 = app.start("rec", "he", L.run_recording, wav, "he", C, title="שיעור בבדיקה", course=C)
+check("silent player: the recording opens", wait(lambda: app.rec is not None and s5.ready, 20), s5.error)
+check("...the player never reports: the recording closes by itself", wait(lambda: s5.done, 15), (s5.done, s5.detached))
+s6 = app.start("rec", "he", L.run_recording, wav, "he", C, title="שיעור בבדיקה", course=C)
+check("...a player that keeps reporting keeps it open", wait(lambda: app.rec is not None and s6.ready, 20), s6.error)
+for _ in range(8):
+    post("/api/place", {"pos": 40.0, "paused": True})
+    time.sleep(0.5)
+check("...(4 s of reports, past the silent limit: still open)", not s6.done, s6.done)
+app.stop_session()
+wait(lambda: s6.done, 15)
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)

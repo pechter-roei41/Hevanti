@@ -160,6 +160,9 @@ PLACE_SAVE_STEP_S = 5   # a place in a recording this far from the one saved is 
 PLACE_SAVE_S = 15       # ...at most this often while it plays (and at once when the player is left or the session ends)
 LEAVE_GRACE_S = 5       # the player was left (home, another screen, the window closed) this long ago and did not come back: the recording closes
                         # (a reload of the player comes back within a second). What still transcribes goes on in the background (Session.detached).
+PLAYER_SILENT_S = 90    # the player has not reported for this long (it never loaded, or its window was killed with no pagehide): it counts
+                        # as left, and the recording closes the same way (10.12.2026: it stayed open for good, with no way back from home).
+                        # (a paused player in a hidden window still reports about once a minute: Rec.page_alive)
 OUT_DIR = os.path.join(HERE, "transcripts")  # the 1.x layout - moved into LIB_DIR on the first start
 # Where the speech models live. Until 2.21 it was C:\Users\Public\whisper_models: an ASCII path (CTranslate2 can fail on a path with
 # Hebrew letters), but any user of the computer can write there, so on a shared computer someone could replace the model (audit #26).
@@ -8692,8 +8695,9 @@ SITE_HOSTS = ("vimeo.com", "zoom.us", "panopto", "kaltura", "facebook.com", "fb.
 # while it plays on the screen.
 YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com",
                  "yewtu.be", "piped.video", "piped.kavin.rocks", "invidio.us", "invidious.io", "inv.nadeko.net")   # (YouTube front-ends: the same videos)
-YOUTUBE_MSG = ("הבנתי לא מורידה סרטונים מיוטיוב (התנאים של יוטיוב לא מתירים). אפשר לפתוח את הסרטון ביוטיוב, "
-               "לבחור כאן \"הרצאה חיה\" ולנגן אותו על המסך - הבנתי תתמלל ותצלם את השקופיות תוך כדי.")
+YOUTUBE_MSG = ("הבנתי לא מורידה סרטונים מיוטיוב (התנאים של יוטיוב לא מתירים). אפשר להדביק כאן את הקישור של הסרטון ביוטיוב: "
+               "הוא ייפתח בנגן של יוטיוב בתוך הבנתי, והבנתי תתמלל ותצלם את השקופיות תוך כדי צפייה.")   # (10.12.2026: it said to open
+               # the video in YouTube and choose "live lecture"; a YouTube link pasted here opens in the official player since 2.x)
 
 
 def is_youtube(url):
@@ -8964,7 +8968,8 @@ def site_download(url):
     if info.get("_type") == "playlist" and info.get("entries"):
         info = info["entries"][0]
     if "youtube" in str(info.get("extractor_key") or info.get("extractor") or "").lower()             or is_youtube(info.get("webpage_url")) or is_youtube(info.get("original_url")):
-        problem(YOUTUBE_MSG)   # (a front-end or a page with YouTube inside: yt-dlp says what it really is)
+        yt = next((u for u in (info.get("webpage_url"), info.get("original_url")) if is_youtube(u) and youtube_id(u)[0]), "")
+        problem(YOUTUBE_MSG + (f" הקישור לסרטון: {yt}" if yt else ""))   # (a front-end or a page with YouTube inside: yt-dlp says what it really is, and where)
         return None
     if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
         problem(LINK_MESSAGES["live"])
@@ -12274,6 +12279,9 @@ def run_recording(sess, source, lang, course=""):
                     last_now = (sig, time.time())
             if rec.place_changed and time.time() - rec.saved_at >= PLACE_SAVE_S:   # while it plays: the place is kept (a crash loses at most this much)
                 rec.save(force=True)
+            if rec.left_at is None and time.time() - max(rec.page_at, started) >= PLAYER_SILENT_S:
+                rec.left_at = time.time() - LEAVE_GRACE_S   # (no word from the player: left, with no grace to wait for)
+                log("הנגן לא עונה - מתייחס לזה כיציאה מהנגן.")
             left = rec.left_at is not None and time.time() - rec.left_at >= LEAVE_GRACE_S
             if left and not busy:   # the player was left: the recording closes (its place is saved); "להמשיך מאיפה שעצרת" opens it at the same minute
                 log(f"יצאת מהנגן - ההקלטה נסגרה. המקום נשמר: {hms(rec.pos or 0)}.")

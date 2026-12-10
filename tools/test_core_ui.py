@@ -281,6 +281,18 @@ with sync_playwright() as p:
           m["va"] == "baseline" and abs(m["size"] - 1) < 0.01 and abs(m["base"]) <= 1, m)
     check("answer: a formula on a line of its own stays a little larger; the full stop after an inline formula stays in its place",
           m["dsize"] > 1.05 and m["end"] == ".", m)
+    # a fraction on a line of its own (10.12.2026, real answer "$$I = \frac{bh^3}{12}$$" in the floating window): its box had a few
+    # px of phantom height, so a vertical scrollbar showed beside it and the wheel scrolled the "3" out of view. It never scrolls
+    # up and down, and nothing of the formula is cut
+    f = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, "שווה:\n$$I = \\frac{bh^3}{12}$$");
+      const d = box.querySelector('.mx.d'), R = d.getBoundingClientRect(), cs = getComputedStyle(d);
+      const kids = [...d.querySelectorAll('mi, mn, mo')].map(e => e.getBoundingClientRect());
+      const r = {oy: cs.overflowY, ox: cs.overflowX,
+        cut: kids.filter(k => k.top < R.top - 0.5 || k.bottom > R.bottom + 0.5).length};
+      t.remove(); return r; }""")
+    check("answer: a fraction on a line of its own has no up-and-down scroll, and none of it is cut", f["oy"] == "hidden" and f["ox"] == "auto" and f["cut"] == 0, f)
 
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")
@@ -1259,7 +1271,7 @@ with sync_playwright() as p:
     lc.context.close()
 
     # ---- the quick-start window (F1): course, kind, start in the background, open the app ----
-    def quick_page(theme="light", guess=None, last="פיזיקה", start_ok=True, delay_guess=0, models=None):
+    def quick_page(theme="light", guess=None, last="פיזיקה", start_ok=True, delay_guess=0, models=None, session=None):
         qp = b.new_context(viewport={"width": 380, "height": 364}, locale="he-IL").new_page()
         qp.errs, qp.posts = [], []
         qp.on("pageerror", lambda e: qp.errs.append(str(e)))
@@ -1269,6 +1281,8 @@ with sync_playwright() as p:
         def app_route(r):
             resp = r.fetch(); d = resp.json(); d["course"] = last; d["theme"] = theme
             d["models"] = models or {"he": {"state": "ready", "msg": "", "error": ""}, "en": {"state": "ready", "msg": "", "error": ""}}
+            if session is not None:
+                d["session"] = session
             r.fulfill(response=resp, body=json.dumps(d))
         qp.route("**/api/app*", app_route)
 
@@ -1321,6 +1335,27 @@ with sync_playwright() as p:
     q.keyboard.press("ArrowLeft")
     q.wait_for_timeout(300)
     check("quick start: the English model is here - English starts as usual", q.inner_text("#go") == "התחלת הרצאה" and q.is_hidden("#msg"), (q.inner_text("#go"), q.is_hidden("#msg")))
+    q.context.close()
+    # a recording still transcribing in the background: starting a lecture stops it, and the window says so (10.12.2026, Roei); it does not ask
+    q = quick_page(session={"kind": "rec", "title": "long", "done": False, "detached": True, "bg_pct": 40})
+    q.wait_for_timeout(600)
+    bg = q.inner_text("#bgRun") if q.is_visible("#bgRun") else ""
+    check("quick start: a recording transcribing in the background - the window says starting stops it and it goes on next time",
+          "long" in bg and "תעצור" in bg and "ימשיך" in bg and q.is_visible("#rule"), bg)
+    q.click("[data-kind=rec]")
+    check("quick start: ...not when the kind is a recording (nothing starts here)", q.is_hidden("#bgRun"))
+    q.click("[data-kind=he]")
+    q.set_viewport_size({"width": 380, "height": 520})
+    q.wait_for_timeout(200)
+    over = q.evaluate("document.documentElement.scrollHeight - innerHeight")
+    check("quick start: ...and the window (380x520) still needs no scroll", over <= 0, over)
+    q.click("#go")
+    q.wait_for_timeout(500)
+    check("quick start: ...it does not ask: start starts", any(p_.get("action") == "start_live" for p_ in q.posts), q.posts)
+    q.context.close()
+    q = quick_page(session={"kind": "rec", "title": "long", "done": False, "detached": False})
+    q.wait_for_timeout(600)
+    check("quick start: a recording open in the player (not in the background): no line", q.is_hidden("#bgRun"))
     q.context.close()
     q = quick_page(models={"he": {"state": "downloading", "msg": "מוריד את מודל העברית: 40%", "error": ""}, "en": {"state": "ready", "msg": "", "error": ""}})
     check("quick start: while it downloads the button is off and the progress shows", q.evaluate("document.querySelector('#go').disabled") is True and "40%" in q.inner_text("#msg"), (q.inner_text("#go"), q.inner_text("#msg")))

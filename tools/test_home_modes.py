@@ -166,7 +166,7 @@ with sync_playwright() as p:
             except ValueError:
                 body = {}
             try:
-                if body.get("action") in ("quick_new", "toggle_mini"):
+                if body.get("action") in ("quick_new", "toggle_mini", "open_recording"):   # (open_recording: the recording is never really opened here)
                     cmds.append(body.get("action"))
                     route.fulfill(status=200, body=json.dumps({"ok": True, "opened": True}), headers={"content-type": "application/json"})
                 elif body.get("action") in ("download_model", "install_gpu", "restart_model"):   # (never a real download or install here)
@@ -295,6 +295,17 @@ with sync_playwright() as p:
         tab_ok = False
     check("day: ...and the marks tab is the one that shows", tab_ok)
     pg.evaluate("location.hash = ''")
+    # a recording (its file still here, no marks): the green card goes straight back to the player, not to the lecture page (10.12.2026, Roei)
+    pg.wait_for_function("!location.hash", timeout=4000)
+    pg.wait_for_timeout(800)   # (going home reloads the library: the change below must come after it)
+    pg.evaluate("libItems.forEach(x => { if (x.f === %s) { x.kind = 'rec'; x.has_media = true; x.marks = 0; } }); drawHomeDay()" % json.dumps(NEWEST))
+    n0 = len(cmds)
+    pg.click("#resMain")
+    pg.wait_for_timeout(500)
+    check("day: a recording's green card opens it in the player (open_recording), not the lecture page",
+          "open_recording" in cmds[n0:] and not pg.evaluate("location.hash.startsWith('#t=')"), cmds[n0:])
+    pg.evaluate("loadLib(true)")
+    pg.wait_for_function("document.querySelector('#resGo') && !document.querySelector('#resGo').hidden", timeout=6000)
     pg.click("#recTile")
     check("day: the recording box opens and the green card steps aside", pg.is_visible("#recBox") and not pg.is_visible("#homeResume"))
     one_green(pg, "day with the recording box")
@@ -560,6 +571,15 @@ with sync_playwright() as p:
     pg.wait_for_selector("#offer:not([hidden])", timeout=8000)
     greens = pg.evaluate("[...document.querySelectorAll('#offer button')].filter(b => getComputedStyle(b).backgroundColor === getComputedStyle(document.querySelector('#offer [data-offer=he]')).backgroundColor).map(b => b.textContent)")
     check("the Panopto language question: one solid green (עברית)", greens == ["עברית"], greens)
+    ctx.close()
+    # the bookmark sends only the address: the heading is a short name, the full address once below it (10.12.2026: the address showed twice)
+    raw = "https://x.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=bbbb-1111"
+    state.update(pending={"source": raw, "name": raw, "title": "", "via": "link"})
+    ctx, pg = page()
+    pg.wait_for_selector("#offer:not([hidden])", timeout=8000)
+    head, via = pg.inner_text("#offName"), pg.inner_text("#offVia")
+    check("a Panopto link with no name: the heading says 'הקלטה מפנופטו' and its site, not the address", "הקלטה מפנופטו" in head and "x.cloud.panopto.eu" in head and "Viewer.aspx" not in head, head)
+    check("...and the full address shows once, below it", raw in via, via)
     ctx.close()
     state.pop("pending", None)
 
