@@ -3,7 +3,7 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Unreleased
+## 2.31 (10.12.2026)
 
 - **Recordings:** the home page's "continue" card opens a recording with no marks straight in the player, at the minute it was left. A recording whose player has not reported for `PLAYER_SILENT_S` (90 s: it never loaded, or its window was killed with no `pagehide`) counts as left and closes, as a normal leave does. The quick-start window says when starting a lecture will stop a recording transcribing in the background (`#bgRun`). A Panopto link with no name is offered as "הקלטה מפנופטו" with its site (`offerName`). Tests in `test_home_modes.py`, `test_recording.py`, `test_core_ui.py`.
 - **YouTube:** a page with a YouTube video inside is refused with a message that says to paste the YouTube link here (it opens in the official player) and gives the link yt-dlp found (`YOUTUBE_MSG`, `site_download`). Test in `test_review_p1.py`.

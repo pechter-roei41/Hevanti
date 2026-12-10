@@ -140,6 +140,10 @@ check("...with the pinned version recorded in the 'complete' mark", json.load(op
 # a folder marked complete whose model.bin was replaced later (same size) is never used: the file is deleted and the normal download takes over
 with open(os.path.join(dest, "model.bin"), "wb") as f:
     f.write(BAD)
+# (a file replaced later has a later time: Windows' clock moves in steps of up to ~16 ms, so a file written right after the check
+# could keep the very same time and size, which is what .hevanti_ok remembers. Seen 10.12.2026: the test failed on a fast run.)
+_st = os.stat(os.path.join(dest, "model.bin"))
+os.utime(os.path.join(dest, "model.bin"), ns=(_st.st_atime_ns, _st.st_mtime_ns + 2_000_000_000))
 r = L.fast_download(REPO)
 check("a 'complete' folder whose file was replaced is not used", r is None, r)
 check("...the replaced file is deleted and the 'complete' mark is gone", not os.path.exists(os.path.join(dest, "model.bin")) and not os.path.exists(os.path.join(dest, ".complete")))
