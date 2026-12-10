@@ -281,6 +281,18 @@ with sync_playwright() as p:
           m["va"] == "baseline" and abs(m["size"] - 1) < 0.01 and abs(m["base"]) <= 1, m)
     check("answer: a formula on a line of its own stays a little larger; the full stop after an inline formula stays in its place",
           m["dsize"] > 1.05 and m["end"] == ".", m)
+    # a fraction on a line of its own (10.12.2026, real answer "$$I = \frac{bh^3}{12}$$" in the floating window): its box had a few
+    # px of phantom height, so a vertical scrollbar showed beside it and the wheel scrolled the "3" out of view. It never scrolls
+    # up and down, and nothing of the formula is cut
+    f = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, "שווה:\n$$I = \\frac{bh^3}{12}$$");
+      const d = box.querySelector('.mx.d'), R = d.getBoundingClientRect(), cs = getComputedStyle(d);
+      const kids = [...d.querySelectorAll('mi, mn, mo')].map(e => e.getBoundingClientRect());
+      const r = {oy: cs.overflowY, ox: cs.overflowX,
+        cut: kids.filter(k => k.top < R.top - 0.5 || k.bottom > R.bottom + 0.5).length};
+      t.remove(); return r; }""")
+    check("answer: a fraction on a line of its own has no up-and-down scroll, and none of it is cut", f["oy"] == "hidden" and f["ox"] == "auto" and f["cut"] == 0, f)
 
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")

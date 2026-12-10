@@ -5,6 +5,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 
 ## Unreleased
 
+- **Answers:** a formula on a line of its own (a fraction) no longer shows a vertical scrollbar beside it; its box had a few px of phantom height, so the wheel scrolled the exponent out of view (`overflow-y:hidden` on `.mx.d` in `ask.js` and `app.html`). Test in `test_core_ui.py`.
 - **Floating button:** opaque at rest (alpha 255, was 235) with a soft two-layer black shadow, drawn in its own click-through layered window (`HevantiMiniButtonShadow`, `_button_shadow`) so clicks round the circle still reach the lecture. The recording dot moved to the bottom corner on the screen-edge side, 11 px with a 1.6 px ring (was 14 px at the top, where it read as an unread badge). Tests in `test_core.py`; a contrast pair for the dot and its ring in `test_contrast.py`.
 
 ## 2.30 (8.12.2026)
