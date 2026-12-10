@@ -29,7 +29,7 @@ body = src[src.index("def _set_icons"):src.index("def set_window_icon")]
 check("_set_icons loads each icon once (cache) and asks WM_GETICON first", "cache" in body and "0x7F" in body)
 check("_set_icons does not load an icon on every call", body.count("LoadImageW(None") == 1 and "if kind not in cache" in body)
 
-for name in ("def draw(alpha=235", "def show_toast("):
+for name in ("def draw(alpha=255", "def draw_shadow(", "def show_toast("):
     i = src.index(name)
     part = src[i:i + 3500]
     check(name + ": the DIB section and the DC are checked before the write", "bits.value" in part and part.index("bits.value") < part.index("memmove"))
