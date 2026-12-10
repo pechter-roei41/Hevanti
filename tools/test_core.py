@@ -584,6 +584,13 @@ L._write_window_icon(_ico)
 _ic = Image.open(_ico)
 _isz = sorted(_ic.info.get("sizes", []))
 check("window icon: a .ico of 7 sizes (16 to 256), the logo is a green bubble with a white letter ה and a soft left leg, a thin light outline, no yellow", _isz == [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)] and (lambda f: _is_white(f.getpixel((128, 67))) and _is_white(f.getpixel((169, 103))) and abs(f.getpixel((87, 130))[0] - 220) < 14 and _is_cream(f.getpixel((128, 7))) and abs(f.getpixel((60, 100))[1] - 122) < 12 and not any(_is_yellow(f.getpixel((x, y))) for x in range(0, 256, 3) for y in range(0, 256, 3)))(_ic.ico.getimage((256, 256)).convert("RGBA")), _isz)
+b_play, b_play_n = L._button_image(56, 0.0, "play", "right"), L._button_image(56, 0.0, "play", "right", True)
+_is_black = lambda c: c[0] < 60 and c[1] < 60 and c[2] < 60 and c[3] > 230
+check("floating button, a recording in the player: a white disc with a green play triangle in a black ring where the red dot is, no red, the same at night (10.12.2026)",
+      all(_near(b, 45, 45, _is_green) and _is_white(b.getpixel((40, 45))) and _is_black(b.getpixel((52, 45))) and not _near(b, 45, 45, _is_red) for b in (b_play, b_play_n)),
+      [b_play.getpixel(q) for q in ((45, 45), (40, 45), (52, 45))])
+check("floating button, play: on the left side of the screen it moves to the left corner", _is_black(L._button_image(56, 0.0, "play", "left").getpixel((3, 45)))
+      or _is_white(L._button_image(56, 0.0, "play", "left").getpixel((8, 45))), L._button_image(56, 0.0, "play", "left").getpixel((8, 45)))
 ring_light, ring_night = L._button_image(56, 0.0, True, "right", False).getpixel((51, 45)), L._button_image(56, 0.0, True, "right", True).getpixel((51, 45))
 check("floating button: the ring round the dot is the colour of the page (paper by day, night paper at night)", ring_light[0] > 235 and ring_light[2] > 220 and ring_light[3] > 230 and ring_night[0] < 60 and ring_night[3] > 230, (ring_light, ring_night))
 check("floating button: a moment of the turn is neither the logo nor the X", b_mid.tobytes() != b_logo.tobytes() and b_mid.tobytes() != b_x.tobytes())
