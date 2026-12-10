@@ -172,6 +172,17 @@ near = [v for t, v in items if 20 - L.NOW_BEFORE_S <= t <= 20.5]
 check("the AI is told where the student is, and what was said around it", "מתוך" in now and near and all(v in now for v in near[-2:]), now[:400])
 check("...and that the recording is the one being watched", rec.stem in now and "צפייה בהקלטה" in now, now[:200])
 
+# ---------------------------------------------------------- the place is kept while it plays (10.12.2026: only a jump of 5 s was kept)
+rec.save(force=True)   # (saved at 20)
+for t in range(21, 28):   # playing: the page reports every second, one second further each time
+    post("/api/place", {"pos": float(t), "paused": False})
+check("playing on from the saved place: the place is due to be saved again", rec.place_changed, (getattr(rec, "saved_pos", None), rec.pos))
+post("/api/place", {"closed": True, "pos": 27.0, "paused": True})   # (pagehide: home, another screen, the window closed)
+with open(rec.cache_path, encoding="utf-8") as f:
+    kept = json.load(f).get("pos")
+check("the player is left: the place is written at once", kept == 27.0, kept)
+check("...and the player opened again in this session goes on from it", json.loads(get("/api/state?rev=-1")[2]).get("resume") == 27.0)
+
 # ------------------------------------------------------------------------------------------------ stopping, opening again
 app.command({"action": "stop"})
 s.thread.join(30)
@@ -181,6 +192,7 @@ s2 = app.start("rec", "he", L.run_recording, wav, "he", C, title="שיעור ב�
 check("the same recording again: it opens", wait(lambda: app.rec is not None and app.rec is not rec and s2.ready, 20), s2.error)
 rec2 = app.rec
 check("...it is already transcribed: nothing is transcribed twice", rec2.complete() and len(model.calls) == before and len(loads) == 1, (before, len(model.calls), loads))
+check("...it goes on from the place where the student left it", rec2.resume_at == 27.0, rec2.resume_at)
 items2 = [(t, v) for t, k, v in rec2.items() if k == "say"]
 check("...with the same lines (the file keeps the time to the second)", [v for _, v in items2] == [v for _, v in items]
       and all(abs(a[0] - b[0]) <= 1 for a, b in zip(items2, items)), (items2[:2], items[:2]))
