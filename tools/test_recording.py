@@ -235,6 +235,9 @@ if sync_playwright:
             check("...a mark opens 8 seconds before it", pg.evaluate("MARK_LEAD_S") == 8)
             check("...the notice at the top is shown and closes; no ask box, a hint to the floating button instead",
                   pg.evaluate("!document.querySelector('#tip').hidden") and pg.evaluate("!document.querySelector('#askBox') && !!document.querySelector('#askHint')"))
+            tip = pg.evaluate("document.querySelector('#tip .tipBody').textContent")
+            check("...it says: watch in full screen, ask in the floating window (no shortcut in it, 9.12.2026)",
+                  "צופים במסך מלא, שואלים דרך החלון הצף" in tip and "Ctrl" not in tip and "בלי לצאת מההרצאה" not in tip, tip)
             pg.click("#tipClose")
             check("...the notice is gone after the click", pg.evaluate("document.querySelector('#tip').hidden"))
             pg.reload(); pg.wait_for_selector("#tip")
