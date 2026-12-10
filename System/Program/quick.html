@@ -98,6 +98,7 @@ select:hover{border-color:var(--accent)}
     <button type="button" role="radio" aria-checked="false" data-kind="rec" tabindex="-1">מוקלטת</button>
   </div>
   <p class="rule" id="rule">להקליט רק לפי הכללים של המוסד ובידיעת המרצה.</p>
+  <p class="rule" id="bgRun" role="status" hidden></p>
 </div>
 
 <div class="msg" id="msg" role="alert" hidden></div>
@@ -133,12 +134,28 @@ function drawGo() {
   g.textContent = "התחלת הרצאה"; if (!starting) g.disabled = false;
   if (modelSaid) said("");   // (the model came: its message goes)
 }
-async function pollModels() {
-  try { const st = await (await fetch("/api/app", {cache: "no-store"})).json(); if (st.models) { models = st.models; drawGo(); } } catch (e) {}
+// a recording still transcribing in the background stops when a lecture starts here (it goes on from the same place the next time
+// it is opened): the window says so, it does not ask (10.12.2026, Roei)
+let bgRec = "";
+function drawBg() {
+  const b = $("#bgRun"), on = !!bgRec && kind !== "rec";
+  b.hidden = !on;
+  const name = document.createElement("bdi"); name.textContent = bgRec;   // (a Latin name keeps its quotes in place)
+  if (on) b.replaceChildren("התמלול של \"", name, "\" עוד רץ ברקע. התחלת הרצאה תעצור אותו, והוא ימשיך מאותו מקום כשפותחים את ההקלטה שוב.");
+  else b.replaceChildren();
 }
-setInterval(pollModels, 1500);
+async function pollModels() {
+  try {
+    const st = await (await fetch("/api/app", {cache: "no-store"})).json();
+    if (st.models) { models = st.models; drawGo(); }
+    const s = st.session;
+    bgRec = s && !s.done && s.kind === "rec" && s.detached ? (s.title || "ההקלטה") : "";
+    drawBg();
+  } catch (e) {}
+}
+setInterval(pollModels, 1500); pollModels();
 function setKind(k, focus) {
-  kind = k;
+  kind = k; drawBg();
   for (const b of document.querySelectorAll("#kinds button")) {
     const on = b.dataset.kind === k;
     b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1;

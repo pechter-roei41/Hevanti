@@ -1100,7 +1100,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
-          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
+          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום, מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
@@ -2187,7 +2187,9 @@ function drawHomeDay() {
     bidiJoin($("#resTitle"), [course, lecName(e)]);
     $("#resSub").textContent = [whenWords(e.when), e.marks ? nMarks(e.marks) : ""].filter(Boolean).join(" · ");
     $("#resMain").setAttribute("aria-label", "להמשיך מאיפה שעצרת: " + $("#resTitle").textContent + ". " + $("#resSub").textContent + (e.marks ? ". נפתח בסימון הראשון" : ""));
-    $("#resMain").onclick = () => openFirstMark(e);
+    // a recording whose file is still here goes straight back to the player, at the minute where it was left (10.12.2026, Roei);
+    // one with marks opens at its first mark, as any lecture
+    $("#resMain").onclick = () => (e.kind === "rec" && e.has_media && !e.marks) ? playRecording(e.f) : openFirstMark(e);
     // the white button: the lecture's marks list (the same tab as "לעבור על הסימונים" when a lecture has just ended); only when there are marks
     $("#resGo").hidden = !e.marks;
     $("#resGo").onclick = () => { pendingTab = "marks"; location.hash = "t=" + encodeURIComponent(e.f); };
@@ -2259,6 +2261,11 @@ $("#gpuGo").addEventListener("click", async () => {
 });
 // the site a recording offer comes from is always shown: a page can choose any name ("ההרצאה של פרופ' כהן"), never the host (audit #28)
 // (the host is isolated: an English host inside Hebrew read "(evil.example-מ)" before, 6.12.2026)
+function offerName(p) {   // a link with no name of its own (the Panopto bookmark sends only the address): a short name, the full address is below it once (10.12.2026, Roei)
+  if (p.title || !/^https?:\/\//i.test(p.name || "")) return p.name;
+  let h = ""; try { h = new URL(p.source).hostname; } catch (e) {}
+  return /panopto/i.test(h) ? "הקלטה מפנופטו" : "הקלטה מקישור";
+}
 function offerHost(src) { try { const h = new URL(src).hostname; return h ? " (מ-\u2066" + h + "\u2069)" : ""; } catch (e) { return ""; } }
 let goSeen = null;   // the last "show this screen" request of the server that this page has seen (the first one it sees is only remembered: an old request is not replayed)
 function render(d) {
@@ -2320,7 +2327,7 @@ function render(d) {
     $("#askIn").value = ""; $("#ask").hidden = false; $("#askIn").focus();
   } else if (!d.question && !$("#ask").hidden) { $("#ask").hidden = true; lastQ = null; }
   // a recording that arrived from outside (dragged onto Hevanti)
-  if (d.pending && lastOffer !== d.pending.source) { lastOffer = d.pending.source; $("#offName").textContent = "\u2068" + d.pending.name + "\u2069" + offerHost(d.pending.source);
+  if (d.pending && lastOffer !== d.pending.source) { lastOffer = d.pending.source; $("#offName").textContent = "\u2068" + offerName(d.pending) + "\u2069" + offerHost(d.pending.source);
     $("#offVia").hidden = !d.pending.via; $("#offVia").textContent = d.pending.via ? "הגיע מקישור בדפדפן, לא מכפתור בהבנתי. ממשיכים רק אם לחצתם על הסימנייה של פנופטו. הכתובת המלאה: " + d.pending.source : "";
     $("#offer").hidden = false;
     if (d.pending.via) $('#offer [data-offer=""]').focus(); }   // from a link in the browser: Enter must not accept what another site sent (6.12.2026)
