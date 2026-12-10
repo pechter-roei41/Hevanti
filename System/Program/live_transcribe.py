@@ -4164,7 +4164,10 @@ def tutor_body(d):
                                           "data": base64.b64encode(f.read()).decode("ascii")}})
     ctx, cut = fit_context(d.get("context") or d.get("question"), bool(d.get("task")))
     d["_cut"] = cut   # (the answer says so: see _ask)
-    parts.append({"text": now_line() + "\n" + ctx})
+    # the time now goes just before the question, at the end: at the top it made the light model write "[01:14:35]" for the line
+    # "[00:14:35]" (5 of 18 times against 0 of 16 at the end, measured 10.12.2026 on a real lecture)
+    k = ctx.rfind("\nהשאלה שלי:")
+    parts.append({"text": (ctx[:k] + "\n" + now_line() + ctx[k:]) if k >= 0 else (ctx + "\n" + now_line())})
     contents.append({"role": "user", "parts": parts})
     ld = tutor_lecture_dir(d)
     course = os.path.basename(os.path.dirname(ld)) if ld else ""
@@ -4192,6 +4195,8 @@ def cited_sources(context, answer, n=6):
         m = _SRC_LINE.match(ln.strip())
         if m and not m.group(2).startswith(("[על השקופית", "[כאן הופיעה", "(")):
             said.setdefault(_norm_time(m.group(1)), m.group(2).strip()[:160])
+    secs = [int(a) * 3600 + int(b) * 60 + int(c) for a, b, c in (k.split(":") for k in said if k.count(":") == 2)]
+    short = bool(secs) and max(secs) - min(secs) < 3600   # what was sent spans under an hour: minutes and seconds name one line
     def line_of(t):
         # The light model often gets the hour wrong ("[01:14:35]" for the line "[00:14:35]", seen in a real run 10.12.2026), or
         # drops it ("[14:35]"). Such a time still names a line that was sent when its minutes and seconds match exactly one line.
@@ -4199,6 +4204,8 @@ def cited_sources(context, answer, n=6):
         if t in said:
             return t
         p = t.split(":")
+        if not short:   # (a whole saved lecture: two hours can share minutes and seconds - only an exact time there)
+            return None
         near = [k for k in said if (len(p) == 3 and k.split(":")[1:] == p[1:]) or (len(p) == 2 and k == "00:" + t)]
         return near[0] if len(near) == 1 else None
     out, seen = [], set()

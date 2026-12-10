@@ -206,8 +206,8 @@ check("off-topic questions (10.12.2026): the instructions first sort the questio
 check("...a course question the lecture did not cover is answered from general knowledge and says so, with fixed words, no lecturer and no times",
       L.GENERAL_MARK == "מהידע הכללי (לא מההרצאה):" and ("\"" + L.GENERAL_MARK + "\"") in sysi and "ואל תוסיף שעות" in sysi)
 check("...it knows what it runs on (no exact model: it changes between tries)", "Gemini של Google" in sysi)
-check("...each question starts with the time now, before what was said (not a transcript line: never a source)",
-      user_text(sent).startswith("(השעה עכשיו במחשב של הסטודנט: ") and user_text(sent).index("השעה עכשיו") < user_text(sent).index("הנגזרת")
+check("...the time now is sent just before the question (at the top it spoiled the cited times) (not a transcript line: never a source)",
+      "(השעה עכשיו במחשב של הסטודנט: " in user_text(sent) and user_text(sent).index("הנגזרת") < user_text(sent).index("השעה עכשיו") < user_text(sent).index("השאלה שלי:")
       and L.cited_sources("(השעה עכשיו במחשב של הסטודנט: 11:52, יום שני, 7.12.2026)\n[11:50:00] משהו", "[11:52]") == [], user_text(sent)[:120])
 import datetime as _dt  # noqa: E402
 check("...the time line in words", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)) == "(השעה עכשיו במחשב של הסטודנט: 09:05, יום חמישי, 10.12.2026)", L.now_line(_dt.datetime(2026, 12, 10, 9, 5)))
@@ -364,7 +364,7 @@ code, c = post_ctx({"question": "מה אמר?"})
 check("copy to another AI with no lecture: the question, and a line saying there is no lecture",
       code == 200 and "אין עכשיו הרצאה פעילה" in c and c.endswith("השאלה שלי: מה אמר?"), (code, c))
 check("...it is the same text 'answer here' sends from the floating window (which adds only the line of the time now)",
-      user_text(asked()[0]).startswith("(השעה עכשיו") and c == user_text(asked()[0]).split("\n", 1)[1], (c, user_text(asked()[0])))
+      "(השעה עכשיו" in user_text(asked()[0]) and c == re.sub(r"\n\(השעה עכשיו[^\n]*\)", "", user_text(asked()[0])), (c, user_text(asked()[0])))
 n_before = len(asked())
 post_ctx({"question": "עוד שאלה"})
 check("...and copying sends nothing to Gemini", len(asked()) == n_before, (len(asked()), n_before))
@@ -535,6 +535,8 @@ lenient = L.cited_sources(ctx, "אינטגרל [01:41:40] והעברה [41:10]")
 check("cited lines (10.12.2026): a wrong hour or a missing one still names the line when minutes and seconds match exactly one",
       lenient == [{"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}, {"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}], lenient)
 two = "[00:41:10] שורה ראשונה כאן\n[01:41:10] שורה שנייה כאן\nהשאלה שלי: x"
+long = "[00:14:35] שורה בשעה הראשונה\n[01:30:00] שורה בשעה השנייה\nהשאלה שלי: x"
+check("cited lines: what was sent spans over an hour (a whole saved lecture) - only an exact time", L.cited_sources(long, "[01:14:35]") == [] and L.cited_sources(long, "[00:14:35]") != [])
 check("cited lines: ...never when two lines match (no guessing), never a slide's time", L.cited_sources(two, "[02:41:10]") == []
       and L.cited_sources(ctx, "[01:41:32]") == [], L.cited_sources(two, "[02:41:10]"))
 check("the instructions say to copy the time exactly, with its 00", "תו אחר תו" in L.TUTOR_SYSTEM and "לא [01:14:35]" in L.TUTOR_SYSTEM)
