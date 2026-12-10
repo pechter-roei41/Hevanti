@@ -36,6 +36,7 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
+body{text-wrap:balance}   /* no paragraph ends with one or two lonely words on its last line (9.12.2026, Roei); inherited by everything */
 html{overflow-x:hidden}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:17px;line-height:1.45;padding:14px 18px 14px;display:flex;flex-direction:column;gap:14px;min-height:100vh;justify-content:space-between}   /* the whole height of the window: the title at the top, the two buttons at the bottom, and any room left is shared evenly between the parts (9.12.2026: they stopped in the middle, with an empty strip under them) */
 button,select{font:inherit;color:inherit}
@@ -115,9 +116,10 @@ const post = body => fetch("/api/cmd", {method: "POST", headers: {"Content-Type"
 function note(text) { $("#note").hidden = !text; $("#noteText").textContent = text || ""; }
 function say(text) { const m = $("#msg"); m.textContent = text || ""; m.hidden = !text; $("#rule").hidden = !!text; }   // (a message takes the place of the reminder line: nothing can start while it shows, and the window keeps its height, no scroll)
 // the transcription model of the chosen language must be on the computer: until then the button downloads it, and nothing starts
-let models = {}, starting = false, modelSaid = false;
+let models = {}, starting = false, modelSaid = false, opening = false;   // (opening: the app is on its way, the button keeps saying so)
 const WHO = {he: "עברית", en: "אנגלית"};
 function drawGo() {
+  if (opening) return;
   const g = $("#go"), m = kind === "rec" ? null : models[kind];
   g.dataset.dl = "";
   const said = t => { modelSaid = !!t; say(t); };
@@ -218,8 +220,9 @@ $("#go").addEventListener("click", async () => {
   say("");
   const course = $("#course").value === NO_COURSE ? "" : $("#course").value;
   if (kind === "rec") {   // a recording needs a file or a link: the app opens at that place, nothing starts
-    $("#go").disabled = $("#app").disabled = true;   // (this window stays until the app is up: no second window from the other button)
-    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = $("#app").disabled = false; }
+    $("#go").disabled = $("#app").disabled = true;   // (this window stays until the app's window is born: no second window from the other button)
+    opening = true; $("#go").textContent = "פותח את האפליקציה...";
+    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = $("#app").disabled = false; opening = false; drawGo(); }
     return;
   }
   if ($("#go").dataset.dl) {   // the model is not here: this button downloads it
@@ -236,8 +239,9 @@ $("#go").addEventListener("click", async () => {
   try { await post({action: "quick_close"}); } catch (e) {}   // the lecture runs in the background; the floating button stays
 });
 $("#app").addEventListener("click", async () => {
-  $("#app").disabled = $("#go").disabled = true;   // (this window stays until the app is up: no second window from the other button)
-  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = $("#go").disabled = false; }
+  $("#app").disabled = $("#go").disabled = true;   // (this window stays until the app's window is born: no second window from the other button)
+  $("#app").textContent = "פותח את האפליקציה...";   // (on a slow laptop that takes seconds: the student sees it is on its way)
+  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = $("#go").disabled = false; $("#app").textContent = "פתיחת האפליקציה"; }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#newc").hidden) window.close(); });
 $("#go").classList.add("calm"); $("#go").focus();

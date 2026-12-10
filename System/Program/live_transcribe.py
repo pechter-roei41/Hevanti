@@ -6640,6 +6640,27 @@ def _find_quick(u):
     return found[0] if found else 0
 
 
+APP_BORN_WAIT_S = 30   # "open the app": at most this long for the app's window to appear (a slow laptop took ~9 s) before the quick window goes anyway
+
+
+def _hide_quick_when_app_born(before, wait=APP_BORN_WAIT_S, poll=0.03):
+    """"Open the app" when no app window is open: the quick window stays (its button says it is opening) until the app's new browser
+    window is born, and then goes at once, before the app has drawn anything. On 9.12.2026 it went at the click, and on a laptop held
+    to one core the screen then stayed empty for 9 seconds; on 8.12.2026 it waited for the app's page, and the app was seen first."""
+    u = _mini_user32() if os.name == "nt" else None
+    end = time.monotonic() + wait
+    while u is not None and time.monotonic() < end:
+        try:
+            if any(h not in before and (("127.0.0.1" in t and "/mini" not in t and "/quick" not in t) or is_page_title(t))   # (not the small window's browser, which may start meanwhile)
+                   for h, t in _chrome_windows(u).items()):
+                break
+        except Exception:
+            break
+        time.sleep(poll)
+    hide_quick_window()
+    close_quick_window()
+
+
 def hide_quick_window():
     """"Open the app" in the quick-start window: the window disappears at once (hidden, which is immediate; it is closed right after),
     and only then the app comes. On 8.12.2026 it waited for the app, and the student saw the app open behind a window that was still
@@ -9854,15 +9875,20 @@ class App:
             return {"ok": True, "closed": close_quick_window()}
         if a == "quick_open_app":   # "open the app": the home screen in its own window, and the small one goes away; nothing starts
             view = "rec" if d.get("view") == "rec" else "home"
-            hide_quick_window()   # the quick window goes FIRST, then the app comes (9.12.2026, Roei: the app came up while the quick window still stood in front of it)
+            if app_window_is_open():   # the app is there: the quick window goes FIRST, then the app comes up (9.12.2026, Roei)
+                hide_quick_window()
             if self.url and os.environ.get("BZM_NO_BROWSER") != "1" and show_open_app_window():
                 with self.lock:   # the app is already open (minimized, or behind): it is shown, and no second window opens (found on a real run, 18.11.2026)
                     self.go = {"view": view, "n": self.go["n"] + 1}
                 close_quick_window()
                 return {"ok": True, "opened": True, "reused": True}
             _APP_WIN["hwnd"] = 0   # (the app's window is found again by the watcher: until then nothing is "closed")
+            before = set(_chrome_windows(_mini_user32())) if os.name == "nt" else set()
             ok = open_app_window(self.link("#rec" if view == "rec" else "")) if self.url and os.environ.get("BZM_NO_BROWSER") != "1" else False
-            close_quick_window()   # (already hidden: now it is closed for good)
+            if ok:   # the quick window (its button says "opening...") goes the moment the app's window is born, before the app draws itself
+                threading.Thread(target=_hide_quick_when_app_born, args=(before,), daemon=True).start()
+            else:
+                close_quick_window()
             return {"ok": True, "opened": ok}
         if a == "mini_button":   # (the floating button can no longer be turned off: an old page that still sends this changes nothing)
             return {"ok": True}
@@ -11663,6 +11689,18 @@ def _watch_app_window(u, before):
                     _bring_front(u, h)
                     threading.Thread(target=_nudge_paint, args=(u, h), daemon=True).start()
                 return
+
+
+def app_window_is_open():
+    """True when the app's window is open (found by its title), without touching it."""
+    if os.name != "nt":
+        return False
+    try:
+        u = _mini_user32()
+        h = _APP_WIN.get("hwnd") or 0
+        return bool(h and u.IsWindow(h) and is_page_title(_chrome_windows(u).get(h, "")))
+    except Exception:
+        return False
 
 
 def show_open_app_window():

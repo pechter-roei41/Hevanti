@@ -965,6 +965,11 @@ _mini_src, _app_src = _txt("System", "Program", "mini.html"), _txt("System", "Pr
 _afw = _src[_src.index("def _after_first_window"):_src.index("def open_browser")]
 check("the small window is prepared at start (before any lecture), not only when a lecture starts",
       "prewarm_mini).start()" in _afw and "_after_first_window, args=(first == \"quick\",)" in _src)
+# 10.12.2026 (Roei): no text ends with a few lonely words on its last line, in every page; the guide keeps its full measure
+for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
+    check(f"{_pg}: text is balanced (no short last line)", "body{text-wrap:balance}" in _txt("System", "Program", _pg))
+check("app.html: the guide's running text is 'pretty', not balanced (it keeps 60-80 characters a line)", ".guide{text-wrap:pretty}" in _txt("System", "Program", "app.html"))
+check("the settings tip breaks its line after 'כמה דברים:'", "כמה דברים:<br>גודל כתב" in _txt("System", "Program", "app.html"))
 # 9.12.2026 (Roei): the quick-start window comes first at start; the round button, the small window's browser and the heavy work wait for it
 _main_start = _src[_src.index("    server = AppServer()\n    if not server.start():"):_src.index("    first = open_start_window(APP.link, act)")]
 check("start: nothing but the shortcut is started before the first window (no round button, no second browser, no slide reading)",
@@ -1159,22 +1164,43 @@ try:
     _r = L.APP.command({"action": "quick_open_app", "view": "rec"})
     check("quick_open_app with no app window: one opens, at the recording box", _r.get("opened") and not _r.get("reused") and len(_opened) == 1 and _opened[0][0].endswith("#rec"), (_r, _opened))
     # ...and the quick window goes FIRST, then the app comes (9.12.2026, Roei: the app opened behind a quick window that was still there)
-    _order, _s_close, _s_hide = [], L.close_quick_window, L.hide_quick_window
+    _order, _s_close, _s_hide, _s_born, _s_isopen = [], L.close_quick_window, L.hide_quick_window, L._hide_quick_when_app_born, L.app_window_is_open
     L.close_quick_window = lambda: _order.append("close") or True
     L.hide_quick_window = lambda: _order.append("hide") or True
+    L._hide_quick_when_app_born = lambda before, **k: _order.append("hide when born")
     _s_open_q = L.open_app_window
     try:
         L.open_app_window = lambda *a, **k: _order.append("open") or True
+        L.app_window_is_open = lambda: False
         L.APP.command({"action": "quick_open_app"})
-        check("quick_open_app with no app window: the quick window is hidden before the app is opened, and closed after",
-              _order == ["hide", "open", "close"], _order)
+        time.sleep(0.2)
+        check("quick_open_app with no app window: the app is opened, and the quick window waits for the app's window to be born (not for its page)",
+              _order == ["open", "hide when born"], _order)
         _order.clear()
+        L.app_window_is_open = lambda: True
         L.show_open_app_window = lambda: _order.append("show") or True
         L.APP.command({"action": "quick_open_app"})
-        check("...and with the app open: hidden before the app is brought up", _order == ["hide", "show", "close"], _order)
+        check("...and with the app open: the quick window is hidden before the app is brought up", _order == ["hide", "show", "close"], _order)
         L.show_open_app_window = lambda: False
     finally:
         L.close_quick_window, L.hide_quick_window, L.open_app_window = _s_close, _s_hide, _s_open_q
+        L._hide_quick_when_app_born, L.app_window_is_open = _s_born, _s_isopen
+    # the wait itself: the quick window goes when a new window of the app appears (its address or its page title), not for the small window's
+    _order.clear()
+    _wins = {1: "הבנתי · חלון התחלה מהירה"}
+    _s_cw, _s_u = L._chrome_windows, L._mini_user32
+    L._chrome_windows, L._mini_user32 = (lambda u: dict(_wins)), (lambda: object())
+    L.hide_quick_window, L.close_quick_window = (lambda: _order.append("hide") or True), (lambda: _order.append("close") or True)
+    try:
+        _osn = L.os.name
+        _t = threading.Thread(target=L._hide_quick_when_app_born, args=({1},), kwargs={"wait": 3, "poll": 0.02}); _t0 = time.monotonic(); _t.start()
+        time.sleep(0.15); _wins[2] = "127.0.0.1:8765/mini?x"   # the small window's browser: not the app
+        time.sleep(0.15); _early = list(_order)
+        _wins[3] = "127.0.0.1:8765/?bzm=x"; _t.join(2)
+        check("the quick window waits for the app's new window, ignores the small window's, and then is hidden and closed",
+              (os.name != "nt") or (not _early and _order == ["hide", "close"] and 0.3 <= time.monotonic() - _t0 < 1.5), (_early, _order))
+    finally:
+        L._chrome_windows, L._mini_user32, L.hide_quick_window, L.close_quick_window = _s_cw, _s_u, _s_hide, _s_close
     check("hide_quick_window is a no-op off Windows", os.name == "nt" or L.hide_quick_window() is False)
     _opened.clear()
     _r = L.APP.command({"action": "open_settings"})

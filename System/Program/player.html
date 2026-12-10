@@ -42,6 +42,7 @@ addEventListener("storage", e => { if (e.key === "bzm.theme") bzmTheme(e.newValu
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
+body{text-wrap:balance}   /* no paragraph ends with one or two lonely words on its last line (9.12.2026, Roei); inherited by everything */
 html.a-contrast{--muted:var(--fg);--line:#7d7d7d}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
 html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
