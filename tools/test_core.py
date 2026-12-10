@@ -542,7 +542,7 @@ check("recording: before it moves, the transcription and the slides in the backg
       "t.join(REC_MOVE_WAIT_S)" in _src and 'sess.pending_course = ""' in _src and L.REC_MOVE_WAIT_S >= 30)
 # ---- F3/F4: the quick window's place, its own profile, the saved card, "open the lecture" ----
 check("quick window: centred in the work area (also when the area starts away from 0,0)", L._center_xy((0, 0, 1920, 1040), 380, 440) == (770, 300) and L._center_xy((-1920, 0, 0, 1040), 380, 440) == (-1150, 300) and L._center_xy((0, 0, 300, 300), 380, 440) == (0, 0))
-check("quick window: its size is small (380 x 500) and it has a browser profile of its own, in the local folder", L.QUICK_SIZE == (380, 500) and os.path.dirname(L.quick_profile_dir()) == L.LOCAL_DIR and L.quick_profile_dir() != L.mini_profile_dir())
+check("quick window: its size is small (380 x 520) and it has a browser profile of its own, in the local folder", L.QUICK_SIZE == (380, 520) and os.path.dirname(L.quick_profile_dir()) == L.LOCAL_DIR and L.quick_profile_dir() != L.mini_profile_dir())
 im_c, wc_, hc_ = L._toast_image("ההרצאה נשמרה", 1.0, False, "check")
 chip_c = tuple(im_c.getpixel((wc_ - 17, 22))[:3])
 chip_cd = tuple(L._toast_image("ההרצאה נשמרה", 1.0, True, "check")[0].getpixel((wc_ - 17, 22))[:3])
@@ -962,8 +962,24 @@ check("get-pip.py is pinned to the same version and SHA-256 in release.yml and g
 
 # 15.11.2026 (Roei): the small window opens at once the first time, follows light/dark within a second, and nothing is cut at 115/130/150% or at the ends of a choice group
 _mini_src, _app_src = _txt("System", "Program", "mini.html"), _txt("System", "Program", "app.html")
+_afw = _src[_src.index("def _after_first_window"):_src.index("def open_browser")]
 check("the small window is prepared at start (before any lecture), not only when a lecture starts",
-      "threading.Timer(0.3, prewarm_mini).start()" in _src)
+      "prewarm_mini).start()" in _afw and "_after_first_window, args=(first == \"quick\",)" in _src)
+# 10.12.2026 (Roei): no text ends with a few lonely words on its last line, in every page; the guide keeps its full measure
+for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
+    check(f"{_pg}: text is balanced (no short last line)", "body{text-wrap:balance}" in _txt("System", "Program", _pg))
+check("app.html: the guide's running text is 'pretty', not balanced (it keeps 60-80 characters a line)", ".guide{text-wrap:pretty}" in _txt("System", "Program", "app.html"))
+check("the settings tip breaks its line after 'כמה דברים:'", "כמה דברים:<br>גודל כתב" in _txt("System", "Program", "app.html"))
+# 9.12.2026 (Roei): the quick-start window comes first at start; the round button, the small window's browser and the heavy work wait for it
+_main_start = _src[_src.index("    server = AppServer()\n    if not server.start():"):_src.index("    first = open_start_window(APP.link, act)")]
+check("start: nothing but the shortcut is started before the first window (no round button, no second browser, no slide reading)",
+      "MiniButton(" not in _main_start and "prewarm_mini" not in _main_start and "ocr_backfill" not in _main_start and "MIRROR.start()" not in _main_start
+      and "MiniHotkey(daemon=True).start()" in _main_start)
+check("start: the round button waits for the quick-start window to draw itself (at most QUICK_FIRST_WAIT_S), and only when it opened",
+      "if quick:\n        QUICK_READY.wait(QUICK_FIRST_WAIT_S)" in _afw and _afw.index("QUICK_READY.wait") < _afw.index("MiniButton(") and 0 < L.QUICK_FIRST_WAIT_S <= 15)
+_osw = _src[_src.index("def open_start_window"):_src.index("def _after_first_window")]
+check("start: open_start_window says it opened the quick-start window, and clears its \"drawn\" mark first",
+      'return "quick"' in _osw and _osw.index("QUICK_READY.clear()") < _osw.index("open_app_window("))
 check("light/dark and no-motion reach the small window within a second: /api/theme answers and the window asks every second",
       'p == "/api/theme"' in _src and "setInterval(pollTheme, 1000)" in _mini_src and 'getJson("/api/theme")' in _mini_src)
 check("the top bar is not a half circle (999px cut its chips when it wrapped), and a choice group keeps its selected ring whole at both ends",
@@ -1147,27 +1163,45 @@ try:
     L.show_open_app_window = lambda: False
     _r = L.APP.command({"action": "quick_open_app", "view": "rec"})
     check("quick_open_app with no app window: one opens, at the recording box", _r.get("opened") and not _r.get("reused") and len(_opened) == 1 and _opened[0][0].endswith("#rec"), (_r, _opened))
-    # (the command above started its own wait for the app's window: it may close the made-up quick window too, so only the times are checked)
-    # ...and the quick window stays until the app's window is up (it closed at once, and the screen stayed empty while the browser started)
-    _closed, _s_close = [], L.close_quick_window
-    L.close_quick_window = lambda: _closed.append(time.monotonic()) or True
+    # ...and the quick window goes FIRST, then the app comes (9.12.2026, Roei: the app opened behind a quick window that was still there)
+    _order, _s_close, _s_hide, _s_born, _s_isopen = [], L.close_quick_window, L.hide_quick_window, L._hide_quick_when_app_born, L.app_window_is_open
+    L.close_quick_window = lambda: _order.append("close") or True
+    L.hide_quick_window = lambda: _order.append("hide") or True
+    L._hide_quick_when_app_born = lambda before, **k: _order.append("hide when born")
+    _s_open_q = L.open_app_window
     try:
-        L._APP_WIN["hwnd"] = 0
-        _t = threading.Thread(target=L._close_quick_when_app_up, kwargs={"wait": 3, "settle": 0.05})
-        _t0 = time.monotonic()
-        _t.start()
-        time.sleep(0.3)
-        _early = list(_closed)
-        L._APP_WIN["hwnd"] = 12345
-        _t.join(2)
-        check("quick_open_app: the quick window closes only once the app's window is found, and right after it",
-              not _early and _closed and 0.3 <= _closed[0] - _t0 < 1.0, (_early, [c - _t0 for c in _closed]))
-        L._APP_WIN["hwnd"], _closed[:] = 0, []
-        _t0 = time.monotonic()
-        L._close_quick_when_app_up(wait=0.3, settle=0.05)
-        check("...and when the app never shows, it closes anyway after the wait", _closed and min(_closed) - _t0 >= 0.29, [c - _t0 for c in _closed])
+        L.open_app_window = lambda *a, **k: _order.append("open") or True
+        L.app_window_is_open = lambda: False
+        L.APP.command({"action": "quick_open_app"})
+        time.sleep(0.2)
+        check("quick_open_app with no app window: the app is opened, and the quick window waits for the app's window to be born (not for its page)",
+              _order == ["open", "hide when born"], _order)
+        _order.clear()
+        L.app_window_is_open = lambda: True
+        L.show_open_app_window = lambda: _order.append("show") or True
+        L.APP.command({"action": "quick_open_app"})
+        check("...and with the app open: the quick window is hidden before the app is brought up", _order == ["hide", "show", "close"], _order)
+        L.show_open_app_window = lambda: False
     finally:
-        L.close_quick_window, L._APP_WIN["hwnd"] = _s_close, 0
+        L.close_quick_window, L.hide_quick_window, L.open_app_window = _s_close, _s_hide, _s_open_q
+        L._hide_quick_when_app_born, L.app_window_is_open = _s_born, _s_isopen
+    # the wait itself: the quick window goes when a new window of the app appears (its address or its page title), not for the small window's
+    _order.clear()
+    _wins = {1: "הבנתי · חלון התחלה מהירה"}
+    _s_cw, _s_u = L._chrome_windows, L._mini_user32
+    L._chrome_windows, L._mini_user32 = (lambda u: dict(_wins)), (lambda: object())
+    L.hide_quick_window, L.close_quick_window = (lambda: _order.append("hide") or True), (lambda: _order.append("close") or True)
+    try:
+        _osn = L.os.name
+        _t = threading.Thread(target=L._hide_quick_when_app_born, args=({1},), kwargs={"wait": 3, "poll": 0.02}); _t0 = time.monotonic(); _t.start()
+        time.sleep(0.15); _wins[2] = "127.0.0.1:8765/mini?x"   # the small window's browser: not the app
+        time.sleep(0.15); _early = list(_order)
+        _wins[3] = "127.0.0.1:8765/?bzm=x"; _t.join(2)
+        check("the quick window waits for the app's new window, ignores the small window's, and then is hidden and closed",
+              (os.name != "nt") or (not _early and _order == ["hide", "close"]), (_early, _order, round(time.monotonic() - _t0, 2)))   # (no time limit: a slow CI runner went past one)
+    finally:
+        L._chrome_windows, L._mini_user32, L.hide_quick_window, L.close_quick_window = _s_cw, _s_u, _s_hide, _s_close
+    check("hide_quick_window is a no-op off Windows", os.name == "nt" or L.hide_quick_window() is False)
     _opened.clear()
     _r = L.APP.command({"action": "open_settings"})
     check("open_settings with no app window: one opens, on the settings", _r.get("opened") and len(_opened) == 1 and "settings" in _opened[0][0] and not _r.get("reused"), (_r, _opened))

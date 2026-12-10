@@ -36,8 +36,9 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
+body{text-wrap:balance}   /* no paragraph ends with one or two lonely words on its last line (9.12.2026, Roei); inherited by everything */
 html{overflow-x:hidden}
-body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;padding:14px 18px 16px;display:flex;flex-direction:column;gap:12px}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:17px;line-height:1.45;padding:14px 18px 14px;display:flex;flex-direction:column;gap:14px;min-height:100vh;justify-content:space-between}   /* the whole height of the window: the title at the top, the two buttons at the bottom, and any room left is shared evenly between the parts (9.12.2026: they stopped in the middle, with an empty strip under them) */
 button,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -45,29 +46,32 @@ button,select{font:inherit;color:inherit}
 html.a-read body{line-height:1.9;letter-spacing:.015em;word-spacing:.14em}
 html.a-contrast{--muted:var(--fg);--line:#7d7d7d}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
-.top{margin:0;font-family:var(--f-body);font-size:22px;font-weight:800;line-height:1.3;letter-spacing:0;font-synthesis:none}   /* one even weight: Secular One drew these Hebrew letters in uneven heights */
+.top{margin:0;font-family:var(--f-body);font-size:27px;font-weight:800;line-height:1.3;letter-spacing:0;font-synthesis:none}   /* one even weight: Secular One drew these Hebrew letters in uneven heights */
 .field{display:flex;flex-direction:column;gap:6px}
-.field>label,.field>.lab{font-size:14px;font-weight:700}
-select{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:16px;min-height:42px}
+.field>label,.field>.lab{font-size:16px;font-weight:700}
+select{width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:18px;min-height:50px}
 select:hover{border-color:var(--accent)}
-.note{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;min-height:19px}
+.note{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:15px;min-height:21px}
 .note svg{flex:none;color:var(--muted)}
 .kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kinds button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 2px;font-size:14px;font-weight:600;cursor:pointer;min-height:42px;line-height:1.25}   /* one line in every state: "חיה באנגלית" in bold wrapped into two lines and pushed the window into a scroll (29.11.2026) */
+.kinds button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 2px;font-size:16px;font-weight:600;cursor:pointer;min-height:50px;line-height:1.25}   /* one line in every state: "חיה באנגלית" in bold wrapped into two lines and pushed the window into a scroll (29.11.2026) */
 .kinds button:hover{border-color:var(--accent)}
 .kinds button[aria-checked="true"]{background:var(--accent-soft);color:var(--fg);border-color:var(--accent);font-weight:700}   /* the chosen one is the soft green with ink, never a second solid green */
-.go{width:100%;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:0 14px;height:48px;font-size:18px;font-weight:800;cursor:pointer}
+.go{width:100%;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:0 14px;height:56px;font-size:20px;font-weight:800;cursor:pointer}
+.go[data-dl="1"]{font-size:17px}   /* (the long "download the model" label stays on one line) */
 .go:hover{filter:brightness(1.06)}
 .go:disabled{opacity:.6;cursor:default}
-.app{width:100%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:0 14px;height:48px;font-size:17px;font-weight:600;cursor:pointer}   /* the same height as the start button: the two sit as a pair */
+.go.calm:focus-visible{outline:none}   /* the start button has the keyboard when the window opens, without the ring around it (9.12.2026, Roei: it looked like a double border); the first key brings the ring back */
+.app{width:100%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:0 14px;height:56px;font-size:18px;font-weight:600;cursor:pointer}   /* the same height as the start button: the two sit as a pair */
 .app:hover{background:var(--accent-soft)}
 .newc{display:flex;gap:8px;align-items:center}
-.newc input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font:inherit;font-size:16px;min-height:42px;color:var(--fg)}
+.newc input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font:inherit;font-size:18px;min-height:50px;color:var(--fg)}
 .newc input::placeholder{color:var(--muted);opacity:1}
-.newc button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:8px 12px;font-weight:600;cursor:pointer;min-height:42px}
+.newc button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:8px 12px;font-weight:600;cursor:pointer;min-height:50px}
 .newc button.x{border-color:var(--line);color:var(--muted)}
-.rule{margin:0;color:var(--muted);font-size:14px;line-height:1.4}   /* the reminder before every lecture: short, no step that blocks */
-.msg{padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:14.5px;line-height:1.45}
+.rule{margin:0;color:var(--muted);font-size:15px;line-height:1.4}   /* the reminder before every lecture: short, no step that blocks */
+.msg{padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:15px;line-height:1.45}
+.acts{gap:12px}   /* the pair of buttons (at the bottom: the body spreads its parts over the window) */
 </style>
 </head>
 <body>
@@ -98,7 +102,7 @@ select:hover{border-color:var(--accent)}
 
 <div class="msg" id="msg" role="alert" hidden></div>
 
-<div class="field" style="gap:12px">
+<div class="field acts">
   <button class="go" id="go" type="button">התחלת הרצאה</button>
   <button class="app" id="app" type="button">פתיחת האפליקציה</button>
 </div>
@@ -110,11 +114,12 @@ const NO_COURSE = "ללא קורס", NEW = "__new";
 let touched = false, kind = "he";
 const post = body => fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify(body)}).then(r => r.json());
 function note(text) { $("#note").hidden = !text; $("#noteText").textContent = text || ""; }
-function say(text) { const m = $("#msg"); m.textContent = text || ""; m.hidden = !text; }
+function say(text) { const m = $("#msg"); m.textContent = text || ""; m.hidden = !text; $("#rule").hidden = !!text; }   // (a message takes the place of the reminder line: nothing can start while it shows, and the window keeps its height, no scroll)
 // the transcription model of the chosen language must be on the computer: until then the button downloads it, and nothing starts
-let models = {}, starting = false, modelSaid = false;
+let models = {}, starting = false, modelSaid = false, opening = false;   // (opening: the app is on its way, the button keeps saying so)
 const WHO = {he: "עברית", en: "אנגלית"};
 function drawGo() {
+  if (opening) return;
   const g = $("#go"), m = kind === "rec" ? null : models[kind];
   g.dataset.dl = "";
   const said = t => { modelSaid = !!t; say(t); };
@@ -215,8 +220,9 @@ $("#go").addEventListener("click", async () => {
   say("");
   const course = $("#course").value === NO_COURSE ? "" : $("#course").value;
   if (kind === "rec") {   // a recording needs a file or a link: the app opens at that place, nothing starts
-    $("#go").disabled = $("#app").disabled = true;   // (this window stays until the app is up: no second window from the other button)
-    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = $("#app").disabled = false; }
+    $("#go").disabled = $("#app").disabled = true;   // (this window stays until the app's window is born: no second window from the other button)
+    opening = true; $("#go").textContent = "פותח את האפליקציה...";
+    try { await post({action: "quick_open_app", view: "rec"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#go").disabled = $("#app").disabled = false; opening = false; drawGo(); }
     return;
   }
   if ($("#go").dataset.dl) {   // the model is not here: this button downloads it
@@ -233,11 +239,13 @@ $("#go").addEventListener("click", async () => {
   try { await post({action: "quick_close"}); } catch (e) {}   // the lecture runs in the background; the floating button stays
 });
 $("#app").addEventListener("click", async () => {
-  $("#app").disabled = $("#go").disabled = true;   // (this window stays until the app is up: no second window from the other button)
-  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = $("#go").disabled = false; }
+  $("#app").disabled = $("#go").disabled = true;   // (this window stays until the app's window is born: no second window from the other button)
+  $("#app").textContent = "פותח את האפליקציה...";   // (on a slow laptop that takes seconds: the student sees it is on its way)
+  try { await post({action: "quick_open_app"}); } catch (e) { say("לא הצלחתי לפתוח את האפליקציה."); $("#app").disabled = $("#go").disabled = false; $("#app").textContent = "פתיחת האפליקציה"; }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#newc").hidden) window.close(); });
-$("#go").focus();
+$("#go").classList.add("calm"); $("#go").focus();
+document.addEventListener("keydown", () => $("#go").classList.remove("calm"), {once: true, capture: true});
 load();
 // it has drawn its page: the app (when it opened this window) steps aside now, not before - a new window is blank for a moment
 requestAnimationFrame(() => requestAnimationFrame(() => { post({action: "quick_ready"}).catch(() => {}); }));
