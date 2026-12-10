@@ -223,9 +223,9 @@ html.a-contrast .hcourses button{border-width:2px}
 .lib{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lib .ctag{font-size:14px;color:var(--accent);font-weight:700;text-decoration:none}
 .lib a.ctag:hover,.lib a.ctag:focus-visible{text-decoration:underline}
-.sumtext .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
+.sumtext .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
 .sumtext .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto}
-.sumtext math{font-size:1.12em}
+.sumtext .mx.d math{font-size:1.12em}   /* (a formula in a line: the text's size and baseline, as in ask.js) */
 .sumtext .h{font-weight:800;margin-top:10px}
 .sumtext .li{padding-inline-start:6px}
 .sumtext .sp{height:.5em}
@@ -233,7 +233,7 @@ html.a-contrast .hcourses button{border-width:2px}
 .qalist .qa .a .h{font-weight:800;margin-top:8px}   /* "### heading" in a saved answer (it was plain text) */
 .qalist .qa .a .li{padding-inline-start:6px}
 .qalist .qa .a .sp{height:.5em}
-.qalist .qa .a .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
+.qalist .qa .a .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
 .qalist .qa .a .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto}
 .lib li{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center}
 .lib .k{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--sunk);color:var(--muted)}
@@ -353,7 +353,7 @@ select.small{padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);
 .mk .mkw{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
 .mk .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .mk p.sa{margin:0}
-.mk .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
+.mk .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
 .moremenu{position:relative}
 .moremenu summary{list-style:none;cursor:pointer}
 .moremenu summary::-webkit-details-marker{display:none}

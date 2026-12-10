@@ -125,9 +125,9 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 .askp button.src,.qalist button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
 .askp button.src:hover,.qalist button.src:hover{background:var(--accent);color:var(--accent-ink)}
 .askp button.src:focus-visible,.qalist button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
+.askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}   /* a formula in a line sits on the text's baseline, at the text's size: "= 0" reads on with the sentence, not bigger or lower (10.12.2026) */
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto}
-.askp math{font-size:1.12em}
+.askp .mx.d math{font-size:1.12em}   /* (only a formula on a line of its own is a little larger) */
 `;
   // formulas ($...$ inline, $$...$$ on a line of their own) are drawn by KaTeX (MathML: no fonts or style sheet to carry)
   if (!window.katex) { const ks = document.createElement("script"); ks.src = "/katex.js"; ks.async = true; document.head.appendChild(ks); }

@@ -257,6 +257,25 @@ with sync_playwright() as p:
     check("answer: a Hebrew line that starts with a formula is right to left", a["dir"][1] == "rtl" and a["dir"][2] == "rtl" and a["dir"][7] == "rtl", a)
     check("answer: ...and its formula is at the right edge (the line is not laid out left to right)", 0 <= a["aligned"] < 40, a)
     check("answer: an English line stays left to right, a heading takes its words' direction", a["dir"][6] == "ltr" and a["dir"][0] == "rtl", a)
+    # a formula in a line reads on with the sentence (10.12.2026: "$\sigma_{\theta\theta 2} = 0$" showed its "= 0" bigger and lower
+    # than the text around it, so the 0 looked bold and in another font): the formula's 0 has the text's size and baseline
+    m = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, "ולכן 0 וגם $\\sigma_{\\theta\\theta 2} = 0$.\n$$dT = \\tau_{x\\theta} \\, dA$$");
+      const row = box.children[0], mx = row.querySelector('.mx');
+      const end = row.textContent.trim().slice(-1);
+      // a zero-height mark sits with its bottom on the baseline: one in the sentence, one beside the formula inside its box
+      const mark = () => { const i = document.createElement('i'); i.style.cssText = 'display:inline-block;width:0;height:0'; return i; };
+      const inText = row.insertBefore(mark(), row.firstChild), inMath = mx.appendChild(mark());
+      const r = {va: getComputedStyle(mx).verticalAlign, end,
+        size: parseFloat(getComputedStyle(row.querySelector('math')).fontSize) / parseFloat(getComputedStyle(row).fontSize),
+        dsize: parseFloat(getComputedStyle(box.children[1].querySelector('math')).fontSize) / parseFloat(getComputedStyle(box.children[1]).fontSize),
+        base: inMath.getBoundingClientRect().bottom - inText.getBoundingClientRect().bottom};
+      t.remove(); return r; }""")
+    check("answer: a formula in a line has the text's size and sits on its baseline (its '= 0' is not bigger or lower than the text)",
+          m["va"] == "baseline" and abs(m["size"] - 1) < 0.01 and abs(m["base"]) <= 1, m)
+    check("answer: a formula on a line of its own stays a little larger; the full stop after an inline formula stays in its place",
+          m["dsize"] > 1.05 and m["end"] == ".", m)
 
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")
