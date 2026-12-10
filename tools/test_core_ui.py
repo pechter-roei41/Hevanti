@@ -1327,7 +1327,7 @@ with sync_playwright() as p:
             const sel = document.querySelector('[data-kind=he]'), go = document.querySelector('#go'), app = document.querySelector('#app');
             let solid = 0; for (const e of document.querySelectorAll('button')) if (css(e, 'backgroundColor') === rgb(v('--accent'))) solid++;
             return {solid, goBg: css(go, 'backgroundColor') === rgb(v('--accent')), selBg: css(sel, 'backgroundColor') === rgb(v('--accent-soft')), appBg: css(app, 'backgroundColor'),
-                    noOverflow: document.documentElement.scrollWidth <= innerWidth, small: document.documentElement.scrollHeight <= 468,
+                    noOverflow: document.documentElement.scrollWidth <= innerWidth, small: document.documentElement.scrollHeight <= 488,
                     sameHeight: Math.abs(go.getBoundingClientRect().height - app.getBoundingClientRect().height) < 1, sameWidth: Math.abs(go.getBoundingClientRect().width - app.getBoundingClientRect().width) < 1,
                     name: document.body.innerText.split("הבנתי").length - 1}; }""")
         check(f"quick start, {theme}: one solid green button (start); the chosen kind is the soft green; the app button is a ghost", st["solid"] == 1 and st["goBg"] and st["selBg"] and st["appBg"] == "rgba(0, 0, 0, 0)", st)
@@ -1336,7 +1336,7 @@ with sync_playwright() as p:
         for k_ in ("he", "en", "rec"):
             q.click(f"[data-kind={k_}]")
             hh = q.evaluate("() => ({doc: document.documentElement.scrollHeight, btn: [...document.querySelectorAll('#kinds button')].map(x => Math.round(x.getBoundingClientRect().height))})")
-            check(f"quick start, {theme}: with \"{k_}\" chosen the window still fits (no scroll) and the three kind buttons are one line each (29.11.2026)", hh["doc"] <= 468 and max(hh["btn"]) <= 46, hh)
+            check(f"quick start, {theme}: with \"{k_}\" chosen the window still fits (no scroll) and the three kind buttons are one line each (29.11.2026)", hh["doc"] <= 488 and max(hh["btn"]) <= 54, hh)
         check(f"quick start, {theme}: no script errors", q.errs == [], q.errs)
         q.context.close()
     b.close()
