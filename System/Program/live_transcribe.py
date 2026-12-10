@@ -156,6 +156,8 @@ NO_COURSE = "ללא קורס"
 SLIDES_NAME = "שקופיות"
 GLOSSARY_NAME = "מילון מונחים.txt"
 STATE_NAME = ".state.json"               # a recording's progress and your place, kept in its own folder
+PLACE_SAVE_STEP_S = 5   # a place in a recording this far from the one saved is saved again (the next opening goes on from it)
+PLACE_SAVE_S = 15       # ...at most this often while it plays (and at once when the player is left or the session ends)
 OUT_DIR = os.path.join(HERE, "transcripts")  # the 1.x layout - moved into LIB_DIR on the first start
 # Where the speech models live. Until 2.21 it was C:\Users\Public\whisper_models: an ASCII path (CTranslate2 can fail on a path with
 # Hebrew letters), but any user of the computer can write there, so on a shared computer someone could replace the model (audit #26).
@@ -6545,6 +6547,14 @@ QUICK_SIZE = (380, 520)   # (96-dpi pixels, the title bar included; 520 since th
 _MINI_LOCK = threading.Lock()
 
 
+def short_on_quit(s, now=None):
+    """Hevanti is closing (the menu's "close Hevanti", the black window, the app's window) while a live lecture is only QUICK_STOP_S seconds old:
+    it is not saved (there is nobody to ask). The same rule as stopKind in ask.js; a stop the student already chose (stop.is_set) is kept."""
+    if s is None or s.done or s.kind != "live" or not s.ready or not s.ready_at or s.stop.is_set():
+        return False
+    return (now if now is not None else time.time()) - s.ready_at <= QUICK_STOP_S
+
+
 def _browser_exe():
     rel = (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe")
     for r in rel:
@@ -7370,6 +7380,7 @@ def mini_button_why():
 # --- the floating button: a solid green circle with the Hevanti logo as a thin line (an X while the small window is open) and a red recording dot ---
 BTN_GREEN, BTN_CREAM, BTN_SOFT, BTN_WHITE, BTN_REC = (27, 110, 75), (246, 243, 233), (220, 235, 223), (255, 255, 255), (194, 65, 45)   # 1B6E4B F6F3E9 DCEBDF FFFFFF C2412D
 BTN_RING = ((246, 243, 233), (28, 27, 22))   # the ring round the dot: the colour of the page (paper, night paper)
+BTN_PLAY_RING = (28, 27, 22)   # a recording watched in the player: a white disc with a green play triangle, in a black ring (Roei, 10.12.2026), day and night
 MINI_ANIM_S = 0.16   # the window grows from the circle (and the logo turns into an X) in this many seconds
 _BTN_CACHE = {}
 
@@ -7544,7 +7555,22 @@ def _button_image(S, p=0.0, rec=True, side="right", dark=False, dot_scale=1.0, K
         base = base.resize((S, S), Image.LANCZOS)
         _BTN_CACHE[key] = base
     im = base.copy()
-    if rec:   # the red dot: at the bottom, on the side of the screen's edge; a ring in the colour of the page keeps it apart from the green (red on the green is only 1.21:1)
+    if rec == "play":   # a recording watched in the player (nothing is recorded, so not red): the same place as the dot, a white disc with a green
+        # play triangle (green on white 6.3:1) in a black ring (the white disc on the paper of a light lecture slide still has an edge)
+        from PIL import Image, ImageDraw
+        K2 = 4
+        layer = Image.new("RGBA", (S * K2, S * K2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        u_ = S / 56.0
+        cx, cy = S * (0.80 if side == "right" else 0.20) * K2, S * 0.80 * K2
+        r = 7.0 * u_ * K2   # (14 across: a triangle needs a little more room than a dot)
+        rr = r + 1.6 * u_ * K2
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=BTN_PLAY_RING + (255,))
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BTN_WHITE + (255,))
+        t = 3.4 * u_ * K2
+        d.polygon([(cx - t * 0.7, cy - t), (cx - t * 0.7, cy + t), (cx + t, cy)], fill=BTN_GREEN + (255,))   # (it points right, as a play sign does everywhere)
+        im.alpha_composite(layer.resize((S, S), Image.LANCZOS))
+    elif rec:   # the red dot: at the bottom, on the side of the screen's edge; a ring in the colour of the page keeps it apart from the green (red on the green is only 1.21:1)
         from PIL import Image, ImageDraw
         K2 = 4
         layer = Image.new("RGBA", (S * K2, S * K2), (0, 0, 0, 0))
@@ -7750,9 +7776,11 @@ class MiniButton(threading.Thread):
             s = APP.session
             import math
             rec = bool(s is not None and not s.done and s.kind == "live" and not s.stop.is_set())
+            if not rec and s is not None and not s.done and s.kind == "rec" and s.ready and not s.stop.is_set() and not getattr(s, "detached", False):
+                rec = "play"   # a recording open in the player: a play sign, not the red of "recording" (10.12.2026)
             side = "right" if mini_btn_corner() in ("br", "tr") else "left"
             dark = _windows_dark() if not ui_theme() else ui_theme() == "dark"
-            dot = 1.0 + (0.07 * math.sin(time.time() * 2 * math.pi / 2.4) if (rec and _motion_allowed()) else 0.0)
+            dot = 1.0 + (0.07 * math.sin(time.time() * 2 * math.pi / 2.4) if (rec is True and _motion_allowed()) else 0.0)   # (only the red dot beats)
             return _bezier_ease(st["pt"]), rec, side, dark, round(dot, 2)
 
         def shadow_off():
@@ -9105,6 +9133,7 @@ class Recording:
         self.saved_at = 0.0
         self.changed = False      # new text or slides since the last save (a finished transcript is never rewritten)
         self.place_changed = False  # you moved - the place is kept for next time
+        self.saved_pos = None       # the place written in .state.json (a place is kept when it is PLACE_SAVE_STEP_S away from it)
         self.closed = False
 
     # --- what is ready ---
@@ -9196,6 +9225,7 @@ class Recording:
                     "says": {str(i): self.says.get(i, []) for i in sorted(self.done)},
                     "shots": self.shots, "slides_done": self.slides_done, "pos": self.pos,
                     "model": self.model_desc}
+            self.saved_pos = self.pos
         if text is not None:
             try:
                 os.makedirs(self.dir, exist_ok=True)
@@ -9336,15 +9366,22 @@ class Recording:
             if d.get("pos") is not None:
                 try:
                     p = max(0.0, float(d["pos"]))
-                    if self.pos is None or abs(p - self.pos) >= 5:
+                    # (compared with the place last SAVED: the page reports every second, so a place compared with the last report
+                    # never moved 5 s and playing was never kept - only a jump was; 10.12.2026)
+                    if self.saved_pos is None or abs(p - self.saved_pos) >= PLACE_SAVE_STEP_S:
                         self.place_changed = True
                     self.pos = p
+                    if d.get("closed"):
+                        self.resume_at = p   # the player page opened again in this session (back from home) goes on from here
                 except (TypeError, ValueError):
                     pass
             if "paused" in d:
                 self.playing = not d["paused"] and not d.get("ended")
             if d.get("error"):
                 self.media_error = str(d["error"])[:200]
+            keep = d.get("closed") and self.place_changed
+        if keep:   # the player was left (home, another screen, the window closed): the place is written now
+            self.save(force=True)
 
     def page_alive(self):
         # a paused page in a background tab may check in only once a minute (browser power saving)
@@ -9794,11 +9831,14 @@ class App:
                 else:
                     log(f"לא הצלחתי להעביר את ההקלטה לקורס \"{sess.pending_course}\" ({r.get('error', '')}). אפשר להעביר אותה מדף ההרצאה.")
 
-    def stop_session(self, wait=0, discard=False):
+    def stop_session(self, wait=0, discard=False, quitting=False):
         with self.lock:
             s = self.session
+        if quitting and short_on_quit(s):   # Hevanti closes right after a lecture started: it is not saved (10.12.2026: it was)
+            discard = True
+            log("ההרצאה נמחקה (הבנתי נסגרה מיד אחרי שההרצאה התחילה).")
         if s is not None and not s.done:
-            s.discard = bool(discard)
+            s.discard = bool(discard) or (quitting and s.discard)
             if not s.stop.is_set():
                 s.stop_at = time.time()
             s.stop.set()
@@ -10387,6 +10427,8 @@ class App:
         with self.lock:
             s = self.session
         if s is not None:
+            if short_on_quit(s):   # closed right after a lecture started: not saved
+                s.discard = True
             s.stop.set()
             if s.closing:
                 try:
@@ -12202,6 +12244,8 @@ def run_recording(sess, source, lang, course=""):
             if sig != prev and (since >= 2 or flip) or since >= 30:
                 if write_now_file(rec.now_text(player_url)):
                     last_now = (sig, time.time())
+            if rec.place_changed and time.time() - rec.saved_at >= PLACE_SAVE_S:   # while it plays: the place is kept (a crash loses at most this much)
+                rec.save(force=True)
             sess.stop.wait(0.5)
     finally:
         draft_clear()
@@ -12395,7 +12439,7 @@ def main():
         log("עוצר...")
     # The lecture is saved first, with the small window and the button still on screen ("שומר וסוגר..."); only then they close.
     # (Before: they closed at once and the student saw nothing while a slow computer finished the last seconds.)
-    APP.stop_session(wait=90)
+    APP.stop_session(wait=90, quitting=True)
     close_our_windows()
     server.stop()
     _remove_quietly(APP_FILE)

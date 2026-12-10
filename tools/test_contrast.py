@@ -99,6 +99,9 @@ PAIRS = [
     ("home: 'עצירת התמלול' (recording red text, ghost) on a sheet", "recording-red", "sheet", "night-recording", "night-sheet", TEXT),
     # the floating button (9.12.2026): its red dot (the same C2412D in both themes) sits in a ring of the page's colour (red on the green is only 1.21:1)
     ("floating button: the red dot against its ring of paper (by day) and of night paper (at night)", "recording-red", "paper", "recording-red", "night-paper", GRAPHIC),
+    # a recording watched in the player (10.12.2026): a white disc with a Board Green play triangle in a black ring, the same in both themes
+    ("floating button: the green play triangle on its white disc", "board-green", "#FFFFFF", "board-green", "#FFFFFF", GRAPHIC),
+    ("floating button: the white play disc against its black ring", "#FFFFFF", "#1C1B16", "#FFFFFF", "#1C1B16", GRAPHIC),
 ]
 for what, lf, lb, df, db, need in PAIRS:
     r_light, r_dark = C.ratio(col(lf), col(lb)), C.ratio(col(df), col(db))
