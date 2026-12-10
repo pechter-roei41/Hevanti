@@ -67,9 +67,10 @@ class FakeWhisper:
     """Two sentences for every block with speech in it, at 0.5 s and at the middle of the block."""
 
     def __init__(self):
-        self.calls = []
+        self.calls, self.delay = [], 0.0
 
     def transcribe(self, audio, **kw):
+        time.sleep(self.delay)
         a = np.asarray(audio, dtype=np.float32)
         self.calls.append({"sec": len(a) / SR, "rms": float(np.sqrt(np.mean(a ** 2)))})
         n = len(self.calls)
@@ -254,6 +255,45 @@ if sync_playwright:
             check("...and it comes back when the recording is opened again", pg.evaluate("!document.querySelector('#tip').hidden"))
             check("...no script errors", errs == [], errs)
             b.close()
+
+# ------------------------------------------------- leaving the player closes the recording (10.12.2026: it stayed "open in the player")
+L.LEAVE_GRACE_S = 1.0
+s3 = app.start("rec", "he", L.run_recording, wav, "he", C, title="שיעור בבדיקה", course=C)
+check("leaving: the recording opens again", wait(lambda: app.rec is not None and s3.ready, 20), s3.error)
+rec3 = app.rec
+post("/api/place", {"pos": 30.0, "paused": False})
+post("/api/place", {"closed": True, "pos": 30.0, "paused": True})
+post("/api/place", {"pos": 30.0, "paused": True})   # (a reload: the page is back within a moment)
+time.sleep(2.0)
+check("a reload of the player does not close the recording", not s3.done and not s3.detached, (s3.done, s3.detached))
+post("/api/place", {"closed": True, "pos": 31.0, "paused": True})   # home
+check("the player is left: the recording closes by itself", wait(lambda: s3.done, 10), s3.done)
+st3 = json.loads(get("/api/app")[2])
+check("...nothing is open any more (home does not go back to the player)", not st3.get("rec_open"), st3.get("rec_open"))
+with open(rec3.cache_path, encoding="utf-8") as f:
+    kept3 = json.load(f).get("pos")
+check("...and its place is kept", kept3 == 31.0, kept3)
+
+# a recording that still transcribes when the player is left: it goes on in the background, and closes when it is done
+wav2 = os.path.join(vids, "שיעור ברקע.wav")
+with wave.open(wav2, "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(SR)
+    w.writeframes(clip.tobytes())
+model.delay = 1.0
+s4 = app.start("rec", "he", L.run_recording, wav2, "he", C, title="שיעור ברקע", course=C)
+check("background: the recording opens", wait(lambda: app.rec is not None and app.rec.stem == "שיעור ברקע" and s4.ready, 20), s4.error)
+rec4 = app.rec
+post("/api/place", {"pos": 0.0, "paused": False})
+post("/api/place", {"closed": True, "pos": 0.0, "paused": True})
+check("...left while it transcribes: it goes on in the background", wait(lambda: s4.detached, 10) and not s4.done, (s4.detached, s4.done))
+st4 = json.loads(get("/api/app")[2])
+check("...home is told (detached, how far) and is not sent back to the player", st4["session"]["detached"] and not st4.get("rec_open")
+      and 0 <= st4["session"]["bg_pct"] < 100, (st4["session"].get("detached"), st4.get("rec_open"), st4["session"].get("bg_pct")))
+check("...a ★ does not go to a recording nobody watches", not app.mark_moment("חשוב").get("ok"))
+model.delay = 0.0
+check("...it closes by itself when the transcript is done", wait(lambda: s4.done, 60) and rec4.complete(), (s4.done, rec4.progress()))
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()

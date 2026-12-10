@@ -406,7 +406,7 @@ async function pollApp() {
     if ("theme" in d && (d.theme || "") !== (document.documentElement.dataset.theme || "")) bzmTheme(d.theme || "");
     if (d.a11y) a11yView(d.a11y);
     if ("still" in d) document.documentElement.classList.toggle("a-still", !!d.still);   // "no animations and motion" in the app reaches this window too
-    live = !!(s && !s.done && (s.kind === "live" || s.kind === "rec"));   // a live lecture, a video, or a recording being watched
+    live = !!(s && !s.done && (s.kind === "live" || (s.kind === "rec" && !s.detached)));   // a live lecture, a video, or a recording being watched (not one that only transcribes in the background)
     // "הרצאה חיה - <the course>", e.g. "הרצאה חיה - מכניקת מוצקים"
     const kind = live ? (s.kind === "rec" ? "הרצאה מוקלטת" : s.yt ? "סרטון יוטיוב" : "הרצאה חיה") : "";
     // (a recording with no course says its name instead, e.g. "הרצאה מוקלטת - הרצאה 5 - עבודה ואנרגיה")
@@ -422,7 +422,7 @@ async function pollApp() {
     if (!live && stopTimer) stopReset();
     if (!live) $("#short").hidden = true;
     // with no lecture the same button starts a new one; while a lecture stops, a recording is watched, or the question "delete?" is open, it is hidden
-    const startNew = !live && !(s && !s.done);
+    const startNew = !live && !(s && !s.done && !s.detached);   // (a recording that only transcribes in the background is not a lecture: a new one may start)
     stopBtn.dataset.mode = startNew ? "start" : "stop";
     if (startNew) { setItemText(stopBtn, "התחלת הרצאה חדשה"); stopBtn.title = "פותח את חלון ההתחלה המהירה"; stopBtn.classList.remove("confirm"); }
     else if (!stopBtn.classList.contains("confirm")) { setItemText(stopBtn, "עצירת הקלטה"); stopBtn.title = "עצירת ההקלטה: ההרצאה נשמרת"; }

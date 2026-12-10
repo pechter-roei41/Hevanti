@@ -667,7 +667,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="cbar" id="updBar" hidden><span id="updText"></span><a class="btn ghost small" id="updGo" href="#" target="_blank" rel="noopener">להורדה</a></div>
     <div class="connbar" id="connBar" hidden><span><b>יש לך מנוי?</b> מחברים פעם אחת את Claude או ChatGPT למחשב להבנתי, ואז שואלים אותם ישר בחלון שלהם, בלי להשתמש במכסה החינמית של Google ובלי להעתיק: הם קוראים לבד מה נאמר ואת השקופית.</span><button class="btn ghost small" type="button" data-conn-open>חיבור AI</button></div>
     <p class="hstat" id="homeAns" role="status" hidden></p>
-    <div class="cbar" id="runBanner" hidden><span><b id="runWhat"></b> <small id="runSub"></small></span><button class="btn ghost small" id="runBack" type="button">לנגן</button><button class="btn ghost small hstop" id="runStop" type="button">עצירה</button></div>
+    <div class="cbar" id="runBanner" hidden role="status"><span><b id="runWhat"></b> <small id="runSub"></small></span><button class="btn ghost small" id="runStop" type="button" aria-label="ביטול התמלול ברקע">ביטול</button></div>
     <div class="msg" id="homeErr" hidden></div>
 
     <!-- the NVIDIA notice: one low strip under the heading row of the current state (drawHomeBars moves it there) -->
@@ -1093,7 +1093,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>מקורות:</b> ליד משפט בתשובה מופיעה השעה שבה זה נאמר. בהרצאה שמורה ובנגן, לחיצה עליה קופצת לשם.</li>
           <li><b>התמלול מאחר?</b> בחלון הצף, בשורת "מה פספסתי" (בצד שמאל), מופיע "מאחר ב־N שניות" (עם שעון) כשהתמלול לא עומד בקצב: עם כרטיס מסך, כשהאיחור מעל 10 שניות. במחשב בלי כרטיס מסך הבנתי כותבת בקטעים ארוכים (20 עד 28 שניות), ולכן ההודעה מופיעה רק כשהאיחור עובר קטע שלם ועוד כמה שניות (בערך חצי דקה). מצביעים עליה ורואים שהתשובה עוד לא כוללת את השניות האחרונות. אם המחשב איטי מדי להרצאה, הבנתי מדלגת על קול שחיכה יותר מדי (בערך 5 דקות) ואומרת על כמה שניות דילגה.</li>
           <li><b>משהו פרטי על המסך?</b> <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עוצר את הצילום. התמלול ממשיך.</li>
-          <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך.</li>
+          <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך. כשיוצאים מהנגן ההקלטה נסגרת, ובפעם הבאה היא נפתחת באותה דקה. אם התמלול עוד לא נגמר, הוא ממשיך ברקע (בבית: <b>מתמלל ברקע</b>, עם <b>ביטול</b>).</li>
         </ul>
       </details>
       <details class="gpart" id="g-after">
@@ -2120,10 +2120,13 @@ setTimeout(() => { const h = $("#vHome"); if (!h.dataset.mode) h.dataset.mode = 
 // the bars above the state: at most one at a time, the most urgent first (an update, the NVIDIA card, "answer here" off, the settings tip)
 function drawHomeBars(d) {
   const m = (d && d.math) || {}, s = d && d.session, mode = homeNow;
-  const rb = $("#runBanner");   // a recording open in the player is not "recorded now": a regular day, with a line that says it is open
-  const inPlayer = !!(s && !s.done && s.kind === "rec" && !s.yt);
+  const rb = $("#runBanner");   // the player was left while its recording still transcribes: it goes on in the background (10.12.2026: no "open in the player" line, no stop)
+  const inPlayer = !!(s && !s.done && s.kind === "rec" && !s.yt && s.detached);
   rb.hidden = !inPlayer;
-  if (inPlayer) { $("#runWhat").textContent = "פתוח עכשיו בנגן: " + (s.title || "הקלטה"); $("#runSub").textContent = s.ready ? "" : (d.progress || "מתכונן..."); }
+  if (inPlayer) {
+    $("#runWhat").textContent = (s.bg_pct >= 100 ? "שומר שקופיות ברקע" : "מתמלל ברקע: " + (s.bg_pct || 0) + "%");
+    $("#runSub").textContent = s.title || "";
+  }
   const ans = $("#homeAns"); ans.replaceChildren(); ans.className = "hstat";
   if (mode !== "first" && m.has_key && !m.ask && m.plan !== "paid") { ans.append("יש מפתח Gemini, אבל \"תשובה כאן\" כבויה. "); const b = el("button", "", "להפעלה"); b.type = "button"; b.onclick = () => openSettings("key"); ans.appendChild(b); }
   else if (mode !== "first" && m.plan === "paid" && !m.has_key) ans.textContent = "יש לך מנוי: שאלות הולכות לאפליקציית ה-AI שלך";
@@ -2282,7 +2285,7 @@ function render(d) {
   const pill = $("#statePill");
   if (active && s.yt) { pill.className = "pill live"; pill.textContent = s.ready ? (s.stopping ? "עוצר..." + (s.stopping_for > 5 ? " " + s.stopping_for + " שנ'" : "") : "מתמלל את הסרטון") : "מתחיל..."; }
   else if (active && s.kind === "live") { pill.className = "pill live"; pill.textContent = s.ready ? (s.stopping ? "עוצר..." + (s.stopping_for > 5 ? " " + s.stopping_for + " שנ'" : "") : "מקליט") : "מתחיל..."; }
-  else if (active) { pill.className = "pill"; pill.textContent = s.ready ? "הקלטה פתוחה" : "מכין הקלטה..."; }
+  else if (active) { pill.className = "pill"; pill.textContent = s.detached ? "מתמלל ברקע" : s.ready ? "הקלטה פתוחה" : "מכין הקלטה..."; }
   else if (homeMode(d, endSeen()) === "first") { const nk = setupNeeds(d).key; pill.className = nk ? "pill warn" : "pill"; pill.textContent = nk ? "חסר מפתח" : "כמעט מוכן"; }
   else if (homeMode(d, endSeen()) === "ended") { pill.className = "pill"; pill.textContent = "ההרצאה נשמרה"; }
   else { const he = d.models && d.models.he, en = d.models && d.models.en, hp = he && /(\d+(?:\.\d+)?)%/.exec(he.msg || "");
@@ -2461,8 +2464,10 @@ async function startRecording(src, lang, title) {
 }
 $("#recGo").addEventListener("click", () => { if (recSource) startRecording(recSource, recLang); });
 $("#linkIn").addEventListener("keydown", e => { if (e.key === "Enter" && recSource) startRecording(recSource, recLang); });
-$("#runBack").addEventListener("click", () => { const s = app && app.session; if (!s) return; if (s.yt) location.hash = "yt"; else if (s.kind === "live") location.hash = "live"; else location.href = "/player"; });
-$("#runStop").addEventListener("click", stopSession);
+$("#runStop").addEventListener("click", async () => {   // the background transcription stops; what is ready is kept, and it goes on the next time the recording opens
+  await api("/api/cmd", {action: "stop"});
+  toast("התמלול ברקע הופסק. הוא ימשיך כשתפתחו את ההקלטה שוב.");
+});
 async function stopSession() {
   const s = app && app.session; if (!s || s.done) return;
   const sk = BZMAsk.stopKind(s);   // (the same rule as in the small window: ask.js)
