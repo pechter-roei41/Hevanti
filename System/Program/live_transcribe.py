@@ -158,6 +158,8 @@ GLOSSARY_NAME = "מילון מונחים.txt"
 STATE_NAME = ".state.json"               # a recording's progress and your place, kept in its own folder
 PLACE_SAVE_STEP_S = 5   # a place in a recording this far from the one saved is saved again (the next opening goes on from it)
 PLACE_SAVE_S = 15       # ...at most this often while it plays (and at once when the player is left or the session ends)
+LEAVE_GRACE_S = 5       # the player was left (home, another screen, the window closed) this long ago and did not come back: the recording closes
+                        # (a reload of the player comes back within a second). What still transcribes goes on in the background (Session.detached).
 OUT_DIR = os.path.join(HERE, "transcripts")  # the 1.x layout - moved into LIB_DIR on the first start
 # Where the speech models live. Until 2.21 it was C:\Users\Public\whisper_models: an ASCII path (CTranslate2 can fail on a path with
 # Hebrew letters), but any user of the computer can write there, so on a shared computer someone could replace the model (audit #26).
@@ -9108,6 +9110,7 @@ class Recording:
         self.changed = False      # new text or slides since the last save (a finished transcript is never rewritten)
         self.place_changed = False  # you moved - the place is kept for next time
         self.saved_pos = None       # the place written in .state.json (a place is kept when it is PLACE_SAVE_STEP_S away from it)
+        self.left_at = None         # when the player page said it was left (pagehide); cleared when it reports again
         self.closed = False
 
     # --- what is ready ---
@@ -9337,6 +9340,9 @@ class Recording:
             self.page_at = time.time()
             if d.get("closed"):
                 self.page_at = 0.0
+                self.left_at = time.time()
+            elif "pos" in d:
+                self.left_at = None   # (the player is open again: a reload, or back from home)
             if d.get("pos") is not None:
                 try:
                     p = max(0.0, float(d["pos"]))
@@ -9347,6 +9353,8 @@ class Recording:
                     self.pos = p
                     if d.get("closed"):
                         self.resume_at = p   # the player page opened again in this session (back from home) goes on from here
+                        if p != self.saved_pos:
+                            self.place_changed = True   # (the exact place is kept when the player is left, not only one 5 s away)
                 except (TypeError, ValueError):
                     pass
             if "paused" in d:
@@ -9668,6 +9676,8 @@ class Session:
         self.suggest_off = False   # the student said no (or chose a course himself)
         self.early_marks = []      # times of a ★ pressed while the model still loads: written when the transcript starts (7.12.2026: it was lost)
         self.saved = None          # {"course", "minutes", "slides", "f"}: the lecture was saved (the small window and a card above the floating button say so)
+        self.detached = False      # a recording whose player was left while it still transcribes: it goes on in the background, nothing is "open" (10.12.2026)
+        self.bg_pct = 0            # ...how far that is (home: "מתמלל ברקע: N%")
 
     def info(self):
         return {"kind": self.kind, "lang": self.lang, "title": self.title, "course": self.pending_course or self.course,
@@ -9676,6 +9686,7 @@ class Session:
                 "done": self.done, "stopping": self.stop.is_set() and not self.done, "error": self.error,
                 "started": self.started, "transcript": self.transcript, "yt": self.yt,
                 "ready_at": self.ready_at, "discard": self.discard, "quick_stop_s": QUICK_STOP_S,
+                "detached": self.detached, "bg_pct": self.bg_pct,
                 "stopping_for": int(time.time() - self.stop_at) if self.stop_at and not self.done else 0}
 
 
@@ -9740,7 +9751,7 @@ class App:
             progress = self.progress if time.time() - self.progress_at < 8 else ""
             return {"version": VERSION, "date": VERSION_DATE, "device": self.device,
                     "session": s.info() if s else None,
-                    "rec_open": self.rec is not None and s is not None and s.kind == "rec" and not s.done,
+                    "rec_open": self.rec is not None and s is not None and s.kind == "rec" and not s.done and not s.detached,
                     "progress": progress, "question": self.question, "pending": self.pending,
                     "notes": [n for n in self.notes if n["id"] > notes_since],
                     "lib_rev": self.lib_rev, "first_view": self.first_view, "go": dict(self.go),
@@ -9965,7 +9976,7 @@ class App:
         if a == "show_app":   # "לאפליקציה" in the small window, mid-lecture: the app goes to the screen of the lecture that runs (the server knows which; the small window closes itself)
             with self.lock:
                 s = self.session
-            running = s is not None and not s.done
+            running = s is not None and not s.done and not s.detached
             view = "home" if not running else "yt" if s.yt else "live" if s.kind == "live" else "player"
             return self.go_app(view, {"home": "", "yt": "#yt", "live": "#live", "player": "player"}[view])
         if a == "open_settings":   # "paste a key" in the small window (no key): the app opens on the settings, where the key is the first tab
@@ -10212,7 +10223,7 @@ class App:
                 s.early_marks.append(time.time())
                 self.mark_n += 1
             return {"ok": True, "kind": kind, "held": True}
-        if fn is None and s is not None and s.kind == "rec" and rec is not None and not s.done:
+        if fn is None and s is not None and s.kind == "rec" and rec is not None and not s.done and not s.detached:
             r = mark_recording(rec, kind)
             if r.get("ok"):
                 with self.lock:
@@ -12215,6 +12226,17 @@ def run_recording(sess, source, lang, course=""):
                     last_now = (sig, time.time())
             if rec.place_changed and time.time() - rec.saved_at >= PLACE_SAVE_S:   # while it plays: the place is kept (a crash loses at most this much)
                 rec.save(force=True)
+            left = rec.left_at is not None and time.time() - rec.left_at >= LEAVE_GRACE_S
+            if left and not busy:   # the player was left: the recording closes (its place is saved); "להמשיך מאיפה שעצרת" opens it at the same minute
+                log(f"יצאת מהנגן - ההקלטה נסגרה. המקום נשמר: {hms(rec.pos or 0)}.")
+                sess.stop_at = time.time()
+                sess.stop.set()
+                break
+            if left != sess.detached:
+                sess.detached = left
+                if left:
+                    log("יצאת מהנגן - התמלול ממשיך ברקע עד הסוף (אפשר לבטל בבית). ההקלטה נסגרת כשהוא נגמר.")
+            sess.bg_pct = rec.progress()
             sess.stop.wait(0.5)
     finally:
         draft_clear()
