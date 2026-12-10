@@ -156,6 +156,8 @@ NO_COURSE = "ללא קורס"
 SLIDES_NAME = "שקופיות"
 GLOSSARY_NAME = "מילון מונחים.txt"
 STATE_NAME = ".state.json"               # a recording's progress and your place, kept in its own folder
+PLACE_SAVE_STEP_S = 5   # a place in a recording this far from the one saved is saved again (the next opening goes on from it)
+PLACE_SAVE_S = 15       # ...at most this often while it plays (and at once when the player is left or the session ends)
 OUT_DIR = os.path.join(HERE, "transcripts")  # the 1.x layout - moved into LIB_DIR on the first start
 # Where the speech models live. Until 2.21 it was C:\Users\Public\whisper_models: an ASCII path (CTranslate2 can fail on a path with
 # Hebrew letters), but any user of the computer can write there, so on a shared computer someone could replace the model (audit #26).
@@ -9113,6 +9115,7 @@ class Recording:
         self.saved_at = 0.0
         self.changed = False      # new text or slides since the last save (a finished transcript is never rewritten)
         self.place_changed = False  # you moved - the place is kept for next time
+        self.saved_pos = None       # the place written in .state.json (a place is kept when it is PLACE_SAVE_STEP_S away from it)
         self.closed = False
 
     # --- what is ready ---
@@ -9204,6 +9207,7 @@ class Recording:
                     "says": {str(i): self.says.get(i, []) for i in sorted(self.done)},
                     "shots": self.shots, "slides_done": self.slides_done, "pos": self.pos,
                     "model": self.model_desc}
+            self.saved_pos = self.pos
         if text is not None:
             try:
                 os.makedirs(self.dir, exist_ok=True)
@@ -9344,15 +9348,22 @@ class Recording:
             if d.get("pos") is not None:
                 try:
                     p = max(0.0, float(d["pos"]))
-                    if self.pos is None or abs(p - self.pos) >= 5:
+                    # (compared with the place last SAVED: the page reports every second, so a place compared with the last report
+                    # never moved 5 s and playing was never kept - only a jump was; 10.12.2026)
+                    if self.saved_pos is None or abs(p - self.saved_pos) >= PLACE_SAVE_STEP_S:
                         self.place_changed = True
                     self.pos = p
+                    if d.get("closed"):
+                        self.resume_at = p   # the player page opened again in this session (back from home) goes on from here
                 except (TypeError, ValueError):
                     pass
             if "paused" in d:
                 self.playing = not d["paused"] and not d.get("ended")
             if d.get("error"):
                 self.media_error = str(d["error"])[:200]
+            keep = d.get("closed") and self.place_changed
+        if keep:   # the player was left (home, another screen, the window closed): the place is written now
+            self.save(force=True)
 
     def page_alive(self):
         # a paused page in a background tab may check in only once a minute (browser power saving)
@@ -12215,6 +12226,8 @@ def run_recording(sess, source, lang, course=""):
             if sig != prev and (since >= 2 or flip) or since >= 30:
                 if write_now_file(rec.now_text(player_url)):
                     last_now = (sig, time.time())
+            if rec.place_changed and time.time() - rec.saved_at >= PLACE_SAVE_S:   # while it plays: the place is kept (a crash loses at most this much)
+                rec.save(force=True)
             sess.stop.wait(0.5)
     finally:
         draft_clear()
