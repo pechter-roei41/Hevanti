@@ -96,8 +96,14 @@ video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
 .hint{font-size:14px;color:var(--muted)}
 .msg{background:var(--warn-bg);color:var(--warn-fg);border-radius:10px;padding:10px 14px;font-weight:500}
 .msg[hidden]{display:none}
-.transcript{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.transcript{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .tools{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
+/* the search field keeps its room (a magnifier inside it says what it is even when its words are cut); "back to my place" floats at the bottom of the transcript, only when it is scrolled away (10.12.2026) */
+.findWrap{flex:1;min-width:150px;position:relative;display:flex}
+.findWrap svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.findWrap input{flex:1;min-width:0;padding-inline-start:34px !important}
+.btn.jump{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:var(--surface)}
+.btn.jump:hover{background:var(--accent-soft)}
 .tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 #lines{font-size:calc(17px * var(--tx, 1));list-style:none;margin:0;padding:8px 6px 40vh;overflow-y:auto;flex:1;min-height:0;position:relative}
 #lines li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:5px 8px;border-radius:8px;cursor:pointer;align-items:start}
@@ -159,9 +165,9 @@ video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
   </section>
   <section class="transcript" aria-label="תמלול">
     <div class="tools">
-      <input id="find" type="search" placeholder="חיפוש בתמלול" aria-label="חיפוש בתמלול">
-      <button class="btn ghost" id="follow" type="button" hidden>חזרה למקום שלי</button>
+      <span class="findWrap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="חיפוש בתמלול" aria-label="חיפוש בתמלול"></span>
     </div>
+    <button class="btn ghost jump" id="follow" type="button" hidden>חזרה למקום שלי</button>
     <ol id="lines"><li class="empty">התמלול יופיע כאן.</li></ol>
   </section>
 </div>

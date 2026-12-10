@@ -221,6 +221,16 @@ if sync_playwright:
             shown = pg.evaluate("[...document.querySelectorAll('#lines li:not(.empty)')].filter(x => x.offsetParent !== null).length")
             check("...a search shows only the lines with the word", 1 <= shown < n, (shown, n))
             check("...a mark opens 8 seconds before it", pg.evaluate("MARK_LEAD_S") == 8)
+            pg.fill("#find", "")
+            pg.evaluate("stopFollowing()")   # (the student scrolled away from the line being played)
+            geo = pg.evaluate("""() => { const r = e => document.querySelector(e).getBoundingClientRect();
+              const f = r('#find'), b = r('#follow'), t = r('section.transcript'), tl = r('.tools');
+              return {find: f.width, shown: !document.querySelector('#follow').hidden, below: b.top > tl.bottom, inside: b.bottom <= t.bottom && b.top >= t.top,
+                      icon: !!document.querySelector('.findWrap svg'), one: getComputedStyle(document.querySelector('#follow')).whiteSpace}; }""")
+            check("...scrolled away: 'חזרה למקום שלי' floats at the bottom of the transcript, not next to the search field, which keeps its room and its magnifier (10.12.2026)",
+                  geo["shown"] and geo["below"] and geo["inside"] and geo["find"] >= 150 and geo["icon"] and geo["one"] == "nowrap", geo)
+            pg.click("#follow")
+            check("...and it goes away when pressed", pg.evaluate("document.querySelector('#follow').hidden"))
             check("...the notice at the top is shown and closes; no ask box, a hint to the floating button instead",
                   pg.evaluate("!document.querySelector('#tip').hidden") and pg.evaluate("!document.querySelector('#askBox') && !!document.querySelector('#askHint')"))
             pg.click("#tipClose")
