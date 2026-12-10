@@ -4174,27 +4174,9 @@ def tutor_body(d):
 _SRC_LINE = re.compile(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s+(.{6,})$")
 
 
-def answer_sources(context, question, n=2):
-    """"What it is based on", shown under an answer: one or two lines of the transcript that was sent with the question, with
-    their times: the ones that share the most words with the question (none when no line does). Only what was really sent (never a
-    line made up), and never a slide's text or the 'not transcribed yet' notes. Returns [{"t": "00:41:32", "x": "..."}]."""
-    text = str(context or "").split("\nהשאלה שלי:")[0].split("\nמה הופיע על השקופיות")[0]
-    lines = []
-    for ln in text.splitlines():
-        m = _SRC_LINE.match(ln.strip())
-        if not m or m.group(2).startswith(("[על השקופית", "[כאן הופיעה", "(")):
-            continue
-        lines.append((m.group(1), m.group(2).strip()))
-    if not lines:
-        return []
-    words = {w for w in re.findall(r"[\w\-]{3,}", str(question or "")) if len(w) >= 3}
-    scored = sorted(range(len(lines)), key=lambda i: (-sum(1 for w in words if w in lines[i][1]), -i))
-    # only lines that share words with the question: the newest lines in their place made an answer from general knowledge
-    # (or to "מה השעה?") look as if it came from the lecture (10.12.2026)
-    pick = sorted([i for i in scored if words and any(w in lines[i][1] for w in words)][:n])
-    return [{"t": lines[i][0], "x": lines[i][1][:160]} for i in pick]
-
-
+# (10.12.2026: "what it is based on" shows only the lines the answer cited. The lines the server used to guess from the
+# question's words (answer_sources, the X-BZM-Src header) went: a common word like "עכשיו" or "איזה" put lecture lines
+# under "מה השעה עכשיו?" - a real run with Dvir Ross's lecture showed it.)
 def _norm_time(t):
     return ":".join(p.zfill(2) for p in str(t).split(":"))
 
@@ -11497,14 +11479,6 @@ def _app_handler():
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Connection", "close")
-            if not d.get("task") and not d.get("minutes"):   # (a whole-lecture task or "what I missed": no short list of lines)
-                try:
-                    from urllib.parse import quote
-                    src = answer_sources(d.get("context"), d.get("question"))
-                    if src:
-                        self.send_header("X-BZM-Src", quote(json.dumps(src, ensure_ascii=False)))
-                except Exception:
-                    save_error("answer sources")
             self.end_headers()
             lead = ("(ההרצאה ארוכה מאוד, ולכן נשלח רק " + ("הקטע הראשון שלה" if d.get("task") else "הקטע האחרון שלה") + ".)\n\n") if d.get("_cut") else ""
             first = lead + first

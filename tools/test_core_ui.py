@@ -770,9 +770,8 @@ with sync_playwright() as p:
     check("floating window: after answers, no 'שיחה חדשה' link under the box (it is in the ⋯ menu only)",
           mini.evaluate("document.querySelectorAll('#box .conv > *').length") > 0 and mini.evaluate("[...document.querySelectorAll('#box .convbar')].every(e => e.offsetParent === null)"))
     # "על מה זה מבוסס": a closed row under the answer, a click opens it, another closes it
-    import urllib.parse
-    hdr = urllib.parse.quote(json.dumps([{"t": "12:41", "x": "כשמתקרבים ל-a"}], ensure_ascii=False))
-    mini.route("**/api/ask", lambda r: r.fulfill(status=200, content_type="text/plain", body="סיכום נוסף", headers={"X-BZM-Src": hdr}))
+    cited = "\x1f" + json.dumps([{"t": "12:41", "x": "כשמתקרבים ל-a"}], ensure_ascii=False)   # (the lines the answer cited, at the end of the stream)
+    mini.route("**/api/ask", lambda r: r.fulfill(status=200, content_type="text/plain; charset=utf-8", body="סיכום נוסף" + cited))
     mini.click("#miss button[data-m='3']")
     mini.wait_for_selector(".basis .btog", state="visible", timeout=5000)
     bs = lambda: mini.evaluate("""() => { const t = document.querySelector('.basis .btog'), b = document.querySelector('.basis .bbody');
@@ -785,12 +784,14 @@ with sync_playwright() as p:
     mini.click(".basis .btog")
     check("floating window: another click closes it", bs()["exp"] == "false" and not bs()["shown"])
     # 10.12.2026: an answer from general knowledge, or one that cites nothing and does not speak of the slide, gets no basis
-    for ans, h, why in (("מהידע הכללי (לא מההרצאה): משוואה דיפרנציאלית היא משוואה שיש בה נגזרות.", hdr, "general knowledge, even with lines in the header"),
+    # (and lines in the old X-BZM-Src header are not shown any more: they were guessed from the question's words)
+    old_hdr = {"X-BZM-Src": "%5B%7B%22t%22%3A%20%2212%3A41%22%2C%20%22x%22%3A%20%22a%22%7D%5D"}
+    for ans, h, why in (("מהידע הכללי (לא מההרצאה): משוואה דיפרנציאלית היא משוואה שיש בה נגזרות.", cited, "general knowledge, even with cited lines"),
                         ("**מהידע הכללי (לא מההרצאה):** זה מושג כללי.", "", "general knowledge in bold"),
-                        ("השעה עכשיו 11:52.", "", "not about studies, no lines")):
+                        ("השעה עכשיו 11:52.", "", "not about studies, no lines (and a header of guessed lines is ignored)")):
         mini.unroute("**/api/ask")
-        def _answer(a, hh):
-            return lambda r: r.fulfill(status=200, content_type="text/plain", body=a, headers={"X-BZM-Src": hh} if hh else {})
+        def _answer(a, tail):
+            return lambda r: r.fulfill(status=200, content_type="text/plain; charset=utf-8", body=a + tail, headers=old_hdr)
         mini.route("**/api/ask", _answer(ans, h))
         n0 = mini.evaluate("document.querySelectorAll('.basis').length")
         mini.click("#miss button[data-m='3']")

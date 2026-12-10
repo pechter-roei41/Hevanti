@@ -515,14 +515,6 @@ check("...and it ends properly, with everything that was said", tr and tr[0].sta
 ctx = ("אני בהרצאה חיה. זה התמלול:\n\n[00:40:01] בוקר טוב לכולם ברוכים הבאים\n[00:41:10] הפרדת משתנים זה להעביר את y לאגף אחד\n"
        "[00:41:32] [על השקופית כתוב: dy/dx = y]\n[00:41:40] ואז עושים אינטגרל על שני האגפים\n(ממש עכשיו, עוד לא סופי: משהו)\n"
        "\nמה הופיע על השקופיות והלוח קודם בהרצאה:\n[00:10:00] שקף ישן עם הפרדת משתנים\n\nהשאלה שלי: מה זה הפרדת משתנים?")
-src = L.answer_sources(ctx, "מה זה הפרדת משתנים?")
-check("sources: the line that shares words with the question, with its time", src and src[0] == {"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, src)
-check("sources: never a slide's text, a note, an older slide or the question itself",
-      all("על השקופית" not in s["x"] and "שקף ישן" not in s["x"] and "השאלה שלי" not in s["x"] and "ממש עכשיו" not in s["x"] for s in src), src)
-src2 = L.answer_sources(ctx, "תסביר בפשטות את מה שנאמר עכשיו")
-check("sources: no shared words - no lines (the newest lines made a general answer look as if it came from the lecture)", src2 == [], src2)
-check("sources: 'מה השעה?' - no lines", L.answer_sources(ctx, "מה השעה עכשיו?") == [])
-check("sources: nothing was sent - nothing is shown", L.answer_sources("(עוד אין תמלול)\nהשאלה שלי: x", "x") == [])
 code, body, hdr = None, None, None
 reset()
 req = urllib.request.Request(srv.url.rstrip("/") + "/api/ask", method="POST", headers={"Content-Type": "application/json", "X-BZM": "1"},
@@ -533,8 +525,8 @@ try:
         r.read()
 except urllib.error.URLError:
     hdr = None
-from urllib.parse import unquote  # noqa: E402
-check("sources: sent with the answer in a header (ASCII), as a list of lines", hdr and json.loads(unquote(hdr))[0]["t"] == "00:41:10", hdr)
+check("sources (10.12.2026): no lines guessed from the question's words any more ('עכשיו' put the lecture under 'מה השעה עכשיו?'): no header, no answer_sources",
+      hdr is None and not hasattr(L, "answer_sources"), hdr)
 cit = L.cited_sources(ctx, "מעבירים את y לאגף אחד [0:41:10] ואז אינטגרל [00:41:40, 00:41:10] ולא [00:41:32] וגם [00:99:99] או [00:10:00].")
 check("cited lines: each time the answer cited, once, in its order, with the line that was sent; never a slide, a made-up time or an older slide",
       cit == [{"t": "00:41:10", "x": "הפרדת משתנים זה להעביר את y לאגף אחד"}, {"t": "00:41:40", "x": "ואז עושים אינטגרל על שני האגפים"}], cit)

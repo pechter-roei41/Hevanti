@@ -434,8 +434,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       bx.appendChild(rw); qa.appendChild(bx);
     }
     // "What it is based on": under the answer, a small picture of the slide that was sent and the transcript lines with their times.
-    // The lines are the ones the answer cited (its times left the text, see renderAnswer), each with what was said then; an answer
-    // that cited none gets the one or two lines the server picked from what was really sent (the header is missing when there is none).
+    // The lines are the ones the answer cited (its times left the text, see renderAnswer), each with what was said then, and only
+    // those: lines guessed from the question's words put the lecture under "מה השעה עכשיו?" (10.12.2026).
     // A time is never shown unless its line was sent: a time the AI made up is dropped.
     let basisN = 0;
     function citedOf(raw) {   // the server's list of the lines the answer cited, at the end of the stream after "\x1f"
@@ -447,12 +447,9 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // the slide and the last lines under it made such an answer look as if it came from the lecture.
     const isGeneral = text => /^[\s*_#>"«]*מהידע הכללי/.test(String(text || ""));
     const SLIDE_WORDS = /שקופית|שקף|מצגת|הלוח|על הלוח|בלוח/;
-    function addBasis(qa, body, hdr, src, cited, text) {
+    function addBasis(qa, body, src, cited, text) {
       if (isGeneral(text)) return;
-      let lines = [];
-      try { lines = hdr ? JSON.parse(decodeURIComponent(hdr)) : []; } catch (e) { lines = []; }
-      cited = (cited || []).slice(0, 6);
-      if (cited.length) lines = cited;
+      const lines = (cited || []).slice(0, 6);
       let url = body.img ? "/shot?p=" + encodeURIComponent(body.img) : (body.n && body.where === "rec" ? "/shots/" + encodeURIComponent(body.n) : "");
       if (!lines.length && !SLIDE_WORDS.test(String(text || ""))) url = "";
       if (!url && !lines.length) return;
@@ -465,7 +462,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       if (url) { const im = doc.createElement("img"); im.src = url; im.alt = "השקופית שהתשובה מתבססת עליה"; im.loading = "lazy"; im.addEventListener("error", () => im.remove()); body2.appendChild(im); }
       // each line is a framed card: the time in its own frame (a clock, left to right) and what was said then (its own direction);
       // where the page can open the transcript, the whole card is a button that goes to that line
-      for (const l of lines.slice(0, cited.length ? 6 : 2)) {
+      for (const l of lines) {
         const t = normT(String(l.t)), go = !!(src && src.go && (!src.known || src.known.has(t)));
         const row = mk(go ? "button" : "div", "bsrc"), tm = mk("span", "btime", t), tx = mk("span", "btxt", String(l.x));
         tm.dir = "ltr"; tx.dir = "auto"; row.append(tm, tx); bl.appendChild(row);
@@ -513,7 +510,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           raw += dec.decode(value, {stream: true}); text = answerText(raw); renderAnswer(doc, ae, text, src); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
         }
         raw += dec.decode(); text = answerText(raw); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
-        if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, r.headers.get("X-BZM-Src"), src, citedOf(raw), text);
+        if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, src, citedOf(raw), text);
         if (opts.compact) follow();
         if (text && !text.includes("\n\n⚠ ")) { hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
         sayReady(text ? "התשובה מוכנה" : "לא התקבלה תשובה");
