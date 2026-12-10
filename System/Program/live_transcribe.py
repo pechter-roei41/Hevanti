@@ -9751,7 +9751,7 @@ class App:
             progress = self.progress if time.time() - self.progress_at < 8 else ""
             return {"version": VERSION, "date": VERSION_DATE, "device": self.device,
                     "session": s.info() if s else None,
-                    "rec_open": self.rec is not None and s is not None and s.kind == "rec" and not s.done and not s.detached,
+                    "rec_open": self.rec is not None and s is not None and s.kind == "rec" and not s.done and not getattr(s, "detached", False),
                     "progress": progress, "question": self.question, "pending": self.pending,
                     "notes": [n for n in self.notes if n["id"] > notes_since],
                     "lib_rev": self.lib_rev, "first_view": self.first_view, "go": dict(self.go),
@@ -9976,7 +9976,7 @@ class App:
         if a == "show_app":   # "לאפליקציה" in the small window, mid-lecture: the app goes to the screen of the lecture that runs (the server knows which; the small window closes itself)
             with self.lock:
                 s = self.session
-            running = s is not None and not s.done and not s.detached
+            running = s is not None and not s.done and not getattr(s, "detached", False)
             view = "home" if not running else "yt" if s.yt else "live" if s.kind == "live" else "player"
             return self.go_app(view, {"home": "", "yt": "#yt", "live": "#live", "player": "player"}[view])
         if a == "open_settings":   # "paste a key" in the small window (no key): the app opens on the settings, where the key is the first tab
@@ -10223,7 +10223,7 @@ class App:
                 s.early_marks.append(time.time())
                 self.mark_n += 1
             return {"ok": True, "kind": kind, "held": True}
-        if fn is None and s is not None and s.kind == "rec" and rec is not None and not s.done and not s.detached:
+        if fn is None and s is not None and s.kind == "rec" and rec is not None and not s.done and not getattr(s, "detached", False):
             r = mark_recording(rec, kind)
             if r.get("ok"):
                 with self.lock:
