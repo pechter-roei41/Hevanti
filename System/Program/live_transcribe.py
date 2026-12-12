@@ -214,6 +214,7 @@ QUIET_RMS = 0.0015   # sound that reaches us but is this quiet (and not silent):
                      # volume under the old 0.003 (the warning showed twice at an ordinary YouTube volume, 30.11.2026; estimated with the Windows voice
                      # and pauses on 7.12.2026, not on a real lecture: the real-lecture checklist says to look)
 QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
+MARK_HOLD_S = 90     # a ★ waits for the line of what was said before it at most this long, then is written anyway
 SILENCED_WARN_S = 8  # the speakers muted or at 0% for this long: the floating window says so (laptop test 12.12.2026)
 FAST_ON_LAG_S = 10   # on a GPU, falling this far behind -> fast mode (1 option per sentence instead of 5)
 FAST_OFF_LAG_S = 4   # caught up for 3 pieces in a row -> back to full accuracy
@@ -1719,7 +1720,29 @@ def model_public(progress=""):
                     msg = d["last"]
                 msg = msg or "מוריד..."
             out[l] = {"state": "checking" if st == "unknown" else st, "msg": msg, "error": d["error"] if st == "failed" else ""}
+    for l in ("he", "en"):
+        if out[l]["state"] in ("missing", "failed"):
+            pct = partial_download_pct(model_name(l))
+            if pct:
+                out[l]["partial"] = pct   # a download that stopped half way (Hevanti was closed): "הורדה" goes on from there
     return out
+
+
+def partial_download_pct(name):
+    """How much of a model's fast download is already on the disk (whole percent), from its progress file; 0 when none."""
+    import json
+    repo = _repo_of(name)
+    if not repo:
+        return 0
+    state = os.path.join(MODEL_DIR, "fast", repo.replace("/", "__"), "model.bin.progress.json")
+    try:
+        with open(state, encoding="utf-8") as f:
+            st = json.load(f)
+        size, chunk = int(st["size"]), int(st["chunk"])
+        got = sum(min(chunk, size - int(i) * chunk) for i in st.get("done", [])) + sum(int(v) for v in (st.get("part") or {}).values())
+        return max(0, min(99, int(100 * got / size))) if size > 0 else 0
+    except Exception:
+        return 0
 
 
 def model_gate(lang):
@@ -10919,8 +10942,11 @@ def library():
             pass
     out.sort(key=lambda e: e["mtime"], reverse=True)
     with APP.lock:
-        s = APP.session
-        cur = os.path.normcase(os.path.abspath(s.transcript)) if (s is not None and not s.done and s.transcript) else None
+        s, rec = APP.session, APP.rec
+        # a recording whose player was left (closing, or transcribing in the background) is not "running": the home page shows it as the
+        # lecture to go back to. It was hidden until the session closed, and the card showed the lecture before it (laptop test 12.12.2026)
+        left = s is not None and s.kind == "rec" and (getattr(s, "detached", False) or (rec is not None and getattr(rec, "left_at", None) is not None))
+        cur = os.path.normcase(os.path.abspath(s.transcript)) if (s is not None and not s.done and s.transcript and not left) else None
     for e in out:
         e["running"] = cur is not None and \
             os.path.normcase(os.path.abspath(lecture_txt(os.path.join(LIB_DIR, *e["f"].split("/"))))) == cur
@@ -11598,6 +11624,9 @@ def _app_handler():
                         live.clock.set(d)
                     elif rec is not None and not d.get("yt"):
                         rec.set_place(d)
+                        if d.get("closed"):   # the player was left: the home page lists the recording again at once (library: "running")
+                            with APP.lock:
+                                APP.lib_rev += 1
                     return self._send(204, b"", "text/plain")
                 if p == "/api/cmd":
                     return self._json(APP.command(d))
@@ -11926,7 +11955,7 @@ def quick_window_to_front():
     try:
         u = _mini_user32()
         h = _find_quick(u)
-        if not h:
+        if not h or not u.IsWindowVisible(h):   # (minimized is found and restored; a hidden one is closing: "open the app" was pressed)
             return False
         if u.IsIconic(h):
             u.ShowWindow(h, 9)   # SW_RESTORE
@@ -12219,6 +12248,34 @@ def _kill_profile_browsers():
         save_error("kill profile browsers")
 
 
+CLOSE_WATCH_CODE = ("import ctypes, subprocess, sys\n"
+                    "k = ctypes.windll.kernel32\n"
+                    "k.OpenProcess.restype = ctypes.c_void_p\n"
+                    "h = k.OpenProcess(0x00100000, False, int(sys.argv[1]))\n"   # SYNCHRONIZE
+                    "if h:\n"
+                    "    k.WaitForSingleObject(ctypes.c_void_p(h), 0xFFFFFFFF)\n"
+                    "    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', sys.argv[2]],"
+                    " creationflags=0x08000000)\n")
+
+
+def start_close_watch():
+    """A small helper, started with Hevanti, that waits for this process to end - however it ends: the X of the black window, a crash,
+    the task manager - and then closes the floating window's and the quick-start window's browsers (their own profiles only). Closing the
+    black window with X left 8 Edge processes of the floating window: the clean-up began only while Windows was already ending Hevanti
+    (laptop test 12.12.2026)."""
+    if os.name != "nt" or os.environ.get("BZM_NO_BROWSER") == "1":
+        return None
+    try:
+        import subprocess
+        return subprocess.Popen([sys.executable, "-I", "-S", "-c", CLOSE_WATCH_CODE, str(os.getpid()),
+                                 _profile_kill_script([quick_profile_dir(), mini_profile_dir()])],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                                creationflags=0x08000000 | 0x00000008 | 0x00000200)   # no window, detached, its own process group
+    except Exception:
+        save_error("close watch")
+        return None
+
+
 def open_start_window(link, act=None):
     """What opens when Hevanti starts (or is started again): the quick-start window, or the home screen of the app."""
     wanted, why = quick_start_wanted(act)
@@ -12432,6 +12489,8 @@ def run_recording(sess, source, lang, course=""):
                 break
             if left != sess.detached:
                 sess.detached = left
+                with APP.lock:
+                    APP.lib_rev += 1
                 if left:
                     log("יצאת מהנגן - התמלול ממשיך ברקע עד הסוף (אפשר לבטל בבית). ההקלטה נסגרת כשהוא נגמר.")
             sess.bg_pct = rec.progress()
@@ -12576,6 +12635,7 @@ def main():
         APP.token = server.token
         close_our_windows(wait=False)   # a small or quick-start window left from an earlier run has the old secret: it would show nothing (it is closed; the new ones open with this run's)
     set_window_icon()
+    start_close_watch()   # (the small window's and the quick-start window's browsers go with Hevanti, also when the black window is closed with X)
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
     model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
     if os.name == "nt":
@@ -12745,6 +12805,18 @@ def run_live(sess, lang, course=""):
     transcript_rel = lecture_rel + "/" + os.path.basename(path)
     write_lock = threading.Lock()
 
+    pending_marks, marks_lock = [], threading.Lock()   # (time, text) of ★ not written yet: see mark()
+
+    def flush_marks(before=None):
+        """Write the waiting ★ lines pressed before `before` (all of them when None), in time order."""
+        with marks_lock:
+            due = [m for m in pending_marks if before is None or m[0] < before]
+            pending_marks[:] = [m for m in pending_marks if m not in due]
+        for t, text in due:
+            write_line(f"[{datetime.datetime.fromtimestamp(t):%H:%M:%S} | "
+                       f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
+            now_file.add(t, text)
+
     def write_line(line):
         with write_lock:
             for attempt in range(5):   # (an antivirus or OneDrive may hold the file for a moment: tried again, a line is not lost for that)
@@ -12830,12 +12902,13 @@ def run_live(sess, lang, course=""):
     else:
         def mark(kind, t=None):
             """The student marked this moment (★ = "חשוב"): a line in the transcript - the AI sees it too. `t`: when it was pressed
-            (a ★ pressed while the model was still loading is written later with its own time)."""
+            (a ★ pressed while the model was still loading is written later with its own time). The line waits until the text said
+            before it is written (flush_marks): written at once it came above the line of what was said just before it, which is
+            transcribed half a minute later (laptop test 12.12.2026)."""
             t = time.time() if t is None else t
-            text = f"[סימון: {kind}]"
-            write_line(f"[{datetime.datetime.fromtimestamp(t):%H:%M:%S} | "
-                       f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
-            now_file.add(t, text)
+            with marks_lock:
+                pending_marks.append((t, f"[סימון: {kind}]"))
+                pending_marks.sort()
         sess.mark_fn = mark
     if watcher is not None and course == NO_COURSE and not yt:   # no course chosen: the first slide may say which one it is (offered, not applied)
         threading.Thread(target=suggest_course_from_slide, args=(sess, ldir), daemon=True).start()
@@ -12870,6 +12943,7 @@ def run_live(sess, lang, course=""):
             save_yt_state(ldir, cover, clock.now()[0], seen)
             tidy_yt_transcript(path)
         else:
+            flush_marks()
             write_line(f"# סוף: {datetime.datetime.now():%H:%M}")
         now_file.finish(transcript_rel)
     sess.closing = closing
@@ -12976,6 +13050,7 @@ def run_live(sess, lang, course=""):
                 saved_at[0] = time.time()
                 save_yt_state(ldir, cover, clock.now()[0], seen)
             return
+        flush_marks(line_t)   # a ★ pressed before this line began goes above it
         state["prev_text"] = (state["prev_text"] + " " + text)[-400:]
         stamp = datetime.datetime.fromtimestamp(line_t).strftime("%H:%M:%S")
         elapsed = str(datetime.timedelta(seconds=int(max(0, line_t - start.timestamp()))))
@@ -13213,6 +13288,8 @@ def run_live(sess, lang, course=""):
 
     try:
         while not sess.stop.is_set():
+            if pending_marks and not yt:   # nothing transcribed for a while (silence): a ★ waits at most MARK_HOLD_S
+                flush_marks(time.time() - MARK_HOLD_S)
             now = time.monotonic()
             # ---- watchdog: keep listening after sleep / device change / errors ----
             if now - last_loop > 20:

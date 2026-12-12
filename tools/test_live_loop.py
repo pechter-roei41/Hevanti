@@ -538,6 +538,30 @@ check("the black window closed right after the lecture started: no lecture folde
 sQ, leftQ = quit_lecture("חלון שחור ארוכה", L.QUICK_STOP_S + 5, "black")
 check("the black window closed after QUICK_STOP_S: the lecture is saved", len(leftQ) == 1 and not sQ.discard, (leftQ, sQ.discard))
 
+# ---------------------------------------------------- M: a ★ pressed while the text before it is still being transcribed (laptop test 12.12.2026)
+wM, pressed = FakeWhisper(delay=0.8), []
+
+
+def press_star():
+    end = time.time() + 30
+    while time.time() < end and not (app.live is not None and len(app.live.all) >= 1):
+        time.sleep(0.05)
+    time.sleep(1.0)
+    app.session.mark_fn("חשוב")
+    pressed.append(time.time())
+
+
+threading.Thread(target=press_star, daemon=True).start()
+live, audio, tr = run("סדר סימון", [np.concatenate([speech(3.0), silence(0.5)] * 5)], wM, speed=1.0)
+stamp = lambda x: x[1:9]
+mi = [i for i, x in enumerate(tr) if x.endswith("[סימון: חשוב]")]
+check("the ★ is written once", len(mi) == 1 and pressed, (mi, tr))
+if mi:
+    m = stamp(tr[mi[0]])
+    check("the ★ comes after every line that began before it and before every line that began after it (time order in the file)",
+          all(stamp(x) <= m for x in spoken(tr[:mi[0]])) and all(stamp(x) >= m for x in spoken(tr[mi[0] + 1:])), tr)
+    check("the window's list has it in time order too", [t_ for t_, _ in live.all] == sorted(t_ for t_, _ in live.all), live.all)
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)

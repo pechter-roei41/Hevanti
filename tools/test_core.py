@@ -1345,5 +1345,56 @@ check("Google AI Studio (the page of the key) is painted grey", L.mask_title("AP
       and L.mask_title("Google AI Studio") and not L.mask_title("Studio Ghibli - Wikipedia"))
 check("the question's picture is said to be a screenshot Hevanti took, not one the student uploaded", "לא העלה" in L.IMAGE_NOTE)
 
+# a recording whose player was left is listed at home again at once (laptop test 12.12.2026)
+import types as _ty
+_rd = os.path.join(L.LIB_DIR, C, "הקלטה שיצאו ממנה"); os.makedirs(_rd, exist_ok=True)
+with open(L.lecture_txt(_rd), "w", encoding="utf-8") as _f:
+    _f.write("# תמלול הקלטה (עברית) - x\n[00:00:01] שלום\n")
+_ps, _pr = L.APP.session, L.APP.rec
+L.APP.session = _ty.SimpleNamespace(kind="rec", done=False, transcript=L.lecture_txt(_rd), detached=False)
+L.APP.rec = _ty.SimpleNamespace(left_at=None)
+_run = lambda: [e["running"] for e in L.library() if e["f"].endswith("הקלטה שיצאו ממנה")]
+check("a recording open in the player is 'running' (home shows 'למסך ההרצאה', not the card)", _run() == [True], _run())
+L.APP.rec.left_at = time.time()
+check("the player was left: the recording is not 'running' any more, so home lists it", _run() == [False], _run())
+L.APP.rec.left_at, L.APP.session.detached = None, True
+check("transcribing in the background after the player was left: also listed at home", _run() == [False], _run())
+L.APP.session, L.APP.rec = _ps, _pr
+
+# a model download that stopped half way says where it stopped (laptop test 12.12.2026)
+import json as _js, tempfile as _tf
+_md0 = L.MODEL_DIR
+L.MODEL_DIR = _tf.mkdtemp()
+_fd = os.path.join(L.MODEL_DIR, "fast", L._repo_of(L.model_name("he")).replace("/", "__")); os.makedirs(_fd)
+with open(os.path.join(_fd, "model.bin.progress.json"), "w") as _f:
+    _js.dump({"size": 1000, "chunk": 100, "done": [0], "part": {"3": 30}}, _f)
+check("a stopped download: the part on the disk, in whole percent", L.partial_download_pct(L.model_name("he")) == 13 and L.partial_download_pct(L.model_name("en")) == 0)
+_st0 = L.MODEL_DL["he"]["state"]
+L.MODEL_DL["he"]["state"] = "missing"
+check("/api/app says it to the pages ('partial')", L.model_public()["he"].get("partial") == 13, L.model_public()["he"])
+L.MODEL_DL["he"]["state"], L.MODEL_DIR = _st0, _md0
+
+# the helper that closes the small windows' browsers when Hevanti ends, however it ends (laptop test 12.12.2026: X left 8 Edge processes)
+if os.name == "nt":
+    import subprocess as _sp
+    _out = os.path.join(TMP, "watch-fired.txt")
+    _dummy = _sp.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    _w = _sp.Popen([sys.executable, "-I", "-S", "-c", L.CLOSE_WATCH_CODE, str(_dummy.pid), f"Set-Content -Path '{_out}' -Value x"],
+                   creationflags=0x08000000 | 0x00000008 | 0x00000200)
+    time.sleep(2)
+    _early = os.path.exists(_out)
+    _dummy.kill()
+    for _ in range(40):
+        if os.path.exists(_out):
+            break
+        time.sleep(0.5)
+    check("the close watch waits while Hevanti runs, and cleans up once it is gone (killed, as with X)", not _early and os.path.exists(_out))
+    try:
+        _w.wait(20)
+    except Exception:
+        _w.kill()
+check("the close watch cleans only Hevanti's own profiles (the floating window, the quick-start window)",
+      all(x in L._profile_kill_script([L.quick_profile_dir(), L.mini_profile_dir()]) for x in ("quick-profile", "mini-profile")))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
