@@ -3,6 +3,10 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next
+
+- **Live lecture screen:** the transcript takes the whole width by default. The button "שאלה ל‑AI וצילום מסך" (at the end of the transcript's search row) opens the side panel with the question box, the last screenshot and what is photographed, and closes it again ("הסתרת השאלה והצילום"; `aria-expanded`). The choice is saved in the settings (`live_panel`, `/api/cmd` and `/api/app`), not in the browser, so the next lecture opens the same way in any window. Closed, that button is the one solid green of the screen; open, it is a ghost and "תשובה כאן" is. With the panel closed, paused screenshots are said in a line above the transcript, with "▶ המשך הצילום". The YouTube screen keeps its layout (the player and the question box in one column). Test: `test_live_panel.py`.
+
 ## 2.31 (10.12.2026)
 
 - **Recordings:** the home page's "continue" card opens a recording with no marks straight in the player, at the minute it was left. A recording whose player has not reported for `PLAYER_SILENT_S` (90 s: it never loaded, or its window was killed with no `pagehide`) counts as left and closes, as a normal leave does. The quick-start window says when starting a lecture will stop a recording transcribing in the background (`#bgRun`). A Panopto link with no name is offered as "הקלטה מפנופטו" with its site (`offerName`). Tests in `test_home_modes.py`, `test_recording.py`, `test_core_ui.py`.

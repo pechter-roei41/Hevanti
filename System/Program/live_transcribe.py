@@ -9814,7 +9814,8 @@ class App:
                     "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "ocr": ocr_public(), "models": model_public(progress),
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
-                    "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID}
+                    "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID,
+                    "live_panel": load_settings().get("live_panel") is True}
 
     def connect_info(self):
         """Which AI apps are connected (reading two small config files - at most every few seconds)."""
@@ -10113,6 +10114,8 @@ class App:
                 return {"ok": False, "error": "פינה לא מוכרת."}
             save_settings(mini_btn_corner=d.get("corner"))
             return {"ok": True}
+        if a == "live_panel":   # the live lecture screen: the side panel (question to the AI, last screenshot) open or closed; closed by default, remembered for the next lecture (12.12.2026)
+            return {"ok": bool(save_settings(live_panel=bool(d.get("on"))))}
         if a == "mini_auto":   # open the small window itself (not only the button) when a live lecture starts - off by default
             save_settings(mini_open_start=bool(d.get("on")))
             return {"ok": True}
