@@ -221,6 +221,7 @@ check("...and tells the student", any("התחברתי מחדש" in x or "התק�
 
 # ----------------------------------------------------------------------------------------- D: the transcript falls behind
 L.LAG_WARN_S = 1
+L.LAG_WARN_HOLD_S = 0   # (a real lecture waits a minute of lag before it warns: test_core checks that)
 wD = FakeWhisper(delay=1.2)
 live, audio, tr = run("פיגור", [np.concatenate([speech(2.8), silence(0.4)] * 4)], wD, speed=20)
 check("on the CPU, behind by more than the limit: a warning, and what to do", any("התמלול מאחר" in x and "המעבד" in x for x in logged), logged[-5:])

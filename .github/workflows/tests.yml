@@ -61,6 +61,9 @@ jobs:
       - name: The floating window's ask box - the round arrow inside the box, one to four lines, Enter and Shift+Enter, the follow-ups at the end of the answer (browser)
         if: runner.os == 'Windows'
         run: python tools/test_mini_send.py
+      - name: The floating window says when the speakers are muted (browser)
+        if: runner.os == 'Windows'
+        run: python tools/test_mini_sound.py
       - name: The floating window with no lecture - the note, the star off, the start button and the last lecture at the bottom (browser)
         if: runner.os == 'Windows'
         run: python tools/test_mini_idle.py

@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>הבנתי · האפליקציה</title>
 <script>/* light / dark (the ☀/☾ button in the top bar): set before the page draws, so it never flashes the other one */
@@ -1131,7 +1132,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <details class="gpart" id="g-fix">
         <summary><h2 id="g-fixT">משהו לא עובד</h2></summary>
         <dl class="gfix">
-          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת.</dd>
+          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת. כשהרמקולים מושתקים, החלון הצף אומר את זה.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
           <dt>אי אפשר לחפש בטקסט של השקופיות</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
@@ -2380,6 +2381,7 @@ function tellConsent() { try { api("/api/cmd", {action: "consent_seen"}).catch((
 try { if (localStorage.getItem("bzm.consent") === "1") setTimeout(tellConsent, 500); } catch (e) {}
 function consentOk() {
   try { if (localStorage.getItem("bzm.consent") === "1") return Promise.resolve(true); } catch (e) {}
+  if (app && app.consent) { try { localStorage.setItem("bzm.consent", "1"); } catch (e) {} return Promise.resolve(true); }   // (agreed once, in another browser or profile: kept in the settings - laptop test 12.12.2026)
   return new Promise(res => {
     const m = $("#consent"), ck = $("#consCheck"), ok = $("#consOk");
     ck.checked = false; ok.disabled = true; m.hidden = false; ck.focus();

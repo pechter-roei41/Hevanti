@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>הבנתי</title>
 <meta name="bzm-run" content="__RUN__">
@@ -86,6 +87,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #lag{flex:none;margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--warn-bg);color:var(--warn-fg);font-size:14px;line-height:1.4;font-weight:700;white-space:nowrap;align-self:center}   /* in the row of "מה פספסתי", at its left, a caution pill: never green */
 #lag svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #lagHint{flex:1 1 100%;margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+#sndWarn{margin:6px 10px 0;padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:14px;line-height:1.45;font-weight:700}   /* the speakers are muted: Hevanti hears nothing (laptop test 12.12.2026) */
 #short{margin:14px 10px;padding:18px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-wrap:wrap;gap:10px}
 #short b,#short p{flex:1 1 100%}
 #short b{font-size:18px}
@@ -178,6 +180,7 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
   <button type="button" class="idlebtn" id="idleLast" hidden>מעבר על ההרצאה האחרונה<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4.5v4h4M12 7.5V12l3 2"/></svg></button>
   </div>
 </div>
+<p id="sndWarn" role="alert" hidden></p>
 <div class="miss" id="miss" role="group" aria-label="מה פספסתי" hidden>
   <span>מה פספסתי:</span>
   <button type="button" data-m="3" title="סיכום של 3 הדקות האחרונות">3 דק׳</button>
@@ -253,6 +256,13 @@ $("#miApp").addEventListener("click", async () => {
 const stopBtn = $("#stopBtn");
 function stopReset() { clearTimeout(stopTimer); stopBtn.classList.remove("confirm"); setItemText(stopBtn, stopBtn.dataset.mode === "start" ? "התחלת הרצאה חדשה" : "עצירת הקלטה"); }
 function setItemText(b, t) { b.firstChild.nodeValue = t; }   // (the text node before the icon)
+// the icon follows the item: a square for "stop", the sound wave of "התחלת הרצאה" for "start a new one" (it showed the stop square: laptop test 12.12.2026)
+function setStopIcon(start) {
+  const svg = stopBtn.querySelector("svg"); if (!svg || svg.dataset.mode === (start ? "start" : "stop")) return;
+  svg.dataset.mode = start ? "start" : "stop";
+  svg.classList.toggle("solid", !start);
+  svg.innerHTML = start ? '<path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 11v2"/>' : '<rect x="7" y="7" width="10" height="10" rx="2"/>';
+}
 stopBtn.addEventListener("click", async () => {
   if (stopBtn.dataset.mode === "start") {   // no lecture: the same place starts a new one (the quick-start window; closing it closes only itself)
     closeMenu(false);
@@ -424,6 +434,7 @@ async function pollApp() {
     // with no lecture the same button starts a new one; while a lecture stops, a recording is watched, or the question "delete?" is open, it is hidden
     const startNew = !live && !(s && !s.done && !s.detached);   // (a recording that only transcribes in the background is not a lecture: a new one may start)
     stopBtn.dataset.mode = startNew ? "start" : "stop";
+    setStopIcon(startNew);
     if (startNew) { setItemText(stopBtn, "התחלת הרצאה חדשה"); stopBtn.title = "פותח את חלון ההתחלה המהירה"; stopBtn.classList.remove("confirm"); }
     else if (!stopBtn.classList.contains("confirm")) { setItemText(stopBtn, "עצירת הקלטה"); stopBtn.title = "עצירת ההקלטה: ההרצאה נשמרת"; }
     stopBtn.hidden = !(canStop || startNew) || !$("#short").hidden;
@@ -458,10 +469,14 @@ function lagChip() {
   return c;
 }
 async function pollLive() {
+  if (!live || kind0 === "rec") { $("#sndWarn").hidden = true; }
   if (!live || kind0 === "rec") { shot = null; total = 0; lagChip().hidden = true; $("#lagHint") && ($("#lagHint").hidden = true); return; }   // (a recording: the server finds the slide)
   try {
     const d = await getJson("/api/live?since=" + total);
-    if (d.none) { shot = null; total = 0; lagChip().hidden = true; return; }
+    if (d.none) { shot = null; total = 0; lagChip().hidden = true; $("#sndWarn").hidden = true; return; }
+    const sw = $("#sndWarn"), swText = (d.info && d.info.sound_warn) || "";   // the speakers are muted or at 0%: nothing reaches the transcript
+    sw.hidden = !swText || !!d.ended;
+    if (sw.textContent !== swText) sw.textContent = swText;
     // the transcript is behind what is being said: shown over the limit the tool gives (10 seconds on a graphics card; on a CPU, more than a whole piece and a little, so the normal wait for a piece does not show it)
     const lag = Math.round(d.lag || 0), lagBox = lagChip();
     lagBox.hidden = !(lag > (d.lag_show || LAG_SHOW_S));

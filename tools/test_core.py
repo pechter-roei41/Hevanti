@@ -1314,5 +1314,36 @@ L.APP.live = _n
 check("/api/live carries the limit for the \"running late\" message", L.live_state(0).get("lag_show") == 33, L.live_state(0).get("lag_show"))
 L.APP.live = _p
 
+# ---- laptop test of 12.12.2026 (2.31, a laptop with no graphics card) ----
+_ls = {}
+_w = [L.lag_warning(_ls, 34.0, 100.0 + i * 10, False, 0, 33) for i in range(3)]
+check("one lag jump that comes back within 20 seconds: no 'too slow' warning", _w == [None, None, None] and L.lag_warning(_ls, 9.0, 130.0, False, 0, 33) is None
+      and _ls["lag_since"] is None, _w)
+_ls = {}
+_w = [L.lag_warning(_ls, 40.0, 200.0 + i * 25, False, 0, 33) for i in range(4)]
+_said = [x for x in _w if x]
+check("a lag that stays over the limit for a minute is said once, and with no NVIDIA card it does not name NVIDIA",
+      len(_said) == 1 and "NVIDIA" not in _said[0] and "install_gpu" not in _said[0], _w)
+_ls = {}
+_w = [L.lag_warning(_ls, 40.0, 200.0 + i * 25, False, 1, 33) for i in range(4)]
+check("with an NVIDIA card the warning says how to use it", any(x and "NVIDIA" in x for x in _w), _w)
+check("under the CPU's own limit (33 s) nothing is counted", L.lag_warning({}, 32.0, 0.0, False, 0, 33) is None)
+_ms = {}
+check("speakers muted for a moment: nothing yet", L.silenced_notice(_ms, True, 0.0) is None)
+_m = L.silenced_notice(_ms, True, L.SILENCED_WARN_S + 0.1)
+check("speakers muted for a few seconds: the floating window says so", bool(_m) and "מושתקים" in _m, _m)
+check("the sound is back: the message goes", L.silenced_notice(_ms, False, 20.0) is None and L.silenced_notice(_ms, None, 21.0) is None)
+_z = np.zeros((300, 400, 4), np.uint8)
+check("a black screen (locked) is not a slide", L.empty_frame(_z))
+_g = np.full((300, 400, 4), 128, np.uint8); _g[:60] = 240
+check("a screen that is mostly the grey of a hidden AI window is not a slide", L.empty_frame(_g))
+_d = np.zeros((300, 400, 4), np.uint8); _d[100:130, 40:360] = 255
+check("a dark slide with a line of text is still a slide", not L.empty_frame(_d))
+_wb = np.full((300, 400, 4), 250, np.uint8)
+check("a white board is still a slide", not L.empty_frame(_wb))
+check("Google AI Studio (the page of the key) is painted grey", L.mask_title("API keys | Google AI Studio - Google Chrome")
+      and L.mask_title("Google AI Studio") and not L.mask_title("Studio Ghibli - Wikipedia"))
+check("the question's picture is said to be a screenshot Hevanti took, not one the student uploaded", "לא העלה" in L.IMAGE_NOTE)
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

@@ -3,6 +3,14 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next (from the laptop test of 12.12.2026, a laptop with no graphics card)
+
+- **Lag warning:** said only after the transcript stayed over `LAG_WARN_S` for `LAG_WARN_HOLD_S` (a minute), not on one jump that is gone within seconds; NVIDIA and `install_gpu` are named only when the computer has an NVIDIA card (`lag_warning`). Tests in `test_core.py`, `test_live_loop.py`.
+- **Muted speakers:** the speakers muted or at 0% in Windows (`DefaultSpeakers.silenced`, `IAudioEndpointVolume`) for `SILENCED_WARN_S` are said in the floating window (`info.sound_warn`, `#sndWarn`) and the black window. Test: `test_mini_sound.py`.
+- **Slides:** a picture that is all black (a locked screen) or mostly the grey of hidden AI windows is not saved nor sent (`empty_frame`). Google AI Studio is painted grey like the other AI sites. The question's picture is told to Gemini as a screenshot Hevanti took, so the answer no longer says "the picture you uploaded" (`IMAGE_NOTE`).
+- **Second launch:** starting Hevanti again while it runs asks the running copy (`relaunch`) to bring its open window forward (the app, or the quick-start window); it opens one only when none is open.
+- **Small fixes:** the pages are marked `notranslate` (Chrome offered to translate them); the agreement before recording is read from the settings too, so another browser does not ask again; the report names the processor (`cpu_name`) and both browsers; the "⋯" menu's "התחלת הרצאה חדשה" has the start icon, not the stop square.
+
 ## 2.31 (10.12.2026)
 
 - **Recordings:** the home page's "continue" card opens a recording with no marks straight in the player, at the minute it was left. A recording whose player has not reported for `PLAYER_SILENT_S` (90 s: it never loaded, or its window was killed with no `pagehide`) counts as left and closes, as a normal leave does. The quick-start window says when starting a lecture will stop a recording transcribing in the background (`#bgRun`). A Panopto link with no name is offered as "הקלטה מפנופטו" with its site (`offerName`). Tests in `test_home_modes.py`, `test_recording.py`, `test_core_ui.py`.
