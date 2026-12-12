@@ -330,6 +330,11 @@ with sync_playwright() as p:
     check("setup: step 1 is open, the model step waits (no buttons), no card step without a card",
           s["key"]["cur"] and s["model"]["off"] and not s["model"]["cur"] and s["gpu"]["hidden"] and not s["go"] and s["num"] == "3", s)
     one_green(pg, "setup at the key step")
+    state.update(models=models(he="ready", en="missing"))
+    check("setup: the model came down before the key was pasted - step 2 is marked done at once, step 1 is still the open one",
+          wait_js(pg, "document.querySelector('#stModel').classList.contains('done')") and steps(pg)["key"]["cur"], steps(pg))
+    state.update(models=models(he="missing", en="missing"))
+    wait_js(pg, "!document.querySelector('#stModel').classList.contains('done')")
     state.update(math=KEY)
     check("setup: the key is there and the model is missing - still the first run, now at the model step",
           wait_js(pg, "document.querySelector('#stModel').getAttribute('aria-current') === 'step'") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first")

@@ -3,6 +3,20 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next (from the laptop test of 12.12.2026, a laptop with no graphics card)
+
+- **Lag warning:** said only after the transcript stayed over `LAG_WARN_S` for `LAG_WARN_HOLD_S` (a minute), not on one jump that is gone within seconds; NVIDIA and `install_gpu` are named only when the computer has an NVIDIA card (`lag_warning`). Tests in `test_core.py`, `test_live_loop.py`.
+- **Muted speakers:** the speakers muted or at 0% in Windows (`DefaultSpeakers.silenced`, `IAudioEndpointVolume`) for `SILENCED_WARN_S` are said in the floating window (`info.sound_warn`, `#sndWarn`) and the black window. Test: `test_mini_sound.py`.
+- **Slides:** a picture that is all black (a locked screen) or mostly the grey of hidden AI windows is not saved nor sent (`empty_frame`). Google AI Studio is painted grey like the other AI sites. The question's picture is told to Gemini as a screenshot Hevanti took, so the answer no longer says "the picture you uploaded" (`IMAGE_NOTE`).
+- **Second launch:** starting Hevanti again while it runs asks the running copy (`relaunch`) to bring its open window forward (the app, or the quick-start window); it opens one only when none is open.
+- **Small fixes:** the pages are marked `notranslate` (Chrome offered to translate them); the agreement before recording is read from the settings too, so another browser does not ask again; the report names the processor (`cpu_name`) and both browsers; the "⋯" menu's "התחלת הרצאה חדשה" has the start icon, not the stop square.
+- **★ in time order:** a mark waits (`pending_marks`, `flush_marks`) until the line of what was said before it is written, at most `MARK_HOLD_S` (90 s), so the file and the window list it after that line, not above it. Test in `test_live_loop.py`.
+- **A recording that was left:** once its player is left (or it transcribes in the background) it is not "running", so home lists it at once in the green card; leaving bumps `lib_rev`. Test in `test_core.py`.
+- **Home step 2** is marked done as soon as the Hebrew model is there, also before the key step. Test in `test_home_modes.py`.
+- **A stopped model download** says where it stopped ("ההורדה נעצרה ב-8%") at home and in the settings (`partial_download_pct`, `models.he.partial`). Test in `test_core.py`.
+- **Closing with X:** a small helper started with Hevanti (`start_close_watch`) waits for the process to end, however it ends, and then closes the floating window's and the quick-start window's browsers. Test in `test_core.py` (Windows).
+- `docs/real-lecture-test.md`: which part of the green card to press, and where the times of an answer are.
+
 ## 2.31 (10.12.2026)
 
 - **Recordings:** the home page's "continue" card opens a recording with no marks straight in the player, at the minute it was left. A recording whose player has not reported for `PLAYER_SILENT_S` (90 s: it never loaded, or its window was killed with no `pagehide`) counts as left and closes, as a normal leave does. The quick-start window says when starting a lecture will stop a recording transcribing in the background (`#bgRun`). A Panopto link with no name is offered as "הקלטה מפנופטו" with its site (`offerName`). Tests in `test_home_modes.py`, `test_recording.py`, `test_core_ui.py`.

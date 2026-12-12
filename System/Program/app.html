@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>הבנתי · האפליקציה</title>
 <script>/* light / dark (the ☀/☾ button in the top bar): set before the page draws, so it never flashes the other one */
@@ -1131,7 +1132,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <details class="gpart" id="g-fix">
         <summary><h2 id="g-fixT">משהו לא עובד</h2></summary>
         <dl class="gfix">
-          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת.</dd>
+          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת. כשהרמקולים מושתקים, החלון הצף אומר את זה.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
           <dt>אי אפשר לחפש בטקסט של השקופיות</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
@@ -1664,7 +1665,7 @@ function drawSetup() {
   if (keyDone && !$("#setupKeyStat").textContent.startsWith("המפתח לא")) $("#setupKeyStat").textContent = "";
   // step 2: the Hebrew model
   const he = (d.models && d.models.he) || {state: "checking"}, st = he.state;
-  stepState($("#stModel"), modelDone, keyDone && !modelDone);
+  stepState($("#stModel"), !need.model, keyDone && need.model);   // (marked done as soon as the model is there, also before step 1 is: laptop test 12.12.2026)
   $("#stModelDone").textContent = st === "ready" ? "✓ מודל העברית במחשב." : st === "downloading" ? "דילגתם, וההורדה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב, ואפשר גם בהגדרות ← מתקדם.";
   const down = st === "downloading";
   if (down) { const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || ""), of = /(\d+) מתוך (\d+)MB/.exec(he.msg || "");   // (no internet: "ירדו X מתוך YMB", no percent)
@@ -1677,7 +1678,7 @@ function drawSetup() {
   $("#modelStat").textContent = offline ? he.msg : down ? (/%/.test(he.msg || "") ? "כבר ירדו " + modelPct + "% מהמודל. אפשר להשאיר את החלון פתוח ולעשות דברים אחרים."
       : modelPct > 0 ? "ההורדה נמשכת (" + modelPct + "%). אפשר להשאיר את החלון פתוח." + (/הרגילה/.test(he.msg || "") ? " " + he.msg : "") : (/לא הצליחה|אין חיבור|ירדו/.test(he.msg || "") ? he.msg : "מתחיל להוריד..."))
     : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב."
-    : st === "checking" ? "בודק אם המודל כבר במחשב..." : "";
+    : st === "checking" ? "בודק אם המודל כבר במחשב..." : stoppedAt(he);
   // a download that has not moved for a minute can be started again (what already came down stays)
   const gotMb = /\((\d+)\//.exec(he.msg || ""), sig = st + "|" + (gotMb ? gotMb[1] : he.msg || ""), nowMs = Date.now();
   if (sig !== modelSig) { modelSig = sig; modelSigAt = nowMs; }
@@ -1707,12 +1708,14 @@ function drawSetOcr() {   // reading the slides (settings, צילום וטשטו
   g.textContent = o.state === "failed" ? "נסו שוב" : "התקנה";
   if (!o.checked && !drawSetOcr.asked && setTab === "cap") { drawSetOcr.asked = true; api("/api/cmd", {action: "check_ocr"}).catch(() => {}); }
 }
+// a download that stopped half way (Hevanti was closed): say where, and that "הורדה" goes on from there (it said "not on the computer": laptop test 12.12.2026)
+function stoppedAt(m) { return m && m.state === "missing" && m.partial ? "ההורדה נעצרה ב-" + m.partial + "%. \"הורדה\" ממשיכה מאותה נקודה." : ""; }
 function drawSetModel() {   // the Hebrew model in the settings (מתקדם): its state, and a download button while it is not on the computer
   const he = (app && app.models && app.models.he) || {state: "checking"}, st = he.state, down = st === "downloading";
   const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || "");
   const offline = down && /אין חיבור/.test(he.msg || "");
   $("#setModelStat").textContent = st === "ready" ? "✓ מודל העברית במחשב." : offline ? he.msg : down ? (p ? "מוריד... " + Math.round(+p[1]) + "%. אפשר להמשיך בינתיים." : "מוריד...")
-    : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב." : st === "checking" ? "בודק אם המודל כבר במחשב..." : "המודל עוד לא במחשב.";
+    : st === "failed" ? "ההורדה לא הצליחה" + (he.error ? ": " + he.error : ".") + " אפשר לנסות שוב." : st === "checking" ? "בודק אם המודל כבר במחשב..." : stoppedAt(he) || "המודל עוד לא במחשב.";
   $("#setModelGo").hidden = st === "ready" || down || st === "checking";
   $("#setModelGo").textContent = st === "failed" ? "נסו שוב" : "הורדת מודל העברית";
   $("#setModelRestart").hidden = !(down && !offline && Date.now() - modelSigAt > 60000);
@@ -2380,6 +2383,7 @@ function tellConsent() { try { api("/api/cmd", {action: "consent_seen"}).catch((
 try { if (localStorage.getItem("bzm.consent") === "1") setTimeout(tellConsent, 500); } catch (e) {}
 function consentOk() {
   try { if (localStorage.getItem("bzm.consent") === "1") return Promise.resolve(true); } catch (e) {}
+  if (app && app.consent) { try { localStorage.setItem("bzm.consent", "1"); } catch (e) {} return Promise.resolve(true); }   // (agreed once, in another browser or profile: kept in the settings - laptop test 12.12.2026)
   return new Promise(res => {
     const m = $("#consent"), ck = $("#consCheck"), ok = $("#consOk");
     ck.checked = false; ok.disabled = true; m.hidden = false; ck.focus();

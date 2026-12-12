@@ -214,13 +214,38 @@ QUIET_RMS = 0.0015   # sound that reaches us but is this quiet (and not silent):
                      # volume under the old 0.003 (the warning showed twice at an ordinary YouTube volume, 30.11.2026; estimated with the Windows voice
                      # and pauses on 7.12.2026, not on a real lecture: the real-lecture checklist says to look)
 QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
+MARK_HOLD_S = 90     # a ★ waits for the line of what was said before it at most this long, then is written anyway
+SILENCED_WARN_S = 8  # the speakers muted or at 0% for this long: the floating window says so (laptop test 12.12.2026)
 FAST_ON_LAG_S = 10   # on a GPU, falling this far behind -> fast mode (1 option per sentence instead of 5)
 FAST_OFF_LAG_S = 4   # caught up for 3 pieces in a row -> back to full accuracy
 FAST_MAX_SWITCHES = 2  # after this many slow-downs, stay in fast mode for the rest of the lecture
 LAG_WARN_S = 30      # warn when the transcript is this far behind (at most every 2 minutes)
+LAG_WARN_HOLD_S = 60  # ... and has stayed behind for this long: one jump that is gone within seconds is not "too slow" (laptop test 12.12.2026)
 LAG_SHOW_S = 10      # the floating window says "running late" over this many seconds (on a GPU)
 LAG_SHOW_MARGIN_S = 5   # on a CPU: over the longest piece plus this. Whisper writes a piece only when it has heard all of it and worked on it, so a lag of
                         # about half a piece is the normal wait on a CPU that keeps up; it is "late" only when it needs more than a whole piece (decided 22.11.2026)
+
+
+def lag_warning(state, lag, now, on_gpu, nvidia_cards, limit=None):
+    """The black window's "the transcript is behind" warning, or None. Only a lag that stayed over the limit for LAG_WARN_HOLD_S
+    (a single jump that came back within seconds said "too slow for this computer" on a laptop that kept up: test of 12.12.2026),
+    at most every 2 minutes; NVIDIA is named only when the computer has an NVIDIA card. `state` keeps "lag_since" and "warned_at"."""
+    if lag <= (LAG_WARN_S if limit is None else limit):
+        state["lag_since"] = None
+        return None
+    if state.get("lag_since") is None:
+        state["lag_since"] = now
+    if now - state["lag_since"] < LAG_WARN_HOLD_S or now - state.get("warned_at", 0.0) <= 120:
+        return None
+    state["warned_at"] = now
+    if on_gpu:
+        return (f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות כבר יותר מדקה, גם על כרטיס המסך ובמצב מהיר. "
+                "כדאי לסגור תוכנות כבדות (משחקים, עריכת וידאו, הרבה לשוניות בדפדפן).")
+    msg = f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות כבר יותר מדקה: הוא עובד על המעבד, והמחשב לא עומד בקצב. "
+    if nvidia_cards:
+        msg += ("יש במחשב כרטיס מסך של NVIDIA: לעדכן את הדרייבר שלו, להפעיל מחדש את המחשב ולהריץ install_gpu "
+                "(בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: להתקין אותו מחדש). ")
+    return msg + "כדאי לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען."
 
 
 def lag_show_s(on_gpu, longest_piece_s):
@@ -1695,7 +1720,29 @@ def model_public(progress=""):
                     msg = d["last"]
                 msg = msg or "מוריד..."
             out[l] = {"state": "checking" if st == "unknown" else st, "msg": msg, "error": d["error"] if st == "failed" else ""}
+    for l in ("he", "en"):
+        if out[l]["state"] in ("missing", "failed"):
+            pct = partial_download_pct(model_name(l))
+            if pct:
+                out[l]["partial"] = pct   # a download that stopped half way (Hevanti was closed): "הורדה" goes on from there
     return out
+
+
+def partial_download_pct(name):
+    """How much of a model's fast download is already on the disk (whole percent), from its progress file; 0 when none."""
+    import json
+    repo = _repo_of(name)
+    if not repo:
+        return 0
+    state = os.path.join(MODEL_DIR, "fast", repo.replace("/", "__"), "model.bin.progress.json")
+    try:
+        with open(state, encoding="utf-8") as f:
+            st = json.load(f)
+        size, chunk = int(st["size"]), int(st["chunk"])
+        got = sum(min(chunk, size - int(i) * chunk) for i in st.get("done", [])) + sum(int(v) for v in (st.get("part") or {}).values())
+        return max(0, min(99, int(100 * got / size))) if size > 0 else 0
+    except Exception:
+        return 0
 
 
 def model_gate(lang):
@@ -2048,6 +2095,17 @@ def _ensure_packages(pairs, what="לצילום מסך"):
         pinned_pip_install(missing)
 
 
+def empty_frame(arr):
+    """True for a picture with no lecture in it: (almost) all black - a locked screen, a screen that is off - or mostly the grey
+    that hides AI and Hevanti windows (mask_windows paints 128,128,128). Such a picture is never saved as a slide nor sent to Gemini."""
+    a = np.asarray(arr)[::8, ::8, :3]
+    if a.size == 0:
+        return True
+    grey = np.all(a == 128, axis=2)
+    black = np.all(a < 8, axis=2)
+    return float(grey.mean()) >= 0.6 or float((grey | black).mean()) >= 0.98
+
+
 def changed_fraction(a, b, thresh=25):
     """Share of (downscaled, grayscale) pixels that changed between two frames."""
     if a is None or b is None or a.shape != b.shape:
@@ -2061,7 +2119,7 @@ def changed_fraction(a, b, thresh=25):
 # the AI apps/sites and of Hevanti that are in view are painted over (grey) before comparing and saving.
 # The name has to be a whole part of the title ("Claude", "My chat - Claude", "הבנתי · האפליקציה"), not a word inside it: a lecture
 # window called "Claude Shannon - Wikipedia" must not be painted grey (audit 12.11.2026, #9). Copilot, Perplexity, DeepSeek and NotebookLM too.
-MASK_TITLE = re.compile(r"(?:^|[-–—|·:]\s*)(?:claude|chatgpt|(?:google\s+)?gemini|(?:microsoft\s+)?copilot|perplexity|deepseek|notebooklm|הבנתי)(?:\s*$|\s*[-–—|·:]|\s+(?:and|ועוד)\s+\d)", re.I)   # ("ChatGPT and 2 more pages - Microsoft Edge")
+MASK_TITLE = re.compile(r"(?:^|[-–—|·:]\s*)(?:claude|chatgpt|(?:google\s+)?gemini|(?:google\s+)?ai\s+studio|(?:microsoft\s+)?copilot|perplexity|deepseek|notebooklm|הבנתי)(?:\s*$|\s*[-–—|·:]|\s+(?:and|ועוד)\s+\d)", re.I)   # ("ChatGPT and 2 more pages - Microsoft Edge")
 _DIR_MARKS = "‎‏‪‫‬‭‮ "
 
 
@@ -4155,6 +4213,10 @@ def now_line(now=None):
     return f"(השעה עכשיו במחשב של הסטודנט: {now.strftime('%H:%M')}, יום {_DAYS_HE[now.weekday()]}, {now.day}.{now.month}.{now.year})"
 
 
+IMAGE_NOTE = ("(התמונה היא צילום מסך שהבנתי צילמה לבד מהמסך של הסטודנט בזמן ההרצאה; הסטודנט לא העלה אותה, אז לא לכתוב "
+              "\"התמונה שהעלית\" אלא \"בשקופית\" או \"על המסך\". אם רובה ריק, שחור או אפור, להתעלם ממנה.)")   # laptop test 12.12.2026
+
+
 def tutor_body(d):
     """Earlier turns of this conversation, then this question with what was said (and the slide)."""
     import base64
@@ -4169,6 +4231,7 @@ def tutor_body(d):
         with open(img, "rb") as f:
             parts.append({"inline_data": {"mime_type": "image/png" if img.lower().endswith(".png") else "image/jpeg",
                                           "data": base64.b64encode(f.read()).decode("ascii")}})
+        parts.append({"text": IMAGE_NOTE})
     ctx, cut = fit_context(d.get("context") or d.get("question"), bool(d.get("task")))
     d["_cut"] = cut   # (the answer says so: see _ask)
     # the time now goes just before the question, at the end: at the top it made the light model write "[01:14:35]" for the line
@@ -4530,6 +4593,9 @@ class ScreenWatcher(threading.Thread):
             save_error("screenshot loop stopped")
 
     def _save(self, shot, Image, mss_tools, now, pixels=None):
+        arr = pixels if pixels is not None else np.frombuffer(shot.bgra, dtype=np.uint8).reshape(shot.height, shot.width, 4)
+        if empty_frame(arr):
+            return   # a locked screen (black) or a screen hidden by AI windows (grey): not a slide (laptop test 12.12.2026)
         name = datetime.datetime.fromtimestamp(now).strftime("%Y%m%d-%H-%M-%S" if self.region_fn else "%H-%M-%S")
         bgra = shot.bgra if pixels is None else pixels.tobytes()
         if Image is not None:
@@ -5238,6 +5304,29 @@ class DefaultSpeakers:
                               (["out"], ctypes.POINTER(ctypes.POINTER(IMMDevice)))),
                 ]
 
+            fl = ctypes.c_float
+
+            class IAudioEndpointVolume(IUnknown):
+                _iid_ = GUID("{5CDF2C82-841E-4546-9722-0CF74078229A}")
+                _methods_ = [
+                    COMMETHOD([], HRESULT, "RegisterControlChangeNotify", (["in"], vp)),
+                    COMMETHOD([], HRESULT, "UnregisterControlChangeNotify", (["in"], vp)),
+                    COMMETHOD([], HRESULT, "GetChannelCount", (["out"], ctypes.POINTER(ui))),
+                    COMMETHOD([], HRESULT, "SetMasterVolumeLevel", (["in"], fl), (["in"], vp)),
+                    COMMETHOD([], HRESULT, "SetMasterVolumeLevelScalar", (["in"], fl), (["in"], vp)),
+                    COMMETHOD([], HRESULT, "GetMasterVolumeLevel", (["out"], ctypes.POINTER(fl))),
+                    COMMETHOD([], HRESULT, "GetMasterVolumeLevelScalar", (["out"], ctypes.POINTER(fl))),
+                    COMMETHOD([], HRESULT, "SetChannelVolumeLevel", (["in"], ui), (["in"], fl), (["in"], vp)),
+                    COMMETHOD([], HRESULT, "SetChannelVolumeLevelScalar", (["in"], ui), (["in"], fl), (["in"], vp)),
+                    COMMETHOD([], HRESULT, "GetChannelVolumeLevel", (["in"], ui), (["out"], ctypes.POINTER(fl))),
+                    COMMETHOD([], HRESULT, "GetChannelVolumeLevelScalar", (["in"], ui), (["out"], ctypes.POINTER(fl))),
+                    COMMETHOD([], HRESULT, "SetMute", (["in"], ctypes.c_int), (["in"], vp)),
+                    COMMETHOD([], HRESULT, "GetMute", (["out"], ctypes.POINTER(ctypes.c_int))),
+                ]
+
+            self._vol_iface = IAudioEndpointVolume
+            self._cast, self._ptr = ctypes.cast, ctypes.POINTER
+            self._byref = ctypes.byref
             try:
                 comtypes.CoInitialize()
             except Exception:
@@ -5264,6 +5353,34 @@ class DefaultSpeakers:
                 self._free(ptr)
         except Exception:
             return None
+
+
+    def silenced(self):
+        """True when the default speakers are muted or at 0% volume in Windows (the loopback then hears nothing at all, and
+        the quiet-sound warning never counts it: laptop test 12.12.2026); False when they play; None when Windows cannot tell."""
+        try:
+            dev = self._enum.GetDefaultAudioEndpoint(0, 1)
+            iface = self._vol_iface
+            raw = dev.Activate(self._byref(iface._iid_), 1, None)   # CLSCTX_INPROC_SERVER
+            if not raw:
+                return None
+            vol = self._cast(raw, self._ptr(iface))   # (owns the reference Activate gave: released when it goes)
+            return bool(vol.GetMute()) or float(vol.GetMasterVolumeLevelScalar()) < 0.01
+        except Exception:
+            return None
+
+
+def silenced_notice(state, silenced, now):
+    """What the floating window says about speakers that are muted or at 0% (None: nothing). Said after SILENCED_WARN_S
+    of it, so a quick press of the mute key on the way to the volume does not flash it; gone as soon as they play again."""
+    if not silenced:
+        state["silenced_since"] = None
+        return None
+    if state.get("silenced_since") is None:
+        state["silenced_since"] = now
+    if now - state["silenced_since"] < SILENCED_WARN_S:
+        return None
+    return "הרמקולים מושתקים במחשב, אז הבנתי לא שומעת את ההרצאה. להחזיר את הקול (אפשר גם עם אוזניות)."
 
 
 class AudioInput:
@@ -8561,6 +8678,18 @@ def scrub_user(text):
     return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "<email>", text)
 
 
+def cpu_name():
+    """The processor's name as Windows shows it ("12th Gen Intel(R) Core(TM) i5-1235U"), not "Intel64 Family 6 Model 154": "" if unknown."""
+    if os.name != "nt":
+        return ""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+            return " ".join(str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).split())
+    except Exception:
+        return ""
+
+
 def diag_text():
     """"Report a problem": what the student copies into a report themselves - the version, the computer, what is
     turned on, and the newest errors. Never the key, a transcript or a question; the user's own folder name is hidden."""
@@ -8571,10 +8700,10 @@ def diag_text():
     lines = [
         f"הבנתי {VERSION} ({VERSION_DATE})",
         f"Windows: {platform.platform()}",
-        f"מעבד: {os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
+        f"מעבד: {cpu_name() or os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
         (f" · {ram}GB זיכרון" if ram else ""),
         f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",
-        f"דפדפן: {os.path.basename(_browser_exe() or '') or 'לא נמצא'}",
+        f"דפדפן: {os.path.basename((_default_chromium_exe() if os.name == 'nt' else '') or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
         f"מפתח Gemini: {'יש' if m.get('key') else 'אין'} · קריאת נוסחאות: {'פועלת' if math_on(m) else 'כבויה'}",
         f"צילום: {(s.get('capture') or {}).get('mode') or 'screen'}",
         f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקופיות, {u['quota']} פעמים מכסה",
@@ -9814,7 +9943,8 @@ class App:
                     "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "ocr": ocr_public(), "models": model_public(progress),
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
-                    "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID}
+                    "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID,
+                    "consent": bool(load_settings().get("consent_ok"))}
 
     def connect_info(self):
         """Which AI apps are connected (reading two small config files - at most every few seconds)."""
@@ -10038,6 +10168,23 @@ class App:
             running = s is not None and not s.done and not getattr(s, "detached", False)
             view = "home" if not running else "yt" if s.yt else "live" if s.kind == "live" else "player"
             return self.go_app(view, {"home": "", "yt": "#yt", "live": "#live", "player": "player"}[view])
+        if a == "relaunch":   # Hevanti was started again while it runs (the shortcut pressed twice): the running copy shows what is open, never a second window (laptop test 12.12.2026)
+            if not self.url or os.environ.get("BZM_NO_BROWSER") == "1":
+                return {"ok": True, "opened": False}
+            if show_open_app_window():
+                with self.lock:
+                    s = self.session
+                running = s is not None and not s.done and not getattr(s, "detached", False)
+                view = "rec" if d.get("view") == "rec" else "home" if not running else "yt" if s.yt else "live" if s.kind == "live" else "player"
+                with self.lock:
+                    self.go = {"view": view, "n": self.go["n"] + 1}
+                return {"ok": True, "opened": True, "reused": True}
+            if d.get("kind", "home") == "home" and d.get("view") != "rec" and quick_window_to_front():
+                return {"ok": True, "opened": True, "reused": True}   # the quick-start window is the one that is open
+            act2 = {"kind": str(d.get("kind") or "home")}
+            if d.get("view") == "rec":
+                act2["view"] = "rec"
+            return {"ok": True, "opened": bool(open_start_window(self.link, act2))}
         if a == "open_settings":   # "paste a key" in the small window (no key): the app opens on the settings, where the key is the first tab
             if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
                 if show_open_app_window():   # the app is already open: it goes to the settings, no second window (found on a real run, 18.11.2026)
@@ -10795,8 +10942,11 @@ def library():
             pass
     out.sort(key=lambda e: e["mtime"], reverse=True)
     with APP.lock:
-        s = APP.session
-        cur = os.path.normcase(os.path.abspath(s.transcript)) if (s is not None and not s.done and s.transcript) else None
+        s, rec = APP.session, APP.rec
+        # a recording whose player was left (closing, or transcribing in the background) is not "running": the home page shows it as the
+        # lecture to go back to. It was hidden until the session closed, and the card showed the lecture before it (laptop test 12.12.2026)
+        left = s is not None and s.kind == "rec" and (getattr(s, "detached", False) or (rec is not None and getattr(rec, "left_at", None) is not None))
+        cur = os.path.normcase(os.path.abspath(s.transcript)) if (s is not None and not s.done and s.transcript and not left) else None
     for e in out:
         e["running"] = cur is not None and \
             os.path.normcase(os.path.abspath(lecture_txt(os.path.join(LIB_DIR, *e["f"].split("/"))))) == cur
@@ -11474,6 +11624,9 @@ def _app_handler():
                         live.clock.set(d)
                     elif rec is not None and not d.get("yt"):
                         rec.set_place(d)
+                        if d.get("closed"):   # the player was left: the home page lists the recording again at once (library: "running")
+                            with APP.lock:
+                                APP.lib_rev += 1
                     return self._send(204, b"", "text/plain")
                 if p == "/api/cmd":
                     return self._json(APP.command(d))
@@ -11795,6 +11948,24 @@ def _chrome_windows(u):
     return out
 
 
+def quick_window_to_front():
+    """The quick-start window, if it is open, comes to the front (restored if minimized). True when it was there."""
+    if os.name != "nt":
+        return False
+    try:
+        u = _mini_user32()
+        h = _find_quick(u)
+        if not h or not u.IsWindowVisible(h):   # (minimized is found and restored; a hidden one is closing: "open the app" was pressed)
+            return False
+        if u.IsIconic(h):
+            u.ShowWindow(h, 9)   # SW_RESTORE
+        _bring_front(u, h)
+        return True
+    except Exception:
+        save_error("quick window to front")
+        return False
+
+
 def _front_quick_window():
     """The quick-start window opened from the small window ("start a new lecture"): when it appears it is brought to the front, so the
     keyboard is in it (Esc, Tab, Enter). A real Windows run (12.11.2026) showed it opening behind the keyboard focus: Esc did nothing."""
@@ -12077,6 +12248,34 @@ def _kill_profile_browsers():
         save_error("kill profile browsers")
 
 
+CLOSE_WATCH_CODE = ("import ctypes, subprocess, sys\n"
+                    "k = ctypes.windll.kernel32\n"
+                    "k.OpenProcess.restype = ctypes.c_void_p\n"
+                    "h = k.OpenProcess(0x00100000, False, int(sys.argv[1]))\n"   # SYNCHRONIZE
+                    "if h:\n"
+                    "    k.WaitForSingleObject(ctypes.c_void_p(h), 0xFFFFFFFF)\n"
+                    "    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', sys.argv[2]],"
+                    " creationflags=0x08000000)\n")
+
+
+def start_close_watch():
+    """A small helper, started with Hevanti, that waits for this process to end - however it ends: the X of the black window, a crash,
+    the task manager - and then closes the floating window's and the quick-start window's browsers (their own profiles only). Closing the
+    black window with X left 8 Edge processes of the floating window: the clean-up began only while Windows was already ending Hevanti
+    (laptop test 12.12.2026)."""
+    if os.name != "nt" or os.environ.get("BZM_NO_BROWSER") == "1":
+        return None
+    try:
+        import subprocess
+        return subprocess.Popen([sys.executable, "-I", "-S", "-c", CLOSE_WATCH_CODE, str(os.getpid()),
+                                 _profile_kill_script([quick_profile_dir(), mini_profile_dir()])],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                                creationflags=0x08000000 | 0x00000008 | 0x00000200)   # no window, detached, its own process group
+    except Exception:
+        save_error("close watch")
+        return None
+
+
 def open_start_window(link, act=None):
     """What opens when Hevanti starts (or is started again): the quick-start window, or the home screen of the app."""
     wanted, why = quick_start_wanted(act)
@@ -12290,6 +12489,8 @@ def run_recording(sess, source, lang, course=""):
                 break
             if left != sess.detached:
                 sess.detached = left
+                with APP.lock:
+                    APP.lib_rev += 1
                 if left:
                     log("יצאת מהנגן - התמלול ממשיך ברקע עד הסוף (אפשר לבטל בבית). ההקלטה נסגרת כשהוא נגמר.")
             sess.bg_pct = rec.progress()
@@ -12417,8 +12618,12 @@ def main():
                     post_json(url + "api/cmd", {"action": "start_recording", "source": act["source"], "lang": act["lang"]}, token)
             except Exception:
                 save_error("forward")
-            open_start_window(make_link(url, token), act)
-            log(f"{PRODUCT} כבר פועלת. פתחתי שוב את האפליקציה בדפדפן.")
+            try:   # the running copy shows its own window (it knows which is open); a second one is never opened from here
+                post_json(url + "api/cmd", {"action": "relaunch", "kind": act["kind"], "view": act.get("view", "")}, token)
+            except Exception:
+                save_error("relaunch")
+                open_start_window(make_link(url, token), act)   # (an older copy that does not know "relaunch")
+            log(f"{PRODUCT} כבר פועלת. הבאתי את החלון שלה לקדמה.")
             return "forwarded"
         log("שים לב: נראה שהכלי כבר פתוח בחלון אחר (אולי גרסה ישנה). כדאי לסגור אותו - שני חלונות מתמללים פעמיים.")
     server = AppServer()
@@ -12430,6 +12635,7 @@ def main():
         APP.token = server.token
         close_our_windows(wait=False)   # a small or quick-start window left from an earlier run has the old secret: it would show nothing (it is closed; the new ones open with this run's)
     set_window_icon()
+    start_close_watch()   # (the small window's and the quick-start window's browsers go with Hevanti, also when the black window is closed with X)
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
     model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
     if os.name == "nt":
@@ -12599,6 +12805,18 @@ def run_live(sess, lang, course=""):
     transcript_rel = lecture_rel + "/" + os.path.basename(path)
     write_lock = threading.Lock()
 
+    pending_marks, marks_lock = [], threading.Lock()   # (time, text) of ★ not written yet: see mark()
+
+    def flush_marks(before=None):
+        """Write the waiting ★ lines pressed before `before` (all of them when None), in time order."""
+        with marks_lock:
+            due = [m for m in pending_marks if before is None or m[0] < before]
+            pending_marks[:] = [m for m in pending_marks if m not in due]
+        for t, text in due:
+            write_line(f"[{datetime.datetime.fromtimestamp(t):%H:%M:%S} | "
+                       f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
+            now_file.add(t, text)
+
     def write_line(line):
         with write_lock:
             for attempt in range(5):   # (an antivirus or OneDrive may hold the file for a moment: tried again, a line is not lost for that)
@@ -12684,12 +12902,13 @@ def run_live(sess, lang, course=""):
     else:
         def mark(kind, t=None):
             """The student marked this moment (★ = "חשוב"): a line in the transcript - the AI sees it too. `t`: when it was pressed
-            (a ★ pressed while the model was still loading is written later with its own time)."""
+            (a ★ pressed while the model was still loading is written later with its own time). The line waits until the text said
+            before it is written (flush_marks): written at once it came above the line of what was said just before it, which is
+            transcribed half a minute later (laptop test 12.12.2026)."""
             t = time.time() if t is None else t
-            text = f"[סימון: {kind}]"
-            write_line(f"[{datetime.datetime.fromtimestamp(t):%H:%M:%S} | "
-                       f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
-            now_file.add(t, text)
+            with marks_lock:
+                pending_marks.append((t, f"[סימון: {kind}]"))
+                pending_marks.sort()
         sess.mark_fn = mark
     if watcher is not None and course == NO_COURSE and not yt:   # no course chosen: the first slide may say which one it is (offered, not applied)
         threading.Thread(target=suggest_course_from_slide, args=(sess, ldir), daemon=True).start()
@@ -12724,6 +12943,7 @@ def run_live(sess, lang, course=""):
             save_yt_state(ldir, cover, clock.now()[0], seen)
             tidy_yt_transcript(path)
         else:
+            flush_marks()
             write_line(f"# סוף: {datetime.datetime.now():%H:%M}")
         now_file.finish(transcript_rel)
     sess.closing = closing
@@ -12830,6 +13050,7 @@ def run_live(sess, lang, course=""):
                 saved_at[0] = time.time()
                 save_yt_state(ldir, cover, clock.now()[0], seen)
             return
+        flush_marks(line_t)   # a ★ pressed before this line began goes above it
         state["prev_text"] = (state["prev_text"] + " " + text)[-400:]
         stamp = datetime.datetime.fromtimestamp(line_t).strftime("%H:%M:%S")
         elapsed = str(datetime.timedelta(seconds=int(max(0, line_t - start.timestamp()))))
@@ -12898,15 +13119,9 @@ def run_live(sess, lang, course=""):
                 note("דיוק מלא")
 
     def warn_lag(lag):
-        if lag > LAG_WARN_S and time.time() - state["warned_at"] > 120:
-            state["warned_at"] = time.time()
-            if beam > 1:
-                log(f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות, גם על כרטיס המסך ובמצב מהיר. "
-                    "כדאי לסגור תוכנות כבדות (משחקים, עריכת וידאו, הרבה לשוניות בדפדפן).")
-            else:
-                log(f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות. הכלי עובד על המעבד, והוא איטי מדי במחשב הזה. "
-                    "יש כרטיס מסך של NVIDIA? לעדכן את הדרייבר שלו, להפעיל מחדש את המחשב ולהריץ install_gpu (בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: להתקין אותו מחדש). "
-                    "אין? לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען.")
+        msg = lag_warning(state, lag, time.time(), beam > 1, GPU["cards"])
+        if msg:
+            log(msg)
 
     def handle_backlog(buf, buf_t, buf_sr):
         """The transcript is behind: everything that waited is transcribed in one batch on the GPU.
@@ -13041,6 +13256,7 @@ def run_live(sess, lang, course=""):
     last_reconnect = time.monotonic()
     last_default_check = time.monotonic()
     warned_silent = False
+    mute_state, last_mute_check = {}, 0.0
     def finish_tail():
         """Don't lose the last seconds: the piece that was in the middle, what was heard, what still waits."""
         if sess.discard:
@@ -13072,6 +13288,8 @@ def run_live(sess, lang, course=""):
 
     try:
         while not sess.stop.is_set():
+            if pending_marks and not yt:   # nothing transcribed for a while (silence): a ★ waits at most MARK_HOLD_S
+                flush_marks(time.time() - MARK_HOLD_S)
             now = time.monotonic()
             # ---- watchdog: keep listening after sleep / device change / errors ----
             if now - last_loop > 20:
@@ -13096,6 +13314,14 @@ def run_live(sess, lang, course=""):
                     speakers_id = speakers.current() or cur
             if speakers.ok and last_reconnect == now:
                 speakers_id = speakers.current() or speakers_id  # reconnected for another reason
+            if speakers.ok and now - last_mute_check >= 2.0:
+                last_mute_check = now
+                msg = silenced_notice(mute_state, speakers.silenced(), now)
+                if msg != now_file.info.get("sound_warn"):
+                    now_file.info["sound_warn"] = msg   # (the floating window shows it: /api/live info)
+                    if msg:
+                        log("אזהרה: " + msg)
+                        note("הרמקולים מושתקים")
             last_loop = now
             try:
                 g, t, data = q.get(timeout=0.5)
