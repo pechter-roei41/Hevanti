@@ -49,10 +49,12 @@ L.save_settings(consent_ok=True, math={"key": L.keep_secret("AQ.fake"), "ask": T
 LIVE = [{"i": i, "t": i * 5, "c": "00:%02d:00" % i, "x": "שורה מספר %d בתמלול" % i} for i in range(6)]
 
 
-def live_routes(pg):
+def live_routes(pg, panel=None):
     def app(route):
         resp = route.fetch()
         d = resp.json()
+        if panel is not None:
+            d["live_panel"] = panel
         d["session"] = {"kind": "live", "lang": "he", "title": "", "course": "פיזיקה 1", "ready": True, "done": False, "stopping": False, "started": 0, "yt": False}
         d["math"] = dict(d.get("math") or {}, has_key=True, ask=True, on=True)
         route.fulfill(response=resp, body=json.dumps(d))
@@ -62,7 +64,8 @@ def live_routes(pg):
 
 
 SCREENS = [("home", "#", None), ("my courses", "#courses", None), ("guide", "#how", None), ("course page", "#c=%D7%A4%D7%99%D7%96%D7%99%D7%A7%D7%94%201", None),
-           ("lecture page", "#t=%D7%A4%D7%99%D7%96%D7%99%D7%A7%D7%94%201/" + LECT.replace(" ", "%20"), None), ("live lecture", "#live", live_routes)]
+           ("lecture page", "#t=%D7%A4%D7%99%D7%96%D7%99%D7%A7%D7%94%201/" + LECT.replace(" ", "%20"), None), ("live lecture (side panel closed)", "#live", lambda pg: live_routes(pg, False)),
+           ("live lecture (side panel open)", "#live", lambda pg: live_routes(pg, True))]
 SET_TABS = ["מפתח", "התאמת התשובות", "צילום וטשטוש", "נגישות", "מתקדם", "פרטיות"]
 with sync_playwright() as p:
     b = launch(p)

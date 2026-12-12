@@ -399,6 +399,12 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acce
 .clock{font-family:var(--f-mono);direction:ltr;unicode-bidi:isolate}
 .split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+/* the live lecture screen: the transcript takes the whole width until the student opens the side panel (the question to the AI, the last screenshot); the choice is kept for the next lecture (12.12.2026) */
+.split.closed{grid-template-columns:minmax(0,1fr)}
+.split.closed>.side{display:none}
+.tbox .tools{flex-wrap:wrap}
+.panelbtn{margin-inline-start:auto;white-space:normal;text-align:center}
+.livepaused{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;white-space:normal}
 /* the search field keeps its room (a magnifier inside it says what it is even when its words are cut); "back to my place" floats at the bottom of the transcript, only when it is scrolled away (10.12.2026) */
 .findWrap{flex:1;min-width:150px;position:relative;display:flex}
 .findWrap svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
@@ -888,12 +894,13 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="card" id="liveStudy" hidden><h2 style="margin:0 0 6px">ההרצאה נשמרה</h2>
       <p class="sub" style="margin-top:0">בדף ההרצאה: התמלול המלא, הסימונים ושאלה חופשית על ההרצאה.</p>
       <div class="row"><button class="btn ghost" id="liveStudyGo" type="button">לדף ההרצאה ←</button></div></div>
-    <div class="split">
+    <div class="msg livepaused" id="livePaused" hidden></div>
+    <div class="split closed" id="liveSplit">
       <div class="tbox">
-        <div class="tools"><span class="findWrap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input type="search" id="liveFind" placeholder="חיפוש בתמלול" aria-label="חיפוש בתמלול"></span></div><button class="btn ghost small jump" id="liveFollow" type="button" hidden>לסוף ↓</button>
+        <div class="tools"><span class="findWrap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input type="search" id="liveFind" placeholder="חיפוש בתמלול" aria-label="חיפוש בתמלול"></span><button class="btn panelbtn" id="livePanelBtn" type="button" aria-expanded="false" aria-controls="liveSide">שאלה ל‑AI וצילום מסך</button></div><button class="btn ghost small jump" id="liveFollow" type="button" hidden>לסוף ↓</button>
         <ol class="lines" id="liveLines"></ol>
       </div>
-      <div class="side">
+      <div class="side" id="liveSide">
         <div class="card" id="liveAsk"></div>
         <div class="card capcard" id="capLive"></div>
         <div class="card shotbox"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>צילום המסך האחרון</b><button class="btn ghost small" id="shotCopy" type="button" hidden>העתקת צילום המסך</button></div><div id="shotSlot"><div class="none">עוד אין צילום מסך.</div></div>
@@ -1079,6 +1086,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתיחת האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
           <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
+          <li>ב<b>מסך ההרצאה</b> התמלול תופס את כל הרוחב. הכפתור <b>שאלה ל‑AI וצילום מסך</b> (ליד החיפוש בתמלול) פותח בצד את תיבת השאלה ואת צילום המסך האחרון, ואותו כפתור (<b>הסתרת השאלה והצילום</b>) סוגר אותם. הבנתי זוכרת מה בחרתם גם להרצאה הבאה.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועלת, וסגירת חלון האפליקציה לא סוגרת אותה. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
           <li>אין עדיין מפתח? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. עד אז אפשר לכתוב שאלה ולהעתיק אותה ל‑ChatGPT, Gemini או Claude.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
@@ -1441,6 +1449,7 @@ function drawCaps() {
 // in the live lecture: only what is photographed now and the pause button; the choices are in ⚙ הגדרות ← צילום וטשטוש
 function drawCapLive(box, c) {
   box.replaceChildren(); box.classList.toggle("paused", !!c.paused);
+  liveCapPaused = !!c.paused; drawLivePaused();
   const [t, sub] = capStatus(c), st = el("p", "capstat"); st.appendChild(el("b", "", t)); if (sub) st.append(" " + sub);
   box.appendChild(st);
   const pr = el("div", "row"), pb = el("button", c.paused ? "btn" : "btn ghost small", c.paused ? "▶ המשך הצילום" : "⏸ השהיית הצילום"); pb.type = "button"; pb.onclick = capPause;
@@ -2275,6 +2284,7 @@ function render(d) {
     if (!first && d.go.view === "player") location.href = "/player";   // (a recording being watched: its player)
     else if (!first && to !== undefined) { if (location.hash.slice(1) === to) route(); else location.hash = to; }
   }
+  if (!livePanelRead && typeof d.live_panel === "boolean") { livePanelRead = true; setLivePanel(d.live_panel, false); }   // (read once: a poll that left before a click must not undo it)
   drawGpu(d); drawModels(d);
   $("#ver").textContent = "עודכנה ב-" + d.date;   /* design 3: the version is in the top bar only */  $("#ver").title = "עדיין בבדיקה, ועלולות להיות תקלות. אם משהו לא עובד, יש \"דיווח על תקלה\" בתחתית מסך הבית.";
   if (!render.themed) { render.themed = true;   // a browser that has no choice of its own yet takes Hevanti's
@@ -3091,6 +3101,31 @@ $("#liveLines").addEventListener("scroll", () => {
 });
 $("#liveFollow").addEventListener("click", () => { const b = $("#liveLines"); b.scrollTop = b.scrollHeight; liveFollow = true; $("#liveFollow").hidden = true; });
 $("#liveStop").addEventListener("click", stopSession);
+// The side panel of the live lecture screen (the question to the AI, the last screenshot, what is photographed):
+// closed by default, so the transcript has the whole width; the choice is saved in the settings (live_panel), so the
+// next lecture opens the same way, also in another browser (12.12.2026). Closed, the one solid green of the screen is
+// this button; open, it is a ghost and "תשובה כאן" in the panel is the solid one.
+var livePanelOn = false, livePanelRead = false, liveCapPaused = false;
+function setLivePanel(on, save) {
+  livePanelOn = !!on;
+  $("#liveSplit").classList.toggle("closed", !livePanelOn);
+  const b = $("#livePanelBtn");
+  b.setAttribute("aria-expanded", livePanelOn ? "true" : "false");
+  b.className = livePanelOn ? "btn ghost panelbtn" : "btn panelbtn";
+  b.textContent = livePanelOn ? "הסתרת השאלה והצילום" : "שאלה ל‑AI וצילום מסך";
+  drawLivePaused();
+  if (save) api("/api/cmd", {action: "live_panel", on: livePanelOn}).then(r => { if (r && r.ok === false) toast("לא הצלחתי לשמור את הבחירה להרצאה הבאה."); }).catch(() => {});
+}
+// closed, the student would not see that the screenshots are paused: a line above the transcript says so, with the way to go on
+function drawLivePaused() {
+  const m = $("#livePaused"), show = liveCapPaused && !livePanelOn;
+  m.hidden = !show;
+  if (!show) { m.replaceChildren(); return; }
+  if (m.childElementCount) return;
+  const go = el("button", "btn ghost small", "▶ המשך הצילום"); go.type = "button"; go.onclick = capPause;
+  m.append(el("span", "", "צילום המסך מושהה. התמלול ממשיך."), go);
+}
+$("#livePanelBtn").addEventListener("click", () => setLivePanel(!livePanelOn, true));
 $("#liveFind").addEventListener("input", () => filterLines("#liveLines", "#liveFind"));
 // (the formula format is here and not in the task the student sees in the box: "LaTeX" means nothing to most students, 6.12.2026)
 const ANSWER_HINT = "\nלענות בעברית, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול. נוסחאות לכתוב ב-LaTeX: בתוך שורה בין $...$, ונוסחה חשובה בשורה משלה בין $$...$$.\n";
