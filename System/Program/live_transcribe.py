@@ -3513,7 +3513,6 @@ class MathReader(threading.Thread):
         with self.lock:
             return {"on": math_on(s), "has_key": bool(s.get("key")), "model": self.model,
                     "ask": bool(s.get("key")) and s.get("ask", True) is not False,
-                    "plan": s.get("plan") if s.get("plan") in ("free", "paid") else "",
                     "notes": str(s.get("notes") or ""),
                     "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
                     "waiting": self.q.qsize(), "done": self.done, "skipped": self.skipped, "error": self.error,
@@ -3822,8 +3821,9 @@ def math_set(d):
         s["on"] = bool(d.get("on")) and bool(s.get("key"))
     if "ask" in d:
         s["ask"] = bool(d.get("ask"))
-    if "plan" in d:   # "paid": the student has a paid ChatGPT / Claude / Gemini plan - questions and tasks go to its app
-        s["plan"] = d.get("plan") if d.get("plan") in ("free", "paid") else ""
+    # (12.12.2026: the key is a must. The old "plan" ("paid": a paid ChatGPT / Claude / Gemini plan instead of a key) is gone:
+    # a "plan" sent by an old page is ignored, and one saved by an older version is dropped here and never read)
+    s.pop("plan", None)
     if "notes" in d:   # the student's own instructions for the answers (see tutor_system)
         notes = " ".join(str(d.get("notes") or "").split())[:NOTES_MAX]
         if notes:
@@ -9776,6 +9776,7 @@ class App:
         self.saved_n = 0
         self.mark_n = 0
         self.first_view = ""
+        self.key_nag = False   # this launch opened the app window with no Gemini key: the page says once that a key is a must (key_nag_wanted)
         self.go = {"view": "", "n": 0}   # a request to the app window that is already open: show this screen (the page reads it once per number)
         self._connect, self._connect_at = {}, 0.0
 
@@ -9810,7 +9811,7 @@ class App:
                     "rec_open": self.rec is not None and s is not None and s.kind == "rec" and not s.done and not getattr(s, "detached", False),
                     "progress": progress, "question": self.question, "pending": self.pending,
                     "notes": [n for n in self.notes if n["id"] > notes_since],
-                    "lib_rev": self.lib_rev, "first_view": self.first_view, "go": dict(self.go),
+                    "lib_rev": self.lib_rev, "first_view": self.first_view, "go": dict(self.go), "key_nag": self.key_nag and not math_has_key(),
                     "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "ocr": ocr_public(), "models": model_public(progress),
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
@@ -10150,6 +10151,9 @@ class App:
         if a == "install_gpu":   # the NVIDIA libraries, one click (home page banner)
             gpu_install()
             return {"ok": True, "gpu": gpu_public()}
+        if a == "key_nag_seen":   # the page showed the "a key is a must" dialog of this launch: not again until the next launch
+            self.key_nag = False
+            return {"ok": True}
         if a == "external_ai":   # show the buttons that copy a question to another AI (off by default: answers are inside Hevanti)
             save_settings(external_ai=bool(d.get("on")))
             return {"ok": True}
@@ -12089,6 +12093,18 @@ def open_start_window(link, act=None):
     return open_browser(link("#rec" if (act or {}).get("view") == "rec" else ""))
 
 
+def math_has_key():
+    """True when a Gemini key is saved (a settings file from before 12.12.2026 with "plan": "paid" and no key has none)."""
+    return bool(math_settings().get("key"))
+
+
+def key_nag_wanted(first):
+    """At start: the app window was opened (first is "quick" or True) and there is no Gemini key. Then the page shows once, in this run,
+    a dialog that says a key must be pasted, with a button to the key in the settings (12.12.2026: the key is a must; the old
+    "I have a paid AI plan" way is gone). Not when no window opened (BZM_NO_BROWSER, a test): a page opened by hand gets no dialog."""
+    return bool(first) and not math_has_key()
+
+
 QUICK_FIRST_WAIT_S = 10   # at start: the round button waits at most this long for the quick-start window to draw itself
 
 
@@ -12458,6 +12474,7 @@ def main():
         APP.pending = {"source": act["source"], "name": display_name(act["source"])}
     APP.first_view = act.get("view", "")
     first = open_start_window(APP.link, act)
+    APP.key_nag = key_nag_wanted(first)
     if not first and os.environ.get("BZM_NO_BROWSER") != "1":
         console_show()  # no browser opened: the address is written in this window
     threading.Thread(target=_after_first_window, args=(first == "quick",), daemon=True).start()

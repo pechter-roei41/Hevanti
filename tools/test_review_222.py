@@ -110,7 +110,7 @@ with sync_playwright() as p:
         return early, v
 
     # ---- home shows whole, not in parts: a half-built home showed first and then jumped down as each answer came (8.12.2026) ----
-    L.save_settings(math={"plan": "paid"})   # (a regular day: with no key home is "first", which needs no lectures and shows at once)
+    L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})   # (a regular day: with no key home is "first", which needs no lectures and shows at once)
     held = Held()
     pg = page("/", held=held, which="/api/library")
     vis = "() => getComputedStyle(document.querySelector('#vHome')).visibility"

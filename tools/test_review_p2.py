@@ -155,7 +155,7 @@ check("narrow marks card: text on the whole width at 480px", "@media (max-width:
 check("a transcript line with no spaces wraps", ".lines li{line-height:1.7;overflow-wrap:anywhere}" in APP)
 check("a dialog fits a zoomed narrow window", "100vw / var(--zoom,1)" in APP and '"--zoom"' in APP)
 check("a lecture title cut with … has the whole name as a tooltip", "t.title = e.title" in APP)
-check("settings checkboxes share one layout", all(f'<label class="row miniopt"><input type="checkbox" id="{i}">' in APP for i in ("askOn", "planPaid", "mathOn")))
+check("settings checkboxes share one layout", all(f'<label class="row miniopt"><input type="checkbox" id="{i}">' in APP for i in ("askOn", "mathOn")))
 
 # ---- the browser part (skipped without Playwright and a browser)
 try:
