@@ -8680,7 +8680,7 @@ def diag_text():
         f"מעבד: {cpu_name() or os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
         (f" · {ram}GB זיכרון" if ram else ""),
         f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",
-        f"דפדפן: {os.path.basename(_default_chromium_exe() or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
+        f"דפדפן: {os.path.basename((_default_chromium_exe() if os.name == 'nt' else '') or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
         f"מפתח Gemini: {'יש' if m.get('key') else 'אין'} · קריאת נוסחאות: {'פועלת' if math_on(m) else 'כבויה'}",
         f"צילום: {(s.get('capture') or {}).get('mode') or 'screen'}",
         f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקופיות, {u['quota']} פעמים מכסה",
