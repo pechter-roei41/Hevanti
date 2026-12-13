@@ -3,7 +3,7 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Next
+## 2.32 (13.12.2026)
 
 - **Dark title slides are kept:** a picture counts as empty (a locked or switched-off screen) only when at most 64 pixels are lit at full size, outside the grey of hidden windows (`empty_frame`, `EMPTY_LIT_PX`). The earlier rule (98% of a sample of every 8th pixel is black) threw away a dark title slide with one short word, which lights only 0.05-0.2% of the screen. Test in `test_core.py`, with real text at 24, 36 and 96 px.
 - **No key, no copy buttons:** with no Gemini key the ask box (floating window and app) shows only one line and a button to the key in the settings; the buttons that copy a question to ChatGPT / Gemini / Claude show when the day's quota is used up, or when the student turned on another AI in the settings (off by default). Test in `test_core_ui.py`.
