@@ -3,6 +3,10 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## Next
+
+- **The Gemini key is a must:** the "I have a paid ChatGPT / Claude / Gemini subscription" way without a key is gone (the home page's first state, the settings and the one-time question in the ask box). A settings file with the old `"plan": "paid"` and no key is treated as no key, and the old value is dropped at the next change. While there is no key, every launch of Hevanti that opens the app window shows a dialog once (`#keyNag`, `key_nag_wanted`, `key_nag_seen`) with a button to the key in the settings; "אחר כך" or Escape closes it until the next launch. The copy-to-ChatGPT/Gemini/Claude buttons when the quota is used up, and the connection of AI apps (MCP), stay. Tests in `test_home_modes.py`, `test_quota.py`, `test_core_ui.py`.
+
 ## 2.31 (10.12.2026)
 
 - **Recordings:** the home page's "continue" card opens a recording with no marks straight in the player, at the minute it was left. A recording whose player has not reported for `PLAYER_SILENT_S` (90 s: it never loaded, or its window was killed with no `pagehide`) counts as left and closes, as a normal leave does. The quick-start window says when starting a lecture will stop a recording transcribing in the background (`#bgRun`). A Panopto link with no name is offered as "הקלטה מפנופטו" with its site (`offerName`). Tests in `test_home_modes.py`, `test_recording.py`, `test_core_ui.py`.

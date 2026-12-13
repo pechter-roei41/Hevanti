@@ -436,7 +436,7 @@ async function pollApp() {
     drawIdle(startNew);
     if (window.BZMAsk) {
       BZMAsk.setConnected(d.connect); BZMAsk.setApps(d.ai_apps);
-      BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external));
+      BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external));
     }
   } catch (e) {}
 }

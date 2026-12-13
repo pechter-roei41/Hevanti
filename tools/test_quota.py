@@ -105,17 +105,19 @@ e = gemini_error("quota-day")
 check("429 per day: quota, said so", e is not None and e.kind == "quota" and e.wait >= 600 and "להיום" in str(e), (e and (e.kind, e.wait, str(e))))
 MODE["gen"] = "ok"
 
-# ---- 2. the plan: remembered once, the same everywhere ----
+# ---- 2. the plan is gone (12.12.2026: the key is a must) ----
 L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 reader = L.math_reader()
-check("plan: not asked yet", reader.status()["plan"] == "")
+check("plan: not reported any more", "plan" not in reader.status())
 r = L.math_set({"plan": "paid"})
-check("plan: paid is remembered", r["ok"] and r["math"]["plan"] == "paid" and L.math_settings().get("plan") == "paid", r)
+check("plan: an old page's 'paid' is ignored, not saved", r["ok"] and "plan" not in r["math"] and "plan" not in L.math_settings(), r)
 check("plan: the key and the answers are left alone", r["math"]["has_key"] and r["math"]["ask"], r)
-r = L.math_set({"plan": "free"})
-check("plan: free", r["math"]["plan"] == "free", r)
-r = L.math_set({"plan": "whatever"})
-check("plan: anything else is 'not asked'", r["math"]["plan"] == "", r)
+L.save_settings(math={"plan": "paid"})
+check("an old settings file with 'paid' and no key: no key, nothing reported about a plan", not reader.status()["has_key"] and "plan" not in reader.status()
+      and not L.math_has_key())
+r = L.math_set({"ask": True})
+check("...the next change of the answers settings drops the old 'plan'", "plan" not in L.math_settings(), L.math_settings())
+L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 
 # ---- 3. a question through the real server ----
 srv = L.AppServer()
@@ -215,6 +217,29 @@ MODE["gen"] = "ok"
 reader.quota_until = 0
 code, body = ask()
 check("quota back: answered", code == 200 and body == "שלום לכולם", (code, body))
+
+
+# ---- 4. no key: the "a key is a must" dialog, once in each launch that opened a window (12.12.2026) ----
+def api(path, body=None):
+    req = urllib.request.Request(srv.url + path.lstrip("/"), method="POST" if body is not None else "GET",
+                                 headers={"Content-Type": "application/json", "X-BZM": "1"},
+                                 data=json.dumps(body).encode("utf-8") if body is not None else None)
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+check("key nag: a key saved - never", not L.key_nag_wanted(True) and not L.key_nag_wanted("quick"))
+L.save_settings(math={"plan": "paid"})   # (an old settings file: a paid plan and no key)
+check("key nag: no key and a window opened at start - wanted", L.key_nag_wanted(True) and L.key_nag_wanted("quick"))
+check("key nag: no window opened at start (BZM_NO_BROWSER, a test) - not", not L.key_nag_wanted(False) and not L.key_nag_wanted(None))
+L.APP.key_nag = True
+check("key nag: /api/app says so", api("/api/app").get("key_nag") is True)
+check("key nag: 'key_nag_seen' answers ok", api("/api/cmd", {"action": "key_nag_seen"}).get("ok") is True)
+check("key nag: ...and it is not said again in this run", api("/api/app").get("key_nag") is False)
+L.APP.key_nag = True
+L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
+check("key nag: a key pasted meanwhile - not said", api("/api/app").get("key_nag") is False)
+L.APP.key_nag = False
 
 srv.stop()
 print()

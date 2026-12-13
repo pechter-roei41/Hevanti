@@ -489,7 +489,6 @@ body.pipbody{min-height:0;font-size:15px;padding:10px;display:grid;gap:8px;grid-
 .shotdel:hover{color:var(--rec)}
 /* the home screen: only the lecture types and "הקורסים שלי" - the tips and the how-to bar are gone (the settings and
    the header have them); the first-start popup shows by itself until the key and the window are set */
-#connBar{display:none!important}
 /* dialogs opened from inside the settings (a confirmation, a question, the area picker) must be above it */
 #confirm,#ask,#capModal,#lecMenu{z-index:30}
 .foot [data-how],.foot #connBtn{display:none}
@@ -567,7 +566,6 @@ kbd{font-family:var(--f-mono);font-size:14px;background:var(--surface);border:1p
 .setup li.done .stdone{display:inline}
 /* 2.2: the animated "how to use" shows the old way (asking another AI app), and each course's AI-project tab is
    for that old way too - both hidden until they are redone around "תשובה כאן" */
-   /* shown to students with a paid AI plan (see render) */
 /* display and accessibility (2.2): chosen in the settings (gear) > accessibility, kept in this browser */
 .lines{font-size:calc(17px * var(--tx, 1))}
 .lines li.note,.lines li.gap{font-size:calc(14px * var(--tx, 1))}
@@ -665,7 +663,6 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
          every "התחלת הרצאה" opens the quick-start window. One solid green per state, and at most one shadow. -->
     <!-- the bars: at most one shows at a time (drawHomeBars), none of them solid green -->
     <div class="cbar" id="updBar" hidden><span id="updText"></span><a class="btn ghost small" id="updGo" href="#" target="_blank" rel="noopener">להורדה</a></div>
-    <div class="connbar" id="connBar" hidden><span><b>יש לך מנוי?</b> מחברים פעם אחת את Claude או ChatGPT למחשב להבנתי, ואז שואלים אותם ישר בחלון שלהם, בלי להשתמש במכסה החינמית של Google ובלי להעתיק: הם קוראים לבד מה נאמר ואת השקופית.</span><button class="btn ghost small" type="button" data-conn-open>חיבור AI</button></div>
     <p class="hstat" id="homeAns" role="status" hidden></p>
     <div class="cbar" id="runBanner" hidden role="status"><span><b id="runWhat"></b> <small id="runSub"></small></span><button class="btn ghost small" id="runStop" type="button" aria-label="ביטול התמלול ברקע">ביטול</button></div>
     <div class="msg" id="homeErr" hidden></div>
@@ -673,7 +670,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <!-- the NVIDIA notice: one low strip under the heading row of the current state (drawHomeBars moves it there) -->
     <div class="gpustrip" id="gpuBar" role="group" aria-labelledby="gpuTitle" hidden><span class="gpuicon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><b class="gputitle" id="gpuTitle"></b><span class="gputext" id="gpuText"></span><button class="btn ghost small" id="gpuGo" type="button"></button><button class="iconbtn" id="gpuX" type="button" aria-label="סגירה" title="סגירה"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 
-    <!-- 1. the first time: no key and no paid AI -->
+    <!-- 1. the first time: no key (the key is a must: 12.12.2026) -->
     <div class="hmode" id="hFirst" hidden>
       <div class="hhead"><h1 class="hero">בואו נתחיל</h1></div>
       <p class="hlead">כמה צעדים, פעם אחת. אחר כך כל הרצאה מתחילה בלחיצה אחת.</p>
@@ -684,7 +681,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
               <p class="sub">הבנתי שואלת את Gemini של Google בשבילך, עם מפתח שלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה.</p>
-              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupPaid" type="button">יש לי מנוי ל‑ChatGPT או Claude</button></div>
+              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button></div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
                 <div class="row"><input type="password" id="setupKey" placeholder="להדביק כאן את המפתח (Ctrl+V)" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn ghost small" id="setupKeySave" type="button">שמירה ובדיקה</button></div>
@@ -809,11 +806,6 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <textarea id="notesIn" maxlength="500" rows="3" dir="auto" placeholder="למשל: תענה בעברית פשוטה, עד 4 שורות, ותוסיף דוגמה אם יש." aria-label="הוראות אישיות לתשובות" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px"></textarea>
           <div class="row"><button class="btn small" id="notesSave" type="button">שמירה</button><span class="sub" id="notesCount" style="color:var(--muted)">0/500</span></div>
           <p class="warn">הטקסט נשלח ל‑Google עם כל שאלה. לא לכתוב כאן מידע אישי.</p>
-        </div>
-        <div class="optbox">
-          <h2>יש לי מנוי בתשלום</h2>
-          <label class="row miniopt"><input type="checkbox" id="planPaid"><b>יש לי מנוי ל‑ChatGPT, Claude או Gemini</b></label>
-          <p>שאלות והרצאות שלמות ילכו ישר לאפליקציה שלך, בלי להשתמש במכסה החינמית של Google. "תשובה כאן" נשארת אפשרות נוספת, במכסה החינמית של Google.</p>
         </div>
         <div class="optbox">
           <h2>קריאת נוסחאות וכתב יד</h2>
@@ -1066,7 +1058,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li>יש לכם מנוי ל‑ChatGPT או Claude? לוחצים שם <b>יש לי מנוי</b>, ושאלות ילכו לאפליקציה שלכם.</li>
+          <li>בלי מפתח הבנתי לא יכולה לענות, ולכן צריך אותו גם אם יש לכם מנוי ל‑ChatGPT או Claude (מנוי לא נותן מפתח). כל עוד אין מפתח, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li>הצעד הבא הוא <b>הורדת מודל העברית</b> (כ-1.6GB, פעם אחת): לוחצים <b>הורדה</b> ורואים את ההתקדמות. שום דבר לא יורד לפני הלחיצה. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
           <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותה, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
@@ -1170,6 +1162,11 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <ul style="margin:6px 0;padding-inline-start:20px;line-height:1.6"><li><b>לשאול:</b> הכפתור עם הלוגו בקצה המסך, או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>. החלון הצף נפתח מעל ההרצאה, גם במסך מלא.</li><li><b>לסמן:</b> משהו חשוב או לא ברור? לוחצים על <b>★</b> בחלון הצף (או Ctrl+Alt+M) וחוזרים אליו אחרי ההרצאה, ב"הסימונים שלי".</li></ul>
   <label class="row" style="cursor:pointer"><input type="checkbox" id="liveTipNo"><b>אל תציג שוב</b></label>
   <div class="row"><button class="btn" id="liveTipOk" type="button">הבנתי</button></div>
+</div></div>
+<div class="modal" id="keyNag" hidden role="dialog" aria-modal="true" aria-labelledby="keyNagT" aria-describedby="keyNagP"><div class="card">
+  <h3 id="keyNagT">צריך מפתח Gemini</h3>
+  <p id="keyNagP" style="margin:0">בלי מפתח, הבנתי לא יכולה לענות על שאלות. יוצרים אותו פעם אחת אצל Google, בלי כרטיס אשראי, ומדביקים בהגדרות. זה לוקח בערך דקה, והמפתח נשמר מוצפן, רק במחשב הזה.</p>
+  <div class="row"><button class="btn" id="keyNagGo" type="button">להדבקת המפתח</button><button class="btn quiet" id="keyNagNo" type="button">אחר כך</button></div>
 </div></div>
 <div class="modal" id="report" hidden role="dialog" aria-modal="true" aria-labelledby="repT"><div class="card wide">
   <h3 id="repT">דיווח על תקלה</h3>
@@ -1312,12 +1309,9 @@ async function setConn(c, on) {
   $("#connMsg").className = "cstate" + (r.ok ? " ok" : "");
   $("#connMsg").textContent = r.ok ? (r.next || "") : (r.error || "לא הצלחתי.");
 }
-let connNone = true;
-function drawConnBar() { $("#connBar").hidden = !(connNone && app && app.math && app.math.plan === "paid"); }
 function drawConnState(info) {
   const names = CONN.filter(c => info[c.id]).map(c => c.name);
   $("#connBtn").textContent = names.length ? "חיבור AI: " + names.join(", ") + " ✓" : "חיבור AI";
-  connNone = names.length === 0; drawConnBar();   // (2.2: answers come inside Hevanti; the tip to connect an AI app is for students with a paid plan)
   if (window.BZMAsk) BZMAsk.setConnected(info);
 }
 document.querySelectorAll("[data-conn-open]").forEach(b => b.addEventListener("click", openConn));
@@ -1587,8 +1581,7 @@ function drawMath() {
   $("#askOn").checked = !!m.ask; $("#askOn").disabled = !m.has_key;
   if (document.activeElement !== $("#notesIn") && $("#notesIn").value !== (m.notes || "")) { $("#notesIn").value = m.notes || ""; notesCount(); }
   $("#notesIn").disabled = $("#notesSave").disabled = !m.has_key;
-  $("#planPaid").checked = m.plan === "paid";
-  $("#mathSum").textContent = m.has_key ? "· " + [m.ask ? "תשובות פועלות" : "תשובות כבויות", m.on ? "נוסחאות פועל" : ""].filter(Boolean).join(", ") : (m.plan === "paid" ? "· יש מנוי: שאלות הולכות לאפליקציית ה-AI" : "· לא מוגדר");
+  $("#mathSum").textContent = m.has_key ? "· " + [m.ask ? "תשובות פועלות" : "תשובות כבויות", m.on ? "נוסחאות פועל" : ""].filter(Boolean).join(", ") : "· חסר מפתח";
   $("#mathStat").textContent = (m.has_key ? "המפתח שמור." + todayLine(m.today) : "עוד אין מפתח.") + (m.error ? " " + m.error : "") + (mathMsg ? " " + mathMsg : "");
   $("#mathStat").title = m.has_key ? "הספירה היומית לפי שעון המחשב" : "";
   const tech = $("#mathTech");   // (the model's name and the slide reading of this run: the advanced tab)
@@ -1622,7 +1615,6 @@ $("#mathSave").addEventListener("click", async () => {
   else { mathMsg = "המפתח לא נשמר: " + (r.error || "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5) ולנסות שוב."); mathSig = ""; drawMath(); }
 });
 $("#mathOn").addEventListener("change", () => mathSend({on: $("#mathOn").checked}, $("#mathOn").checked ? "קריאת הנוסחאות פועלת." : "קריאת הנוסחאות כבויה. שקופיות לא נשלחות ל-Google."));
-$("#planPaid").addEventListener("change", () => mathSend({plan: $("#planPaid").checked ? "paid" : "free"}, $("#planPaid").checked ? "מעכשיו שאלות והרצאות שלמות ילכו לאפליקציית ה-AI שלך." : "מעכשיו הבנתי עונה כאן, במכסה החינמית."));
 $("#askOn").addEventListener("change", () => mathSend({ask: $("#askOn").checked}, $("#askOn").checked ? "תשובות בתוך הבנתי פועלות." : "תשובות בתוך הבנתי כבויות."));
 // ---------- the first time (the home page's first state, instead of the old popup): connect the answers, then a first lecture ----------
 // (30.11.2026) Then the Hebrew model (about 1.6GB, downloaded only when the student presses "הורדה"), then the NVIDIA card when
@@ -1646,7 +1638,7 @@ function gpuStepWanted(d) {   // the same card as the bar (drawGpu), while there
 }
 function setupNeeds(d) {   // what the first run still asks for (the key step has no "דלגו")
   const m = (d && d.math) || {}, sk = setupSkipped(d), he = d && d.models && d.models.he;
-  return {key: !m.has_key && m.plan !== "paid", model: !!he && MODEL_NOT_READY.includes(he.state) && !sk.model, gpu: gpuStepWanted(d) && !sk.gpu};
+  return {key: !m.has_key, model: !!he && MODEL_NOT_READY.includes(he.state) && !sk.model, gpu: gpuStepWanted(d) && !sk.gpu};
 }
 function setupWanted(d) { const n = setupNeeds(d); return n.key || n.model || n.gpu; }
 let modelPct = 0, modelSig = "", modelSigAt = Date.now();
@@ -1660,7 +1652,7 @@ function drawSetup() {
   const keyDone = !need.key, modelDone = keyDone && !need.model, gpuOn = gpuStepWanted(d) || (sk.gpu && !!d.gpu && d.gpu.cards > 0);
   // step 1: the answers
   stepState($("#stKey"), keyDone, !keyDone);
-  $("#stKeyDone").textContent = m.has_key ? "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך." : "✓ יש לך מנוי: שאלות ילכו לאפליקציית ה-AI שלך.";
+  $("#stKeyDone").textContent = "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך.";
   if (keyDone && !$("#setupKeyStat").textContent.startsWith("המפתח לא")) $("#setupKeyStat").textContent = "";
   // step 2: the Hebrew model
   const he = (d.models && d.models.he) || {state: "checking"}, st = he.state;
@@ -1762,8 +1754,6 @@ $("#setupKey").addEventListener("paste", () => setTimeout(() => { if ($("#setupK
 $("#setupKey").addEventListener("keydown", e => { if (e.key === "Enter") setupSaveKey(); });
 // "יצירת מפתח והדבקה": Google's page opens (as the "open Google" link did in the old popup), and the box to paste into shows here
 $("#setupGo").addEventListener("click", () => { $("#setupPaste").hidden = false; window.open($("#setupOpen").href, "_blank", "noopener"); $("#setupKey").focus(); });
-// "יש לי מנוי": the same switch as in the settings (questions go to the student's own AI app)
-$("#setupPaid").addEventListener("click", () => mathSend({plan: "paid"}, "מעכשיו שאלות והרצאות שלמות ילכו לאפליקציית ה-AI שלך."));
 $("#hPrivGo").addEventListener("click", e => { e.preventDefault(); openSettings("priv"); });
 $("#mathForget").addEventListener("click", async () => {
   if (!(await confirmBox("למחוק את המפתח של Gemini?", "\"תשובה כאן\" וקריאת הנוסחאות ייעצרו עד שתשמרו מפתח חדש. השאלות והתשובות שכבר נשמרו נשארות. המפתח נמחק רק מהמחשב הזה (כדי לבטל אותו גם אצל Google: aistudio.google.com/apikey).", "מחיקה"))) return;
@@ -1839,7 +1829,7 @@ const setPanels = {};
     body.appendChild(p); setPanels[id] = p;
   }
   const mb = $("#mathBox"); mb.open = true; setPanels.key.appendChild(mb);
-  // design 3: the answers tab was 933px long, four parts. The key, the plan and the privacy of the quota stay in "מפתח"; how the answers
+  // design 3: the answers tab was 933px long, four parts. The key and the privacy of the quota stay in "מפתח"; how the answers
   // are written (personal instructions) and what slides are read (formulas, handwriting) move to a tab of their own
   const optOf = t => [...mb.querySelectorAll(".optbox")].find(o => { const h = o.querySelector("h2"); return h && h.textContent.trim() === t; });
   const tune = setPanels.tune; tune.style.display = "grid"; tune.style.gap = "12px";
@@ -1916,10 +1906,9 @@ const setPanels = {};
   const mel = el("label", "row miniopt"), mec = el("input"); mec.type = "checkbox"; mec.id = "mathEvery";
   mec.addEventListener("change", async () => { const r = await api("/api/cmd", {action: "math_every", on: mec.checked}); toast(r.ok ? (mec.checked ? "מעכשיו כל שקופית נשלחת ל-Gemini לקריאה." : "מעכשיו שקופיות עם טקסט מודפס ברור לא נשלחות ל-Gemini.") : "לא הצלחתי לשמור."); });
   mel.append(mec, el("b", "", "לשלוח ל-Gemini כל שקופית, גם כזו שנראית כטקסט רגיל (מבזבז מכסה)"));
-  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקופית של טקסט מודפס ברור נקראת במחשב ולא נשלחת. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."), exl, el("p", "sub", "ברירת המחדל: התשובות מגיעות רק בתוך הבנתי (מפתח Gemini חינמי). כשזה פועל, תיבת השאלה מציגה גם כפתורים להעתקה, ואפשר להגיד שיש לך מנוי בתשלום כדי שמשימות על הרצאה שלמה ילכו לאפליקציה שלך."));
-  const paid = $("#planPaid").closest(".optbox"); paid.querySelector("h2").textContent = "מנוי בתשלום"; ai.appendChild(paid);
+  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקופית של טקסט מודפס ברור נקראת במחשב ולא נשלחת. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."), exl, el("p", "sub", "ברירת המחדל: התשובות מגיעות רק בתוך הבנתי (מפתח Gemini חינמי). כשזה פועל, תיבת השאלה מציגה גם כפתורים שמעתיקים את השאלה ל‑ChatGPT, Gemini או Claude."));
   const row = el("div", "row"), go = el("button", "btn", "חיבור AI (Claude, ChatGPT, Gemini)"); go.type = "button"; go.addEventListener("click", () => { $("#connBtn").click(); });
-  row.appendChild(go); ai.append(el("h3", "", "חיבור האפליקציה של ה-AI שלך"), el("p", "sub", "אם יש לך מנוי ל-Claude או ל-ChatGPT, אפשר לחבר אותם להבנתי: הם קוראים לבד מה נאמר ואת השקופית. כולל סנכרון לענן (כבוי כברירת מחדל)."), row);
+  row.appendChild(go); ai.append(el("h3", "", "חיבור האפליקציה של ה-AI שלך"), el("p", "sub", "אפשר לחבר גם את האפליקציה של Claude או של ChatGPT להבנתי: הם קוראים לבד מה נאמר ואת השקופית. כולל סנכרון לענן (כבוי כברירת מחדל)."), row);
 })();
 function drawCorner(k) { document.querySelectorAll("#miniCorner button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k ? "true" : "false")); }
 // the settings are a page (#settings): opening a part of them from anywhere goes there (Back returns)
@@ -2082,8 +2071,20 @@ function liveTip(s) {
   const m = $("#liveTip"), no = $("#liveTipNo"); no.checked = false; m.hidden = false; $("#liveTipOk").focus();
   $("#liveTipOk").onclick = () => { m.hidden = true; if (no.checked) { try { localStorage.setItem("bzm.noLiveTip", "1"); } catch (e) {} } };
 }
+// no Gemini key: once in each launch of Hevanti (the server says so: key_nag), a dialog says the key is a must, with the way to the key
+// in the settings (12.12.2026). Closed with "אחר כך" or Escape; it comes again only at the next launch, while there is still no key.
+let keyNagDone = false;
+function keyNag(d) {
+  if (keyNagDone || !d || !d.key_nag || (d.math && d.math.has_key)) return;
+  if ([...document.querySelectorAll(".modal")].some(x => !x.hidden)) return;   // (another dialog first: this one waits for the next poll)
+  keyNagDone = true;
+  api("/api/cmd", {action: "key_nag_seen"});
+  $("#keyNag").hidden = false; $("#keyNagGo").focus();
+}
+$("#keyNagGo").addEventListener("click", () => { $("#keyNag").hidden = true; openSettings("key"); setTimeout(() => { const k = $("#mathKey"); if (k.offsetParent !== null) k.focus(); }, 60); });
+$("#keyNagNo").addEventListener("click", () => { $("#keyNag").hidden = true; });
 // ---------- the home page: four states, picked in this order (17.11.2026) ----------
-// 1. "first": no Gemini key and no paid AI app. 2. "live": a lecture is recorded now (live, or a YouTube video being transcribed).
+// 1. "first": no Gemini key (a must since 12.12.2026). 2. "live": a lecture is recorded now (live, or a YouTube video being transcribed).
 // 3. "ended": the lecture of this run was saved and not opened yet. 4. "day": everything else.
 // The page changes state by itself (every poll); nothing here calls Gemini.
 const END_SEEN_KEY = "bzm.endSeen";   // the lecture that ended, once it was opened (by its start and file), so home goes back to a regular day
@@ -2095,7 +2096,7 @@ function markEndSeen(f) {   // a lecture opens: if it is the one that just ended
 }
 function homeMode(d, seen) {
   const m = (d && d.math) || {}, s = d && d.session;
-  if (!m.has_key && m.plan !== "paid") return "first";
+  if (!m.has_key) return "first";
   if (s && !s.done && (s.kind === "live" || s.yt)) return "live";
   if (s && s.done && s.saved && !s.discard && !s.error && endKey(s) !== seen) return "ended";
   if (setupWanted(d)) return "first";   // the Hebrew model or the NVIDIA card, not done and not skipped in this run
@@ -2128,8 +2129,7 @@ function drawHomeBars(d) {
     $("#runSub").textContent = s.title || "";
   }
   const ans = $("#homeAns"); ans.replaceChildren(); ans.className = "hstat";
-  if (mode !== "first" && m.has_key && !m.ask && m.plan !== "paid") { ans.append("יש מפתח Gemini, אבל \"תשובה כאן\" כבויה. "); const b = el("button", "", "להפעלה"); b.type = "button"; b.onclick = () => openSettings("key"); ans.appendChild(b); }
-  else if (mode !== "first" && m.plan === "paid" && !m.has_key) ans.textContent = "יש לך מנוי: שאלות הולכות לאפליקציית ה-AI שלך";
+  if (mode !== "first" && m.has_key && !m.ask) { ans.append("יש מפתח Gemini, אבל \"תשובה כאן\" כבויה. "); const b = el("button", "", "להפעלה"); b.type = "button"; b.onclick = () => openSettings("key"); ans.appendChild(b); }
   const host = {day: "#hDay"}[mode], head = host && document.querySelector(host + " > .hhead"), strip = $("#gpuBar");
   if (head && head.nextElementSibling !== strip) head.after(strip);   // the NVIDIA strip sits under the heading row (and the two lecture buttons) of the state that shows
   const bars = [["#updBar", !!d.update], ["#gpuBar", gpuWants && mode !== "first"], ["#homeAns", !!ans.textContent], ["#tipSet", tipWants && mode === "day"]];
@@ -2335,10 +2335,10 @@ function render(d) {
   if (d.lib_rev !== libRev && ["home", "courses", "course", "past"].includes(view)) loadLib();   // (another window may have deleted or renamed something this one shows)
   if (view === "live") renderLiveHead(s);
   drawCaps(); drawMath();
-  document.documentElement.classList.toggle("plan-paid", !!(d.math && d.math.plan === "paid")); drawConnBar();
   if (view === "past") drawStudyWhere();
   drawSetup(); drawSetModel(); drawSetOcr(); drawHome(); if (view === "home") setupFocus();
-  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setPlan((d.math && d.math.plan) || ""); BZMAsk.setExternal(!!(d.math && d.math.external)); }
+  keyNag(d);
+  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); }
   if (view === "yt") ytHead(s);
   floatHead(s);
 }
@@ -3321,12 +3321,12 @@ const STUDY = {
   marks: "בתמלול יש שורות [סימון: חשוב] (★) שסימנתי בזמן ההרצאה (בהרצאות ישנות גם [סימון: לא הבנתי]). לכל סימון: תסביר בפשטות מה נאמר בדקה-שתיים שלפני הסימון, עם דוגמה, ולמה זה חשוב. לפי הסדר, עם השעה של כל סימון.",
 };
 const STUDY_BIG = 40000;   // characters of transcript from which a task is called "big" for the free quota
-function studyWhere() {   // inside Hevanti (the free Gemini quota) or the student's own AI app (a paid plan, or no key)
+function studyWhere() {   // inside Hevanti (the free Gemini quota) or the student's own AI app (no key, or chosen)
   const m = (app && app.math) || {};
   if (!m.ask) return "app";
   if (!m.external) return "here";   // (answers are inside Hevanti unless "external AI" is on in the settings)
   let w = ""; try { w = localStorage.getItem("bzm.studyWhere") || ""; } catch (e) {}
-  return w === "here" || w === "app" ? w : (m.plan === "paid" ? "app" : "here");
+  return w === "here" || w === "app" ? w : "here";
 }
 function drawStudyWhere() { if (!studyArmed) $("#studyHint").hidden = true; }
 $("#studyConn").addEventListener("click", () => { $("#connBtn").click(); });
