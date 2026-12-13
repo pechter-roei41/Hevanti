@@ -2095,15 +2095,31 @@ def _ensure_packages(pairs, what="לצילום מסך"):
         pinned_pip_install(missing)
 
 
+EMPTY_LIT_PX = 64   # a picture with at most this many lit pixels (outside the grey of hidden windows) has nothing in it
+
+
 def empty_frame(arr):
-    """True for a picture with no lecture in it: (almost) all black - a locked screen, a screen that is off - or mostly the grey
-    that hides AI and Hevanti windows (mask_windows paints 128,128,128). Such a picture is never saved as a slide nor sent to Gemini."""
-    a = np.asarray(arr)[::8, ::8, :3]
+    """True for a picture with no lecture in it: black everywhere - a locked screen, a screen that is off - or mostly the grey
+    that hides AI and Hevanti windows (mask_windows paints 128,128,128). Such a picture is never saved as a slide nor sent to Gemini.
+    Black is counted in pixels at full size, not as a share of a sample: a dark title slide with one short word ("Lecture 3") lights
+    only 0.05-0.2% of the screen, and a look at every 8th pixel misses thin letters, so the old "98% of the sample is black" threw
+    such slides away (found on 13.12.2026)."""
+    a = np.asarray(arr)
     if a.size == 0:
         return True
-    grey = np.all(a == 128, axis=2)
-    black = np.all(a < 8, axis=2)
-    return float(grey.mean()) >= 0.6 or float((grey | black).mean()) >= 0.98
+    s = a[::8, ::8, :3]
+    grey = np.all(s == 128, axis=2)
+    if float(grey.mean()) >= 0.6:
+        return True
+    if float((np.any(s >= 8, axis=2) & ~grey).mean()) > 0.02:
+        return False   # (most pictures: clearly something on the screen, no need to look at every pixel)
+    if a.ndim == 3 and a.shape[2] == 4 and a.dtype == np.uint8 and a.flags.c_contiguous:
+        px = a.view(np.uint32)[..., 0] & 0x00FFFFFF   # (the colour of each pixel as one number: fast at 4K too)
+        lit = ((px & 0x00F8F8F8) != 0) & (px != 0x00808080)
+    else:
+        c = a[..., :3]
+        lit = (c.max(axis=2) >= 8) & ~np.all(c == 128, axis=2)
+    return int(np.count_nonzero(lit)) <= EMPTY_LIT_PX
 
 
 def changed_fraction(a, b, thresh=25):

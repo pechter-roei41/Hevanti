@@ -1363,6 +1363,14 @@ _g = np.full((300, 400, 4), 128, np.uint8); _g[:60] = 240
 check("a screen that is mostly the grey of a hidden AI window is not a slide", L.empty_frame(_g))
 _d = np.zeros((300, 400, 4), np.uint8); _d[100:130, 40:360] = 255
 check("a dark slide with a line of text is still a slide", not L.empty_frame(_d))
+from PIL import Image as _PI, ImageDraw as _PD, ImageFont as _PF
+_font = os.path.join(HERE, "System", "Program", "fonts", "Assistant-Variable.ttf")
+for _size, _txt in ((24, "שאלות?"), (36, "Lecture 3"), (96, "תודה")):   # a dark title slide with one short word: 0.05-0.2% of the screen
+    _im = _PI.new("RGB", (1920, 1080)); _PD.Draw(_im).text((800, 500), _txt, fill=(255, 255, 255), font=_PF.truetype(_font, _size))
+    check(f"a black slide with only a short title ({_size}px) is still a slide", not L.empty_frame(np.asarray(_im)))
+    check(f"... also as the 4-channel picture of a screenshot ({_size}px)", not L.empty_frame(np.ascontiguousarray(np.asarray(_im.convert("RGBA")))))
+_n = np.zeros((1080, 1920, 4), np.uint8); _n[5:9, 5:9, :3] = 40; _n[600:720, :, :3] = 128
+check("a black screen with a few stray pixels and a grey band (a hidden window) is not a slide", L.empty_frame(_n))
 _wb = np.full((300, 400, 4), 250, np.uint8)
 check("a white board is still a slide", not L.empty_frame(_wb))
 check("Google AI Studio (the page of the key) is painted grey", L.mask_title("API keys | Google AI Studio - Google Chrome")
