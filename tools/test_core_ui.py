@@ -364,7 +364,7 @@ with sync_playwright() as p:
     pg.evaluate("BZMAsk.setExternal(true)")
     check("ask box with a key and 'external AI' on: the copy buttons come back", {"תשובה כאן", "ChatGPT", "Gemini", "Claude"} <= set(pg.evaluate(vis)), pg.evaluate(vis))
     pg.evaluate("BZMAsk.setExternal(false)")
-    check("ask box: the paid-plan question is not asked while it is off", pg.evaluate("BZMAsk.setPlan(''); __d.querySelector('.plan').hidden"))
+    check("ask box: no paid-plan question any more (the key is a must, 12.12.2026)", pg.evaluate("!('setPlan' in BZMAsk) && !__d.querySelector('.plan')"))
 
     # ---- own instructions for the answers (Settings) ----
     L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
@@ -850,9 +850,10 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#vHome').dataset.mode === 'first'", timeout=8000)
     check("no key: the home page is 'בואו נתחיל', two steps, no popup and no bar",
           pg.is_visible("#hFirst") and pg.locator("#setupCard").count() == 0 and pg.locator("#keyBar").count() == 0 and pg.is_hidden("#homeAns"))
-    check("...the key button is the one solid green, the subscription one is a ghost",
-          pg.evaluate("""() => { const g = getComputedStyle(document.querySelector('#setupGo')), h = getComputedStyle(document.querySelector('#setupPaid'));
-              return g.backgroundColor !== 'rgba(0, 0, 0, 0)' && h.backgroundColor === 'rgba(0, 0, 0, 0)'; }"""))
+    check("...the key button is the one solid green, and there is no subscription button (the key is a must)",
+          pg.evaluate("""() => { const g = getComputedStyle(document.querySelector('#setupGo'));
+              return g.backgroundColor !== 'rgba(0, 0, 0, 0)' && !document.querySelector('#setupPaid'); }"""))
+    check("...a page opened by hand (no window opened at start) gets no 'a key is a must' dialog", pg.is_hidden("#keyNag"))
     pg.evaluate("window.open = () => null")   # (Google's page is not opened in the test)
     pg.click("#setupGo")
     check("'יצירת מפתח והדבקה' shows the box to paste into, with the cursor in it",
@@ -864,10 +865,10 @@ with sync_playwright() as p:
           pg.evaluate("document.querySelector('#homeAns').hidden") and pg.inner_text("#statePill") == "מוכן", (pg.inner_text("#statePill"),))
     check("the keyboard shortcuts have a row of their own, at the bottom of the state", pg.is_visible("#hKeys")
           and pg.evaluate("document.querySelector('#hKeys').getBoundingClientRect().top >= document.querySelector('#hDay').getBoundingClientRect().bottom - 1"))
-    L.save_settings(math={"plan": "paid"})
-    pg.wait_for_function("document.querySelector('#homeAns').textContent.includes('מנוי') && !document.querySelector('#homeAns').hidden", timeout=8000)
-    check("a paid AI plan and no key: a regular day, and the status line says the questions go to the student's AI app",
-          "מנוי" in pg.inner_text("#homeAns") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "day", pg.inner_text("#homeAns"))
+    L.save_settings(math={"plan": "paid"})   # (a settings file from before 12.12.2026: a paid AI plan and no key)
+    pg.wait_for_function("document.querySelector('#vHome').dataset.mode === 'first'", timeout=8000)
+    check("an old 'paid AI plan' with no key: treated as no key (the first time), nothing about a subscription",
+          "מנוי" not in pg.inner_text("#vHome") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first")
     L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 
     pg.evaluate("openSettings('key')")

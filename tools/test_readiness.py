@@ -79,7 +79,7 @@ lecture("ריקה", 0, 400)
 lecture("קצרה", 1, 300)
 lecture("ארוכה", 40, 200)
 lecture("הרצאה 3", 5, 100)
-L.save_settings(consent_ok=True, math={"plan": "paid"})
+L.save_settings(consent_ok=True, math={"key": L.keep_secret("AQ.fake"), "ask": True})
 L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"
 srv = L.AppServer()
 assert srv.start()

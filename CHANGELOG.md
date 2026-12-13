@@ -3,7 +3,11 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
-## Next (from the laptop test of 12.12.2026, a laptop with no graphics card)
+## Next
+
+- **The Gemini key is a must:** the "I have a paid ChatGPT / Claude / Gemini subscription" way without a key is gone (the home page's first state, the settings and the one-time question in the ask box). A settings file with the old `"plan": "paid"` and no key is treated as no key, and the old value is dropped at the next change. While there is no key, every launch of Hevanti that opens the app window shows a dialog once (`#keyNag`, `key_nag_wanted`, `key_nag_seen`) with a button to the key in the settings; "אחר כך" or Escape closes it until the next launch. The copy-to-ChatGPT/Gemini/Claude buttons when the quota is used up, and the connection of AI apps (MCP), stay. Tests in `test_home_modes.py`, `test_quota.py`, `test_core_ui.py`.
+
+From the laptop test of 12.12.2026 (a laptop with no graphics card):
 
 - **Lag warning:** said only after the transcript stayed over `LAG_WARN_S` for `LAG_WARN_HOLD_S` (a minute), not on one jump that is gone within seconds; NVIDIA and `install_gpu` are named only when the computer has an NVIDIA card (`lag_warning`). Tests in `test_core.py`, `test_live_loop.py`.
 - **Muted speakers:** the speakers muted or at 0% in Windows (`DefaultSpeakers.silenced`, `IAudioEndpointVolume`) for `SILENCED_WARN_S` are said in the floating window (`info.sound_warn`, `#sndWarn`) and the black window. Test: `test_mini_sound.py`.
