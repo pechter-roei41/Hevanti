@@ -811,8 +811,9 @@ with sync_playwright() as p:
             return lambda r: r.fulfill(status=200, content_type="text/plain; charset=utf-8", body=a + tail, headers=old_hdr)
         mini.route("**/api/ask", _answer(ans, h))
         n0 = mini.evaluate("document.querySelectorAll('.basis').length")
-        mini.evaluate("shot = 'x.jpg'")   # (a slide was on the screen: it still does not open a basis for these)
-        mini.click("#miss button[data-m='3']")
+        # (a slide was on the screen: it still does not open a basis for these. Set and clicked in one step: a poll of /api/live in
+        # between sets shot back to null - CI on Windows, 13.12.2026)
+        mini.evaluate("shot = 'x.jpg'; document.querySelector(\"#miss button[data-m='3']\").click()")
         mini.wait_for_function("() => [...document.querySelectorAll('.qa .a')].some(e => e.textContent.includes(%s))" % json.dumps(ans.replace("**", "")[-12:]), timeout=5000)
         mini.wait_for_timeout(300)
         check("floating window: no 'על מה זה מבוסס' - " + why, mini.evaluate("document.querySelectorAll('.basis').length") == n0)
@@ -820,8 +821,7 @@ with sync_playwright() as p:
     mini.unroute("**/api/ask")
     mini.route("**/api/ask", lambda r: r.fulfill(status=200, content_type="text/plain; charset=utf-8", body="המרצה הסביר שמחליפים את הקבוע ב-lnC."))
     n0 = mini.evaluate("document.querySelectorAll('.basis').length")
-    mini.evaluate("shot = 'x.jpg'")
-    mini.click("#miss button[data-m='3']")
+    mini.evaluate("shot = 'x.jpg'; document.querySelector(\"#miss button[data-m='3']\").click()")   # (in one step: see above)
     mini.wait_for_function("() => document.querySelectorAll('.basis').length > %d" % n0, timeout=5000)
     check("floating window: an answer about the lecture with no cited time - 'על מה זה מבוסס' with the slide only",
           mini.evaluate("(() => { const b = [...document.querySelectorAll('.basis')].pop(); return !!b.querySelector('img') && !b.querySelector('.bsrc'); })()"))
