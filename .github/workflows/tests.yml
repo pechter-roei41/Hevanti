@@ -64,6 +64,9 @@ jobs:
       - name: The floating window says when the speakers are muted (browser)
         if: runner.os == 'Windows'
         run: python tools/test_mini_sound.py
+      - name: The live lecture screen - the transcript full width by default, one button opens and closes the question and the screenshot, remembered (browser)
+        if: runner.os == 'Windows'
+        run: python tools/test_live_panel.py
       - name: The floating window with no lecture - the note, the star off, the start button and the last lecture at the bottom (browser)
         if: runner.os == 'Windows'
         run: python tools/test_mini_idle.py
