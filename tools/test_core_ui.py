@@ -357,7 +357,12 @@ with sync_playwright() as p:
     vis = "() => [...__d.querySelectorAll('.ais button')].filter(b => !b.hidden).map(b => b.textContent)"
     pg.evaluate("BZMAsk.setBuiltin(false); BZMAsk.setExternal(false)")
     names = pg.evaluate(vis)
-    check("ask box without a key: the copy buttons are there, and it says where to get the key", "ChatGPT" in names and "תשובה כאן" not in names
+    check("ask box without a key: no copy buttons (another AI is only for a used-up quota), and one line with a button to the key (Roei, 13.12.2026)",
+          names == [] and not pg.evaluate("__d.querySelector('.keyrow').hidden") and "מפתח" in pg.evaluate("__d.querySelector('.keyrow').textContent")
+          and pg.evaluate("__d.querySelector('textarea').hidden"), names)
+    pg.evaluate("BZMAsk.setBuiltin(false); BZMAsk.setExternal(true)")
+    names = pg.evaluate(vis)
+    check("no key, but copying chosen in the settings: the copy buttons are there, and it says where to get the key", "ChatGPT" in names and "תשובה כאן" not in names
           and "מפתח" in pg.evaluate("__d.querySelector('p.hint').textContent"), names)
     pg.evaluate("BZMAsk.setBuiltin(true); BZMAsk.setExternal(false)")
     check("ask box with a key: only 'answer here' (answers are inside Hevanti)", pg.evaluate(vis) == ["תשובה כאן"], pg.evaluate(vis))
@@ -473,7 +478,7 @@ with sync_playwright() as p:
         if d["session"]:   # (a lecture that has been transcribing for 2 minutes; "fresh": 4 seconds; "loading": the model is still loading)
             d["session"].update(ready=not mini_state.get("loading"), ready_at=time.time() - (4 if mini_state.get("fresh") else 120), quick_stop_s=10)
             d["session"].update(mini_state.get("sess", {}))   # (a test may change the course or the title)
-        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"])
+        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"], external=bool(mini_state.get("external")))
         if "run" in mini_state:
             d["run"] = mini_state.pop("run")   # (once: one look at Hevanti that says another run)
         if mini_state.get("stopping") and d["session"]:
@@ -824,7 +829,9 @@ with sync_playwright() as p:
     marked.clear()
     mini_state["ask"] = False
     mini.evaluate("pollApp()")
-    mini.wait_for_selector("button[data-ai=gemini]", state="visible", timeout=10000)
+    mini.wait_for_selector(".keyrow", state="visible", timeout=10000)
+    check("floating window, no key: no copy buttons and no box to type in (another AI is only for a used-up quota: Roei, 13.12.2026)",
+          mini.evaluate("[...document.querySelectorAll('button[data-ai]')].every(b => b.hidden || !b.offsetParent) && !!document.querySelector('.inbox').hidden"))
     nk = mini.evaluate("""() => { const r = document.querySelector('.keyrow'), k = r && r.querySelector('button'); return {shown: !!r && !r.hidden, btn: k ? k.textContent : "", ph: document.querySelector('textarea').placeholder,
         hint: document.querySelector('.askp > .hint').textContent.length, h: k ? Math.round(k.getBoundingClientRect().height) : 0}; }""")
     check("floating window, no key: one line and one button get the key (not a paragraph), the placeholder is honest, the button is 36 px high",
@@ -835,6 +842,9 @@ with sync_playwright() as p:
     check("floating window, no key: 'paste a key' opens the app on the settings, and the window steps aside",
           any(m.get("action") == "open_settings" for m in marked) and any(m.get("action") == "hide_mini" for m in marked), marked)
     marked.clear()
+    mini_state["external"] = True   # (copying to another AI chosen in the settings)
+    mini.evaluate("pollApp()")
+    mini.wait_for_selector("button[data-ai=gemini]", state="visible", timeout=10000)
     mini.fill("textarea", "מה זה?")
     mini.click("button[data-ai=gemini]")
     mini.wait_for_timeout(1500)
