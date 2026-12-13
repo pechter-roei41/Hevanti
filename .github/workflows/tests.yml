@@ -31,7 +31,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25   # (the Windows job takes about 14.5 minutes: at 15 it was cut, 13.12.2026; the release runs these tests too)
     env:
       PYTHONUTF8: "1"
       PYTHONIOENCODING: utf-8
