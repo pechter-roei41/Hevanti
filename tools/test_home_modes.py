@@ -1,4 +1,4 @@
-"""The home page shows one of two states: "first" (no Gemini key and no paid AI app, or the first-run steps) and "day".
+"""The home page shows one of two states: "first" (no Gemini key, or the first-run steps) and "day".
 Since 30.11.2026 a lecture that runs or was just saved does not change it: a running one (live or YouTube) only adds
 the button "למסך ההרצאה". Checks: the state is picked right, the state changes by
 itself without a reload, one solid-green control and at most one shadow in each state, nothing scrolls sideways at
@@ -145,6 +145,7 @@ with sync_playwright() as p:
                 d["math"] = dict(d.get("math") or {}, **state["math"])
                 d["session"] = state["session"]
                 d["update"] = None
+                d["key_nag"] = state.get("key_nag", False)   # (the "a key is a must" dialog: only when a test asks for it)
                 for k in ("models", "gpu", "pending"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
                     if k in state:
                         d[k] = state[k]
@@ -166,7 +167,10 @@ with sync_playwright() as p:
             except ValueError:
                 body = {}
             try:
-                if body.get("action") in ("quick_new", "toggle_mini", "open_recording"):   # (open_recording: the recording is never really opened here)
+                if body.get("action") == "key_nag_seen":
+                    cmds.append("key_nag_seen")
+                    route.fulfill(status=200, body=json.dumps({"ok": True}), headers={"content-type": "application/json"})
+                elif body.get("action") in ("quick_new", "toggle_mini", "open_recording"):   # (open_recording: the recording is never really opened here)
                     cmds.append(body.get("action"))
                     route.fulfill(status=200, body=json.dumps({"ok": True, "opened": True}), headers={"content-type": "application/json"})
                 elif body.get("action") in ("download_model", "install_gpu", "restart_model"):   # (never a real download or install here)
@@ -216,8 +220,12 @@ with sync_playwright() as p:
     check("first: no popup any more", pg.locator("#setupCard").count() == 0)
     check("first: step 2 is grey until step 1 is done", pg.evaluate("document.querySelector('#stFirst').classList.contains('off') && document.querySelector('#stFirst').getAttribute('aria-disabled') === 'true'"))
     check("first: the video is there", pg.locator("#hFirst video[src='/teaser.mp4']").count() == 1)
-    state.update(math=dict(NOKEY, plan="paid"))
-    check("a paid AI app (no key): not the first time", wait_mode(pg, "day"))
+    state.update(math=dict(NOKEY, plan="paid"))   # (an old page or server may still say "paid": the key is a must since 12.12.2026)
+    pg.wait_for_timeout(1500)
+    check("an old 'paid AI plan' with no key: still the first time (the key is a must)", wait_mode(pg, "first"))
+    check("...and no button for a subscription", pg.locator("#setupPaid").count() == 0 and pg.locator("#planPaid").count() == 0)
+    state.update(math=KEY)
+    check("with a key: a regular day", wait_mode(pg, "day"))
     # a lecture that runs changes nothing at home but one button to its screen (30.11.2026); a saved one changes nothing
     pg.wait_for_function("document.querySelector('#homeResume') && !document.querySelector('#homeResume').hidden", timeout=6000)
     TEXT_JS = r"document.querySelector('#hDay').innerText.split(/\n+/).map(l => l.trim()).filter(Boolean).join('\n')"   # (the lines, without blank ones)
@@ -487,7 +495,7 @@ with sync_playwright() as p:
     check("setup: the settings hold nothing about the skip", "skip" not in before.lower(), before[:200])
     state.update(math=dict(NOKEY, plan="paid"), models=models(he="missing", en="missing"))
     ctx, pg = page()
-    check("setup: a paid AI app with no key starts at the model step", wait_mode(pg, "first") and wait_js(pg, "document.querySelector('#stKey').classList.contains('done') && document.querySelector('#stModel').getAttribute('aria-current') === 'step'"), steps(pg))
+    check("setup: an old 'paid AI plan' with no key starts at the key step", wait_mode(pg, "first") and wait_js(pg, "!document.querySelector('#stKey').classList.contains('done') && document.querySelector('#stKey').getAttribute('aria-current') === 'step'"), steps(pg))
     ctx.close()
     state.update(math=KEY, models=models(he="ready", en="missing"))
     ctx, pg = page()
@@ -583,6 +591,55 @@ with sync_playwright() as p:
     ctx.close()
     state.pop("pending", None)
 
+
+    # --- no key: once in each launch, a dialog says the key is a must (12.12.2026) ---
+    NAG_JS = """() => { const m = document.querySelector('#keyNag'); return {open: !m.hidden, focus: document.activeElement && document.activeElement.id,
+        inert: document.querySelector('main').hasAttribute('inert'), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        greens: (() => { const i = document.createElement('i'); i.style.color = 'var(--accent)'; document.body.appendChild(i); const g = getComputedStyle(i).color; i.remove();
+            return [...m.querySelectorAll('button')].filter(b => getComputedStyle(b).backgroundColor === g).map(b => b.id); })()}; }"""
+    state.update(math=NOKEY, session=None, key_nag=False)
+    ctx, pg = page()
+    wait_mode(pg, "first")
+    pg.wait_for_timeout(1200)
+    check("no key, a page opened by hand (no key_nag): no dialog", pg.is_hidden("#keyNag"))
+    ctx.close()
+    state.update(key_nag=True)
+    del cmds[:]
+    for scheme in ("light", "dark"):
+        for w in (1280, 320):
+            ctx, pg = page(w, scheme)
+            ok = wait_js(pg, "!document.querySelector('#keyNag').hidden")
+            pg.wait_for_timeout(300)
+            n = pg.evaluate(NAG_JS)
+            check(f"key dialog {scheme} {w}px: open, the focus on 'להדבקת המפתח', the page behind it inert", ok and n["focus"] == "keyNagGo" and n["inert"], n)
+            check(f"key dialog {scheme} {w}px: one solid green, no sideways scroll", n["greens"] == ["keyNagGo"] and n["wide"] <= 0, n)
+            if SHOTS:
+                shot(pg, f"keynag-{scheme}-{w}")
+            ctx.close()
+    check("key dialog: the page tells the server it was shown (once in this launch)", "key_nag_seen" in cmds, cmds)
+    ctx, pg = page()
+    wait_js(pg, "!document.querySelector('#keyNag').hidden")
+    pg.keyboard.press("Tab")
+    check("key dialog: Tab stays inside it", pg.evaluate("document.activeElement.closest('#keyNag') !== null"), pg.evaluate("document.activeElement.id"))
+    pg.keyboard.press("Escape")
+    check("key dialog: Escape closes it", wait_js(pg, "document.querySelector('#keyNag').hidden") and not pg.evaluate("document.querySelector('main').hasAttribute('inert')"))
+    pg.wait_for_timeout(1500)
+    check("key dialog: once closed, it does not come back in the same page", pg.is_hidden("#keyNag"))
+    ctx.close()
+    ctx, pg = page()
+    wait_js(pg, "!document.querySelector('#keyNag').hidden")
+    pg.click("#keyNagGo")
+    check("key dialog: 'להדבקת המפתח' opens the key tab of the settings, the cursor in the key box",
+          wait_js(pg, "location.hash === '#settings' && !document.querySelector('#set-key').hidden && document.querySelector('#keyNag').hidden")
+          and wait_js(pg, "document.activeElement && document.activeElement.id === 'mathKey'"), pg.evaluate("[location.hash, document.activeElement && document.activeElement.id]"))
+    ctx.close()
+    state.update(math=KEY)
+    ctx, pg = page()
+    wait_mode(pg, "day")
+    pg.wait_for_timeout(1200)
+    check("key dialog: with a key, never (even if the server still says key_nag)", pg.is_hidden("#keyNag"))
+    ctx.close()
+    state.update(key_nag=False)
 
     # --- the side column under the main card below 760 px; no sideways scroll at 320 ---
     for name, mode, st in (("first", "first", {"math": NOKEY, "session": None}), ("live", "day", {"math": KEY, "session": dict(LIVE)}),

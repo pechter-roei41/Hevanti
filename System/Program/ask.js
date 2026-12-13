@@ -53,10 +53,6 @@
 .askp .followbar:not(:has(button:not([hidden]))){display:none}
 .askp .more{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:3px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .askp .more:hover{background:var(--accent-soft)}
-.askp .plan{background:var(--accent-soft);color:var(--fg);border-radius:10px;padding:8px 11px;font-size:14px;line-height:1.5;display:grid;gap:6px}
-.askp .plan .btns{display:flex;gap:6px;flex-wrap:wrap}
-.askp .plan button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:4px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.askp .plan button:hover{background:var(--accent);color:var(--accent-ink)}
 /* the small window: the box to write in has the round send button inside it, at its left (the end of the line in Hebrew) */
 .askp .inbox{display:flex;align-items:flex-end;gap:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:4px 6px 4px 4px}
 .askp .inbox:focus-within{outline:2px solid var(--accent);outline-offset:1px}
@@ -91,7 +87,6 @@
 .askp .empty .ex{display:grid;gap:8px;width:min(260px,100%);margin-top:4px}
 .askp .empty .ex button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:9px 12px;font:inherit;font-size:calc(14px * var(--tx, 1));cursor:pointer}
 .askp .empty .ex button:hover{border-color:var(--accent)}
-.askp .ais button.here.alt{background:transparent;color:var(--accent);font-weight:600}
 .askp .basis{justify-self:end;max-width:96%;font-size:calc(14px * var(--tx, 1));line-height:1.5;color:var(--muted)}
 /* a small pill (it read as grey text before, design review): the green of a ghost action, the label size */
 .askp .basis .btog{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:3px 12px;min-height:30px;border-radius:999px}
@@ -161,12 +156,11 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     return f;
   }
   // builtin: answers inside Hevanti with the student's free Gemini key (set from Hevanti's state)
-  // plan: "paid" = the student has a paid ChatGPT / Claude / Gemini plan - questions and whole-lecture tasks go to that
-  // AI's app (no quota); "free" = answers inside Hevanti, with the free Gemini quota; "" = not asked yet (asked once)
-  const AI = {connected: {}, apps: {}, courseFn: null, builtin: false, plan: "", planKnown: false, external: false};
-  // the default way to ask: inside Hevanti (free key) - unless the student pays for an AI of their own
-  // (the paid-plan choice and the copy buttons exist only when "external AI" is on in the settings)
-  const hereDefault = () => AI.builtin && !(AI.external && AI.plan === "paid");
+  // (the key is a must since 12.12.2026: there is no "paid AI plan" way any more; the copy buttons stay for a used-up quota
+  // and for "external AI" in the settings)
+  const AI = {connected: {}, apps: {}, courseFn: null, builtin: false, external: false};
+  // the default way to ask: inside Hevanti, whenever there is a key and "answer here" is on
+  const hereDefault = () => AI.builtin;
   const DEF_Q = "תסביר בפשטות את מה שנאמר בדקות האחרונות";
   // The sources of an answer: a time in square brackets, as in the transcript ("[00:20:44]"). It becomes a chip; where the page can
   // open the transcript at that line (src.go), and the time really is one of those that were sent with the question
@@ -339,17 +333,6 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const head = mk("div", "head");
     head.append(mk("b", "", opts.title || "שאלה ל-AI"), mk("small", "", opts.sub || "עם מה שנאמר בהרצאה"));
     const conn = mk("p", "conn"); conn.hidden = true;
-    // asked once, in every box, until it is answered
-    const planBox = mk("div", "plan"); planBox.hidden = true;
-    planBox.append(mk("span", "", "יש לך מנוי בתשלום ל-ChatGPT, Claude או Gemini? (שאלה חד-פעמית)"),
-      mk("span", "hint", "אם כן, שאלות והרצאות שלמות ילכו ישר לאפליקציה שלך, בלי להשתמש במכסה החינמית של Google. אם לא, הבנתי תענה כאן במכסה החינמית."));
-    const planBtns = mk("div", "btns");
-    for (const [val, label] of [["paid", "כן, יש לי מנוי"], ["free", "לא, רק המפתח"]]) {
-      const pb = mk("button", "", label); pb.type = "button";
-      pb.addEventListener("click", () => savePlan(val));
-      planBtns.appendChild(pb);
-    }
-    planBox.appendChild(planBtns);
     const ta = mk("textarea"); ta.rows = opts.compact ? 1 : (opts.rows || 2); ta.dir = "auto";
     ta.placeholder = opts.placeholder || "מה לא ברור?";
     ta.setAttribute("aria-label", "השאלה");
@@ -531,8 +514,6 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     });
     function refresh() {
       here.hidden = !AI.builtin; updEmpty();
-      here.classList.toggle("alt", AI.builtin && !hereDefault());   // a paid plan: the AI apps first, this one second
-      planBox.hidden = !(AI.external && AI.planKnown && !AI.plan);
       const lone = !!(opts.compact && opts.onKey && !AI.builtin);   // the small window, no key
       keyrow.hidden = !lone;
       ta.placeholder = lone ? "כותבים שאלה ובוחרים לאן להעתיק" : (opts.placeholder || "מה לא ברור?");
@@ -649,7 +630,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     refresh();
     // like a chat: the conversation first (it grows downward), the box to write in under it
     if (opts.noHead) head.hidden = true;   // (design 3: a box inside a fold whose title already says it does not repeat the title)
-    box.append(head, planBox, conn, convWrap || conv, ready, ...(opts.compact ? [inbox] : [follow2, ta]), keyrow, row, convbar, chips, hint);
+    box.append(head, conn, convWrap || conv, ready, ...(opts.compact ? [inbox] : [follow2, ta]), keyrow, row, convbar, chips, hint);
     if (opts.compact) {
       syncTa(); updEmpty();
       if (window.ResizeObserver) { let lastW = 0; new ResizeObserver(() => { if (ta.offsetWidth !== lastW) { lastW = ta.offsetWidth; syncTa(); } }).observe(ta); }   // (the box is hidden until a lecture runs, and its width changes with the window)
@@ -666,18 +647,6 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     openAi(a, window, link || a.url);
   }
   function setCourseFn(fn) { AI.courseFn = fn; }
-  // the plan is kept by Hevanti (the same in every window): "paid", "free" or "" (not asked yet)
-  function setPlan(p) {
-    p = p === "paid" || p === "free" ? p : "";
-    if (p !== AI.plan || !AI.planKnown) { AI.plan = p; AI.planKnown = true; for (const b of boxes) b(); }
-  }
-  async function savePlan(plan) {
-    try {
-      const r = await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"},
-        body: JSON.stringify({action: "math_set", plan}), signal: AbortSignal.timeout(4000)}).then(r => r.json());
-      if (r && r.ok) setPlan((r.math && r.math.plan) || plan);
-    } catch (e) {}
-  }
   function setExternal(on) {
     on = !!on;
     if (on !== AI.external) { AI.external = on; for (const b of boxes) b(); }
@@ -695,5 +664,5 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const secs = s.ready_at ? (now || Date.now() / 1000) - s.ready_at : 1e9;
     return secs <= (s.quick_stop_s || 10) ? {kind: "short", secs} : {kind: "normal", secs};
   }
-  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setPlan, setExternal};
+  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setExternal};
 })();
