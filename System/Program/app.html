@@ -887,6 +887,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="card" id="liveStudy" hidden><h2 style="margin:0 0 6px">ההרצאה נשמרה</h2>
       <p class="sub" style="margin-top:0">בדף ההרצאה: התמלול המלא, הסימונים ושאלה חופשית על ההרצאה.</p>
       <div class="row"><button class="btn ghost" id="liveStudyGo" type="button">לדף ההרצאה ←</button></div></div>
+    <div class="msg livepaused" id="liveSnd" hidden><span role="alert" id="liveSndText"></span><button class="btn ghost small" id="liveSndX" type="button" hidden>סגירה עד סוף ההרצאה</button></div>
     <div class="msg livepaused" id="livePaused" hidden></div>
     <div class="split closed" id="liveSplit">
       <div class="tbox">
@@ -1132,7 +1133,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <details class="gpart" id="g-fix">
         <summary><h2 id="g-fixT">משהו לא עובד</h2></summary>
         <dl class="gfix">
-          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת. כשהרמקולים מושתקים, החלון הצף אומר את זה.</dd>
+          <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת. כשהרמקולים מושתקים, או כשהקול שמגיע שקט מאוד, החלון הצף ומסך ההרצאה אומרים את זה.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
           <dt>אי אפשר לחפש בטקסט של השקופיות</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
@@ -3094,6 +3095,11 @@ async function pollLive() {
   if (info.device) add("שומע מ", info.device);
   if (d.lag > Math.max(15, d.lag_show || 0)) add("איחור", Math.round(d.lag) + " שניות" + (d.fast ? " (מצב מהיר)" : ""));
   if (info.transcript) add("נשמר ב", info.transcript);
+  // the sound: the speakers are muted (nothing reaches Hevanti), or what arrives is very quiet (the transcript may be wrong; it has an X): the same lines as in the floating window
+  const snd = d.ended ? "" : (info.sound_warn || info.quiet_warn || ""), sndBox = $("#liveSnd");
+  sndBox.hidden = !snd;
+  if ($("#liveSndText").textContent !== snd) $("#liveSndText").textContent = snd;
+  $("#liveSndX").hidden = !snd || !!info.sound_warn;
   $("#liveEnded").hidden = !d.ended;
   if (d.ended) { const sd = started ? started.toLocaleDateString("he-IL") + ", " + info.started : ""; $("#liveEnded").textContent = "ההרצאה נשמרה ב\"" + (info.course || "הקורסים שלי") + "\"" + (sd ? " (" + sd + ")" : "") + ". היא מחכה לך ב\"הקורסים שלי\"."; $("#liveStop").hidden = true; liveStudyF = info.f || ""; }
   $("#liveStudy").hidden = !(d.ended && liveStudyF);
@@ -3105,6 +3111,7 @@ $("#liveLines").addEventListener("scroll", () => {
 });
 $("#liveFollow").addEventListener("click", () => { const b = $("#liveLines"); b.scrollTop = b.scrollHeight; liveFollow = true; $("#liveFollow").hidden = true; });
 $("#liveStop").addEventListener("click", stopSession);
+$("#liveSndX").addEventListener("click", () => { $("#liveSnd").hidden = true; api("/api/cmd", {action: "quiet_dismiss"}).catch(() => {}); $("#liveFind").focus(); });
 // The side panel of the live lecture screen (the question to the AI, the last screenshot, what is photographed):
 // closed by default, so the transcript has the whole width; the choice is saved in the settings (live_panel), so the
 // next lecture opens the same way, also in another browser (12.12.2026). Closed, the one solid green of the screen is

@@ -5498,6 +5498,20 @@ def quiet_sound_warning(state, level, seconds, now):
     return None
 
 
+QUIET_NOTICE = "הקול שמגיע להבנתי שקט מאוד, אז התמלול עלול לצאת לא מדויק. כדאי להגביר את עוצמת השמע במחשב."
+
+
+def quiet_sound_shown(state, level):
+    """Whether the floating window and the live screen show the quiet-sound notice (13.12.2026, like the muted speakers): on once
+    QUIET_WARN_S of quiet sound were counted (`quiet_sound_warning`, called first, keeps that count), off only when a piece arrives at a
+    normal volume. A pause in the lecture (no sound) does not hide it, and the 3-minute limit of the black window does not apply here."""
+    if level >= QUIET_RMS:
+        state["quiet_on"] = False
+    elif state.get("quiet_s", 0.0) >= QUIET_WARN_S:
+        state["quiet_on"] = True
+    return bool(state.get("quiet_on"))
+
+
 def yt_mark(pos_s, kind):
     """A ★ in a YouTube lecture: (the second of the video, the line for the transcript file, the text) - the line has the video's own time, like
     the other lines of that file, and the course page lists it with what was said just before."""
@@ -10407,6 +10421,13 @@ class App:
         if a == "quit":
             self.quit_evt.set()
             return {"ok": True}
+        if a == "quiet_dismiss":   # the student closed the quiet-sound notice (an X): hidden until the end of this lecture (the next one starts a new info)
+            with self.lock:
+                live = self.live
+            if live is not None:
+                live.info["quiet_off"] = True
+                live.info["quiet_warn"] = None
+            return {"ok": True}
         if a == "tab_closed":   # the Hevanti tab was closed: Hevanti closes completely, unless a page comes back (a reload, another tab)
             t0 = time.time()
 
@@ -13097,10 +13118,13 @@ def run_live(sess, lang, course=""):
         heard_until: when the newest sound we already have arrived - the delay is measured from there
         (not from the end of this piece: waiting for a piece to fill up is not being late)."""
         if len(chunk) >= chunk_sr:
-            qmsg = quiet_sound_warning(state, loud_level(chunk, chunk_sr), len(chunk) / chunk_sr, time.time())
+            level = loud_level(chunk, chunk_sr)
+            qmsg = quiet_sound_warning(state, level, len(chunk) / chunk_sr, time.time())
             if qmsg:
                 log("אזהרה: " + qmsg)
                 note("קול שקט מאוד")
+            shown = quiet_sound_shown(state, level) and not now_file.info.get("quiet_off")
+            now_file.info["quiet_warn"] = QUIET_NOTICE if shown else None   # (the floating window and the live screen show it: /api/live info)
         if len(chunk) < chunk_sr or rms(chunk) < SILENCE_RMS:
             draft_clear()
             now_file.set_draft("")

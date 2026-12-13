@@ -1064,6 +1064,30 @@ _qs = {}
 for i in range(4): L.quiet_sound_warning(_qs, 0.0006, 10.0, 3000.0 + i)
 L.quiet_sound_warning(_qs, 0.05, 10.0, 3005.0)
 check("a loud piece resets the count of quiet seconds", _qs["quiet_s"] == 0.0)
+# 13.12.2026: the quiet sound is said in the floating window and the live screen too, like muted speakers: on after 45 s of it,
+# kept through a pause (no sound), off when a piece comes at a normal volume; the black window's 3 minutes do not hide it
+_qs = {}
+_on = []
+for i in range(5):
+    L.quiet_sound_warning(_qs, 0.0006, 10.0, 4000.0 + i)
+    _on.append(L.quiet_sound_shown(_qs, 0.0006))
+check("quiet sound: the notice shows only after 45 s", _on == [False, False, False, False, True], _on)
+L.quiet_sound_warning(_qs, 0.0, 10.0, 4010.0)
+check("a pause (no sound) does not hide the quiet notice", L.quiet_sound_shown(_qs, 0.0) is True)
+L.quiet_sound_warning(_qs, 0.03, 10.0, 4020.0)
+check("a piece at a normal volume hides it", L.quiet_sound_shown(_qs, 0.03) is False)
+for i in range(5):
+    L.quiet_sound_warning(_qs, 0.0006, 10.0, 4030.0 + i)   # (within 3 minutes of the black window's warning: no text there)
+check("quiet again within 3 minutes: the black window is silent, the notice still comes back", L.quiet_sound_shown(_qs, 0.0006) is True)
+_live = L.LiveNow("x.txt", L.datetime.datetime.now())
+_live.info["quiet_warn"] = L.QUIET_NOTICE
+_old_live, L.APP.live = L.APP.live, _live
+_r = L.APP.command({"action": "quiet_dismiss"})
+L.APP.live = _old_live
+check("the X on the quiet notice hides it until the end of the lecture (quiet_off stays)",
+      _r.get("ok") is True and _live.info.get("quiet_warn") is None and _live.info.get("quiet_off") is True, (_r, _live.info))
+check("quiet_dismiss with no lecture running is harmless", L.APP.command({"action": "quiet_dismiss"}).get("ok") is True)
+check("the notice is short and says to raise the volume", "שקט מאוד" in L.QUIET_NOTICE and "להגביר" in L.QUIET_NOTICE and len(L.QUIET_NOTICE) < 120)
 # 7.12.2026: the warning showed at an ordinary YouTube volume - the pauses of a lecture pulled a piece's average down. The level is the
 # loudest half-seconds of the piece now: speech with long pauses at a normal level is not "quiet", speech at 6% volume still is
 np = L.np
