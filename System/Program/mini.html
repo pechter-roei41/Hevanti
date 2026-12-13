@@ -87,7 +87,12 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #lag{flex:none;margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--warn-bg);color:var(--warn-fg);font-size:14px;line-height:1.4;font-weight:700;white-space:nowrap;align-self:center}   /* in the row of "מה פספסתי", at its left, a caution pill: never green */
 #lag svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #lagHint{flex:1 1 100%;margin:0;color:var(--muted);font-size:14px;line-height:1.45}
-#sndWarn{margin:6px 10px 0;padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:14px;line-height:1.45;font-weight:700}   /* the speakers are muted: Hevanti hears nothing (laptop test 12.12.2026) */
+#sndWarn,#quietWarn{margin:6px 10px 0;padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:14px;line-height:1.45;font-weight:700}   /* the speakers are muted: Hevanti hears nothing (laptop test 12.12.2026); the sound is very quiet (13.12.2026) */
+#quietWarn{display:flex;align-items:flex-start;gap:8px;padding-inline-end:6px}
+#quietWarn[hidden]{display:none}
+#quietWarn span{flex:1}
+#quietWarn button{flex:none;width:28px;height:28px;margin-top:-3px;border:0;border-radius:8px;background:none;color:var(--warn-fg);font-size:16px;line-height:1;cursor:pointer}   /* closes it until the end of this lecture (someone who listens quietly on purpose) */
+#quietWarn button:hover{box-shadow:inset 0 0 0 1px currentColor}
 #short{margin:14px 10px;padding:18px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);display:flex;flex-wrap:wrap;gap:10px}
 #short b,#short p{flex:1 1 100%}
 #short b{font-size:18px}
@@ -181,6 +186,7 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
   </div>
 </div>
 <p id="sndWarn" role="alert" hidden></p>
+<div id="quietWarn" hidden><span role="alert" id="quietText"></span><button type="button" id="quietX" aria-label="סגירת ההודעה עד סוף ההרצאה" title="סגירה עד סוף ההרצאה">✕</button></div>
 <div class="miss" id="miss" role="group" aria-label="מה פספסתי" hidden>
   <span>מה פספסתי:</span>
   <button type="button" data-m="3" title="סיכום של 3 הדקות האחרונות">3 דק׳</button>
@@ -363,6 +369,10 @@ $("#sugYes").addEventListener("click", async () => {   // the lecture moves to t
   let r; try { r = await (await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "set_lecture_course", course: c})})).json(); } catch (e) { r = {ok: false}; }
   toast(r.ok ? (kind0 === "rec" ? "ההקלטה תועבר לקורס \"" + c + "\" כשתיסגר." : "ההרצאה תועבר לקורס \"" + c + "\" כשתיעצר ותישמר.") : (r.error || "לא הצלחתי להעביר."));
 });
+$("#quietX").addEventListener("click", () => {
+  $("#quietWarn").hidden = true; post({action: "quiet_dismiss"}).catch(() => {});
+  const ta = document.querySelector("#box textarea"); if (ta) ta.focus();   // (the focus does not stay on a button that is gone)
+});
 $("#sugNo").addEventListener("click", () => { $("#sug").hidden = true; fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "suggest_dismiss"})}).catch(() => {}); });
 let box = null, markedHere = false, lastKey = "";
 if (window.BZMAsk) box = BZMAsk.mount($("#box"), {compact: true, title: "שאלה", placeholder: "מה לא ברור? (Enter לשליחה)",
@@ -469,14 +479,17 @@ function lagChip() {
   return c;
 }
 async function pollLive() {
-  if (!live || kind0 === "rec") { $("#sndWarn").hidden = true; }
+  if (!live || kind0 === "rec") { $("#sndWarn").hidden = true; $("#quietWarn").hidden = true; }
   if (!live || kind0 === "rec") { shot = null; total = 0; lagChip().hidden = true; $("#lagHint") && ($("#lagHint").hidden = true); return; }   // (a recording: the server finds the slide)
   try {
     const d = await getJson("/api/live?since=" + total);
-    if (d.none) { shot = null; total = 0; lagChip().hidden = true; $("#sndWarn").hidden = true; return; }
+    if (d.none) { shot = null; total = 0; lagChip().hidden = true; $("#sndWarn").hidden = true; $("#quietWarn").hidden = true; return; }
     const sw = $("#sndWarn"), swText = (d.info && d.info.sound_warn) || "";   // the speakers are muted or at 0%: nothing reaches the transcript
     sw.hidden = !swText || !!d.ended;
     if (sw.textContent !== swText) sw.textContent = swText;
+    const qw = $("#quietWarn"), qwText = (d.info && d.info.quiet_warn) || "";   // the sound arrives very quiet: the transcript may be wrong (goes when the volume is up, or with its X)
+    qw.hidden = !qwText || !!d.ended || !sw.hidden;
+    if ($("#quietText").textContent !== qwText) $("#quietText").textContent = qwText;
     // the transcript is behind what is being said: shown over the limit the tool gives (10 seconds on a graphics card; on a CPU, more than a whole piece and a little, so the normal wait for a piece does not show it)
     const lag = Math.round(d.lag || 0), lagBox = lagChip();
     lagBox.hidden = !(lag > (d.lag_show || LAG_SHOW_S));
