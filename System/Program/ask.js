@@ -342,7 +342,9 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // the small window with no key: one line and one button to get it (the way is in the window, not in a paragraph)
     const keyrow = mk("div", "keyrow"); keyrow.hidden = true;
     const keyBtn = mk("button", "", "הדבקת מפתח (בערך דקה)"); keyBtn.type = "button";
-    keyBtn.addEventListener("click", () => { if (opts.onKey) opts.onKey(); });
+    keyBtn.addEventListener("click", () => {   // the app: its settings, on the key tab; the small window: its own way (it opens the app there)
+      if (opts.onKey) opts.onKey(); else if (typeof window.openSettings === "function") window.openSettings("key");
+    });
     keyrow.append(mk("span", "", "אין עדיין מפתח Gemini, אז אי אפשר לענות כאן."), keyBtn);
     const buttons = {};
     // ---- the answer inside Hevanti (built-in, free Gemini key) ----
@@ -514,10 +516,15 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     });
     function refresh() {
       here.hidden = !AI.builtin; updEmpty();
-      const lone = !!(opts.compact && opts.onKey && !AI.builtin);   // the small window, no key
-      keyrow.hidden = !lone;
-      ta.placeholder = lone ? "כותבים שאלה ובוחרים לאן להעתיק" : (opts.placeholder || "מה לא ברור?");
+      // no key: the answers come from Gemini with the key (Roei, 13.12.2026), so the box says to paste one; copying the question to another
+      // AI is only for a used-up quota, or for a student who turned on "external AI" in the settings (off by default)
+      const noKey = !AI.builtin, shut = noKey && !AI.external;
+      const lone = !!(opts.compact && noKey && AI.external);   // the small window, no key, copying chosen in the settings
+      keyrow.hidden = !noKey;
+      (inbox || ta).hidden = shut;
+      ta.placeholder = lone ? "כותבים שאלה ובוחרים לאן להעתיק" : shut ? "" : (opts.placeholder || "מה לא ברור?");
       hint.textContent = lone ? "הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את ה-AI. שם Ctrl+V ושליחה."
+        : shut ? ""
         : !AI.builtin ? "כדי לקבל תשובה כאן, בתוך הבנתי: בהגדרות ← מפתח (בערך דקה). עד אז אפשר להעתיק את השאלה ל-AI אחר. " + COPY_HINT
         : hereDefault() ? "\"תשובה כאן\": Gemini עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
         : COPY_HINT + ' "תשובה כאן" עונה במכסה החינמית.';
@@ -530,10 +537,12 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           " (למשל \"" + (opts.example || "מה הוא אמר עכשיו?") + "\"), בלי להעתיק.");
       }
       const l = getLast();
-      for (const a of AIS) { buttons[a.id].classList.toggle("last", a.id === l); buttons[a.id].hidden = AI.builtin && !AI.external; }   // with a key, the answer is inside Hevanti
-      if (opts.compact) {   // the small window: only "תשובה כאן" (the other buttons only when it is not set up)
-        for (const a of AIS) buttons[a.id].hidden = AI.builtin;
-        chips.hidden = true; hint.hidden = AI.builtin;
+      for (const a of AIS) { buttons[a.id].classList.toggle("last", a.id === l); buttons[a.id].hidden = !AI.external; }   // the answer is inside Hevanti; copying only when chosen
+      hint.hidden = !hint.textContent;
+      chips.hidden = shut;   // (the ready questions need somewhere to go)
+      if (opts.compact) {   // the small window: only "תשובה כאן" (the other buttons only with no key and copying chosen in the settings)
+        for (const a of AIS) buttons[a.id].hidden = AI.builtin || !AI.external;
+        chips.hidden = true; hint.hidden = AI.builtin || !hint.textContent;
       }
     }
     boxes.push(refresh);
@@ -604,6 +613,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       // Enter sends (Shift+Enter is a new line); Ctrl+Enter sends too
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
+        if (!AI.builtin && !AI.external) return;   // (no key and no copying: nothing to send to)
         if (hereDefault()) { if (busy) return; const q = ta.value.trim(); ta.value = ""; syncTa(); askHere(q); }
         else send(AIS.find(a => a.id === getLast()) || AIS[0]);
       }

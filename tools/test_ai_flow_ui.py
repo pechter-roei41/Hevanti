@@ -211,7 +211,7 @@ with sync_playwright() as p:
         resp = route.fetch()
         d = resp.json()
         d["session"] = {"kind": "live", "done": False, "course": "פיזיקה"}
-        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"])
+        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"], external=bool(mini_state.get("external")))
         route.fulfill(response=resp, body=json.dumps(d))
 
     def mini_ctx(route):
@@ -271,8 +271,8 @@ with sync_playwright() as p:
     check("floating window: 'what I missed' (7): the copy asks for those 7 minutes", ctx_asked and ctx_asked[-1].get("minutes") == 7, ctx_asked)
     check("floating window: ...and what is copied is that text", copied.startswith("הקשר מההרצאה (7 דקות)") and "[00:01:02]" in copied, copied)
 
-    # no key: the copy buttons are the way, and they carry the minutes too
-    mini_state["ask"] = False
+    # no key, and copying to another AI turned on in the settings (off by default since 13.12.2026): the copy buttons carry the minutes too
+    mini_state["ask"], mini_state["external"] = False, True
     del ctx_asked[:]
     mini.evaluate("pollApp()")
     mini.wait_for_selector("button[data-ai=claude]", state="visible", timeout=10000)
