@@ -592,10 +592,22 @@ check("floating button, a recording in the player: a white disc with a green pla
 check("floating button, play: on the left side of the screen it moves to the left corner", _is_black(L._button_image(56, 0.0, "play", "left").getpixel((3, 45)))
       or _is_white(L._button_image(56, 0.0, "play", "left").getpixel((8, 45))), L._button_image(56, 0.0, "play", "left").getpixel((8, 45)))
 ring_light, ring_night = L._button_image(56, 0.0, True, "right", False).getpixel((51, 45)), L._button_image(56, 0.0, True, "right", True).getpixel((51, 45))
-check("floating button: the ring round the dot is the colour of the page (paper by day, night paper at night)", ring_light[0] > 235 and ring_light[2] > 220 and ring_light[3] > 230 and ring_night[0] < 60 and ring_night[3] > 230, (ring_light, ring_night))
+# (the ring is 1.6 px wide and drawn exactly since 14.12.2026: this pixel is 90% inside it)
+check("floating button: the ring round the dot is the colour of the page (paper by day, night paper at night)", ring_light[0] > 235 and ring_light[2] > 220 and ring_light[3] > 200 and ring_night[0] < 60 and ring_night[3] > 200, (ring_light, ring_night))
 check("floating button: a moment of the turn is neither the logo nor the X", b_mid.tobytes() != b_logo.tobytes() and b_mid.tobytes() != b_x.tobytes())
 check("floating button: it is drawn the same at 125% and 150% (a bigger picture, the same shape: green, the dot, the X)", all(_is_green(L._button_image(S_, 0.0, False).getpixel((int(S_ * 5 / 56), S_ // 2))) and _near(L._button_image(S_, 1.0, False), S_ // 2, S_ // 2, _is_white) and _near(L._button_image(S_, 0.0, True, "right"), int(S_ * 0.8), int(S_ * 0.8), _is_red) for S_ in (70, 84)))
 check("floating button: the bytes for Windows are premultiplied BGRA, S x S x 4", len(L._button_rgba(56, 0.0, True)) == 56 * 56 * 4 and L._button_rgba(56, 0.0, True)[3] == 0)
+# the beat of the red dot is smooth (14.12.2026: Pillow's ellipse snapped to whole pixels, so 24 frames of a beat held only 5-8 pictures)
+for S_ in (56, 70):
+    beat = [L._button_image(S_, 0.0, True, "right", dot_scale=round(L._rec_dot_scale(i * L.REC_BEAT_MS / 1000.0), 4)) for i in range(72)]
+    shown = len({b.tobytes() for b in beat})
+    check("floating button %d: every frame of the dot's beat is its own picture (no jumps between held frames)" % S_, shown >= 60, shown)
+    import numpy as _np
+    seen = [_np.frombuffer(L._premultiplied_bgra(b_), _np.uint8).astype(_np.int16) for b_ in beat]   # (what Windows gets: premultiplied, so a see-through pixel has no colour)
+    steps = [int(_np.abs(a - b).max()) for a, b in zip(seen, seen[1:])]
+    check("floating button %d: from one frame of the beat to the next, no pixel jumps (each moves a little)" % S_, max(steps) <= 40, max(steps))
+check("floating button: the beat is gentle, the dot is 0.93-1.07 of its size", all(0.929 <= L._rec_dot_scale(t / 10.0) <= 1.071 for t in range(48)))
+check("floating button: the dot still has its exact colour in the middle", L._button_image(56, 0.0, True, "right").getpixel((45, 45))[:3] == L.BTN_REC)
 # the hovered button: a halo round the circle, in a window a little bigger than the circle (the circle stays where it was)
 for S_ in (56, 70, 84):
     P_ = int(round(9 * S_ / 56))

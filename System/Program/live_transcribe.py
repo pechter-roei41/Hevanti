@@ -7748,23 +7748,42 @@ def _button_image(S, p=0.0, rec=True, side="right", dark=False, dot_scale=1.0, K
         d.polygon([(cx - t * 0.7, cy - t), (cx - t * 0.7, cy + t), (cx + t, cy)], fill=BTN_GREEN + (255,))   # (it points right, as a play sign does everywhere)
         im.alpha_composite(layer.resize((S, S), Image.LANCZOS))
     elif rec:   # the red dot: at the bottom, on the side of the screen's edge; a ring in the colour of the page keeps it apart from the green (red on the green is only 1.21:1)
-        from PIL import Image, ImageDraw
-        K2 = 4
-        layer = Image.new("RGBA", (S * K2, S * K2), (0, 0, 0, 0))
-        d = ImageDraw.Draw(layer)
         u_ = S / 56.0
-        cx, cy = S * (0.80 if side == "right" else 0.20) * K2, S * 0.80 * K2   # (always at the bottom, also in the top corners of the screen)
-        r = 5.5 * u_ * dot_scale * K2   # (11 across on a button of 56)
-        rr = r + 1.6 * u_ * K2
-        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=BTN_RING[1 if dark else 0] + (255,))
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=BTN_REC + (255,))
-        im.alpha_composite(layer.resize((S, S), Image.LANCZOS))
+        cx, cy = S * (0.80 if side == "right" else 0.20), S * 0.80   # (always at the bottom, also in the top corners of the screen)
+        r = 5.5 * u_ * dot_scale   # (11 across on a button of 56)
+        im.alpha_composite(_rec_dot_layer(S, cx, cy, r, r + 1.6 * u_, BTN_RING[1 if dark else 0], BTN_REC))
     if pad:   # the window is a little bigger than the circle, so the halo of the hovered button has room (the circle stays where it was)
         from PIL import Image
         full = _button_halo(S, pad, hover).copy() if hover > 0 else Image.new("RGBA", (S + 2 * pad, S + 2 * pad), (0, 0, 0, 0))
         full.alpha_composite(im, (pad, pad))
         return full
     return im
+
+
+def _rec_dot_layer(S, cx, cy, r, rr, ring, red):
+    """The red dot in its ring, S x S RGBA, with edges computed from the exact radius (each pixel covered by how far its centre is from the
+    edge). Pillow's ellipse snaps to whole pixels, so the gentle beat (a fraction of a pixel) moved in jumps: 5-8 different pictures in 24
+    frames, each held a few frames (14.12.2026). Here every radius gives its own picture, so the beat is smooth."""
+    import numpy as np
+    from PIL import Image
+    ys, xs = np.mgrid[0:S, 0:S].astype(np.float32)
+    dist = np.hypot(xs + 0.5 - cx, ys + 0.5 - cy)
+    outer = np.clip(rr + 0.5 - dist, 0.0, 1.0)   # the ring's disc
+    inner = np.clip(r + 0.5 - dist, 0.0, 1.0)    # the red on it
+    out = np.empty((S, S, 4), np.float32)
+    for c in range(3):
+        out[..., c] = ring[c] * (1.0 - inner) + red[c] * inner
+    out[..., 3] = outer * 255.0
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBA")
+
+
+def _rec_dot_scale(t):
+    """How big the red dot is at time t: it beats very gently (7%) every 2.4 seconds."""
+    import math
+    return 1.0 + 0.07 * math.sin(t * 2 * math.pi / 2.4)
+
+
+REC_BEAT_MS = 33   # the red dot is drawn again about 30 times a second while a live lecture is recorded (only while motion is allowed)
 
 
 def _warm_button(S):
@@ -7944,21 +7963,21 @@ class MiniButton(threading.Thread):
         st = {"hover": False, "hv": 0.0, "hv_t": 0.0, "hv_last": 0.0, "hv_timer": False, "down": None, "shown": False, "corner": "", "pulsed": None, "pulse_until": 0.0, "pulse_on": False,
               "pt": 0.0, "target": 0, "a_t": 0.0, "anim_timer": False, "anim_last": 0.0, "err_logged": False, "sig": None,
               "shadow_hwnd": 0, "shadow_alpha": None, "shadow_bad": False,
-              "mark_n": APP.mark_n, "saved_n": APP.saved_n, "toast_hwnd": 0, "toast_on": False, "toast_until": 0.0, "toast_kind": ""}
+              "mark_n": APP.mark_n, "saved_n": APP.saved_n, "toast_hwnd": 0, "toast_on": False, "toast_until": 0.0, "toast_kind": "",
+              "motion": _motion_allowed(), "beat_timer": False}
 
         def look():
             """What the button looks like now: (the turn p between the logo and the X, the red dot or not, which side, light or night, how big the
             dot is). The dot says a lecture is being recorded: it is a live lecture only (a recording being watched is not recorded). It beats very gently
             (a few percent, about every two seconds) unless motion is off."""
             s = APP.session
-            import math
             rec = bool(s is not None and not s.done and s.kind == "live" and not s.stop.is_set())
             if not rec and s is not None and not s.done and s.kind == "rec" and s.ready and not s.stop.is_set() and not getattr(s, "detached", False):
                 rec = "play"   # a recording open in the player: a play sign, not the red of "recording" (10.12.2026)
             side = "right" if mini_btn_corner() in ("br", "tr") else "left"
             dark = _windows_dark() if not ui_theme() else ui_theme() == "dark"
-            dot = 1.0 + (0.07 * math.sin(time.time() * 2 * math.pi / 2.4) if (rec is True and _motion_allowed()) else 0.0)   # (only the red dot beats)
-            return _bezier_ease(st["pt"]), rec, side, dark, round(dot, 2)
+            dot = _rec_dot_scale(time.time()) if (rec is True and st["motion"]) else 1.0   # (only the red dot beats)
+            return _bezier_ease(st["pt"]), rec, side, dark, round(dot, 4)
 
         def shadow_off():
             """The shadow failed (once): logged, hidden for good, and the button goes on working without it."""
@@ -8106,6 +8125,10 @@ class MiniButton(threading.Thread):
                 _wndproc(hwnd, 0x0113, 1, 0)   # the turn starts now, not at the next tick (up to a tenth of a second later)
                 threading.Thread(target=self.on_click, daemon=True).start()
                 return 0
+            if msg == 0x0113 and wp == 4:   # WM_TIMER 4 (about 30 times a second, only while a live lecture is recorded): the red dot beats
+                if st["shown"] and not st["anim_timer"] and not st["pulse_on"] and time.time() >= st["pulse_until"]:
+                    draw()   # (the turn and the first blink draw the button themselves)
+                return 0
             if msg == 0x0113 and wp == 2:   # WM_TIMER 2 (about 60 times a second, only while the button turns)
                 now = time.time()
                 step = (now - st["a_t"]) / MINI_ANIM_S
@@ -8121,6 +8144,7 @@ class MiniButton(threading.Thread):
                     u.KillTimer(hwnd, 2)
                     st["anim_timer"] = False
                     st["pt"], st["sig"] = float(st["target"]), None
+                st["motion"] = _motion_allowed()   # (read here, ten times a second, not at every frame of the beat)
                 raw = bool(self.wanted())
                 if raw != st.get("raw_was"):   # (said in the black window when it changes: if the button stays when it should go, the reason is there)
                     st["raw_was"] = raw
@@ -8169,6 +8193,13 @@ class MiniButton(threading.Thread):
                         place()
                     u.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
                     shadow_under()
+                beat = bool(st["shown"] and st["motion"] and look()[1] is True)   # a live lecture is recorded: the dot gets its own timer
+                if beat != st["beat_timer"]:
+                    if beat:
+                        u.SetTimer(hwnd, 4, REC_BEAT_MS, None)
+                    else:
+                        u.KillTimer(hwnd, 4)
+                    st["beat_timer"] = beat
                 toast_tick()
                 return 0
             return u.DefWindowProcW(hwnd, msg, wp, lp)
@@ -8189,6 +8220,9 @@ class MiniButton(threading.Thread):
                     if msg == 0x0113:
                         if wp == 2:
                             u.KillTimer(hwnd, 2)
+                        if wp == 4:
+                            u.KillTimer(hwnd, 4)
+                            st["beat_timer"] = False   # (the next tick starts it again)
                         if wp == 3:
                             u.KillTimer(hwnd, 3)
                             st["hv_timer"], st["hv"] = False, st["hv_t"]
