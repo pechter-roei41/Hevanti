@@ -35,6 +35,12 @@ check("hover: with motion off the halo comes and goes at once", "hover_to" in sr
 check("hover: the window is S + 2*pad, placed pad up and left, so the circle stays where it was",
       "W = S + 2 * P" in src and "u.MoveWindow(self.hwnd, x - P, y - P, W, W, True)" in src and "0, 0, W, W, None" in src)
 check("hover: a hidden button forgets the halo (no WM_MOUSELEAVE comes when a window is hidden)", 'st["hover"], st["hv"], st["hv_t"] = False, 0.0, 0.0' in src)
+# the beat of the red dot (14.12.2026): its own timer (4) at about 30 frames a second, only while a live lecture is recorded and motion is allowed
+check("beat: timer 4 is set at REC_BEAT_MS while a live lecture is recorded with motion allowed, and killed otherwise",
+      'u.SetTimer(hwnd, 4, REC_BEAT_MS, None)' in src and 'u.KillTimer(hwnd, 4)' in src and 'st["motion"] and look()[1] is True' in src)
+check("beat: it does not draw over the turn or the first blink", 'msg == 0x0113 and wp == 4' in src and 'not st["anim_timer"] and not st["pulse_on"]' in src)
+check("beat: an exception in it stops the timer and lets the next tick start it again", 'if wp == 4:' in w and 'st["beat_timer"] = False' in w)
+check("beat: the setting of motion is read ten times a second, not at every frame", 'st["motion"] = _motion_allowed()' in src and '_motion_allowed()' not in src[src.index("def look():"):src.index("def shadow_off")])
 if fails:
     print("FAILED:", "; ".join(fails))
     sys.exit(1)
