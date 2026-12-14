@@ -59,8 +59,11 @@
 .askp .inbox textarea{flex:1 1 auto;min-width:0;border:0;outline:0;background:transparent;resize:none;min-height:0;padding:6px 8px;overflow-y:hidden;line-height:1.45}
 .askp .inbox button.send{flex:none;width:34px;height:34px;border-radius:50%;padding:0;display:grid;place-items:center;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
 .askp .inbox button.send svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.askp .inbox button.send{transition:box-shadow .12s ease,filter .12s ease,background-color .12s ease}
+.askp .inbox button.send:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 0 0 4px var(--accent-soft)}   /* the mouse is on it: a little brighter, with a soft green halo (14.12.2026) */
 .askp .inbox button.send:disabled{opacity:.35;cursor:default}
 .askp .inbox button.send.stop{background:transparent;color:var(--accent)}
+.askp .inbox button.send.stop:hover{filter:none;background:var(--accent-soft)}   /* (the stop square: its own ghost hover) */
 .askp .inbox button.send.stop svg{fill:currentColor;stroke:none}
 .askp .ais:not(:has(button:not([hidden]))){display:none}
 .askp .convwrap{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;container-type:size}   /* (size container: the empty state below shrinks with the free height) */
