@@ -336,7 +336,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const head = mk("div", "head");
     head.append(mk("b", "", opts.title || "שאלה ל-AI"), mk("small", "", opts.sub || "עם מה שנאמר בהרצאה"));
     const conn = mk("p", "conn"); conn.hidden = true;
-    const ta = mk("textarea"); ta.rows = opts.compact ? 1 : (opts.rows || 2); ta.dir = "auto";
+    const ta = mk("textarea"); ta.rows = opts.compact ? 1 : (opts.rows || 2); ta.dir = "auto"; ta.autocomplete = "off";   // (no list of earlier entries under the box; Edge's text prediction is off for the whole page: writingsuggestions="false" on <html>)
     ta.placeholder = opts.placeholder || "מה לא ברור?";
     ta.setAttribute("aria-label", "השאלה");
     const row = mk("div", "ais"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "לאן לשלוח");
