@@ -41,6 +41,7 @@ Read before larger changes:
 - **Audio:** the computer's output only (WASAPI loopback), never the microphone.
 - **Screenshots:** if the Hevanti window cannot be located (DWM frame), do not capture. Never guess. AI windows and Hevanti's own windows are painted grey so an answer is not saved as a slide.
 - **Windows only** (decided 29.10.2026). No other platforms.
+- **Online lectures and recordings only, on the computer, for now.** Hevanti is for a lecture that plays on the student's Windows computer (Zoom and the like, a recording, YouTube); not a classroom lecture, not a phone. The site's hero, its Mac/phone question, the README, `PRODUCT.md`, the first home screen (`#hScope`) and the guide (`#howScope`) say so; keep them saying it.
 - **Liability:** provided as is. Each user checks their institution's and lecturer's rules. We keep no list of what is allowed where.
 - **Most of the code was written with AI,** so tests and a real run before a release matter.
 
