@@ -198,6 +198,11 @@ check("own instructions: saved (spaces tidied) and shown to the page", r["ok"] a
 sys_text = L.tutor_body({"question": "מה זה?"})["systemInstruction"]["parts"][0]["text"]
 check("own instructions: added after the fixed ones, which stay (including never inventing what was said)",
       sys_text.startswith(L.TUTOR_SYSTEM) and sys_text.endswith("תענה בשורה אחת. בלי נוסחאות.") and "לעולם אל תמציא" in sys_text and "לא מבטלות את הכלל" in sys_text, sys_text[-200:])
+check("slide reading: the prompt forbids guessing formulas and asks for an empty answer when unreadable",
+      "Never guess" in L.MATH_PROMPT and "invent" in L.MATH_PROMPT and "photo of a classroom" in L.MATH_PROMPT
+      and L.MATH_PROMPT.rstrip().endswith(L.MATH_EMPTY))
+check("tutor: text read from a slide is automatic, not a source against the transcript",
+      "אוטומטית" in L.TUTOR_SYSTEM and "התמלול קובע" in L.TUTOR_SYSTEM and "לא מובטח" in L.TUTOR_SYSTEM)
 check("own instructions: with a task for a whole lecture too", L.tutor_system(True).startswith(L.TUTOR_SYSTEM + L.TUTOR_TASK))
 L.math_set({"notes": "א" * 900})
 check("own instructions: at most 500 characters", len(L.math_settings()["notes"]) == L.NOTES_MAX == 500)
