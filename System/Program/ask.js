@@ -132,6 +132,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 .askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}   /* a formula in a line sits on the text's baseline, at the text's size: "= 0" reads on with the sentence, not bigger or lower (10.12.2026) */
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto;overflow-y:hidden}   /* (10.12.2026: a fraction gave the box a few px of phantom height, so a vertical scrollbar showed beside it and a wheel scrolled the formula out of view) */
 .askp .mx.d math{font-size:1.12em}   /* (only a formula on a line of its own is a little larger) */
+.askp .mx :is(mi,mn,mo,mtext){font-family:var(--f-body,"Assistant","Segoe UI",sans-serif),"Cambria Math",math}   /* letters, numbers and signs of a formula in the text's font, not the browser's math font: one font for the whole answer (14.12.2026) */
+.askp .mx mo:is([fence=true],[stretchy=true],[largeop=true]){font-family:"Cambria Math",math}   /* (brackets that grow, an integral, a sum: they need the math font to stretch; fractions and roots are laid out by it too) */
 `;
   // formulas ($...$ inline, $$...$$ on a line of their own) are drawn by KaTeX (MathML: no fonts or style sheet to carry)
   if (!window.katex) { const ks = document.createElement("script"); ks.src = "/katex.js"; ks.async = true; document.head.appendChild(ks); }
