@@ -293,6 +293,18 @@ with sync_playwright() as p:
         cut: kids.filter(k => k.top < R.top - 0.5 || k.bottom > R.bottom + 0.5).length};
       t.remove(); return r; }""")
     check("answer: a fraction on a line of its own has no up-and-down scroll, and none of it is cut", f["oy"] == "hidden" and f["ox"] == "auto" and f["cut"] == 0, f)
+    # one font for the whole answer (14.12.2026, a real answer: "$mg = ILB$" and "$0.01$" were in the browser's math font, so the
+    # answer had three fonts): a formula's letters, numbers and signs take the text's font; only growing brackets keep the math font
+    ff = pg.evaluate(r"""() => { const t = document.createElement('div'); t.className = 'askp'; const q = document.createElement('div'); q.className = 'qa';
+      const box = document.createElement('div'); box.className = 'a'; q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+      BZMAsk.render(document, box, "כוח $mg = ILB$ ומסה $0.01$ ו-$\\left(\\frac{a}{b}\\right)$");
+      const body = getComputedStyle(box).fontFamily.split(',')[0].trim();
+      const first = e => getComputedStyle(e).fontFamily.split(',')[0].trim();
+      const toks = [...box.querySelectorAll('mi, mn, mo:not([fence=true]):not([stretchy=true])')].map(first);
+      const fence = [...box.querySelectorAll('mo[fence=true]')].map(first);
+      t.remove(); return {body, toks: [...new Set(toks)], fence: [...new Set(fence)]}; }""")
+    check("answer: a formula's letters and numbers are in the answer's font; growing brackets keep the math font",
+          ff["toks"] == [ff["body"]] and ff["fence"] and all("Cambria" in x for x in ff["fence"]), ff)
 
     # ---- the course of the lecture about to start: guessed, selected, with the reason; until the student chooses ----
     L.create_course("אלגברה לינארית")

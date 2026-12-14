@@ -227,6 +227,8 @@ html.a-contrast .hcourses button{border-width:2px}
 .sumtext .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}
 .sumtext .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto;overflow-y:hidden}
 .sumtext .mx.d math{font-size:1.12em}   /* (a formula in a line: the text's size and baseline, as in ask.js) */
+.sumtext .mx :is(mi,mn,mo,mtext){font-family:var(--f-body,"Assistant","Segoe UI",sans-serif),"Cambria Math",math}   /* (one font with the text, as in ask.js) */
+.sumtext .mx mo:is([fence=true],[stretchy=true],[largeop=true]){font-family:"Cambria Math",math}
 .sumtext .h{font-weight:800;margin-top:10px}
 .sumtext .li{padding-inline-start:6px}
 .sumtext .sp{height:.5em}
