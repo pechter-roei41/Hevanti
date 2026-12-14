@@ -1428,5 +1428,11 @@ if os.name == "nt":
 check("the close watch cleans only Hevanti's own profiles (the floating window, the quick-start window)",
       all(x in L._profile_kill_script([L.quick_profile_dir(), L.mini_profile_dir()]) for x in ("quick-profile", "mini-profile")))
 
+# the browser's own writing suggestions (Edge's text prediction, grey text inside the box) are off on every page (14.12.2026)
+for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
+    _top = open(os.path.join(HERE, "System", "Program", _pg), encoding="utf-8").read()[:400]
+    check("%s: writingsuggestions=\"false\" on <html> (inherited by every box on the page)" % _pg, __import__("re").search(r'<html[^>]*\swritingsuggestions="false"', _top) is not None)
+check("the ask box asks for no list of earlier entries (autocomplete off)", 'ta.autocomplete = "off"' in open(os.path.join(HERE, "System", "Program", "ask.js"), encoding="utf-8").read())
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

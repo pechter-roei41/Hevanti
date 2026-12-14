@@ -65,6 +65,8 @@ with sync_playwright() as p:
     pg.goto(url + "/mini")
     pg.wait_for_selector(".inbox button.send", timeout=10000)
     pg.wait_for_timeout(600)
+    check("no writing suggestions from the browser in the box (writingsuggestions false, inherited from <html>), no list of earlier entries",
+          pg.evaluate("(() => { const t = document.querySelector('.inbox textarea'); return t.writingSuggestions === undefined ? document.documentElement.getAttribute('writingsuggestions') === 'false' : t.writingSuggestions === 'false'; })()") and pg.get_attribute(".inbox textarea", "autocomplete") == "off")
     check("the empty box is one line from the start (also when the window was hidden at first)", pg.evaluate("document.querySelector('.inbox textarea').getBoundingClientRect().height") < 50, pg.evaluate("document.querySelector('.inbox textarea').getBoundingClientRect().height"))
     pg.wait_for_timeout(800)
     H = "() => Math.round(document.querySelector('.inbox textarea').getBoundingClientRect().height)"
