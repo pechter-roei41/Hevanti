@@ -76,6 +76,21 @@ with sync_playwright() as p:
         b = document.querySelector('.inbox button.send'), r = b.getBoundingClientRect(); return b.getBoundingClientRect().right <= i.right && r.left < t.left + 5 && r.left >= i.left && getComputedStyle(b).borderRadius === '50%' && Math.abs(r.width - r.height) < 1; }"""))
     check("empty box: the button is dimmed and cannot be pressed (and not reached by Tab)", pg.is_disabled(BTN))
     check("no resize handle on the box", pg.evaluate("getComputedStyle(document.querySelector('.inbox textarea')).resize") == "none")
+    # the mouse on the arrow (14.12.2026): a soft green halo, only when it can be pressed
+    SHADOW = "getComputedStyle(document.querySelector('.inbox button.send')).boxShadow"
+    pg.hover(BTN, force=True)
+    pg.wait_for_timeout(250)
+    check("hover on the dimmed arrow (empty box): no halo", pg.evaluate(SHADOW) in ("none", ""), pg.evaluate(SHADOW))
+    pg.fill(".inbox textarea", "שאלה")
+    pg.mouse.move(2, 2)
+    pg.wait_for_timeout(250)
+    rest = pg.evaluate(SHADOW)
+    pg.hover(BTN)
+    pg.wait_for_timeout(250)
+    check("hover on the arrow: a halo round it, and none when the mouse leaves", rest in ("none", "") and "4px" in pg.evaluate(SHADOW), (rest, pg.evaluate(SHADOW)))
+    pg.mouse.move(2, 2)
+    pg.fill(".inbox textarea", "")
+    pg.wait_for_timeout(250)
     h1 = pg.evaluate(H)
     check("one line by default", h1 < 50, h1)
 
