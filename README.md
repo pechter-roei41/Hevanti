@@ -2,6 +2,8 @@
 
 **Ask during the lecture, mark the moments that matter.** An open-source lecture companion for students on Windows.
 
+**What it is for, today:** only online lectures (Zoom and the like, YouTube) and recordings, playing on a Windows computer. Hevanti hears what the computer plays, never the microphone, so it does not fit a lecture in a classroom. There is no phone or Mac version.
+
 [![Downloads](https://img.shields.io/github/downloads/pechter-roei41/hevanti/total?label=downloads)](https://github.com/pechter-roei41/hevanti/releases)
 
 Website and download page: https://hevanti-app.netlify.app

@@ -6,6 +6,8 @@ web
 
 (Windows desktop app; the UI is a local page served on 127.0.0.1 and opened in the browser. Hebrew, right-to-left first; English also supported.)
 
+**Scope, today:** only online lectures (Zoom and the like, YouTube) and recordings, played on a Windows computer. Hevanti captures what the computer plays (WASAPI loopback), never the microphone, so an in-person lecture in a classroom is out of scope; there is no phone, tablet or Mac version. The site, the README, the first home screen and the in-app guide say so in plain words.
+
 ## Users
 
 Israeli university students, mostly on an ordinary laptop (no discrete GPU assumed). They use Hevanti during a lecture (live, Zoom, recorded or YouTube) or after it, to ask questions about what was just said and to mark moments they did not understand.
