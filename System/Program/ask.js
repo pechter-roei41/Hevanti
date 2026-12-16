@@ -133,6 +133,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 .askp button.src:hover,.qalist button.src:hover{background:var(--accent);color:var(--accent-ink)}
 .askp button.src:focus-visible,.qalist button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}   /* a formula in a line sits on the text's baseline, at the text's size: "= 0" reads on with the sentence, not bigger or lower (10.12.2026) */
+.askp .nw,.qalist .nw{white-space:nowrap}   /* a formula and the sign right after it never part (16.12.2026) */
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto;overflow-y:hidden}   /* (10.12.2026: a fraction gave the box a few px of phantom height, so a vertical scrollbar showed beside it and a wheel scrolled the formula out of view) */
 .askp .mx.d math{font-size:1.12em}   /* (only a formula on a line of its own is a little larger) */
 .askp .mx :is(mi,mn,mo,mtext){font-family:var(--f-body,"Assistant","Segoe UI",sans-serif),"Cambria Math",math}   /* letters, numbers and signs of a formula in the text's font, not the browser's math font: one font for the whole answer (14.12.2026) */
@@ -244,7 +245,17 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           const dm = /^\$\$([\s\S]+)\$\$$/.exec(seg) || /^\\\[([\s\S]+)\\\]$/.exec(seg);
           const im = !dm && (/^\$(\S|\S[^$\n]*?\S)\$$/.exec(seg) || /^\\\((.+)\\\)$/.exec(seg));
           if (dm) { cur.appendChild(mathNode(doc, dm[1].trim(), line.trim() === seg.trim())); return; }
-          if (im) { cur.appendChild(mathNode(doc, im[1].trim(), false)); return; }
+          if (im) {
+            // a full stop, comma or bracket right after a formula stays glued to it: a line may break before the formula but never
+            // between it and the sign, so the "." never starts a line of its own (16.12.2026, the floating window)
+            const node = mathNode(doc, im[1].trim(), false), tail = segs[i + 1] && /^[.,;:!?)\]…"'”’»]+/.exec(segs[i + 1]);
+            if (tail) {
+              segs[i + 1] = segs[i + 1].slice(tail[0].length);
+              const w = doc.createElement("span"); w.className = "nw"; w.append(node, doc.createTextNode(tail[0]));
+              cur.appendChild(w);
+            } else cur.appendChild(node);
+            return;
+          }
         }
         for (const part of seg.split(/(\*\*)/)) {
           if (part === "**" && left > 0) { left--; cur = cur === p ? p.appendChild(doc.createElement("b")) : p; continue; }
