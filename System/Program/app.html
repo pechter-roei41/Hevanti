@@ -534,6 +534,7 @@ input[dir="ltr"]::placeholder{direction:rtl;text-align:right}
 .howteaser video{width:100%;border-radius:14px;border:1px solid var(--line);background:#000;aspect-ratio:16/9}
 .howteaser figcaption{color:var(--muted);font-size:15px}
 .miniopt{display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer;font-size:16px}
+.viachoice .miniopt{margin-top:8px;flex-wrap:wrap}label.miniopt>input[type="radio"]{flex:none;margin-top:6px}
 label.miniopt{align-items:flex-start;flex-wrap:nowrap}label.miniopt>input[type="checkbox"]{flex:none;margin-top:6px}   /* the box stays on the first line of its text (the logo made the line taller) */
 .setpanel>p.sub{font-size:15px;margin:0}
 /* the guide inside the app (2.14) */
@@ -803,6 +804,21 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <details class="card" id="mathBox" style="margin-top:18px">
       <summary><b>מפתח Gemini ותשובות בתוך הבנתי</b> <span class="sub2" id="mathSum" style="color:var(--muted)"></span></summary>
       <div style="display:grid;gap:12px;margin-top:10px">
+        <div class="optbox" id="viaBox">
+          <h2>איך הבנתי עונה</h2>
+          <p>אפשר מפתח Gemini חינמי, או המנוי שכבר יש לך ל‑Claude, ל‑ChatGPT או ל‑Gemini: הבנתי מפעילה את התוכנה שלהם במחשב (בלי חלון), והתשובה נכתבת כאן ובחלון הצף.</p>
+          <div class="viachoice" role="radiogroup" aria-label="איך הבנתי עונה">
+            <label class="row miniopt"><input type="radio" name="via" value=""><b>מפתח Gemini חינמי</b> <span class="sub" id="viaSt-">(גם לקריאת נוסחאות)</span></label>
+            <label class="row miniopt"><input type="radio" name="via" value="claude"><b>המנוי שלי ל‑Claude</b> <span class="sub" id="viaSt-claude"></span></label>
+            <label class="row miniopt"><input type="radio" name="via" value="codex"><b>המנוי שלי ל‑ChatGPT</b> <span class="sub" id="viaSt-codex"></span></label>
+            <label class="row miniopt"><input type="radio" name="via" value="agy"><b>המנוי שלי ל‑Gemini</b> <span class="sub" id="viaSt-agy"></span></label>
+          </div>
+          <div id="viaCli" hidden>
+            <p id="viaHow"></p>
+            <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span class="sub" id="viaCheckSt" role="status"></span></div>
+            <p class="sub">מה ששואלים (השאלה והדקות האחרונות מההרצאה) נשלח לחברה של המנוי, לפי התנאים של המנוי שלך. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</p>
+          </div>
+        </div>
         <div class="optbox">
           <h2>מפתח Gemini ותשובות בתוך הבנתי</h2>
           <p>הבנתי עונה בעצמה על שאלות, בעזרת Gemini של Google. לשם כך צריך "מפתח": קוד חינמי של Google, בלי כרטיס אשראי.</p>
@@ -1598,8 +1614,10 @@ function drawMath() {
   $("#mathOn").checked = !!m.on; $("#mathOn").disabled = !m.has_key; $("#mathForget").hidden = !m.has_key;
   $("#askOn").checked = !!m.ask; $("#askOn").disabled = !m.has_key;
   if (document.activeElement !== $("#notesIn") && $("#notesIn").value !== (m.notes || "")) { $("#notesIn").value = m.notes || ""; notesCount(); }
-  $("#notesIn").disabled = $("#notesSave").disabled = !m.has_key;
-  $("#mathSum").textContent = m.has_key ? "· " + [m.ask ? "תשובות פועלות" : "תשובות כבויות", m.on ? "נוסחאות פועל" : ""].filter(Boolean).join(", ") : "· חסר מפתח";
+  $("#notesIn").disabled = $("#notesSave").disabled = !m.has_key && !m.cli_ok;
+  drawVia(m);
+  if (m.cli_ok) $("#mathSum").textContent = "· תשובות דרך המנוי ל‑" + ((m.cli_apps || {})[m.via] || {}).name;
+  else $("#mathSum").textContent = m.has_key ? "· " + [m.ask ? "תשובות פועלות" : "תשובות כבויות", m.on ? "נוסחאות פועל" : ""].filter(Boolean).join(", ") : "· חסר מפתח";
   $("#mathStat").textContent = (m.has_key ? "המפתח שמור." + todayLine(m.today) : "עוד אין מפתח.") + (m.error ? " " + m.error : "") + (mathMsg ? " " + mathMsg : "");
   $("#mathStat").title = m.has_key ? "הספירה היומית לפי שעון המחשב" : "";
   const tech = $("#mathTech");   // (the model's name and the slide reading of this run: the advanced tab)
@@ -1610,6 +1628,29 @@ function drawMath() {
   }
   $("#pastMath").hidden = !(m.on && pastHasImgs);
 }
+// how the answers are written (16.12.2026): the Gemini key, or the student's own AI subscription through its program on this computer (CLI)
+function drawVia(m) {
+  const apps = m.cli_apps || {}, found = m.cli || {}, via = m.via || "";
+  for (const r of document.querySelectorAll('input[name="via"]')) r.checked = r.value === via;
+  for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "נמצא במחשב" : "לא מותקן") + ")"; }
+  const a = apps[via];
+  $("#viaCli").hidden = !a;
+  if (a) $("#viaHow").textContent = found[via] ? a.app + " נמצא במחשב. אם עוד לא התחברת אליו: בטרמינל (PowerShell) להריץ " + a.login + " ולהתחבר עם החשבון של המנוי. אחר כך \"בדיקת חיבור\"."
+                                               : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install;
+}
+for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListener("change", async () => {
+  if (!r.checked) return;
+  const apps = (app && app.math && app.math.cli_apps) || {};
+  $("#viaCheckSt").textContent = "";
+  await mathSend({via: r.value}, r.value ? "נשמר: התשובות ייכתבו דרך המנוי ל‑" + (apps[r.value] || {}).name + "." : "נשמר: התשובות ייכתבו עם מפתח Gemini.");
+});
+$("#viaCheck").addEventListener("click", async () => {
+  const via = (app && app.math && app.math.via) || ""; if (!via) return;
+  const b = $("#viaCheck"), st = $("#viaCheckSt"); b.disabled = true; st.textContent = "בודק (עד דקה)...";
+  let r; try { r = await api("/api/cmd", {action: "cli_check", app: via}); } catch (e) { r = {ok: false, text: "לא הצלחתי לבדוק."}; }
+  b.disabled = false; st.textContent = (r.ok ? "✓ " : "") + (r.text || "");
+  if (r.found && app && app.math) { app.math.cli = r.found; mathSig = ""; drawMath(); }
+});
 async function mathSend(d, okText) {
   let r; try { r = await api("/api/cmd", Object.assign({action: "math_set"}, d)); } catch (e) { r = {ok: false}; }
   if (r.math && app) { app.math = r.math; mathSig = ""; drawMath(); }
@@ -1656,7 +1697,7 @@ function gpuStepWanted(d) {   // the same card as the bar (drawGpu), while there
 }
 function setupNeeds(d) {   // what the first run still asks for (the key step has no "דלגו")
   const m = (d && d.math) || {}, sk = setupSkipped(d), he = d && d.models && d.models.he;
-  return {key: !m.has_key, model: !!he && MODEL_NOT_READY.includes(he.state) && !sk.model, gpu: gpuStepWanted(d) && !sk.gpu};
+  return {key: !m.has_key && !m.cli_ok, model: !!he && MODEL_NOT_READY.includes(he.state) && !sk.model, gpu: gpuStepWanted(d) && !sk.gpu};
 }
 function setupWanted(d) { const n = setupNeeds(d); return n.key || n.model || n.gpu; }
 let modelPct = 0, modelSig = "", modelSigAt = Date.now();
@@ -2095,7 +2136,7 @@ function liveTip(s) {
 // in the settings (12.12.2026). Closed with "אחר כך" or Escape; it comes again only at the next launch, while there is still no key.
 let keyNagDone = false;
 function keyNag(d) {
-  if (keyNagDone || !d || !d.key_nag || (d.math && d.math.has_key)) return;
+  if (keyNagDone || !d || !d.key_nag || (d.math && (d.math.has_key || d.math.cli_ok))) return;
   if ([...document.querySelectorAll(".modal")].some(x => !x.hidden)) return;   // (another dialog first: this one waits for the next poll)
   keyNagDone = true;
   api("/api/cmd", {action: "key_nag_seen"});
@@ -2116,7 +2157,7 @@ function markEndSeen(f) {   // a lecture opens: if it is the one that just ended
 }
 function homeMode(d, seen) {
   const m = (d && d.math) || {}, s = d && d.session;
-  if (!m.has_key) return "first";
+  if (!m.has_key && !m.cli_ok) return "first";
   if (s && !s.done && (s.kind === "live" || s.yt)) return "live";
   if (s && s.done && s.saved && !s.discard && !s.error && endKey(s) !== seen) return "ended";
   if (setupWanted(d)) return "first";   // the Hebrew model or the NVIDIA card, not done and not skipped in this run

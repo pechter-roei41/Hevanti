@@ -3628,6 +3628,7 @@ class MathReader(threading.Thread):
             return {"on": math_on(s), "has_key": bool(s.get("key")), "model": self.model,
                     "ask": answers_ready(s),   # (a key with "answer here" on, or the student's own AI through its CLI)
                     "via": str(s.get("via") or ""), "cli_ok": bool(via), "cli": cli_found(),
+                    "cli_apps": {k: {x: v[x] for x in ("name", "app", "install", "login")} for k, v in CLI_APPS.items()},
                     "notes": str(s.get("notes") or ""),
                     "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
                     "waiting": self.q.qsize(), "done": self.done, "skipped": self.skipped, "error": self.error,
