@@ -201,6 +201,8 @@ with sync_playwright() as p:
             return False
 
     def one_green(pg, name):
+        pg.mouse.move(0, 0)   # (at rest: a button under the mouse has its hover shadow since 16.12.2026)
+        pg.wait_for_timeout(300)
         c = pg.evaluate(COUNT_JS)
         check(name + ": one solid green", len(c["greens"]) == 1, c["greens"])
         check(name + ": at most one shadow", len(c["shadows"]) <= 1, c["shadows"])

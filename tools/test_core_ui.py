@@ -1180,6 +1180,7 @@ with sync_playwright() as p:
     lv.wait_for_selector("#liveAsk .ais button", state="attached", timeout=10000)
     lv.evaluate("document.querySelectorAll('.modal').forEach(m => m.hidden = true)")
     lv.evaluate("setLivePanel(true, false)")   # (the side panel is closed by default since 12.12.2026: tools/test_live_panel.py)
+    lv.wait_for_timeout(400)   # (the colours change over 0.16 s since the hover of 16.12.2026: measured when it is over)
     SOLID = """() => [...document.querySelectorAll('#vLive button, #vLive a.btn')].filter(b => b.offsetParent !== null && !b.hidden)
           .filter(b => { const c = getComputedStyle(b).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && c === getComputedStyle(document.documentElement).getPropertyValue('--accent-solid-probe') || false; }).length"""
     solid = lv.evaluate("""() => { const p = document.createElement('button'); p.className = 'btn'; document.body.appendChild(p); const green = getComputedStyle(p).backgroundColor; p.remove();
