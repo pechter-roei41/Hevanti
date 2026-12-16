@@ -1668,6 +1668,48 @@ def model_download(lang):
     threading.Thread(target=work, daemon=True).start()
 
 
+SETUP_QUIET_S = 180   # Hevanti-Setup: minutes with no byte arriving end the download there (it goes on when Hevanti first opens)
+
+
+def setup_download_models(quiet_s=SETUP_QUIET_S):
+    """Hevanti-Setup (16.12.2026): the Hebrew model (about 1.6 GB) and the quick draft (about 70 MB) are downloaded while Hevanti is
+    installed, in a window of their own with the progress, so that the first launch only asks how to answer. A download that cannot
+    finish here (no internet, the window closed) is not an error: what came down stays, and Hevanti goes on from it when it opens.
+    Returns 0 always (the setup goes on)."""
+    show("הבנתי מורידה עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת). אפשר לסגור את החלון: ההורדה תמשיך כשהבנתי תיפתח.")
+    if not model_on_disk("he"):
+        model_download("he")
+        moved, since = DL_BYTES[0], time.monotonic()
+        while True:
+            time.sleep(1)
+            with MODEL_DL["lock"]:
+                st = MODEL_DL["he"]["state"]
+            if st not in ("downloading", "restarting"):
+                break
+            if DL_BYTES[0] != moved:
+                moved, since = DL_BYTES[0], time.monotonic()
+            elif time.monotonic() - since > quiet_s:
+                with MODEL_DL["lock"]:
+                    c = MODEL_DL["he"]["cancel"]
+                if c is not None:
+                    c.set()
+                sys.stdout.write("\n")
+                show("ההורדה לא מתקדמת (אין אינטרנט?). מה שכבר ירד נשמר, והבנתי תמשיך ממנו כשתיפתח.")
+                time.sleep(2)
+                return 0
+        sys.stdout.write("\n")
+        if st != "ready":
+            show("מודל התמלול לא ירד עד הסוף: " + (MODEL_DL["he"]["error"] or "") + " הבנתי תמשיך את ההורדה כשתיפתח.")
+            time.sleep(3)
+            return 0
+    show("מודל התמלול בעברית מוכן.")
+    try:
+        zip_download()
+    except Exception:
+        save_error("setup: quick draft")
+    return 0
+
+
 def model_restart(lang):
     """A download that looks stuck: stop it (the fast one stops at once, the regular one's process is ended) and start again from
     the same unfinished file. Only a running download is restarted; nothing is deleted."""
@@ -7335,8 +7377,8 @@ def quick_start_wanted(act=None):
         return False, "כבוי בהגדרות"
     if not s.get("consent_ok"):
         return False, "הפעלה ראשונה: מסך הבית שואל קודם"
-    if not (s.get("math") or {}).get("key"):
-        return False, "אין מפתח של Gemini"
+    if not (s.get("math") or {}).get("key") and not cli_via(s.get("math") or {}):   # (or the student's own AI through its CLI, 16.12.2026)
+        return False, "אין מפתח של Gemini ואין מנוי מחובר"
     if GPU["state"] in ("failed", "installing"):
         return False, "התקנת כרטיס המסך עוד לא הסתיימה"
     sess = APP.session
@@ -14146,6 +14188,12 @@ if __name__ == "__main__":
         _i = sys.argv.index("--set-update-check")
         save_settings(check_updates=sys.argv[_i + 1:_i + 2] != ["off"])
         sys.exit(0)
+    if "--download-models" in sys.argv:   # Hevanti-Setup: the Hebrew model while installing
+        try:
+            setup_download_models()
+        except Exception:
+            save_error("setup: model download")
+        hard_exit(0)
     if "--disconnect-ai" in sys.argv:   # Hevanti-Setup's uninstaller: take Hevanti out of the AI apps, quietly
         for _app in AI_APPS:
             try:

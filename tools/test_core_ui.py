@@ -906,8 +906,8 @@ with sync_playwright() as p:
           and pg.evaluate("document.querySelector('#hKeys').getBoundingClientRect().top >= document.querySelector('#hDay').getBoundingClientRect().bottom - 1"))
     L.save_settings(math={"plan": "paid"})   # (a settings file from before 12.12.2026: a paid AI plan and no key)
     pg.wait_for_function("document.querySelector('#vHome').dataset.mode === 'first'", timeout=8000)
-    check("an old 'paid AI plan' with no key: treated as no key (the first time), nothing about a subscription",
-          "מנוי" not in pg.inner_text("#vHome") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first")
+    check("an old 'paid AI plan' with no key: treated as no key (the first time), not as a connected subscription",
+          pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first" and "✓ מחובר" not in pg.inner_text("#vHome"))
     L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 
     pg.evaluate("openSettings('key')")

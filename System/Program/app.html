@@ -693,8 +693,14 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <li id="stKey">
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
-              <p class="sub">הבנתי שואלת את Gemini של Google בשבילך, עם מפתח שלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה.</p>
-              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button></div>
+              <p class="sub">הבנתי שואלת את Gemini של Google בשבילך, עם מפתח שלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. יש לך כבר מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר לענות דרכו.</p>
+              <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
+              <div class="hpaste" id="setupSub" hidden>
+                <p class="sub">הבנתי תענה דרך התוכנה של המנוי שלך, במחשב הזה. איזה מנוי?</p>
+                <div class="row" id="setupSubApps" role="group" aria-label="איזה מנוי"></div>
+                <p class="sub" id="setupSubHow"></p>
+                <p class="capstat" id="setupSubStat" role="status"></p>
+              </div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
                 <div class="row"><input type="password" id="setupKey" placeholder="להדביק כאן את המפתח (Ctrl+V)" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn ghost small" id="setupKeySave" type="button">שמירה ובדיקה</button></div>
@@ -1711,7 +1717,8 @@ function drawSetup() {
   const keyDone = !need.key, modelDone = keyDone && !need.model, gpuOn = gpuStepWanted(d) || (sk.gpu && !!d.gpu && d.gpu.cards > 0);
   // step 1: the answers
   stepState($("#stKey"), keyDone, !keyDone);
-  $("#stKeyDone").textContent = "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך.";
+  const viaApp = m.cli_ok && (m.cli_apps || {})[m.via];
+  $("#stKeyDone").textContent = viaApp ? "✓ מחובר: התשובות מגיעות מ‑" + viaApp.name + ", דרך המנוי שלך." : "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך.";
   if (keyDone && !$("#setupKeyStat").textContent.startsWith("המפתח לא")) $("#setupKeyStat").textContent = "";
   // step 2: the Hebrew model
   const he = (d.models && d.models.he) || {state: "checking"}, st = he.state;
@@ -1815,6 +1822,40 @@ $("#setupKey").addEventListener("paste", () => setTimeout(() => { if ($("#setupK
 $("#setupKey").addEventListener("keydown", e => { if (e.key === "Enter") setupSaveKey(); });
 // "יצירת מפתח והדבקה": Google's page opens (as the "open Google" link did in the old popup), and the box to paste into shows here
 $("#setupGo").addEventListener("click", () => { $("#setupPaste").hidden = false; window.open($("#setupOpen").href, "_blank", "noopener"); $("#setupKey").focus(); });
+// "יש לי מנוי" (16.12.2026): the student's own Claude / ChatGPT / Gemini, through its program on this computer. It is chosen only after a
+// check that it answers (installed and logged in), so the step is not marked done for a program that cannot answer yet.
+function drawSetupSub() {
+  const m = (app && app.math) || {}, apps = m.cli_apps || {}, found = m.cli || {}, box = $("#setupSubApps");
+  if (box.children.length) return;
+  for (const id of Object.keys(apps)) {
+    const b = el("button", "btn ghost small", apps[id].name); b.type = "button"; b.dataset.app = id;
+    b.setAttribute("aria-describedby", "setupSubHow");
+    b.title = apps[id].app + (found[id] ? " נמצא במחשב" : " לא מותקן");
+    b.onclick = () => setupSubPick(id);
+    box.appendChild(b);
+  }
+}
+async function setupSubPick(id) {
+  const m = (app && app.math) || {}, a = (m.cli_apps || {})[id] || {};
+  for (const b of $("#setupSubApps").children) b.setAttribute("aria-pressed", b.dataset.app === id ? "true" : "false");
+  $("#setupSubHow").textContent = ""; $("#setupSubStat").textContent = "בודק את " + a.app + " (עד דקה)...";
+  for (const b of $("#setupSubApps").children) b.disabled = true;
+  let r; try { r = await api("/api/cmd", {action: "cli_check", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  for (const b of $("#setupSubApps").children) b.disabled = false;
+  if (r.found && app && app.math) app.math.cli = r.found;
+  if (!r.ok) {
+    $("#setupSubStat").textContent = r.text || "";
+    $("#setupSubHow").textContent = r.found && !r.found[id] ? "" : "אחרי שמתחברים: ללחוץ שוב על " + a.name + ".";
+    return;
+  }
+  $("#setupSubStat").textContent = "";
+  await mathSend({via: id}, "מחובר: התשובות ייכתבו דרך המנוי ל‑" + a.name + ".");
+  drawSetup(); drawHome(); setupFocus();
+}
+$("#setupSubGo").addEventListener("click", () => {
+  const box = $("#setupSub"); box.hidden = !box.hidden; $("#setupSubGo").setAttribute("aria-expanded", String(!box.hidden));
+  if (!box.hidden) { drawSetupSub(); const f = $("#setupSubApps").firstElementChild; if (f) f.focus(); }
+});
 $("#hPrivGo").addEventListener("click", e => { e.preventDefault(); openSettings("priv"); });
 $("#mathForget").addEventListener("click", async () => {
   if (!(await confirmBox("למחוק את המפתח של Gemini?", "\"תשובה כאן\" וקריאת הנוסחאות ייעצרו עד שתשמרו מפתח חדש. השאלות והתשובות שכבר נשמרו נשארות. המפתח נמחק רק מהמחשב הזה (כדי לבטל אותו גם אצל Google: aistudio.google.com/apikey).", "מחיקה"))) return;
