@@ -206,6 +206,16 @@ check("off-topic questions (10.12.2026): the instructions first sort the questio
 check("...a course question the lecture did not cover is answered from general knowledge and says so, with fixed words, no lecturer and no times",
       L.GENERAL_MARK == "מהידע הכללי (לא מההרצאה):" and ("\"" + L.GENERAL_MARK + "\"") in sysi and "ואל תוסיף שעות" in sysi)
 check("...it knows what it runs on (no exact model: it changes between tries)", "Gemini של Google" in sysi)
+# 16.12.2026, a real lecture: "על איזה מודל אתה עובד?" right after a question on the lecture got the lecture answer again
+check("...a small-talk question stays small talk in the middle of a conversation on the lecture, and never repeats an earlier answer",
+      "על איזה מודל אתה עובד" in sysi and "גם באמצע שיחה על ההרצאה" in sysi and "אסור לחזור בה על תשובה קודמת" in sysi)
+check("...an unclear question gets a request to say it again, not a guess from the transcript",
+      "(ד)" in sysi and "אל תנחש ואל תענה מהתמלול" in sysi and "לנסח מחדש" in sysi and sysi.index("(ג)") < sysi.index("(ד)") < sysi.index("המרצה הסביר ש"))
+check("...a full follow-up question is read in the light of the earlier question and answer",
+      "שאלת המשך מלאה" in sysi and "בהקשר שלהן" in sysi)
+check("...the earlier turns go before this question, as turns of their own (question, then answer)",
+      [c["role"] for c in sent["body"]["contents"]] == ["user", "model"] * 6 + ["user"]
+      and sent["body"]["contents"][-2]["parts"][0]["text"] == "תשובה 7" and "מה המשפט האחרון" in user_text(sent))
 check("...the time now is sent just before the question (at the top it spoiled the cited times) (not a transcript line: never a source)",
       "(השעה עכשיו במחשב של הסטודנט: " in user_text(sent) and user_text(sent).index("הנגזרת") < user_text(sent).index("השעה עכשיו") < user_text(sent).index("השאלה שלי:")
       and L.cited_sources("(השעה עכשיו במחשב של הסטודנט: 11:52, יום שני, 7.12.2026)\n[11:50:00] משהו", "[11:52]") == [], user_text(sent)[:120])
