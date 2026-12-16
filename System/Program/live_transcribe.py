@@ -11420,6 +11420,9 @@ def live_state(since):
         out = {"total": len(live.all), "since": since, "draft": live.draft, "pending": round(live.pending_s, 1),
                "lag": round(live.lag, 1), "lag_show": live.lag_show, "load": round(live.load, 2), "fast": live.fast, "shot": live.shot[1] if live.shot else None,
                "info": dict(live.info), "ended": live.ended}
+    # a ★ that was pressed and waits for what was said before it to be transcribed (up to MARK_HOLD_S): the live screen shows it at
+    # once, at the end of the transcript, until its real line comes (16.12.2026: the band came half a minute or more after the press)
+    out["marks"] = [datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S") for t, _ in sorted(list(getattr(live, "marks_waiting", None) or []))]
     out["items"] = [{"t": t, "c": datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S"),
                      **({"img": x[len("[צילום מסך: "):-1]} if x.startswith("[צילום מסך: ") else {"x": x})}
                     for t, x in items]
@@ -13037,6 +13040,7 @@ def run_live(sess, lang, course=""):
     now_file.info.update(transcript=transcript_rel, device=dev, gpu=on_gpu, course=course, f=lecture_rel,
                          lang=LANG, started=start.strftime("%H:%M"), started_ts=start.timestamp())
     sess.transcript = path
+    now_file.marks_waiting = pending_marks   # (the live screen shows a ★ the moment it is pressed, before its line is written: live_state)
     with APP.lock:
         APP.live = now_file
         APP.lib_rev += 1

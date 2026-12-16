@@ -65,7 +65,7 @@ def open_live(b, width=1280, theme="light"):
         route.fulfill(response=resp, body=json.dumps(d))
     pg.route("**/api/app*", app)
     pg.route("**/api/live*", lambda r: r.fulfill(content_type="application/json", body=json.dumps(
-        {"total": len(LIVE), "since": 0, "draft": "", "pending": 0, "lag": 0, "fast": False, "shot": None, "info": {}, "ended": False, "items": LIVE})))
+        {"total": len(LIVE), "since": 0, "draft": "", "pending": 0, "lag": 0, "fast": False, "shot": None, "info": {}, "ended": False, "items": LIVE, "marks": state.get("marks", [])})))
     pg.goto(url + "/#live")
     pg.wait_for_selector("#liveAsk .ais button", state="attached", timeout=10000)
     pg.wait_for_timeout(700)
@@ -131,6 +131,22 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1500)
     check("not paused: no line", not pg.is_visible("#livePaused"))
     check("no script errors (2)", pg.errs == [], pg.errs)
+    pg.context.close()
+    # ---- 4b. a ★ just pressed shows at once at the end of the transcript, and goes when the server no longer has it waiting ----
+    # (16.12.2026: its line is written only after what was said before it is transcribed, so the band came half a minute late)
+    state["marks"] = ["00:09:00"]
+    pg = open_live(b)
+    pg.wait_for_timeout(1500)
+    wait = pg.evaluate("() => [...document.querySelectorAll('#liveLines li.markwait')].map(li => [li.textContent, li === li.parentElement.lastElementChild])")
+    check("★ waiting: one row at the end of the transcript, with its time and '★ סומן'", len(wait) == 1 and "★ סומן" in wait[0][0] and "00:09:00" in wait[0][0] and wait[0][1], wait)
+    band = pg.evaluate("() => { const li = document.querySelector('#liveLines li.markwait'), m = document.createElement('li'); m.className = 'mark'; li.parentElement.appendChild(m); const r = [getComputedStyle(li).backgroundColor, getComputedStyle(m).backgroundColor]; m.remove(); return r; }")
+    check("★ waiting: it has the band of a mark (yellow is only for marks)", band[0] == band[1], band)
+    pg.wait_for_timeout(1200)
+    check("★ waiting: drawn once, not added again on every poll", pg.evaluate("document.querySelectorAll('#liveLines li.markwait').length") == 1)
+    state["marks"] = []
+    pg.wait_for_timeout(1500)
+    check("★ written: the waiting row goes", pg.evaluate("document.querySelectorAll('#liveLines li.markwait').length") == 0)
+    check("no script errors (★)", pg.errs == [], pg.errs)
     pg.context.close()
     # ---- 5. 320 px, light and dark, large text and no motion: nothing scrolls sideways, open or closed ----
     L.save_settings(a11y_view={"tx": 2.0, "read": True}, a11y_still=True)

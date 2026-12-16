@@ -423,6 +423,8 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acce
 .lines li.note,.lines li.gap{color:var(--muted);font-style:italic;font-size:14px}
 .lines li.draft{color:var(--muted);font-style:italic}
 .lines li.draft .ts{color:var(--muted)}
+.lines li.markwait{background:var(--mark-line);color:var(--fg)}   /* a ★ just pressed: shown at once, until its line is written (16.12.2026) */
+.lines li.markwait .ts{color:var(--fg)}
 .lines li.hit{background:var(--now);color:var(--now-ink)}
 .ts{font-family:var(--f-mono);font-size:14px;color:var(--muted);direction:ltr;unicode-bidi:isolate;padding-top:3px;white-space:nowrap}
 .side{display:grid;gap:12px;min-width:0}
@@ -2983,6 +2985,7 @@ $("#cDelete").addEventListener("click", async () => {
 
 // ---------- a live lecture ----------
 let liveSince = 0, liveItems = [], liveFollow = true, liveLast = null, liveStudyF = "";
+const liveWaitSeen = new Set();   // (the waiting ★ already drawn with the highlighter: drawn once, not on every poll)
 $("#liveStudyGo").addEventListener("click", () => { if (liveStudyF) location.hash = "t=" + encodeURIComponent(liveStudyF); });
 function renderLiveHead(s) {
   if (!s || s.kind !== "live") return;
@@ -3067,12 +3070,19 @@ async function pollLive() {
   liveLast = d;
   const box = $("#liveLines"), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   const draftEl = box.querySelector("li.draft"); if (draftEl) draftEl.remove();
+  box.querySelectorAll("li.markwait").forEach(x => x.remove());   // (drawn again below, after the new lines: a ★ whose line came is gone)
   const fresh = liveSince > 0;   // (the first batch is what was already said: no drawing)
   for (const x of d.items) { liveItems.push(x); appendLine(box, x, fresh); }
   if (liveSince && d.items.length) srSay(d.items.filter(x => x.x && !markOf(x)).map(x => x.x).join(" "));
   liveSince = d.total;
   if (d.draft) { const li = el("li", "draft"); li.appendChild(el("span", "ts", "עכשיו")); const sp = el("span", "", "טיוטה: " + d.draft); sp.dir = "auto"; li.appendChild(sp); box.appendChild(li); }
   else if (d.pending >= 3 && !d.ended) { const li = el("li", "draft"); li.appendChild(el("span", "ts", "עכשיו")); li.appendChild(el("span", "", "מה שנאמר ב-" + Math.round(d.pending) + " השניות האחרונות עוד בתמלול...")); box.appendChild(li); }
+  // a ★ that was pressed and waits for what was said before it (the server writes its line only after that is transcribed, up to
+  // a minute and a half): shown at once at the end of the transcript, so a press is never left without an answer on this screen
+  for (const c of (d.marks || [])) {
+    const li = el("li", "markwait"); li.append(el("span", "ts", c), el("span", "", "★ סומן · יופיע בתמלול בעוד רגע"));
+    box.appendChild(li); if (!liveWaitSeen.has(c)) { liveWaitSeen.add(c); if (fresh) sweepLine(li); }
+  }
   const ph = $("#livePh"); if (ph) ph.remove();
   if (!box.children.length && !d.ended) { const li = el("li", "note", "השורות הראשונות יופיעו אחרי חצי דקה בערך. כדאי לוודא שההרצאה מתנגנת ושהסאונד לא מושתק."); li.id = "livePh"; box.appendChild(li); }
   if (liveFollow && (atEnd || d.items.length)) box.scrollTop = box.scrollHeight;

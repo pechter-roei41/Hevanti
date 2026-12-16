@@ -235,6 +235,18 @@ L.log_tokens("gemini-3.6-flash", None, 10, False, time.time(), True)
 L._USAGE["at"] = 0
 ut = L.usage_today()
 check("today's counts: questions, slides read, slides not sent, quota", ut == {"asks": 1, "reads": 1, "skipped": 1, "failed": 1, "quota": 1}, ut)
+# a ★ that waits for its line is in /api/live at once, as the time it was pressed (16.12.2026)
+import types as _ty  # noqa: E402
+_t0 = datetime.datetime(2026, 12, 16, 9, 31, 5).timestamp()
+_lv = _ty.SimpleNamespace(lock=threading.Lock(), all=[], draft="", pending_s=0.0, lag=0.0, lag_show=0, load=0.0, fast=False, shot=None,
+                          info={}, ended=False, marks_waiting=[(_t0 + 7, "[סימון: חשוב]"), (_t0, "[סימון: חשוב]")])
+_old_live, L.APP.live = L.APP.live, _lv
+try:
+    check("live: the waiting ★ go with the screen's lines, by the time they were pressed", L.live_state(0).get("marks") == ["09:31:05", "09:31:12"], L.live_state(0).get("marks"))
+    _lv.marks_waiting = []
+    check("live: none waiting, none shown", L.live_state(0).get("marks") == [])
+finally:
+    L.APP.live = _old_live
 # what a question was, in the log (16.12.2026): a question, "what did I miss" with its minutes, a whole-lecture task; never any content
 check("token log: ask_what tells a question, 'what I missed' and a task apart",
       L.ask_what({}) == "ask" and L.ask_what({"minutes": 7}) == "missed:7" and L.ask_what({}, 15) == "missed:15"
