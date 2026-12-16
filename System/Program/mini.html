@@ -154,6 +154,15 @@ html.a-read body{line-height:1.9;letter-spacing:.015em;word-spacing:.14em}
 html.a-contrast{--muted:var(--fg);--line:#7d7d7d}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
 html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!important;transition:none!important}
+/* hover (16.12.2026): every button rises 1px over 0.16 s, and a button with a shape (.btn) gets a soft shadow under it; pressed, it goes
+   back down. With motion off (the system setting or "no animations and motion") nothing moves: the colour change of hover stays.
+   (The `translate` property, so it never fights a button's own transform, e.g. the centred "back to now".) */
+@media (prefers-reduced-motion:no-preference){
+  html:not(.a-still) button:not(.linkish){transition:translate .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s cubic-bezier(.2,.8,.2,1),background-color .16s ease,filter .16s ease,border-color .16s ease}
+  html:not(.a-still) button:not(.linkish):not(:disabled):hover{translate:0 -1px}
+  html:not(.a-still) button.btn:not(:disabled):hover,html:not(.a-still) .kinds button:not(:disabled):hover,html:not(.a-still) button.go:not(:disabled):hover,html:not(.a-still) button.app:not(:disabled):hover{box-shadow:0 3px 8px -2px rgb(0 0 0 / .22)}
+  html:not(.a-still) button:not(.linkish):not(:disabled):active{translate:0 0;box-shadow:none;transition-duration:.05s}
+}
 </style>
 </head>
 <body>
