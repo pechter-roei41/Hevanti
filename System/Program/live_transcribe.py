@@ -214,6 +214,7 @@ QUIET_RMS = 0.0015   # sound that reaches us but is this quiet (and not silent):
                      # volume under the old 0.003 (the warning showed twice at an ordinary YouTube volume, 30.11.2026; estimated with the Windows voice
                      # and pauses on 7.12.2026, not on a real lecture: the real-lecture checklist says to look)
 QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
+IDLE_ASK_S = 15 * 60   # a live lecture with no new line (nothing said, no new slide, no ★) for this long, and nothing playing: ask whether to stop
 MARK_HOLD_S = 90     # a ★ waits for the line of what was said before it at most this long, then is written anyway
 SILENCED_WARN_S = 8  # the speakers muted or at 0% for this long: the floating window says so (laptop test 12.12.2026)
 FAST_ON_LAG_S = 10   # on a GPU, falling this far behind -> fast mode (1 option per sentence instead of 5)
@@ -5584,6 +5585,16 @@ def quiet_sound_warning(state, level, seconds, now):
     return None
 
 
+IDLE_NOTICE = "לא נשמע כאן כלום כבר רבע שעה, ונראה שההרצאה נגמרה. לעצור את ההקלטה?"
+
+
+def idle_ask_due(last_t, idle_from, now, playing):
+    """Whether to ask the student if the lecture is over (16.12.2026): no new line in the transcript (speech, a slide, a ★) for IDLE_ASK_S
+    since the later of the last line and the last "continue" (`idle_from`), and nothing playing on the computer (a silent part of a video
+    that plays is still the lecture). Hevanti only asks: it never stops by itself."""
+    return not playing and now - max(last_t or 0.0, idle_from or 0.0) >= IDLE_ASK_S
+
+
 QUIET_NOTICE = "הקול שמגיע להבנתי שקט מאוד, אז התמלול עלול לצאת לא מדויק. כדאי להגביר את עוצמת השמע במחשב."
 
 
@@ -7898,6 +7909,8 @@ def _toast_image(text="סומן", scale=1.0, dark=False, glyph="star"):
                              ((255, 255, 255), (23, 38, 31), (221, 215, 196), (247, 221, 123))
     if glyph == "check":   # a saved lecture: Green Soft chip with a green check (yellow is only for marks)
         band, ink_glyph = ((37, 56, 43), (91, 199, 154)) if dark else ((220, 235, 223), (27, 110, 75))
+    elif glyph == "pause":   # "is the lecture over?": the warning chip of DESIGN.md (warn-bg, warn-fg) with two bars
+        band, ink_glyph = ((58, 49, 34), (235, 208, 142)) if dark else ((251, 240, 218), (107, 80, 32))
     else:
         ink_glyph = ink
     K = 4   # drawn four times larger, then reduced: smooth edges
@@ -7934,7 +7947,10 @@ def _toast_image(text="סומן", scale=1.0, dark=False, glyph="star"):
     d.rounded_rectangle([cx0, cy0, cx0 + chip_w, cy0 + chip_h], radius=int(round(6 * k)), fill=band + (255,))
     import math
     mx, my, ro, ri = cx0 + chip_w / 2, cy0 + chip_h / 2 + 0.5 * k, 9.5 * k, 4.0 * k   # the ★, five points
-    if glyph == "check":
+    if glyph == "pause":
+        for dx in (-4.2 * k, 1.4 * k):
+            d.rounded_rectangle([mx + dx, my - 7 * k, mx + dx + 2.8 * k, my + 6 * k], radius=int(round(1.2 * k)), fill=ink_glyph + (255,))
+    elif glyph == "check":
         cp = [(mx - 7 * k, my + 0.5 * k), (mx - 2 * k, my + 5.5 * k), (mx + 7.5 * k, my - 5.5 * k)]
         d.line(cp, fill=ink_glyph + (255,), width=int(round(3.2 * k)), joint="curve")
         for x_, y_ in cp:
@@ -8033,7 +8049,7 @@ class MiniButton(threading.Thread):
         st = {"hover": False, "hv": 0.0, "hv_t": 0.0, "hv_last": 0.0, "hv_timer": False, "down": None, "shown": False, "corner": "", "pulsed": None, "pulse_until": 0.0, "pulse_on": False,
               "pt": 0.0, "target": 0, "a_t": 0.0, "anim_timer": False, "anim_last": 0.0, "err_logged": False, "sig": None,
               "shadow_hwnd": 0, "shadow_alpha": None, "shadow_bad": False,
-              "mark_n": APP.mark_n, "saved_n": APP.saved_n, "toast_hwnd": 0, "toast_on": False, "toast_until": 0.0, "toast_kind": "",
+              "mark_n": APP.mark_n, "saved_n": APP.saved_n, "idle_n": APP.idle_n, "toast_hwnd": 0, "toast_on": False, "toast_until": 0.0, "toast_kind": "",
               "motion": _motion_allowed(), "beat_timer": False}
 
         def look():
@@ -8366,6 +8382,11 @@ class MiniButton(threading.Thread):
                         hwnd_m = 0
                     if not (hwnd_m and u.IsWindowVisible(hwnd_m) and not u.IsIconic(hwnd_m)):
                         show_toast("ההרצאה נשמרה", "check", 4.5, "saved")
+                n = APP.idle_n
+                if n != st["idle_n"]:
+                    st["idle_n"] = n
+                    if st["shown"] and not _mini_visible(u):   # (a click on the button opens the floating window, which asks)
+                        show_toast("ההרצאה נגמרה? לעצירה: כאן", "pause", 60, "idle")
                 if st["toast_on"] and (time.time() > st["toast_until"] or (st["toast_kind"] == "mark" and not st["shown"])):
                     u.ShowWindow(st["toast_hwnd"], 0)
                     st["toast_on"] = False
@@ -10038,6 +10059,7 @@ class App:
         self.backup = None   # the library backup: None, or {"state": "running" | "done" | "error", ...}
         self.saved_n = 0
         self.mark_n = 0
+        self.idle_n = 0   # (a live lecture with nothing new for a quarter of an hour: the round button asks, see toast_tick)
         self.first_view = ""
         self.key_nag = False   # this launch opened the app window with no Gemini key: the page says once that a key is a must (key_nag_wanted)
         self.go = {"view": "", "n": 0}   # a request to the app window that is already open: show this screen (the page reads it once per number)
@@ -10540,6 +10562,13 @@ class App:
                 return {"ok": True, **(self.backup or {"state": "idle"})}
         if a == "quit":
             self.quit_evt.set()
+            return {"ok": True}
+        if a == "idle_continue":   # "the lecture is not over": asked again only after another IDLE_ASK_S with nothing new
+            with self.lock:
+                live = self.live
+            if live is not None:
+                live.info["idle_from"] = time.time()
+                live.info["idle_ask"] = None
             return {"ok": True}
         if a == "quiet_dismiss":   # the student closed the quiet-sound notice (an X): hidden until the end of this lecture (the next one starts a new info)
             with self.lock:
@@ -13472,6 +13501,17 @@ def run_live(sess, lang, course=""):
         while not sess.stop.is_set():
             if pending_marks and not yt:   # nothing transcribed for a while (silence): a ★ waits at most MARK_HOLD_S
                 flush_marks(time.time() - MARK_HOLD_S)
+            if not yt:   # nothing has happened for a quarter of an hour: the floating window and the live screen ask whether to stop
+                with now_file.lock:
+                    last_t = now_file.all[-1][0] if now_file.all else start.timestamp()
+                if pending_marks:
+                    last_t = max(last_t, pending_marks[-1][0])
+                due = idle_ask_due(last_t, now_file.info.get("idle_from") or start.timestamp(), time.time(), MEDIA_STATUS == "Playing")
+                if due and not now_file.info.get("idle_ask"):
+                    log("לא נשמע כלום כבר רבע שעה. אם ההרצאה נגמרה, אפשר לעצור את ההקלטה (בחלון הצף או במסך ההרצאה).")
+                    with APP.lock:
+                        APP.idle_n += 1   # (the round button says so too, when the floating window is closed)
+                now_file.info["idle_ask"] = IDLE_NOTICE if due else None
             now = time.monotonic()
             # ---- watchdog: keep listening after sleep / device change / errors ----
             if now - last_loop > 20:

@@ -44,7 +44,7 @@ L.save_settings(consent_ok=True, math={"key": L.keep_secret("AQ.fake"), "ask": T
 
 
 def info():
-    return {"sound_warn": state["warn"], "quiet_warn": state["quiet"]}
+    return {"sound_warn": state["warn"], "quiet_warn": state["quiet"], "idle_ask": state.get("idle")}
 
 
 def cmds_of(pg):
@@ -116,6 +116,21 @@ with sync_playwright() as p:
         state["quiet"] = None
         pg.wait_for_timeout(1500)
         check(f"{scheme}: the volume is up: nothing shows", pg.is_hidden("#quietWarn") and pg.is_hidden("#sndWarn"))
+        # nothing new for a quarter of an hour (16.12.2026): the floating window asks whether to stop, and only asks
+        state["idle"] = L.IDLE_NOTICE
+        pg.wait_for_selector("#idleAsk:not([hidden])", timeout=10000)
+        check(f"{scheme}: idle: the question shows, with 'stop and save' and 'keep recording'", pg.text_content("#idleText") == L.IDLE_NOTICE
+              and pg.text_content("#idleStop") == "לעצור ולשמור" and pg.text_content("#idleGo") == "להמשיך להקליט" and pg.get_attribute("#idleAsk", "role") == "alertdialog")
+        check(f"{scheme}: idle: nothing was stopped by itself", not any(x.get("action") == "stop" for x in sent), sent)
+        check(f"{scheme}: idle: at 320 px no sideways scroll", pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
+        pg.click("#idleGo")
+        pg.wait_for_timeout(300)
+        check(f"{scheme}: idle: 'keep recording' hides it and tells Hevanti (idle_continue)", pg.is_hidden("#idleAsk") and {"action": "idle_continue"} in sent, sent)
+        pg.wait_for_selector("#idleAsk:not([hidden])", timeout=10000)
+        pg.click("#idleStop")
+        pg.wait_for_timeout(300)
+        check(f"{scheme}: idle: 'stop and save' stops and keeps the lecture", {"action": "stop", "discard": False} in sent, sent)
+        state["idle"] = None
         state["warn"] = MSG
         check(f"{scheme}: no page errors", not errs, errs)
 
@@ -159,6 +174,18 @@ with sync_playwright() as p:
         state["quiet"] = None
         pg.wait_for_timeout(1500)
         check(f"app {scheme}: the volume is up: nothing shows", pg.is_hidden("#liveSnd"))
+        state["idle"] = L.IDLE_NOTICE
+        pg.wait_for_selector("#liveIdle:not([hidden])", timeout=10000)
+        check(f"app {scheme}: idle: the live screen asks too", pg.text_content("#liveIdleText") == L.IDLE_NOTICE and pg.is_visible("#liveIdleStop") and pg.is_visible("#liveIdleGo"))
+        check(f"app {scheme}: idle: at 320 px no sideways scroll", pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
+        pg.click("#liveIdleGo")
+        pg.wait_for_timeout(300)
+        check(f"app {scheme}: idle: 'keep recording' tells Hevanti", pg.is_hidden("#liveIdle") and {"action": "idle_continue"} in sent, sent)
+        pg.wait_for_selector("#liveIdle:not([hidden])", timeout=10000)
+        pg.click("#liveIdleStop")
+        pg.wait_for_timeout(300)
+        check(f"app {scheme}: idle: 'stop and save' stops, with no second question", {"action": "stop"} in sent and pg.is_hidden("#confirmBox") if pg.query_selector("#confirmBox") else {"action": "stop"} in sent, sent)
+        state["idle"] = None
         check(f"app {scheme}: no page errors", not errs, errs)
     b.close()
 

@@ -893,6 +893,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <p class="sub" style="margin-top:0">בדף ההרצאה: התמלול המלא, הסימונים ושאלה חופשית על ההרצאה.</p>
       <div class="row"><button class="btn ghost" id="liveStudyGo" type="button">לדף ההרצאה ←</button></div></div>
     <div class="msg livepaused" id="liveSnd" hidden><span role="alert" id="liveSndText"></span><button class="btn ghost small" id="liveSndX" type="button" hidden>סגירה עד סוף ההרצאה</button></div>
+    <div class="msg livepaused" id="liveIdle" role="alertdialog" aria-labelledby="liveIdleText" hidden><span id="liveIdleText"></span><button class="btn ghost small" id="liveIdleStop" type="button">לעצור ולשמור</button><button class="btn ghost small" id="liveIdleGo" type="button">להמשיך להקליט</button></div>
     <div class="msg livepaused" id="livePaused" hidden></div>
     <div class="split closed" id="liveSplit">
       <div class="tbox">
@@ -3110,6 +3111,9 @@ async function pollLive() {
   if (d.lag > Math.max(15, d.lag_show || 0)) add("איחור", Math.round(d.lag) + " שניות" + (d.fast ? " (מצב מהיר)" : ""));
   if (info.transcript) add("נשמר ב", info.transcript);
   // the sound: the speakers are muted (nothing reaches Hevanti), or what arrives is very quiet (the transcript may be wrong; it has an X): the same lines as in the floating window
+  const idle = d.ended ? "" : (info.idle_ask || "");   // nothing new for a quarter of an hour: is the lecture over? (Hevanti only asks)
+  $("#liveIdle").hidden = !idle;
+  if ($("#liveIdleText").textContent !== idle) $("#liveIdleText").textContent = idle;
   const snd = d.ended ? "" : (info.sound_warn || info.quiet_warn || ""), sndBox = $("#liveSnd");
   sndBox.hidden = !snd;
   if ($("#liveSndText").textContent !== snd) $("#liveSndText").textContent = snd;
@@ -3125,6 +3129,8 @@ $("#liveLines").addEventListener("scroll", () => {
 });
 $("#liveFollow").addEventListener("click", () => { const b = $("#liveLines"); b.scrollTop = b.scrollHeight; liveFollow = true; $("#liveFollow").hidden = true; });
 $("#liveStop").addEventListener("click", stopSession);
+$("#liveIdleStop").addEventListener("click", () => { $("#liveIdle").hidden = true; api("/api/cmd", {action: "stop"}).catch(() => {}); });   // (the button already says it: no second question)
+$("#liveIdleGo").addEventListener("click", () => { $("#liveIdle").hidden = true; api("/api/cmd", {action: "idle_continue"}).catch(() => {}); $("#liveFind").focus(); });
 $("#liveSndX").addEventListener("click", () => { $("#liveSnd").hidden = true; api("/api/cmd", {action: "quiet_dismiss"}).catch(() => {}); $("#liveFind").focus(); });
 // The side panel of the live lecture screen (the question to the AI, the last screenshot, what is photographed):
 // closed by default, so the transcript has the whole width; the choice is saved in the settings (live_panel), so the

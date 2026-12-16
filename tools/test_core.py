@@ -235,6 +235,22 @@ L.log_tokens("gemini-3.6-flash", None, 10, False, time.time(), True)
 L._USAGE["at"] = 0
 ut = L.usage_today()
 check("today's counts: questions, slides read, slides not sent, quota", ut == {"asks": 1, "reads": 1, "skipped": 1, "failed": 1, "quota": 1}, ut)
+# is the lecture over? (16.12.2026): asked after a quarter of an hour with no new line and nothing playing; "continue" starts the count again
+check("idle: not before a quarter of an hour", not L.idle_ask_due(1000.0, 0.0, 1000.0 + L.IDLE_ASK_S - 1, False))
+check("idle: after it, asked", L.idle_ask_due(1000.0, 0.0, 1000.0 + L.IDLE_ASK_S, False))
+check("idle: not while something plays on the computer", not L.idle_ask_due(1000.0, 0.0, 1000.0 + 2 * L.IDLE_ASK_S, True))
+check("idle: 'continue' waits another quarter of an hour", not L.idle_ask_due(1000.0, 5000.0, 5000.0 + L.IDLE_ASK_S - 1, False)
+      and L.idle_ask_due(1000.0, 5000.0, 5000.0 + L.IDLE_ASK_S, False))
+import types as _ty  # noqa: E402
+_lv2 = _ty.SimpleNamespace(info={"idle_ask": L.IDLE_NOTICE})
+_old_live2, L.APP.live = L.APP.live, _lv2
+try:
+    _r = L.APP.command({"action": "idle_continue"})
+    check("idle: 'continue' hides the question and starts the count again", _r.get("ok") and _lv2.info["idle_ask"] is None and time.time() - _lv2.info["idle_from"] < 5, _lv2.info)
+finally:
+    L.APP.live = _old_live2
+_tim = L._toast_image("ההרצאה נגמרה? לעצירה: כאן", 1.0, False, "pause")
+check("idle: the message above the round button draws (a pause chip)", _tim[1] > 50 and _tim[2] > 5, _tim[1:])
 # a ★ that waits for its line is in /api/live at once, as the time it was pressed (16.12.2026)
 import types as _ty  # noqa: E402
 _t0 = datetime.datetime(2026, 12, 16, 9, 31, 5).timestamp()
