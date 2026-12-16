@@ -4038,15 +4038,30 @@ def usage_today():
     return out
 
 
-def log_tokens(model, usage, body_chars, ok, started, quota=False, kind="ask"):
+def ask_what(d, minutes=0):
+    """What a question to the tutor is, for tokens.jsonl (no content): "ask" (a question), "missed:N" ("what did I miss", N minutes)
+    or "task:<name>" (a whole-lecture task: summary, exam...). Lets the cost of each be read apart (16.12.2026)."""
+    t = str((d or {}).get("task") or "")
+    if t:
+        return "task:" + t[:24]
+    try:
+        m = int(minutes or (d or {}).get("minutes") or 0)
+    except (TypeError, ValueError):
+        m = 0
+    return "missed:%d" % m if m > 0 else "ask"
+
+
+def log_tokens(model, usage, body_chars, ok, started, quota=False, kind="ask", what=None):
     """For the developer, and the counts of today in the settings: one JSON line per question or slide read (model,
-    tokens, size, seconds; kind: ask / read / skip). Never holds the question, the answer or the slide; never raises."""
+    tokens, size, seconds; kind: ask / read / skip; what: see ask_what). Never holds the question, the answer or the slide; never raises."""
     try:
         u = usage or {}
         row = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "model": model, "ok": bool(ok), "quota": bool(quota),
                "sec": round(time.monotonic() - started, 1), "chars": body_chars,
                "prompt": u.get("promptTokenCount"), "out": u.get("candidatesTokenCount"),
                "thoughts": u.get("thoughtsTokenCount"), "total": u.get("totalTokenCount")}
+        if what:
+            row["what"] = what
         TOKENS_FILE = os.path.join(LOCAL_DIR, "tokens.jsonl")
         os.makedirs(LOCAL_DIR, exist_ok=True)
         if os.path.isfile(TOKENS_FILE) and os.path.getsize(TOKENS_FILE) > TOKENS_MAX:
@@ -4105,7 +4120,7 @@ def _stream_warning(text_seen, block, finish):
     return ("Gemini לא ענה: השאלה נחסמה. " if block else "Gemini לא ענה: ") + why + "."
 
 
-def _ask_again(reader, key, body, failed_model, task):
+def _ask_again(reader, key, body, failed_model, task, what=None):
     """The answer of `failed_model` was cut because Google was busy: the same question on another model.
     (pieces, first, model, usage, info, started) when it started to answer, None when no other model did."""
     try:
@@ -4122,7 +4137,7 @@ def _ask_again(reader, key, body, failed_model, task):
         first = next(pieces, "")
     except MathError as e:
         reader.failed(model, e)
-        log_tokens(model, None, len(json.dumps(body, ensure_ascii=False)), False, started, e.kind == "quota")
+        log_tokens(model, None, len(json.dumps(body, ensure_ascii=False)), False, started, e.kind == "quota", what=what)
         return None
     if not first.strip():   # (no text - empty, or blocked with only a reason: the cut answer and its ⚠ line are worth more than that)
         return None
@@ -11735,6 +11750,7 @@ def _app_handler():
             if not key or s.get("ask") is False:
                 return self._json({"ok": False, "error": "התשובות בתוך הבנתי לא מוגדרות: בהגדרות ← מפתח."}, 400)
             reader = math_reader()
+            minutes = 0
             try:
                 if d.get("where") == "mini":   # the small window: the server knows what was said
                     question, minutes = mini_question(d)   # ("what I missed" - 3 / 7 / 15 minutes: a ready question over more minutes than the usual 5)
@@ -11749,6 +11765,7 @@ def _app_handler():
                     if note:
                         d = dict(d, context=str(d.get("context") or "") + "\n" + note)
                 body = tutor_body(d)
+                what = ask_what(d, minutes)
                 pieces, first, last_err, quota_err = None, "", None, None
                 usage, started, chars, used, info = {}, time.monotonic(), len(json.dumps(body, ensure_ascii=False)), "", {}
                 task = bool(d.get("task"))   # (a whole lecture takes longer to start, and may try more models)
@@ -11782,7 +11799,7 @@ def _app_handler():
                             if spare and not any("lite" in m for m in models):   # (a quota says nothing about the light model)
                                 models.append(spare.pop())
                         reader.failed(model, e)
-                        log_tokens(model, None, chars, False, started, e.kind == "quota")
+                        log_tokens(model, None, chars, False, started, e.kind == "quota", what=what)
                 if pieces is None:
                     raise quota_err or last_err or MathError("Gemini לא ענה.")   # (the quota is what one can act on)
             except MathError as e:
@@ -11816,11 +11833,11 @@ def _app_handler():
                         if retried or e.kind != "busy":
                             raise
                         retried = True   # (once per question: each try is a request of the free quota)
-                        log_tokens(used, usage, chars, False, started)
+                        log_tokens(used, usage, chars, False, started, what=what)
                         reader.failed(used, e)
                         self.wfile.write(ASK_RETRYING.encode("utf-8"))   # the page: "Gemini עמוס, מנסה שוב..." under the cut answer
                         self.wfile.flush()
-                        again = _ask_again(reader, key, body, used, task)
+                        again = _ask_again(reader, key, body, used, task, what)
                         if again is None:
                             raise e   # (no other model answered: the cut answer stays, with its ⚠ line)
                         pieces, first, used, usage, info, started = again
@@ -11850,7 +11867,7 @@ def _app_handler():
                     pass
                 except Exception:
                     save_error("answer cited")
-            log_tokens(used, usage, chars, ok and bool(answer) and not info.get("warn"), started)   # (a cut answer is not "ok")
+            log_tokens(used, usage, chars, ok and bool(answer) and not info.get("warn"), started, what=what)   # (a cut answer is not "ok")
             if ok and answer and not info.get("warn"):   # (a cut or blocked answer is not kept: a cut summary must not replace a good one)
                 tutor_save(d, answer, ld_at_start)
 
