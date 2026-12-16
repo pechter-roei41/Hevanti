@@ -261,7 +261,7 @@ for mode, what in (("503", "busy"), ("404", "gone (retired)")):
     reset()
     BEHAVE[MODELS[0]] = mode
     code, body = ask()
-    check(f"a model that is {what}: the next model answers", code == 200 and body == "שלום לכולם" and asked()[-1]["model"] == MODELS[1], (code, body, [x["model"] for x in asked()]))
+    check(f"a model that is {what}: the light model answers next (not a second strong one, 16.12.2026)", code == 200 and body == "שלום לכולם" and asked()[-1]["model"] == MODELS[2], (code, body, [x["model"] for x in asked()]))
     check(f"...and it is tried last from now on", reader.order[-1] == MODELS[0], reader.order)
 
 # Google busy in the middle of the answer (503 after the first words, seen on 6.12.2026): once more on another model, and the page drops the cut answer
@@ -297,7 +297,13 @@ code, body = ask()
 d = as_json(body)
 check("every model busy: said so, and it is not the quota (no other AI is offered for it)",
       code == 400 and d.get("ok") is False and not d.get("quota") and "עמוס" in d.get("error", ""), (code, body))
-check("...a live question tried two models, not all three", [x["model"] for x in asked()] == MODELS[:2], [x["model"] for x in asked()])
+check("...a live question tried two models, not all three: the first, then the light one (16.12.2026: the strong ones were busy for minutes)",
+      [x["model"] for x in asked()] == [MODELS[0], MODELS[2]], [x["model"] for x in asked()])
+reset()
+BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = "503"
+code, body = ask()
+check("the strong models busy: the light model answers on the second try, not after a second strong one",
+      code == 200 and body == "שלום לכולם" and [x["model"] for x in asked()] == [MODELS[0], MODELS[2]], (code, [x["model"] for x in asked()]))
 
 reset()
 BEHAVE[MODELS[0]] = "401"

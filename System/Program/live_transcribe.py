@@ -11770,6 +11770,7 @@ def _app_handler():
                 usage, started, chars, used, info = {}, time.monotonic(), len(json.dumps(body, ensure_ascii=False)), "", {}
                 task = bool(d.get("task"))   # (a whole lecture takes longer to start, and may try more models)
                 models = reader.models_to_try(key, quick=not task)   # (a live question does not wait long to find the models)
+                every = list(models)
                 spare = []   # the light model, tried once more only when the quota stopped the others (it has a quota of its own)
                 if not task:
                     spare = [m for m in models[GEMINI_LIVE_MODELS:] if "lite" in m][:1]
@@ -11800,6 +11801,15 @@ def _app_handler():
                                 models.append(spare.pop())
                         reader.failed(model, e)
                         log_tokens(model, None, chars, False, started, e.kind == "quota", what=what)
+                        if not task and e.kind != "quota":
+                            # busy or slow (not the quota): the next try of a live question is the light model. On 16.12.2026 the
+                            # strong models gave 503 or no answer in time for minutes while the light one answered within seconds,
+                            # and the student waited 25 s for an error. (The quota keeps its order: the light model is its spare.)
+                            i = models.index(model)
+                            lite = next((m for m in every if "lite" in m and m not in models[:i + 1]), None)
+                            if lite and models[i + 1:] and models[i + 1] != lite:
+                                rest = [m for m in models[i + 1:] if m != lite]
+                                models[i + 1:] = [lite] + rest[:len(models) - i - 2]
                 if pieces is None:
                     raise quota_err or last_err or MathError("Gemini לא ענה.")   # (the quota is what one can act on)
             except MathError as e:
