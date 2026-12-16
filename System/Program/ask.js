@@ -507,6 +507,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           let d = {}; try { d = await r.json(); } catch (x) {}
           const er = new Error(d.error || "לא הצלחתי לקבל תשובה."); er.quota = !!d.quota; er.wait = d.wait || 0; throw er;
         }
+        if (r.headers.get("X-BZM-Img") === "0") { body.img = ""; body.n = ""; }   // (the slide was not sent - nothing clear in it: not shown as a source)
         const rd = r.body.getReader(), dec = new TextDecoder();
         let raw = "";
         for (;;) {

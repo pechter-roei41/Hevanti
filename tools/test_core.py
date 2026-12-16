@@ -1399,6 +1399,34 @@ _n = np.zeros((1080, 1920, 4), np.uint8); _n[5:9, 5:9, :3] = 40; _n[600:720, :, 
 check("a black screen with a few stray pixels and a grey band (a hidden window) is not a slide", L.empty_frame(_n))
 _wb = np.full((300, 400, 4), 250, np.uint8)
 check("a white board is still a slide", not L.empty_frame(_wb))
+# a picture with nothing clear in it is not sent to Gemini (16.12.2026; the number was measured on 526 real slides, see UNCLEAR_EDGE)
+from PIL import ImageFilter as _PFi
+_ud = tempfile.mkdtemp()
+def _shot(name, im):
+    f = os.path.join(_ud, name); im.save(f, quality=90); return f
+for _size, _txt in ((36, "Lecture 3"), (96, "תודה")):
+    _im = _PI.new("RGB", (1920, 1080)); _PD.Draw(_im).text((800, 500), _txt, fill=(255, 255, 255), font=_PF.truetype(_font, _size))
+    check(f"unclear: a sharp dark title slide with one word ({_size}px) is sent", not L.shot_unclear(_shot(f"t{_size}.jpg", _im)))
+    check(f"unclear: ...the same slide blurred is not", L.shot_unclear(_shot(f"b{_size}.jpg", _im.filter(_PFi.GaussianBlur(4)))))
+_im = _PI.new("RGB", (1920, 1080), (245, 245, 245)); _dr = _PD.Draw(_im)
+for _i in range(8):
+    _dr.text((200, 120 + _i * 100), "F = ma,  x(t) = x0 + v t  " + str(_i), fill=(20, 20, 20), font=_PF.truetype(_font, 48))
+check("unclear: a board of sharp writing is sent", not L.shot_unclear(_shot("board.jpg", _im)))
+check("unclear: ...the same board out of focus is not", L.shot_unclear(_shot("board_blur.jpg", _im.filter(_PFi.GaussianBlur(5)))))
+check("unclear: a grey screen and a dark one are not sent",
+      L.shot_unclear(_shot("grey.jpg", _PI.new("RGB", (1920, 1080), (128, 128, 128)))) and L.shot_unclear(_shot("dark.jpg", _PI.new("RGB", (1920, 1080), (40, 52, 40)))))
+check("unclear: a picture it cannot open is not called unclear (it is sent, as before)", L.shot_unclear(os.path.join(_ud, "missing.jpg")) is False)
+check("unclear: reading slides skips it, even with 'every slide' on", L.MathReader.worth_sending(L.MathReader(), os.path.join(_ud, "grey.jpg")) is False)
+_ss = L.safe_shot
+try:
+    for _nm, _sent in (("grey.jpg", False), ("board.jpg", True)):
+        L.safe_shot = lambda rel, _f=os.path.join(_ud, _nm): _f
+        _d = {"img": "x/" + _nm, "context": "[00:00:01] משהו\nהשאלה שלי: מה זה?", "question": "מה זה?"}
+        _parts = L.tutor_body(_d)["contents"][-1]["parts"]
+        check(f"unclear: a question {'takes' if _sent else 'does not take'} the slide ({_nm}), and the page is told when it does not",
+              any("inline_data" in x for x in _parts) == _sent and bool(_d.get("_unclear")) == (not _sent), [list(x) for x in _parts])
+finally:
+    L.safe_shot = _ss
 check("Google AI Studio (the page of the key) is painted grey", L.mask_title("API keys | Google AI Studio - Google Chrome")
       and L.mask_title("Google AI Studio") and not L.mask_title("Studio Ghibli - Wikipedia"))
 check("the question's picture is said to be a screenshot Hevanti took, not one the student uploaded", "לא העלה" in L.IMAGE_NOTE)

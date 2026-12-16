@@ -3114,6 +3114,41 @@ def slide_needs_ai(text, stats, ink):
     return not (clean and len(_MATH_SIGNS.findall(text or "")) <= 1)
 
 
+# A picture whose sharpest edges are soft has nothing that can be read in it: a screen that is almost one colour (dark, grey, a
+# camera that is off), a board seen from far, blurred video. Sending it costs quota and gives Gemini room to make things up.
+# The number is the mean of the 600 strongest |Laplacian| values at 1280 px: it is about the sharpest writing on the screen,
+# however little of it there is (a dark title slide with one word: 229). Measured on 16.12.2026 on 526 real slides of 5 courses:
+# everything under 91 was empty, grey, dark or an almost empty board (13 slides); the first board worth reading was at 99.7.
+UNCLEAR_EDGE = 95
+_UNCLEAR = {}   # path -> (mtime, unclear)
+
+
+def shot_unclear(path):
+    """True for a picture with nothing clear enough to read in it: it is not sent to Gemini (not for reading slides, not with a
+    question). Never raises; a picture it cannot open is not called unclear."""
+    try:
+        mt = os.path.getmtime(path)
+        hit = _UNCLEAR.get(path)
+        if hit and hit[0] == mt:
+            return hit[1]
+        from PIL import Image
+        with Image.open(path) as im:
+            g = im.convert("L")
+        g.thumbnail((1280, 1280))
+        a = np.asarray(g, dtype=np.float32)
+        if a.shape[0] < 3 or a.shape[1] < 3:
+            return False
+        lap = np.abs(a[1:-1, 1:-1] * 4 - a[:-2, 1:-1] - a[2:, 1:-1] - a[1:-1, :-2] - a[1:-1, 2:]).ravel()
+        k = min(600, lap.size)
+        out = float(np.partition(lap, -k)[-k:].mean()) < UNCLEAR_EDGE
+        if len(_UNCLEAR) > 500:
+            _UNCLEAR.clear()
+        _UNCLEAR[path] = (mt, out)
+        return out
+    except Exception:
+        return False
+
+
 def ink_fraction(path):
     """The share of the picture that differs from its background (writing, drawing, video). 1.0 when it cannot tell."""
     try:
@@ -3699,7 +3734,10 @@ class MathReader(threading.Thread):
 
     def worth_sending(self, path):
         """Only a slide that looks like it has formulas or handwriting goes to Gemini (the student can ask for every
-        slide in the settings). When Tesseract is not there to tell, every slide goes, as before."""
+        slide in the settings). When Tesseract is not there to tell, every slide goes, as before. A picture with nothing clear
+        in it never goes, not even with "every slide" (16.12.2026)."""
+        if shot_unclear(path):
+            return False
         if load_settings().get("math_every_slide", False):
             return True
         w = _OCR if "_OCR" in globals() else None
@@ -4226,12 +4264,16 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
 
 
 def tutor_image(d):
-    """The slide to send with the question: one of the library ("img") or of the open recording ("n")."""
+    """The slide to send with the question: one of the library ("img") or of the open recording ("n"). None when there is none,
+    or when it has nothing clear in it (dark, grey, blurred: shot_unclear) - the question then goes with the transcript only."""
     f = safe_shot(d.get("img")) if d.get("img") else None
     rec = APP.rec
     if not f and rec is not None and re.fullmatch(r"[\w\-]+\.(jpg|png)", str(d.get("n") or "")):
         p = os.path.join(rec.shots_dir, d["n"])
         f = p if os.path.isfile(p) else None
+    if f and shot_unclear(f):
+        d["_unclear"] = True   # (the page is told: it does not show this picture under "על מה זה מבוסס?")
+        return None
     return f
 
 
@@ -11825,6 +11867,8 @@ def _app_handler():
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Connection", "close")
+            if d.get("_unclear"):
+                self.send_header("X-BZM-Img", "0")   # the slide had nothing clear in it and was not sent: the page does not show it as a source
             self.end_headers()
             lead = ("(ההרצאה ארוכה מאוד, ולכן נשלח רק " + ("הקטע הראשון שלה" if d.get("task") else "הקטע האחרון שלה") + ".)\n\n") if d.get("_cut") else ""
             first = lead + first
