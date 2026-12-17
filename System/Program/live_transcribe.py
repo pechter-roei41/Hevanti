@@ -4320,7 +4320,9 @@ def cli_argv0(app):
                 text = f.read()
         except OSError:
             return None
-        m = re.search(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
+        # (npm's shim first names "%dp0%\node.exe" - the node next to it, if any - and only then the script: skip node itself, 17.12.2026)
+        m = next((x for x in re.finditer(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
+                  if os.path.basename(x.group(1)).lower() != "node.exe"), None)
         if m:
             target = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1)))
             if target.lower().endswith(".exe"):

@@ -295,6 +295,18 @@ for _ in range(60):
 r = cmd({"action": "cli_job", "app": "codex"})
 check("...once the CLI says it is signed in, the page is told so", r["job"]["state"] == "done", r)
 mode("ok")
+# npm's shim (codex.cmd as npm writes it): the script, not the "node.exe next to it" it names first (found on 17.12.2026)
+SHIM = os.path.join(tmp, "npmbin")
+os.makedirs(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin"))
+open(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js"), "w").close()
+open(os.path.join(SHIM, "codex.cmd"), "w").write('@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\n'
+                                              'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n')
+saved, path0 = os.environ.pop("HEVANTI_CLI_CODEX"), os.environ["PATH"]
+os.environ["PATH"] = SHIM + os.pathsep + path0
+a0 = L.cli_argv0("codex") if os.name == "nt" else ["x", os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js")]
+check("npm's codex.cmd: started as node with codex.js (not the missing node.exe it names first)",
+      bool(a0) and a0[-1].endswith(os.path.join("codex", "bin", "codex.js")), a0)
+os.environ["PATH"], os.environ["HEVANTI_CLI_CODEX"] = path0, saved
 check("the folders installers use are searched too (a fresh install is not in Hevanti's PATH yet)",
       os.name != "nt" or os.path.join("Microsoft", "WinGet", "Links").lower() in L.cli_search_path().lower())
 srv.stop()
