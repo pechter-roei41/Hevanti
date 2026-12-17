@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -26,6 +27,17 @@ import live_transcribe as L  # noqa: E402
 
 fails = []
 
+
+
+def saved_panel(want, limit=5.0):
+    """live_panel as saved in the settings, once it is `want` or after `limit` seconds: the page saves it in the background
+    (a fixed 300-600 ms wait failed on a slow CI runner, 17.12.2026, while the next page already opened it as saved)."""
+    end = time.time() + limit
+    while True:
+        v = L.load_settings().get("live_panel")
+        if v is want or time.time() > end:
+            return v
+        time.sleep(0.1)
 
 def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + str(detail)))
@@ -104,7 +116,7 @@ with sync_playwright() as p:
     check("open: one solid green, and it is 'תשובה כאן'", pg.evaluate(SOLID) == ["תשובה כאן"], pg.evaluate(SOLID))
     check("open: the focus stays on the button", pg.evaluate("document.activeElement.id") == "livePanelBtn")
     pg.wait_for_timeout(300)
-    check("open: saved in the settings", L.load_settings().get("live_panel") is True, L.load_settings().get("live_panel"))
+    check("open: saved in the settings", saved_panel(True) is True, L.load_settings().get("live_panel"))
     check("no script errors (1)", pg.errs == [], pg.errs)
     pg.context.close()
     # ---- 3. remembered: a new page (the next lecture) opens it, and closing is remembered too ----
@@ -113,7 +125,7 @@ with sync_playwright() as p:
     pg.click(btn)
     pg.wait_for_timeout(400)
     check("the same button closes it", pg.get_attribute(btn, "aria-expanded") == "false" and not pg.evaluate(VIS, "#liveAsk"))
-    check("closed: saved in the settings", L.load_settings().get("live_panel") is False, L.load_settings().get("live_panel"))
+    check("closed: saved in the settings", saved_panel(False) is False, L.load_settings().get("live_panel"))
     pg.context.close()
     pg = open_live(b)
     check("remembered: the next page is closed again", pg.get_attribute(btn, "aria-expanded") == "false" and not pg.evaluate(VIS, "#liveAsk"))
