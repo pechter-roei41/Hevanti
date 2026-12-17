@@ -26,12 +26,20 @@ jobs:
       - name: No real key in the files
         run: python tools/scan_secrets.py
   test:
+    # Three Windows jobs side by side (17.12.2026, the one job took about 14.8 minutes): the browser tests in two halves of about
+    # 5 minutes each, and the rest. Linux runs the rest only (the browser tests run on Windows, where Edge is). Times per test
+    # are on each run's summary page; move a test between halves when one grows much longer than the other.
+    name: test (${{ matrix.os }}, ${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - {os: windows-latest, shard: browser-a}
+          - {os: windows-latest, shard: browser-b}
+          - {os: windows-latest, shard: rest}
+          - {os: ubuntu-latest, shard: rest}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25   # (the Windows job takes about 14.5 minutes: at 15 it was cut, 13.12.2026; the release runs these tests too)
+    timeout-minutes: 15   # (each job takes about 6 minutes; the one Windows job took 14.5 and was once cut at 15, 13.12.2026; the release runs these tests too)
     # Each test runs through tools/ci_step.py: a limit of its own (300 s, more where noted), a row on the run's summary page, and
     # `!cancelled()` so a test that fails does not hide the tests after it (17.12.2026).
     env:
@@ -47,162 +55,162 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m pip install playwright
       - name: The core - the marks, the settings the floating window relies on
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_core.py
       - name: The core in a browser - the marks tab, the consent, the ask box, the floating window
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_core_ui.py --timeout 480
       - name: Design round 3 - one green on the home page, the selected shapes, the lecture menu, the split settings (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_design3.py
       - name: Every dialog works with the keyboard - the focus goes in, Tab stays inside, Escape cancels, the focus comes back (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_modals.py
       - name: Nothing scrolls sideways at 320 px, and the focus ring of the floating window (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_narrow.py
       - name: The floating window's ask box - the round arrow inside the box, one to four lines, Enter and Shift+Enter, the follow-ups at the end of the answer (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_mini_send.py
       - name: The floating window says when the speakers are muted (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_mini_sound.py
       - name: The live lecture screen - the transcript full width by default, one button opens and closes the question and the screenshot, remembered (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_live_panel.py
       - name: The floating window with no lecture - the note, the star off, the start button and the last lecture at the bottom (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_mini_idle.py
       - name: The quiet motion - the sliding tabs, a mark drawn like a highlighter, the check of the saved card; all off with motion off (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_motion.py
       - name: The review of 2.22 - the saved course at home whichever answer is late, the top bar, the settings, the star (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_review_222.py
       - name: The home page by state - first time, a lecture running, a lecture just saved, a regular day; one green each (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_home_modes.py
       - name: The readiness fixes - no cards on an empty lecture, no doubled title, the key box, Enter cancels a link offer, no microphone icon (browser)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_readiness.py
       - name: The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_ai_flow.py
       - name: Answers through the student's own subscription - Claude Code, Codex, Antigravity (a made-up CLI for each)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_cli.py
       - name: The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini)
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_ai_flow_ui.py
       - name: The secret of a run - the pages and what they show only for a browser that came with it
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_token.py
       - name: Saving the settings and the key - whole or not at all, a damaged file, two threads at once, no key without encryption
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_settings.py
       - name: The connection to Gemini - every error Google gives, a stream that stops, is cut or is slow, at most two models for a live question
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_gemini.py
       - name: No internet or a network that interferes mid-lecture - what the student is told, and a formula slide read once the connection is back
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_offline_lecture.py
       - name: Colours - the pages use the tokens of DESIGN.md, and every colour pair keeps its contrast (computed)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_contrast.py
       - name: The AI connector
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_mcp.py
       - name: The AI of each course
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_course_ai.py
       - name: Findings of the review of 16.11.2026 (P0/P1) - known bugs are listed, a fixed one must lose its mark
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_review_p1.py
       - name: Findings of the review of 16.11.2026 (P2) - the backup folder, settings log, report cleaner, uninstall, course names, glossary, player, tabs, headings, wording (the browser part runs where Edge or Chrome exists)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_review_p2.py
       - name: Findings of the review of 22.11.2026 (P1) - the landing page menu stays hidden, the profile-kill helper spares a window opened during its pause
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_review_1122.py
       - name: The floating button logs its errors and recovers from a stuck turn (the guards are in place)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_button_freeze.py
       - name: A rename that fails on a path over 260 characters keeps the lecture (Windows)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_long_rename.py
       - name: Which screen is photographed when there are two or more
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_monitor.py
       - name: Small hardening fixes - a context too long, a request too big, model order, a network in the way, a monotonic clock
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_hardening.py
       - name: The privacy gate - 127.0.0.1 only, the secret of the run, another site or Host refused
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_privacy_gate.py
       - name: The pinned models and packages - a model that is not the pinned file is never used, requirements.txt matches pin_requirements.py
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_model_pins.py
       - name: The waiting times and limits of a question to Gemini - the real numbers and the sums, the models tried, the light model, the quota
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_gemini_limits.py
       - name: The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_release_files.py
       - name: The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_marks.py
       - name: The global shortcuts - each key's action on its own thread, the pause and the mark, the keys in the guide; on Windows the real registration and release
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_hotkeys.py
       - name: Removing Hevanti - "no" deletes nothing, the key always goes, the lectures only after their own "yes", the shared models folder keeps others' files
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_uninstall.py
       - name: The update check - newer, same and older versions, a broken answer, turned off sends nothing, only the project's GitHub page is opened
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_update.py
       - name: The AI apps' settings and the cloud copy - only our entry changes, one backup, a broken file is not touched, the cloud copy is text only
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_ai_config.py
       - name: The free quota and the paid-plan question
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_quota.py
       - name: Photographing the YouTube player
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_youtube_rect.py
       - name: Stopping a lecture right after starting it
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_stop.py
       - name: Model download progress, restart, quit and the stop budget
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_model_download.py
       - name: Quick draft model download
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_zip_download.py
       - name: Icons are not leaked
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_icons.py
       - name: Recordings from Panopto
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_panopto.py
       - name: The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_live_loop.py
       - name: Reading a recording with a new PyAV
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: |
           python -m pip install av faster-whisper
           python tools/ci_step.py tools/test_av.py
       - name: A recorded lecture - blocks, the watched part first, silence, the player's state and page (no model)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_recording.py
       - name: Which course is the lecture about to start - from a window's title or the weekly schedule
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_course_guess.py
       - name: Slides and questions - only stable slides, a picture when a question begins, "what I missed" (3, 7, 15 minutes)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_slides.py
       - name: Smooth screen capture - Desktop Duplication, and mss when it cannot (a video does not jump at every look)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: |
           python -m pip install mss==10.2.0
           python tools/ci_step.py tools/test_smooth_capture.py
