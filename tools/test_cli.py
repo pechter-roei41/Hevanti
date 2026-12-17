@@ -29,6 +29,9 @@ with open(FAKE, "w", encoding="utf-8") as f:
     f.write(r'''
 import json, os, sys, time
 app, args = sys.argv[1], sys.argv[2:]
+if args[:1] in (["login"], ["auth"]):   # the sign-in: it waits in its own window for the browser (no stdin to read)
+    json.dump({"app": app, "args": args, "stdin": "", "system": "", "cwd": os.getcwd()}, open(%r, "w", encoding="utf-8"))
+    time.sleep(30); sys.exit(0)
 data = sys.stdin.buffer.read().decode("utf-8")
 sysfile = ""
 for i, a in enumerate(args):
@@ -46,6 +49,10 @@ if mode == "login":
 if mode == "limit":
     if app == "codex": out({"type": "turn.failed", "error": {"message": "You've hit your usage limit. Try again later."}})
     else: sys.stderr.write("usage limit reached\n")
+    sys.exit(1)
+if mode == "nomodel" and "--model" in args:
+    if app == "claude": out({"type": "result", "subtype": "success", "is_error": True, "result": "There's an issue with the selected model (gpt). It may not exist or you may not have access to it."})
+    else: sys.stderr.write("Error: the requested model 'x' is not supported when using Codex with a ChatGPT account.\n")
     sys.exit(1)
 if mode == "slow":
     time.sleep(30); sys.exit(0)
@@ -65,7 +72,7 @@ elif app == "agy":
     for w in words:
         out({"event": "step_update", "step_update": {"step_type": "agent_response", "state": "ACTIVE", "text_delta": w}})
     out({"event": "result", "result": {"status": "SUCCESS", "response": "".join(words)}})
-''' % (SEEN, MODE))
+''' % (SEEN, SEEN, MODE))
 for a in ("claude", "codex", "agy"):
     os.environ["HEVANTI_CLI_" + a.upper()] = "|".join([sys.executable, FAKE, a])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
@@ -132,7 +139,7 @@ for app in ("claude", "codex", "agy"):
         list(L.cli_stream(app, body))
         check(f"{app}: not logged in is an error", False)
     except L.MathError as e:
-        check(f"{app}: not logged in: says how to log in", e.kind == "login" and L.CLI_APPS[app]["login"] in str(e), str(e))
+        check(f"{app}: not logged in: says to press 'התחברות', with no terminal", e.kind == "login" and "התחברות" in str(e) and "טרמינל" not in str(e), str(e))
     mode("limit")
     try:
         list(L.cli_stream(app, body))
@@ -162,7 +169,7 @@ try:
     list(L.cli_stream("codex", body))
     check("missing: an error", False)
 except L.MathError as e:
-    check("not installed: says how to install and log in", e.kind == "missing" and "npm install -g @openai/codex" in str(e), str(e))
+    check("not installed: says to press 'התקנה', with no terminal", e.kind == "missing" and "התקנה" in str(e) and "טרמינל" not in str(e), str(e))
 L.cli_argv0 = _which
 os.environ["HEVANTI_CLI_CODEX"] = "|".join([sys.executable, FAKE, "codex"])
 
@@ -215,16 +222,155 @@ check("...and the quick-start window is not held back for a missing key", "מפ�
 code, text = ask("מה זה?")
 check("a question through the server is answered by the CLI", code == 200 and text.startswith("שלום לכולם."), (code, text))
 check("...the CLI got the conversation so far", "תשובה קודמת" in seen()["stdin"])
-check("...and it is counted in the token log (no content)", any('"cli:claude"' in ln for ln in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8")))
+check("...and it is counted in the token log (no content)", any('"cli:claude:haiku"' in ln for ln in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8")))
+check("...Claude answers with the fast model unless another was chosen", seen()["args"][seen()["args"].index("--model") + 1] == "haiku", seen()["args"])
+check("...and the page is told which models there are and which is chosen",
+      [(m["id"], m["kind"]) for m in r["math"]["cli_apps"]["claude"]["models"]] == [("haiku", "מהיר"), ("sonnet", "מאוזן"), ("opus", "מתקדם")]
+      and r["math"]["cli_apps"]["claude"]["model"] == "haiku" and len(r["math"]["cli_apps"]["codex"]["models"]) == 3
+      and "agy" not in r["math"]["cli_apps"] and len(L.CLI_MODELS["agy"]) == 3, r["math"]["cli_apps"])
+check("Gemini's subscription (Antigravity) is hidden in 2.33: not listed, not found, not chosen, no install or sign-in",
+      "agy" not in r["math"]["cli"] and cmd({"action": "math_set", "via": "agy"}).get("ok") is False
+      and cmd({"action": "cli_check", "app": "agy"}).get("ok") is False and cmd({"action": "cli_install", "app": "agy"}).get("ok") is False
+      and cmd({"action": "cli_login", "app": "agy"}).get("ok") is False)
+L.save_settings(math=dict(L.math_settings(), via="agy"))
+check("...and a saved choice of it is not used (no answers, the page shows no choice)", L.cli_via() == "" and cmd({"action": "math_set"})["math"]["via"] == "")
+L.save_settings(math=dict(L.math_settings(), via="claude"))
+check("...and each CLI gets its model on the command line (Antigravity too)",
+      all(L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[-2:] == ["--model", L.CLI_MODELS[a][1][0]] or
+          L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[L.cli_args(a, "f", L.CLI_MODELS[a][1][0]).index("--model") + 1] == L.CLI_MODELS[a][1][0]
+          for a in L.CLI_APPS))
+check("Antigravity's words for a model the plan does not have are a model error",
+      L.cli_error("agy", 'invalid model selection (--model "x"): model x is not recognized as a known model').kind == "model")
+r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus --dangerously"}})
+check("a model that is not on the list is refused", r.get("ok") is False and L.cli_model("claude") == "haiku", r)
+r = cmd({"action": "math_set", "cli_model": {"app": "agy", "model": "gemini-9"}})
+check("...and so is a model for a CLI with no choice", r.get("ok") is False, r)
+r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus"}})
+code, text = ask("מה זה?")
+check("choosing Opus: the next question goes with --model opus", r.get("ok") and code == 200 and seen()["args"][seen()["args"].index("--model") + 1] == "opus"
+      and r["math"]["cli_apps"]["claude"]["model"] == "opus", seen()["args"])
+mode("nomodel")
+code, text = ask("מה זה?")
+check("a model the plan does not have: asked again with the CLI's own model, and answered", code == 200 and text.startswith("שלום") and "--model" not in seen()["args"], (code, text, seen()["args"]))
+check("...and the token log says so (no model)", '"cli:claude"' in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
+r = cmd({"action": "cli_check", "app": "claude"})
+check("...'check the connection' says the chosen model is not in the plan", r.get("ok") and "לא זמין" in r.get("text", ""), r)
+mode("ok")
+L.save_settings(math=dict(L.math_settings(), cli_model={"claude": "gpt"}))
+check("an unknown saved model falls back to the fast one", L.cli_model("claude") == "haiku")
+cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "haiku"}})
 mode("login")
 code, text = ask("מה זה?")
 d = json.loads(text) if code != 200 else {}
-check("not logged in through the server: the page gets the sentence, and it is not the quota", code == 400 and "claude" in d.get("error", "") and not d.get("quota"), (code, text))
+check("not logged in through the server: the page gets the sentence, and it is not the quota", code == 400 and "התחברות" in d.get("error", "") and not d.get("quota"), (code, text))
+r = cmd({"action": "cli_check", "app": "claude"})
+check("...'check the connection' tells the page the next step is to sign in", r.get("ok") is False and r.get("need") == "login", r)
 mode("ok")
 r = cmd({"action": "cli_check", "app": "codex"})
 check("'check the connection' answers", r.get("ok") and "Codex" in r.get("text", "") and r.get("found", {}).get("codex"), r)
 r = cmd({"action": "math_set", "via": ""})
 check("back to the Gemini key: the choice is removed", r.get("ok") and "via" not in L.math_settings() and not r["math"]["ask"], r)
+# "התקנה": winget with the company's package (a made-up winget writes what it got, and "installs" by making the CLI found)
+WG = os.path.join(tmp, "winget.py")
+open(WG, "w", encoding="utf-8").write("import json,sys; json.dump(sys.argv[1:], open(%r, 'w'))\n" % os.path.join(tmp, "wg.json"))
+os.environ["HEVANTI_WINGET"] = sys.executable + "|" + WG
+saved = os.environ.pop("HEVANTI_CLI_AGY")
+real_argv0 = L.cli_argv0
+L.cli_argv0 = lambda app: None if app == "agy" else real_argv0(app)   # (not installed here, whatever this computer has)
+L.cli_found("now")
+L.CLI_HIDDEN.discard("agy")   # (the install itself is the same for every CLI: tried on Antigravity's package)
+r = cmd({"action": "cli_install", "app": "agy"})
+for _ in range(100):
+    if (L.CLI_JOBS.get("agy") or {}).get("state") != "running":
+        break
+    time.sleep(0.1)
+wg = json.load(open(os.path.join(tmp, "wg.json")))
+check("'התקנה' runs winget with the company's own package, quietly, and nothing else",
+      wg[:4] == ["install", "--id", "Google.AntigravityCLI", "--exact"] and "--silent" in wg and "--source" in wg, wg)
+check("...when the program is still not found after it, the page is told it failed, with the site", L.CLI_JOBS["agy"]["state"] == "failed"
+      and "antigravity.google" in L.CLI_JOBS["agy"]["text"], L.CLI_JOBS["agy"])
+os.environ["HEVANTI_CLI_AGY"] = saved
+L.cli_argv0 = real_argv0
+L.CLI_JOBS.clear()
+r = cmd({"action": "cli_install", "app": "agy"})
+L.CLI_HIDDEN.add("agy")
+check("...an installed program is not installed again", r.get("ok") and r["job"]["state"] == "done", r)
+# "התחברות": the CLI's own sign-in; Hevanti waits for its status
+SIGNED = os.path.join(tmp, "signed")
+os.environ["HEVANTI_CLI_SIGNED"] = SIGNED
+L.CLI_LOGIN_S = 20
+mode("slow")   # (the sign-in window stays open while the student signs in)
+r = cmd({"action": "cli_login", "app": "codex"})
+time.sleep(1)
+check("'התחברות' opens the sign-in and waits, saying what to do in the browser", r.get("ok") and L.CLI_JOBS["codex"]["state"] == "running"
+      and "דפדפן" in L.CLI_JOBS["codex"]["text"], L.CLI_JOBS.get("codex"))
+check("...with the CLI's own sign-in words", seen()["args"] == ["login"], seen()["args"])
+open(SIGNED, "w").close()
+for _ in range(60):
+    if L.CLI_JOBS["codex"]["state"] != "running":
+        break
+    time.sleep(0.2)
+r = cmd({"action": "cli_job", "app": "codex"})
+check("...once the CLI says it is signed in, the page is told so", r["job"]["state"] == "done", r)
+mode("ok")
+# npm's shim (codex.cmd as npm writes it): the script, not the "node.exe next to it" it names first (found on 17.12.2026)
+SHIM = os.path.join(tmp, "npmbin")
+os.makedirs(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin"))
+open(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js"), "w").close()
+open(os.path.join(SHIM, "codex.cmd"), "w").write('@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\n'
+                                              'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n')
+saved, path0 = os.environ.pop("HEVANTI_CLI_CODEX"), os.environ["PATH"]
+os.environ["PATH"] = SHIM + os.pathsep + path0
+a0 = L.cli_argv0("codex") if os.name == "nt" else ["x", os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js")]
+check("npm's codex.cmd: started as node with codex.js (not the missing node.exe it names first)",
+      bool(a0) and a0[-1].endswith(os.path.join("codex", "bin", "codex.js")), a0)
+os.environ["PATH"], os.environ["HEVANTI_CLI_CODEX"] = path0, saved
+# winget's OpenAI.Codex: a long file name in its package folder and no "codex" command (17.12.2026)
+PK = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WinGet", "Packages", "OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe")
+os.makedirs(PK, exist_ok=True)
+open(os.path.join(PK, "codex-x86_64-pc-windows-msvc.exe"), "w").close()
+json.dump({"entrypoint": "codex-x86_64-pc-windows-msvc.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
+check("a program winget left in its package folder with no command is found by the name its package gives",
+      os.name != "nt" or (L.cli_winget_exe("codex") or "").endswith("codex-x86_64-pc-windows-msvc.exe"), L.cli_winget_exe("codex"))
+json.dump({"entrypoint": "..\\..\\evil.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
+check("...and only a plain file name in that folder (not a path out of it)", os.name != "nt" or L.cli_winget_exe("codex") is None)
+check("the folders installers use are searched too (a fresh install is not in Hevanti's PATH yet)",
+      os.name != "nt" or os.path.join("Microsoft", "WinGet", "Links").lower() in L.cli_search_path().lower())
+# Reading a slide through the subscription (17.12.2026): the picture goes with the message, the answer is the slide's text
+mode("ok")
+img = os.path.join(tmp, "09-00-00.jpg")
+with open(img, "wb") as f:
+    f.write(b"\xff\xd8\xff\xe0 a picture")
+text, m = L.cli_read("claude", img)
+sv = seen()
+msg = json.loads(sv["stdin"]) if sv["stdin"].startswith("{") else {}
+blocks = (msg.get("message") or {}).get("content") or []
+check("Claude Code reads a slide: the picture in its JSON message on stdin, the reading instructions with it, the balanced model",
+      text == "שלום לכולם." and m == "sonnet" and "--input-format" in sv["args"] and "stream-json" in sv["args"]
+      and [b.get("type") for b in blocks] == ["image", "text"] and blocks[0]["source"]["media_type"] == "image/jpeg"
+      and L.MATH_PROMPT in blocks[1]["text"] and img not in " ".join(sv["args"]), (m, sv["args"], text))
+text, m = L.cli_read("codex", img)
+sv = seen()
+check("Codex reads a slide: the picture's file with --image, the instructions on stdin, the prompt from stdin",
+      text == "שלום לכולם." and "--image=" + img in sv["args"] and sv["args"][-1] == "-" and L.MATH_PROMPT in sv["stdin"], sv["args"])
+mode("nomodel")
+text, m = L.cli_read("claude", img)
+check("...a model the plan does not have: read again with the program's own", text == "שלום לכולם." and m == "", m)
+mode("login")
+try:
+    L.cli_read("claude", img); ok = False
+except L.MathError as e:
+    ok = e.kind == "login"
+check("...not signed in: a clear error, not an empty slide", ok)
+mode("ok")
+L.save_settings(math={"via": "claude", "on": True})
+check("the formula switch works with only a subscription (no key)", L.math_on(L.math_settings()) and cmd({"action": "math_set"})["math"]["on"])
+L.save_settings(math={})
+r = cmd({"action": "math_set", "via": "claude"})
+check("connecting a subscription turns the reading on, like a new key", r["ok"] and L.math_settings().get("on") is True, L.math_settings())
+L.save_settings(math={"via": "claude", "on": False})
+cmd({"action": "math_set", "via": "claude"})
+check("...but a reading turned off stays off", L.math_settings().get("on") is False)
 srv.stop()
 print()
 print("all passed" if not fails else "FAILED: " + ", ".join(fails))
