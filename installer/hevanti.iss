@@ -110,3 +110,23 @@ Type: files; Name: "{localappdata}\Hevanti\app.json"
 Type: filesandordirs; Name: "{localappdata}\Hevanti\kept-audio"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\System"
+
+[Code]
+// Hevanti left running (its server, a model download, a transcription) is a python.exe without a window, which
+// CloseApplications cannot always close: its files stay locked, Inno replaces them only after a reboot and so asks
+// the student to restart the computer. Stop every process that runs from this folder's own Python before copying.
+// (Only processes whose path is inside {app}\python: any other Python on the computer is not touched.)
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Py, Cmd: String;
+  Code: Integer;
+begin
+  Result := '';
+  Py := ExpandConstant('{app}\python\');
+  if not DirExists(Py) then Exit;   // a first install: nothing of ours is running
+  StringChangeEx(Py, '''', '''''', True);
+  Cmd := '-NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and '
+       + '$_.ExecutablePath.StartsWith(''' + Py + ''', [StringComparison]::OrdinalIgnoreCase) } | '
+       + 'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 800"';
+  Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
