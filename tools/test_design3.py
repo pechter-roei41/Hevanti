@@ -104,7 +104,7 @@ with sync_playwright() as p:
         tabs = ps.evaluate("[...document.querySelectorAll('#setTabs > *')].map(x => x.textContent.trim())")
         check(f"settings, {theme}: the tabs", tabs == ["מפתח", "התאמת התשובות", "צילום וטשטוש", "נגישות", "מתקדם", "פרטיות"], tabs)
         h = ps.evaluate("document.querySelector('#set-key').getBoundingClientRect().height")
-        check(f"settings, {theme}: the key tab is no longer 933px long", h < 700, h)
+        check(f"settings, {theme}: the key tab is no longer 933px long", h < 800, h)   # (800 since the choice of how to answer, 16.12.2026)
         ps.context.close()
 
         pn = page(320, 700, LEC_HASH)

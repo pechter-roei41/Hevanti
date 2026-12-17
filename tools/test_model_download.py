@@ -524,5 +524,42 @@ pub = L.ocr_public()
 check("OCR state for the page: ok, checked, state, msg", set(pub) == {"ok", "checked", "state", "msg"}, pub)
 L.OCR_INSTALL.update(state="", msg="", ok=None)
 
+# --- Hevanti-Setup downloads the Hebrew model while installing (16.12.2026); a download with no internet does not hold the setup
+zips = []
+L.zip_download = lambda: zips.append(1) or True
+on_disk = {"he": False}
+L.model_on_disk = lambda lang: on_disk[lang]
+
+
+def setup_ok(name, cancel=None):
+    L.DL_BYTES[0] += 1000
+    on_disk["he"] = True
+    return "/models/he"
+
+
+L.model_path = setup_ok
+L.MODEL_DL["he"].update(state="missing", error="", last="")
+t = time.time()
+rc = L.setup_download_models(quiet_s=5)
+check("setup: the model is downloaded, then the quick draft, and the setup goes on", rc == 0 and on_disk["he"] and zips == [1]
+      and L.MODEL_DL["he"]["state"] == "ready" and time.time() - t < 10, (rc, zips, L.MODEL_DL["he"]["state"]))
+on_disk["he"], zips[:] = False, []
+
+
+def setup_stuck(name, cancel=None):
+    cancel.wait(30)   # nothing arrives (no internet): it ends only when it is told to
+    raise IOError("cancelled")
+
+
+L.model_path = setup_stuck
+L.MODEL_DL["he"].update(state="missing", error="", last="")
+t = time.time()
+rc = L.setup_download_models(quiet_s=2)
+check("setup: nothing arriving ends the download there within the limit (it goes on when Hevanti opens), and the setup goes on",
+      rc == 0 and time.time() - t < 10 and L.MODEL_DL["he"]["cancel"].is_set() and zips == [], (rc, time.time() - t))
+iss = open(os.path.join(HERE, "installer", "hevanti.iss"), encoding="utf-8").read()
+check("the installer runs it, as a task the student can untick, not in a silent install",
+      'Name: "model"' in iss and "--download-models" in iss and "Tasks: model" in iss and "skipifsilent" in iss.split("--download-models")[1].split("\n")[0])
+
 print("all passed" if not fails else f"{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

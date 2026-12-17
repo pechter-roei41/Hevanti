@@ -3,6 +3,14 @@
 Short, in English. The full notes, in Hebrew, newest first, are in `System/VERSION.txt` (the app shows them too). The released
 version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releases); 2.20 and 2.21 were never released apart.
 
+## 2.33 (17.12.2026)
+
+- **Answers through the student's own subscription:** besides the free Gemini key, Hevanti can answer through Claude Code, Codex or Antigravity (`agy`) on the computer, with the student's own Claude / ChatGPT / Gemini plan (`CLI_APPS`, `cli_stream`, `cli_check`; settings `math.via`). No shell; every piece of text through stdin or Hevanti's own file; tools, commands, MCP servers and saved sessions off; the CLI runs in an empty folder of Hevanti's own. Not installed, not logged in, the plan's limit and a cut answer are said in Hebrew. Chosen on the first screen ("יש לי מנוי", only after a check that it answers) or in Settings, key tab. Test: `test_cli.py` (a made-up CLI for each).
+- **The installer downloads the Hebrew model** (`--download-models`, a task ticked by default, skipped in a silent install; 3 minutes with nothing arriving end it there, and Hevanti goes on when it opens). Test in `test_model_download.py`.
+- **★ at once on the live screen** (`marks` in `/api/live`), and **a question after 15 minutes with nothing new** whether to stop the recording (`IDLE_ASK_S`, `idle_continue`).
+- **Tutor:** small talk stays small talk, an unclear question gets one sentence asking to rephrase, a full follow-up uses the last answer. A live question goes to the light model after a busy or slow one. A picture with nothing clear in it is not sent (`shot_unclear`). A full stop after an inline formula stays on its line. The token log records what each question was.
+- **Hover:** every button rises 1px (a soft shadow under shaped ones); still with motion off. Test in `test_motion.py`.
+
 ## 2.32 (13.12.2026)
 
 - **Dark title slides are kept:** a picture counts as empty (a locked or switched-off screen) only when at most 64 pixels are lit at full size, outside the grey of hidden windows (`empty_frame`, `EMPTY_LIT_PX`). The earlier rule (98% of a sample of every 8th pixel is black) threw away a dark title slide with one short word, which lights only 0.05-0.2% of the screen. Test in `test_core.py`, with real text at 24, 36 and 96 px.

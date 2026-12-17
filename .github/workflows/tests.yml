@@ -84,6 +84,8 @@ jobs:
         run: python tools/test_readiness.py
       - name: The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini)
         run: python tools/test_ai_flow.py
+      - name: Answers through the student's own subscription - Claude Code, Codex, Antigravity (a made-up CLI for each)
+        run: python tools/test_cli.py
       - name: The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini)
         if: runner.os == 'Windows'
         run: python tools/test_ai_flow_ui.py

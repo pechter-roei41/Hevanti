@@ -1,0 +1,231 @@
+"""Answers through the student's own AI subscription (16.12.2026): Claude Code, Codex and Antigravity (agy), run as a CLI on this
+computer, against a made-up CLI for each (no network, no real AI). It checks:
+  - the command line holds only fixed words and Hevanti's own file: the instructions, the lecture and the question go through stdin
+    or a file, and the CLI's tools, commands, MCP servers and saved sessions are turned off
+  - each CLI's output is read as it comes and reaches the page through /api/ask, with the conversation so far
+  - not installed, not logged in, the plan's limit, a CLI that does not start in time or stops in the middle: said in Hebrew, and the
+    process is ended
+  - a chosen CLI counts as "answers work" (no key needed: no "a key is a must" dialog), and the choice is saved
+Any OS, about 20 seconds:
+  python3 tools/test_cli.py"""
+import json
+import os
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+tmp = tempfile.mkdtemp()
+os.environ.update(BZM_DATA_DIR=os.path.join(tmp, "data"), LOCALAPPDATA=os.path.join(tmp, "local"), BZM_NO_BROWSER="1", BZM_NO_TOKEN="1",
+                  PYTHONUTF8="1")
+os.makedirs(os.environ["BZM_DATA_DIR"])
+os.makedirs(os.environ["LOCALAPPDATA"])
+FAKE = os.path.join(tmp, "fake_cli.py")
+SEEN = os.path.join(tmp, "seen.json")
+MODE = os.path.join(tmp, "mode.txt")
+with open(FAKE, "w", encoding="utf-8") as f:
+    f.write(r'''
+import json, os, sys, time
+app, args = sys.argv[1], sys.argv[2:]
+data = sys.stdin.buffer.read().decode("utf-8")
+sysfile = ""
+for i, a in enumerate(args):
+    if a == "--system-prompt-file": sysfile = args[i + 1]
+    if a.startswith("model_instructions_file="): sysfile = json.loads(a.split("=", 1)[1])
+system = open(sysfile, encoding="utf-8").read() if sysfile else ""
+json.dump({"app": app, "args": args, "stdin": data, "system": system, "cwd": os.getcwd()}, open(%r, "w", encoding="utf-8"), ensure_ascii=False)
+mode = open(%r, encoding="utf-8").read().strip()
+def out(d):
+    sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n"); sys.stdout.flush()
+if mode == "login":
+    if app == "claude": out({"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login"})
+    else: sys.stderr.write("Error: authentication required. Please sign in.\n")
+    sys.exit(1)
+if mode == "limit":
+    if app == "codex": out({"type": "turn.failed", "error": {"message": "You've hit your usage limit. Try again later."}})
+    else: sys.stderr.write("usage limit reached\n")
+    sys.exit(1)
+if mode == "slow":
+    time.sleep(30); sys.exit(0)
+words = ["שלום ", "לכולם", "."]
+if app == "claude":
+    out({"type": "system", "subtype": "init", "tools": [], "mcp_servers": []})
+    for i, w in enumerate(words):
+        if mode == "cut" and i == 2: sys.exit(1)
+        out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": w}}})
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "".join(words), "usage": {"input_tokens": 50, "output_tokens": 7}})
+elif app == "codex":
+    out({"type": "thread.started"}); out({"type": "turn.started"})
+    out({"type": "item.completed", "item": {"id": "i1", "type": "agent_message", "text": "".join(words)}})
+    out({"type": "turn.completed", "usage": {"input_tokens": 40, "output_tokens": 6}})
+elif app == "agy":
+    out({"event": "init", "init": {"cwd": os.getcwd()}})
+    for w in words:
+        out({"event": "step_update", "step_update": {"step_type": "agent_response", "state": "ACTIVE", "text_delta": w}})
+    out({"event": "result", "result": {"status": "SUCCESS", "response": "".join(words)}})
+''' % (SEEN, MODE))
+for a in ("claude", "codex", "agy"):
+    os.environ["HEVANTI_CLI_" + a.upper()] = "|".join([sys.executable, FAKE, a])
+sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import live_transcribe as L  # noqa: E402
+
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + str(detail)[:400]))
+    if not ok:
+        fails.append(name)
+
+
+def mode(m):
+    with open(MODE, "w", encoding="utf-8") as f:
+        f.write(m)
+
+
+def seen():
+    with open(SEEN, encoding="utf-8") as f:
+        return json.load(f)
+
+
+SECRET_Q = "מה זה מומנט התמד? & | ^ %PATH% \"quote\""
+CTX = "[10:01:00] המרצה אמר שהנגזרת היא קצב שינוי\nהשאלה שלי: " + SECRET_Q
+HIST = [{"q": "שאלה קודמת", "a": "תשובה קודמת"}]
+body = L.tutor_body({"context": CTX, "question": SECRET_Q, "history": HIST, "where": "live"})
+
+# ---- 1. each CLI answers, piece by piece, and only fixed words are on its command line ----
+mode("ok")
+for app in ("claude", "codex", "agy"):
+    usage = {}
+    pieces = list(L.cli_stream(app, body, usage))
+    s = seen()
+    if app == "agy":   # (its message is a JSON line: read the text in it)
+        s["stdin"] = json.loads(s["stdin"].splitlines()[0])["message"]["content"]
+    check(f"{app}: the answer arrives", "".join(pieces) == "שלום לכולם.", pieces)
+    check(f"{app}: the question and the lecture go through stdin, never on the command line",
+          SECRET_Q in s["stdin"] and "הנגזרת" in s["stdin"] and not any("מומנט" in a or "הנגזרת" in a for a in s["args"]), s["args"])
+    check(f"{app}: the conversation so far goes with it", "שאלה קודמת" in s["stdin"] and "תשובה קודמת" in s["stdin"])
+    instr = s["system"] or s["stdin"]
+    check(f"{app}: Hevanti's instructions go with it (in a file of its own, or first in the message for agy)",
+          "לעולם אל תמציא מה המרצה אמר" in instr and ("אתה פועל על " + L.CLI_APPS[app]["name"]) in instr and "Gemini של Google, דרך המפתח" not in instr, instr[:200])
+    check(f"{app}: it runs in Hevanti's own empty folder (no project, no AGENTS.md)", os.path.normcase(s["cwd"]) == os.path.normcase(L.cli_dir()), s["cwd"])
+    check(f"{app}: the instructions file is gone afterwards, and no process is left", os.listdir(L.cli_dir()) == [] and not L.CLI_PROCS, os.listdir(L.cli_dir()))
+    if app == "claude":
+        check("claude: no tools, no commands, no MCP, no saved session, safe mode",
+              all(x in s["args"] for x in ("--safe-mode", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config"))
+              and s["args"][s["args"].index("--tools") + 1] == "", s["args"])
+        check("claude: the tokens are counted", usage.get("promptTokenCount") == 50 and usage.get("candidatesTokenCount") == 7, usage)
+    if app == "codex":
+        check("codex: read-only, no approvals, no saved session, not the user's config, prompt from stdin",
+              all(x in s["args"] for x in ("exec", "--json", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "read-only", 'approval_policy="never"'))
+              and s["args"][-1] == "-", s["args"])
+    if app == "agy":
+        msg = json.loads(seen()["stdin"].splitlines()[0])
+        check("agy: the message is one stream-json line (stdin), slash commands off", msg.get("event") == "user" and "--disable-slash-commands" in s["args"], s["args"])
+
+# ---- 2. what goes wrong is said in Hebrew ----
+for app in ("claude", "codex", "agy"):
+    mode("login")
+    try:
+        list(L.cli_stream(app, body))
+        check(f"{app}: not logged in is an error", False)
+    except L.MathError as e:
+        check(f"{app}: not logged in: says how to log in", e.kind == "login" and L.CLI_APPS[app]["login"] in str(e), str(e))
+    mode("limit")
+    try:
+        list(L.cli_stream(app, body))
+        check(f"{app}: the plan's limit is an error", False)
+    except L.MathError as e:
+        check(f"{app}: the plan's limit: said, as a quota (the page offers to copy to another AI)", e.kind == "quota" and "מכסה" in str(e), str(e))
+mode("slow")
+t0 = time.time()
+try:
+    list(L.cli_stream("claude", body, start_timeout=2))
+    check("slow: an error", False)
+except L.MathError as e:
+    check("a CLI that does not start to answer in time: said, within the limit, and the process is ended",
+          "בזמן" in str(e) and time.time() - t0 < 8 and not L.CLI_PROCS, (str(e), time.time() - t0))
+mode("cut")
+got = []
+try:
+    for p in L.cli_stream("claude", body):
+        got.append(p)
+    check("cut: an error", False)
+except L.MathError as e:
+    check("a CLI that stops in the middle: what came is kept and the stop is said", got == ["שלום ", "לכולם"] and "באמצע" in str(e), (got, str(e)))
+os.environ["HEVANTI_CLI_CODEX"] = ""
+_which = L.cli_argv0
+L.cli_argv0 = lambda app: None if app == "codex" else _which(app)
+try:
+    list(L.cli_stream("codex", body))
+    check("missing: an error", False)
+except L.MathError as e:
+    check("not installed: says how to install and log in", e.kind == "missing" and "npm install -g @openai/codex" in str(e), str(e))
+L.cli_argv0 = _which
+os.environ["HEVANTI_CLI_CODEX"] = "|".join([sys.executable, FAKE, "codex"])
+
+# ---- 3. the parsing of each CLI's lines ----
+st = {}
+check("parse: claude's pieces", L.cli_parse("claude", json.dumps({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "א"}}}), st) == ("א", False, None))
+check("parse: claude's whole message is not given again after its pieces",
+      L.cli_parse("claude", json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "א"}]}}), st) == ("", False, None))
+st = {}
+check("parse: codex gives only what is new in a growing message",
+      L.cli_parse("codex", json.dumps({"type": "item.updated", "item": {"type": "agent_message", "text": "שלו"}}), st)[0] == "שלו"
+      and L.cli_parse("codex", json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "שלום"}}), st)[0] == "ם")
+check("parse: a line that is not JSON is skipped", L.cli_parse("agy", "Loading...", {}) == ("", False, None))
+check("parse: agy's failed run is an error", L.cli_parse("agy", json.dumps({"event": "result", "result": {"status": "ERROR", "error": "boom"}}), {})[2] == "boom")
+
+# ---- 4. through the server: the choice is saved, answers work with no key, the page gets the answer ----
+mode("ok")
+L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"
+srv = L.AppServer()
+check("server started", srv.start(), srv.url)
+
+
+def cmd(d):
+    req = urllib.request.Request(srv.url + "api/cmd", method="POST", headers={"Content-Type": "application/json", "X-BZM": "1"},
+                                 data=json.dumps(d).encode("utf-8"))
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def ask(q):
+    req = urllib.request.Request(srv.url + "api/ask", method="POST", headers={"Content-Type": "application/json", "X-BZM": "1"},
+                                 data=json.dumps({"context": "[10:01:00] משהו\nהשאלה שלי: " + q, "question": q, "history": HIST}).encode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+
+
+check("no key and no CLI chosen: answers do not work, and the key dialog is wanted", not L.math_has_key() and L.key_nag_wanted(True))
+code, text = ask("שאלה")
+check("...a question says to choose a key or a subscription", code == 400 and "מפתח או מנוי" in text, (code, text))
+r = cmd({"action": "math_set", "via": "nothing"})
+check("an unknown way is refused", r.get("ok") is False)
+r = cmd({"action": "math_set", "via": "claude"})
+check("choosing Claude is saved", r.get("ok") and L.math_settings().get("via") == "claude" and r["math"]["via"] == "claude" and r["math"]["cli_ok"] and r["math"]["ask"], r)
+check("...with it the answers work and no 'a key is a must' dialog", L.math_has_key() and not L.key_nag_wanted(True))
+L.save_settings(consent_ok=True)
+check("...and the quick-start window is not held back for a missing key", "מפתח" not in L.quick_start_wanted()[1], L.quick_start_wanted())
+code, text = ask("מה זה?")
+check("a question through the server is answered by the CLI", code == 200 and text.startswith("שלום לכולם."), (code, text))
+check("...the CLI got the conversation so far", "תשובה קודמת" in seen()["stdin"])
+check("...and it is counted in the token log (no content)", any('"cli:claude"' in ln for ln in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8")))
+mode("login")
+code, text = ask("מה זה?")
+d = json.loads(text) if code != 200 else {}
+check("not logged in through the server: the page gets the sentence, and it is not the quota", code == 400 and "claude" in d.get("error", "") and not d.get("quota"), (code, text))
+mode("ok")
+r = cmd({"action": "cli_check", "app": "codex"})
+check("'check the connection' answers", r.get("ok") and "Codex" in r.get("text", "") and r.get("found", {}).get("codex"), r)
+r = cmd({"action": "math_set", "via": ""})
+check("back to the Gemini key: the choice is removed", r.get("ok") and "via" not in L.math_settings() and not r["math"]["ask"], r)
+srv.stop()
+print()
+print("all passed" if not fails else "FAILED: " + ", ".join(fails))
+sys.exit(1 if fails else 0)

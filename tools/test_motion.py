@@ -201,6 +201,30 @@ with sync_playwright() as p:
         check(f"a mark made now, {why}: no animation, and the band is already the whole line", r[1]["anim"] == "none" and r[1]["starAnim"] == "none" and band[1]["band"] and band[2]["band"], (r, band))
         pg.context.close()
 
+    # ---- hover (16.12.2026): every button rises 1px and a shaped one gets a shadow; with motion off nothing moves ----
+    PICK = """() => { const b = [...document.querySelectorAll('button.btn,button.go,button.app')].find(x => x.offsetParent && !x.disabled);
+                      if (!b) return false; b.id = b.id || 'hovme'; return '#' + b.id; }"""
+    LOOK = "s => { const c = getComputedStyle(document.querySelector(s)); return {tr: c.translate, sh: c.boxShadow}; }"
+    for path in ("/", "/quick"):
+        for why, setup, motion in (("motion on", "", "no-preference"), ("system motion off", "", "reduce"),
+                                   ("app motion off", "document.documentElement.classList.add('a-still')", "no-preference")):
+            pg = page(motion=motion, path=path)
+            pg.evaluate(setup or "0")
+            sel = pg.evaluate(PICK)
+            if not sel:
+                check(f"hover {path}: a button to point at", False)
+                pg.context.close()
+                continue
+            rest = pg.evaluate(LOOK, sel)
+            pg.hover(sel)
+            pg.wait_for_timeout(400)
+            on = pg.evaluate(LOOK, sel)
+            if motion == "no-preference" and not setup:
+                check(f"hover {path}: the button rises 1px and gets a shadow", on["tr"] == "0px -1px" and on["sh"] != "none" and rest["tr"] in ("none", "0px"), (rest, on))
+            else:
+                check(f"hover {path}, {why}: nothing moves and no shadow comes", on["tr"] in ("none", "0px") and on["sh"] == rest["sh"], (rest, on))
+            pg.context.close()
+
     # ---- the real way a mark arrives in a lecture that is running: pollLive, with a made-up /api/live ----
     batches = [
         {"items": [{"t": 1, "c": "00:01", "x": "שורה ראשונה"}, {"t": 2, "c": "00:02", "x": "שורה שנייה"}, {"t": 3, "c": "00:03", "x": "[סימון: חשוב]"}], "total": 3},

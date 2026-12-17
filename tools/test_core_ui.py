@@ -281,6 +281,23 @@ with sync_playwright() as p:
           m["va"] == "baseline" and abs(m["size"] - 1) < 0.01 and abs(m["base"]) <= 1, m)
     check("answer: a formula on a line of its own stays a little larger; the full stop after an inline formula stays in its place",
           m["dsize"] > 1.05 and m["end"] == ".", m)
+    # the full stop after a formula never starts a line of its own (16.12.2026, the floating window: "...מומנט הדיפול $\vec p$." broke
+    # between the formula and the "."): at every width the sign is on the formula's line
+    w = pg.evaluate(r"""() => { const bad = []; let n = 0;
+      for (let width = 120; width <= 330; width += 7) {
+        const t = document.createElement('div'); t.className = 'askp'; t.style.cssText = 'width:' + width + 'px;direction:rtl';
+        const q = document.createElement('div'); q.className = 'qa'; const box = document.createElement('div'); box.className = 'a';
+        q.appendChild(box); t.appendChild(q); document.body.appendChild(t);
+        BZMAsk.render(document, box, "במרחק כזה השדה תלוי רק במומנט הדיפול $\\vec{p}$. ומתקבל $B = 2$, בדומה לשדה.");
+        for (const nw of box.querySelectorAll('.nw')) {
+          n++;
+          const r = document.createRange(); r.selectNodeContents(nw.lastChild);
+          const a = r.getBoundingClientRect(), m = nw.querySelector('.mx').getBoundingClientRect();
+          if (a.top > m.bottom - 1) bad.push([width, nw.textContent]);
+        }
+        t.remove(); }
+      return {bad, n}; }""")
+    check("answer: a full stop or comma after a formula stays on the formula's line at every width", w["n"] >= 60 and not w["bad"], w)
     # a fraction on a line of its own (10.12.2026, real answer "$$I = \frac{bh^3}{12}$$" in the floating window): its box had a few
     # px of phantom height, so a vertical scrollbar showed beside it and the wheel scrolled the "3" out of view. It never scrolls
     # up and down, and nothing of the formula is cut
@@ -889,8 +906,8 @@ with sync_playwright() as p:
           and pg.evaluate("document.querySelector('#hKeys').getBoundingClientRect().top >= document.querySelector('#hDay').getBoundingClientRect().bottom - 1"))
     L.save_settings(math={"plan": "paid"})   # (a settings file from before 12.12.2026: a paid AI plan and no key)
     pg.wait_for_function("document.querySelector('#vHome').dataset.mode === 'first'", timeout=8000)
-    check("an old 'paid AI plan' with no key: treated as no key (the first time), nothing about a subscription",
-          "מנוי" not in pg.inner_text("#vHome") and pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first")
+    check("an old 'paid AI plan' with no key: treated as no key (the first time), not as a connected subscription",
+          pg.evaluate("document.querySelector('#vHome').dataset.mode") == "first" and "✓ מחובר" not in pg.inner_text("#vHome"))
     L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 
     pg.evaluate("openSettings('key')")
@@ -1163,6 +1180,7 @@ with sync_playwright() as p:
     lv.wait_for_selector("#liveAsk .ais button", state="attached", timeout=10000)
     lv.evaluate("document.querySelectorAll('.modal').forEach(m => m.hidden = true)")
     lv.evaluate("setLivePanel(true, false)")   # (the side panel is closed by default since 12.12.2026: tools/test_live_panel.py)
+    lv.wait_for_timeout(400)   # (the colours change over 0.16 s since the hover of 16.12.2026: measured when it is over)
     SOLID = """() => [...document.querySelectorAll('#vLive button, #vLive a.btn')].filter(b => b.offsetParent !== null && !b.hidden)
           .filter(b => { const c = getComputedStyle(b).backgroundColor; return c !== 'rgba(0, 0, 0, 0)' && c === getComputedStyle(document.documentElement).getPropertyValue('--accent-solid-probe') || false; }).length"""
     solid = lv.evaluate("""() => { const p = document.createElement('button'); p.className = 'btn'; document.body.appendChild(p); const green = getComputedStyle(p).backgroundColor; p.remove();

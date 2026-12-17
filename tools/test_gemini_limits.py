@@ -181,6 +181,7 @@ reset()
 L.GEMINI_START_S = 1.0
 BEHAVE[MODELS[0]] = "stall"
 BEHAVE[MODELS[1]] = "stall"
+BEHAVE[MODELS[2]] = "stall"   # (since 16.12.2026 a slow model is followed by the light one: it is slow here too)
 code, body, sec = ask()
 check("a live question gives up on a model that starts after 3.5 seconds when its start limit is 1 second", code == 400, (code, body[:100]))
 reset()
@@ -198,12 +199,12 @@ check("the quota stopped both models: the light model is tried once more, and it
 reset()
 BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = "503"
 code, body, sec = ask()
-check("both models busy (not the quota): the light model is not tried", code == 400 and LOG == MODELS[:2], (code, LOG))
+check("the first model busy (not the quota): the light model is next, and it answers (16.12.2026)", code == 200 and LOG == [MODELS[0], MODELS[2]], (code, LOG))
 reset()
 BEHAVE[MODELS[0]] = "503"
 BEHAVE[MODELS[1]] = "429"
 code, body, sec = ask()
-check("one busy and one over the quota: the light model is tried and answers", code == 200 and LOG == MODELS, (code, LOG))
+check("one busy and one over the quota: the light model comes right after the busy one and answers", code == 200 and LOG == [MODELS[0], MODELS[2]], (code, LOG))
 reset()
 BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = BEHAVE[MODELS[2]] = "429"
 code, body, sec = ask()
@@ -212,11 +213,11 @@ check("...and the student is told how long to wait", json.loads(body).get("wait"
 
 # the quota is the error the student can act on, when it stopped one of the tries
 reset()
-BEHAVE[MODELS[0]] = "503"
-BEHAVE[MODELS[1]] = "429"
+BEHAVE[MODELS[0]] = "429"
+BEHAVE[MODELS[1]] = "503"
 BEHAVE[MODELS[2]] = "503"
 code, body, sec = ask()
-check("a busy model and a model over the quota (and a busy light one): the answer is the quota, not 'busy'", code == 429 and json.loads(body).get("quota") is True, (code, body[:150]))
+check("a model over the quota and a busy model (and a busy light one): the answer is the quota, not 'busy'", code == 429 and json.loads(body).get("quota") is True, (code, body[:150]))
 
 # a model that said "quota" rests: the next question does not ask it again at once
 reset()

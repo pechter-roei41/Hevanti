@@ -2,10 +2,10 @@
 ; One file, no admin, nothing else to install: Hevanti's own Python with every package already inside.
 ; Installs for this user only (%LOCALAPPDATA%\Programs\Hevanti), so Windows does not ask for an administrator.
 ; The lectures are kept in Documents\הבנתי (not in the program's folder), so an update or uninstall never touches them.
-; Built by .github/workflows/release.yml:  iscc /DAppVersion=2.32 /DSrc=<build folder> installer\hevanti.iss
+; Built by .github/workflows/release.yml:  iscc /DAppVersion=2.33 /DSrc=<build folder> installer\hevanti.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.32"
+  #define AppVersion "2.33"
 #endif
 #ifndef Src
   #define Src "..\build\app"
@@ -58,6 +58,10 @@ he.DesktopTask=קיצור דרך בשולחן העבודה
 en.DesktopTask=A shortcut on the desktop
 he.UpdatesTask=בדיקה אוטומטית של גרסה חדשה בכל הפעלה (בקשה ל-GitHub, בלי מידע עליך)
 en.UpdatesTask=Check for a new version when Hevanti starts (a request to GitHub, nothing about you is sent)
+he.ModelTask=להוריד עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת; בלעדיו הבנתי תוריד אותו כשתיפתח)
+en.ModelTask=Download the Hebrew transcription model now (about 1.6GB, once; otherwise Hevanti downloads it when it opens)
+he.ModelStatus=מוריד את מודל התמלול בעברית (כ-1.6GB). ההתקדמות בחלון השחור; זה יכול לקחת כמה דקות.
+en.ModelStatus=Downloading the Hebrew transcription model (about 1.6GB). The progress is in the black window; it can take a few minutes.
 he.RunNow=לפתוח את הבנתי עכשיו
 en.RunNow=Open Hevanti now
 
@@ -65,6 +69,7 @@ en.RunNow=Open Hevanti now
 Name: "desktop"; Description: "{cm:DesktopTask}"
 Name: "ocr"; Description: "{cm:OcrTask}"
 Name: "updates"; Description: "{cm:UpdatesTask}"
+Name: "model"; Description: "{cm:ModelTask}"
 
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -82,6 +87,8 @@ Name: "{userdesktop}\הבנתי"; Filename: "{app}\python\python.exe"; Parameter
 Filename: "{app}\python\python.exe"; Parameters: """{app}\System\Program\live_transcribe.py"" --set-update-check off"; Flags: runhidden waituntilterminated; Tasks: not updates
 Filename: "{app}\python\python.exe"; Parameters: """{app}\System\Program\live_transcribe.py"" --set-update-check on"; Flags: runhidden waituntilterminated; Tasks: updates
 Filename: "{app}\System\install_ocr.bat"; Parameters: "nopause"; Flags: runhidden waituntilterminated; Tasks: ocr
+; the Hebrew model (16.12.2026): in a window of its own with the progress (a silent install skips it: the first launch downloads it)
+Filename: "{app}\python\python.exe"; Parameters: """{app}\System\Program\live_transcribe.py"" --download-models"; WorkingDir: "{app}"; StatusMsg: "{cm:ModelStatus}"; Flags: waituntilterminated skipifsilent; Tasks: model
 Filename: "{app}\python\python.exe"; Parameters: """{app}\System\Program\live_transcribe.py"" --app"; WorkingDir: "{app}"; Description: "{cm:RunNow}"; Flags: postinstall nowait runminimized skipifsilent
 
 [UninstallRun]

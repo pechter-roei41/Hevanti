@@ -206,6 +206,16 @@ check("off-topic questions (10.12.2026): the instructions first sort the questio
 check("...a course question the lecture did not cover is answered from general knowledge and says so, with fixed words, no lecturer and no times",
       L.GENERAL_MARK == "מהידע הכללי (לא מההרצאה):" and ("\"" + L.GENERAL_MARK + "\"") in sysi and "ואל תוסיף שעות" in sysi)
 check("...it knows what it runs on (no exact model: it changes between tries)", "Gemini של Google" in sysi)
+# 16.12.2026, a real lecture: "על איזה מודל אתה עובד?" right after a question on the lecture got the lecture answer again
+check("...a small-talk question stays small talk in the middle of a conversation on the lecture, and never repeats an earlier answer",
+      "על איזה מודל אתה עובד" in sysi and "גם באמצע שיחה על ההרצאה" in sysi and "אסור לחזור בה על תשובה קודמת" in sysi)
+check("...an unclear question gets a request to say it again, not a guess from the transcript",
+      "(ד)" in sysi and "אל תנחש ואל תענה מהתמלול" in sysi and "לנסח מחדש" in sysi and sysi.index("(ג)") < sysi.index("(ד)") < sysi.index("המרצה הסביר ש"))
+check("...a full follow-up question is read in the light of the earlier question and answer",
+      "שאלת המשך מלאה" in sysi and "בהקשר שלהן" in sysi)
+check("...the earlier turns go before this question, as turns of their own (question, then answer)",
+      [c["role"] for c in sent["body"]["contents"]] == ["user", "model"] * 6 + ["user"]
+      and sent["body"]["contents"][-2]["parts"][0]["text"] == "תשובה 7" and "מה המשפט האחרון" in user_text(sent))
 check("...the time now is sent just before the question (at the top it spoiled the cited times) (not a transcript line: never a source)",
       "(השעה עכשיו במחשב של הסטודנט: " in user_text(sent) and user_text(sent).index("הנגזרת") < user_text(sent).index("השעה עכשיו") < user_text(sent).index("השאלה שלי:")
       and L.cited_sources("(השעה עכשיו במחשב של הסטודנט: 11:52, יום שני, 7.12.2026)\n[11:50:00] משהו", "[11:52]") == [], user_text(sent)[:120])
@@ -251,7 +261,7 @@ for mode, what in (("503", "busy"), ("404", "gone (retired)")):
     reset()
     BEHAVE[MODELS[0]] = mode
     code, body = ask()
-    check(f"a model that is {what}: the next model answers", code == 200 and body == "שלום לכולם" and asked()[-1]["model"] == MODELS[1], (code, body, [x["model"] for x in asked()]))
+    check(f"a model that is {what}: the light model answers next (not a second strong one, 16.12.2026)", code == 200 and body == "שלום לכולם" and asked()[-1]["model"] == MODELS[2], (code, body, [x["model"] for x in asked()]))
     check(f"...and it is tried last from now on", reader.order[-1] == MODELS[0], reader.order)
 
 # Google busy in the middle of the answer (503 after the first words, seen on 6.12.2026): once more on another model, and the page drops the cut answer
@@ -287,7 +297,13 @@ code, body = ask()
 d = as_json(body)
 check("every model busy: said so, and it is not the quota (no other AI is offered for it)",
       code == 400 and d.get("ok") is False and not d.get("quota") and "עמוס" in d.get("error", ""), (code, body))
-check("...a live question tried two models, not all three", [x["model"] for x in asked()] == MODELS[:2], [x["model"] for x in asked()])
+check("...a live question tried two models, not all three: the first, then the light one (16.12.2026: the strong ones were busy for minutes)",
+      [x["model"] for x in asked()] == [MODELS[0], MODELS[2]], [x["model"] for x in asked()])
+reset()
+BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = "503"
+code, body = ask()
+check("the strong models busy: the light model answers on the second try, not after a second strong one",
+      code == 200 and body == "שלום לכולם" and [x["model"] for x in asked()] == [MODELS[0], MODELS[2]], (code, [x["model"] for x in asked()]))
 
 reset()
 BEHAVE[MODELS[0]] = "401"
