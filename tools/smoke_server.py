@@ -7,7 +7,7 @@ import tempfile
 import urllib.request
 
 root = sys.argv[1]
-tmp = tempfile.mkdtemp()
+tmp = tempfile.mkdtemp(prefix="data ", dir=os.environ.get("SMOKE_DATA_UNDER") or None)   # (smoke_install.ps1 -Under: a Hebrew folder with spaces)
 os.environ.update(BZM_DATA_DIR=os.path.join(tmp, "data"), LOCALAPPDATA=os.path.join(tmp, "local"), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(root, "System", "Program"))
 fails = []

@@ -1,19 +1,24 @@
 # A clean-machine test of Hevanti-Setup.exe: install it silently into a new folder, start the program with its own
 # Python, check that every package is inside and that the pages are served, then uninstall and check that the
 # program is gone. Runs on a Windows machine that has never seen Hevanti (the GitHub runner).
-#   pwsh tools/smoke_install.ps1 dist/Hevanti-Setup.exe
-param([Parameter(Mandatory = $true)][string]$Setup)
+#   pwsh tools/smoke_install.ps1 dist/Hevanti-Setup.exe [-Under <folder>]
+# -Under: install there instead of the temp folder, and keep the program's data there too (CI passes a Hebrew folder with
+# spaces, the way a student's Hebrew Windows user name puts both under C:\Users\<name>).
+param([Parameter(Mandatory = $true)][string]$Setup, [string]$Under = [IO.Path]::GetTempPath())
 $ErrorActionPreference = "Stop"
 $Setup = (Resolve-Path $Setup).Path
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$root = Join-Path ([IO.Path]::GetTempPath()) ("HevantiSmoke" + [guid]::NewGuid().ToString("N").Substring(0, 6))
+New-Item -ItemType Directory -Force $Under | Out-Null
+$root = Join-Path $Under ("Hevanti Smoke " + [guid]::NewGuid().ToString("N").Substring(0, 6))
+Write-Host "installing into: $root"
+$env:SMOKE_DATA_UNDER = $Under   # (smoke_server.py keeps the program's data and local folder under it)
 $failed = @()
 function Check($name, $ok, $detail = "") {
     if ($ok) { Write-Host "PASS $name" } else { Write-Host "FAIL ${name}: $detail"; $script:failed += $name; Write-Host "::error title=$name::$detail" }
 }
 
 # --- install
-$p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=$root.log", "/DIR=$root" -Wait -PassThru
+$p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=`"$root.log`"", "/DIR=`"$root`"" -Wait -PassThru   # (quoted: Start-Process does not quote a path with spaces)
 Check "the installer finishes" ($p.ExitCode -eq 0) "exit code $($p.ExitCode)"
 foreach ($f in "python\python.exe", "System\Program\live_transcribe.py", "System\Program\app.html", "System\Program\player.html",
                "System\Program\mini.html", "System\Program\ask.js", "System\Program\hevanti_mcp.py", "hevanti.ico", "unins000.exe") {
