@@ -665,7 +665,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </header>
 
 <main>
-  <div class="tip" id="tipSet" role="note" hidden><span>כדי שהבנתי תתאים לך בדיוק, כדאי להגדיר בעצמך בהגדרות כמה דברים:<br>גודל כתב, אטימות החלון הצף, מקום העיגול הירוק ומה לצלם. זה לוקח דקה.</span><button class="btn ghost small" id="tipSetGo" type="button">לפתוח את ההגדרות</button><button class="iconbtn" id="tipSetX" type="button" aria-label="סגירת ההערה" title="סגירה">✕</button></div>
+  <div class="tip" id="tipSet" role="note" hidden><span>כדאי לעבור פעם אחת על ההגדרות:<br>גודל כתב, אטימות החלון הצף, מקום העיגול הירוק ומה לצלם. זה לוקח דקה.</span><button class="btn ghost small" id="tipSetGo" type="button">לפתוח את ההגדרות</button><button class="iconbtn" id="tipSetX" type="button" aria-label="סגירת ההערה" title="סגירה">✕</button></div>
   <!-- HOME -->
   <section id="vHome" aria-label="מסך הבית">
     <!-- The home page shows what matters now, in one of four states (decided 17.11.2026); it never starts a lecture itself:
@@ -690,7 +690,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <li id="stKey">
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
-              <p class="sub">הבנתי שואלת את Gemini של Google בשבילך, עם מפתח שלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה.</p>
+              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח משלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button></div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
@@ -803,7 +803,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div style="display:grid;gap:12px;margin-top:10px">
         <div class="optbox">
           <h2>מפתח Gemini ותשובות בתוך הבנתי</h2>
-          <p>הבנתי עונה בעצמה על שאלות, בעזרת Gemini של Google. לשם כך צריך "מפתח": קוד חינמי של Google, בלי כרטיס אשראי.</p>
+          <p>את התשובות בתוך הבנתי כותב Gemini של Google. בשביל זה צריך "מפתח": קוד חינמי של Google, בלי כרטיס אשראי.</p>
           <ol><li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google רגיל.</li><li>לוחצים <b>Create API key</b>, ואז <b>Copy key</b>.</li><li>מדביקים כאן ולוחצים <b>"שמירה ובדיקה"</b>. המפתח נשמר מוצפן, רק במחשב הזה.</li></ol>
           <div class="row"><input type="password" id="mathKey" placeholder="להדביק כאן את מפתח Gemini" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn small" id="mathSave" type="button">שמירה ובדיקה</button></div>
           <label class="row miniopt"><input type="checkbox" id="askOn"><b>להפעיל "תשובה כאן" בכל תיבת שאלה</b></label>
@@ -812,7 +812,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         </div>
         <div class="optbox">
           <h2>הוראות אישיות לתשובות</h2>
-          <p>מה שכתוב כאן נוסף להוראות של הבנתי בכל "תשובה כאן": אורך, שפה, איך להסביר. למשל: <button class="linkish" type="button" data-note="תענה בשורה או שתיים.">שורה או שתיים</button> <button class="linkish" type="button" data-note="תסביר כמו למתחיל, עם דוגמה.">כמו למתחיל</button> <button class="linkish" type="button" data-note="תענה באנגלית.">באנגלית</button> <button class="linkish" type="button" data-note="בלי נוסחאות, רק במילים.">בלי נוסחאות</button>. נוסחאות נכתבות ב-LaTeX כברירת מחדל, ואפשר לשנות גם את זה. הבנתי תמיד לא תמציא מה המרצה אמר.</p>
+          <p>מה שכתוב כאן נוסף להוראות של הבנתי בכל "תשובה כאן": אורך, שפה, איך להסביר. למשל: <button class="linkish" type="button" data-note="תענה בשורה או שתיים.">שורה או שתיים</button> <button class="linkish" type="button" data-note="תסביר כמו למתחיל, עם דוגמה.">כמו למתחיל</button> <button class="linkish" type="button" data-note="תענה באנגלית.">באנגלית</button> <button class="linkish" type="button" data-note="בלי נוסחאות, רק במילים.">בלי נוסחאות</button>. נוסחאות נכתבות ב-LaTeX כברירת מחדל, ואפשר לשנות גם את זה. דבר אחד לא משתנה: הבנתי לא תמציא מה המרצה אמר.</p>
           <textarea id="notesIn" maxlength="500" rows="3" dir="auto" placeholder="למשל: תענה בעברית פשוטה, עד 4 שורות, ותוסיף דוגמה אם יש." aria-label="הוראות אישיות לתשובות" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px"></textarea>
           <div class="row"><button class="btn small" id="notesSave" type="button">שמירה</button><span class="sub" id="notesCount" style="color:var(--muted)">0/500</span></div>
           <p class="warn">הטקסט נשלח ל‑Google עם כל שאלה. לא לכתוב כאן מידע אישי.</p>
@@ -837,7 +837,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <li><b>מה נשמר:</b> התמלול של ההרצאות, צילומי המסך של מה שבחרת לצלם, והטקסט שנקרא מהם.</li>
         <li><b>איפה:</b> רק במחשב שלך, בתיקייה "הקורסים שלי". אין חשבון ואין שרת של הבנתי. אם התיקייה נמצאת בתוך OneDrive או Google Drive (למשל Documents שמסונכרן), התוכנה של הענן מעתיקה אותה לחשבון שלך שם.</li>
         <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על "הסבר לכל הרגעים", או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אם הוזן מפתח Gemini, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, בלי לחיצה, שקופיות שאינן טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקופית יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
-        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקופיות (GitHub). ורק אם שמרתם מפתח Gemini: בלחיצה על "תשובה כאן" נשלחים ל‑Google השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. בנוסף, קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקופיות שאינן טקסט מודפס ברור.</li>
+        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקופיות (GitHub). ורק אם שמרתם מפתח Gemini: בלחיצה על "תשובה כאן" נשלחים ל‑Google השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. גם קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקופיות שאינן טקסט מודפס ברור.</li>
         <li><b>מה בשליטתך:</b> לבחור חלון אחד או חלק מהמסך במקום כל המסך, להשהות את הצילום (גם עם <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span>), לטשטש אזורים קבועים, ולמחוק צילומים לצמיתות.</li>
         <li><b>אחריות:</b> הבנתי ניתנת כמו שהיא, בלי אחריות מכל סוג. השימוש בה, כולל הקלטה, תמלול ושמירה של הרצאות ושקופיות, הוא באחריות המשתמש בלבד. <b>לפני שמשתמשים, כל משתמש צריך לבדוק מה הנהלים והכללים במוסד שלו ואצל המרצה.</b> מפתחי הכלי אינם אחראים לשימוש בה.</li>
       </ul>
@@ -1203,7 +1203,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </div></div>
 <div class="modal" id="conn" hidden role="dialog" aria-modal="true" aria-labelledby="connT"><div class="card wide">
   <h3 id="connT">חיבור ה‑AI שלך להבנתי</h3>
-  <p style="margin:0">מחברים פעם אחת, ואז שואלים את הבינה המלאכותית ישר בחלון שלה, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקופית?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקופית שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולחת שום דבר בעצמה.</p>
+  <p style="margin:0">מחברים פעם אחת, ואז שואלים את ה‑AI ישר בחלון שלו, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקופית?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקופית שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולחת שום דבר בעצמה.</p>
   <div class="conns" id="conns"></div>
   <p class="cstate" id="connMsg" role="status"></p>
   <div class="cloud" id="cloudBox">
@@ -1910,7 +1910,7 @@ const setPanels = {};
     r.append(g, rs);
     ai.append(el("h3", "", "מודל התמלול בעברית"), el("p", "sub", "צריך אותו כדי לתמלל הרצאות בעברית (כ-1.6GB, פעם אחת). מי שמתמלל רק באנגלית לא צריך אותו."), st, r); }
   // (below the model, which a Hebrew lecture needs: "optional" was right above it and said the opposite - review of 6.12.2026)
-  { const opt = el("p", "sub", "כל השאר כאן אופציונלי. בלי אף אחד מהדברים שלמטה הבנתי עובדת במלואה: שואלים בחלון הצף, מסמנים ★, והתשובות מגיעות בתוך הבנתי.");
+  { const opt = el("p", "sub", "כל מה שלמטה אופציונלי. גם בלעדיו הבנתי עובדת כרגיל: שואלים בחלון הצף, מסמנים ★, והתשובות מגיעות בתוך הבנתי.");
     opt.style.marginTop = "24px"; ai.append(opt); }   // (apart from the model's button: it is about what comes below)
   { const tp = el("p", "capstat", ""); tp.id = "mathTech"; tp.hidden = true; ai.append(el("h3", "", "פרטים טכניים של Gemini"), tp); }
   const exl = el("label", "row miniopt"), exc = el("input"); exc.type = "checkbox"; exc.id = "extAi";
@@ -2263,7 +2263,7 @@ function drawGpu(d) {
   else if (g.state === "done") { title.textContent = "ההתקנה הסתיימה"; txt.append("כדי שהתמלול ישתמש בכרטיס המסך, סוגרים את הבנתי ופותחים אותה שוב."); go.textContent = "סגירת האפליקציה"; go.dataset.act = "quit"; }
   else {
     title.textContent = "זיהינו כרטיס מסך של NVIDIA";
-    txt.append(g.state === "failed" ? "ההתקנה הקודמת נכשלה" + (g.msg ? " (" + g.msg + ")" : "") + "." : "התקנה חד-פעמית (כ-1GB, כמה דקות) תהפוך את התמלול למהיר בהרבה, גם בהרצאות ארוכות.");
+    txt.append(g.state === "failed" ? "ההתקנה הקודמת נכשלה" + (g.msg ? " (" + g.msg + ")" : "") + "." : "התקנה אחת (כ-1GB, כמה דקות), ואחריה התמלול מהיר בהרבה, גם בהרצאות ארוכות.");
     go.textContent = g.state === "failed" ? "לנסות שוב" : "להתקין עכשיו"; go.dataset.act = "install";
   }
   if (app && homeNow) drawHomeBars(app); else bar.hidden = false;   // (at home it is one of the bars: one at a time)
