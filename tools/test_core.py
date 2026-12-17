@@ -1015,7 +1015,7 @@ check("the small window is prepared at start (before any lecture), not only when
 for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
     check(f"{_pg}: text is balanced (no short last line)", "body{text-wrap:balance}" in _txt("System", "Program", _pg))
 check("app.html: the guide's running text is 'pretty', not balanced (it keeps 60-80 characters a line)", ".guide{text-wrap:pretty}" in _txt("System", "Program", "app.html"))
-check("the settings tip breaks its line after 'כמה דברים:'", "כמה דברים:<br>גודל כתב" in _txt("System", "Program", "app.html"))
+check("the settings tip breaks its line before the list of settings", "ההגדרות:<br>גודל כתב" in _txt("System", "Program", "app.html"))
 # 9.12.2026 (Roei): the quick-start window comes first at start; the round button, the small window's browser and the heavy work wait for it
 _main_start = _src[_src.index("    server = AppServer()\n    if not server.start():"):_src.index("    first = open_start_window(APP.link, act)")]
 check("start: nothing but the shortcut is started before the first window (no round button, no second browser, no slide reading)",
