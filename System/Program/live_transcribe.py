@@ -4223,7 +4223,7 @@ CLI_APPS = {
     "claude": {"name": "Claude", "app": "Claude Code", "exe": "claude", "login": "claude",
                "install": "צריך להתקין את Claude Code (claude.com/claude-code), להריץ פעם אחת בטרמינל את הפקודה claude ולהתחבר עם החשבון של המנוי."},
     "codex": {"name": "ChatGPT", "app": "Codex", "exe": "codex", "login": "codex login",
-              "install": "צריך להתקין את Codex (בטרמינל: npm install -g @openai/codex), להריץ פעם אחת codex login ולהתחבר עם החשבון של ChatGPT."},
+              "install": "צריך להתקין את Codex (בטרמינל: \u2066npm install -g @openai/codex\u2069), להריץ פעם אחת codex login ולהתחבר עם החשבון של ChatGPT."},
     "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login",
             "install": "צריך להתקין את Antigravity CLI (antigravity.google/docs/cli), להריץ פעם אחת בטרמינל agy login ולהתחבר עם חשבון Google."},
 }

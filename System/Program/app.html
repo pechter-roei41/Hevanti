@@ -1652,8 +1652,8 @@ function drawVia(m) {
   for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "מותקן" : "לא מותקן") + ")"; }
   const a = apps[via];
   $("#viaCli").hidden = !a;
-  if (a) $("#viaHow").textContent = found[via] ? a.app + " מותקן במחשב. אם עוד לא התחברת אליו, מריצים בטרמינל (PowerShell) את " + a.login + ", מתחברים עם החשבון של המנוי ולוחצים \"בדיקת חיבור\"."
-                                               : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install;
+  if (a) cmdText($("#viaHow"), found[via] ? a.app + " מותקן במחשב. אם עוד לא התחברת אליו, מריצים בטרמינל (PowerShell) את " + a.login + ", מתחברים עם החשבון של המנוי ולוחצים \"בדיקת חיבור\"."
+                                               : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install);
 }
 for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListener("change", async () => {
   if (!r.checked) return;
@@ -1665,7 +1665,7 @@ $("#viaCheck").addEventListener("click", async () => {
   const via = (app && app.math && app.math.via) || ""; if (!via) return;
   const b = $("#viaCheck"), st = $("#viaCheckSt"); b.disabled = true; st.textContent = "בודק (עד דקה)...";
   let r; try { r = await api("/api/cmd", {action: "cli_check", app: via}); } catch (e) { r = {ok: false, text: "לא הצלחתי לבדוק."}; }
-  b.disabled = false; st.textContent = (r.ok ? "✓ " : "") + (r.text || "");
+  b.disabled = false; cmdText(st, (r.ok ? "✓ " : "") + (r.text || ""));
   if (r.found && app && app.math) { app.math.cli = r.found; mathSig = ""; drawMath(); }
 });
 async function mathSend(d, okText) {
@@ -1833,6 +1833,11 @@ $("#setupKey").addEventListener("paste", () => setTimeout(() => { if ($("#setupK
 $("#setupKey").addEventListener("keydown", e => { if (e.key === "Enter") setupSaveKey(); });
 // "יצירת מפתח והדבקה": Google's page opens (as the "open Google" link did in the old popup), and the box to paste into shows here
 $("#setupGo").addEventListener("click", () => { $("#setupPaste").hidden = false; window.open($("#setupOpen").href, "_blank", "noopener"); $("#setupKey").focus(); });
+// A command to type in the terminal travels inside U+2066..U+2069 (from CLI_APPS): shown left to right and never broken across lines (17.12.2026).
+function cmdText(node, text) {
+  node.textContent = "";
+  String(text).split(/\u2066|\u2069/).forEach((part, i) => { if (!part) return; if (i % 2) { const c = el("span", "", part); c.dir = "ltr"; c.style.whiteSpace = "nowrap"; node.append(c); } else node.append(part); });
+}
 // "יש לי מנוי" (16.12.2026): the student's own Claude / ChatGPT / Gemini, through its program on this computer. It is chosen only after a
 // check that it answers (installed and logged in), so the step is not marked done for a program that cannot answer yet.
 function drawSetupSub() {
@@ -1855,7 +1860,7 @@ async function setupSubPick(id) {
   for (const b of $("#setupSubApps").children) b.disabled = false;
   if (r.found && app && app.math) app.math.cli = r.found;
   if (!r.ok) {
-    $("#setupSubStat").textContent = r.text || "";
+    cmdText($("#setupSubStat"), r.text || "");
     $("#setupSubHow").textContent = r.found && !r.found[id] ? "" : "אחרי שמתחברים, לוחצים שוב על " + a.name + ".";
     return;
   }
