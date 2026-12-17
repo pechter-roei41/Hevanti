@@ -4187,15 +4187,43 @@ def ask_what(d, minutes=0):
     return "missed:%d" % m if m > 0 else "ask"
 
 
+def body_size(body):
+    """(characters of text, bytes of pictures) in a request to Gemini. One number for both read as "274,000 characters of context"
+    in the no-GPU laptop test (17.12.2026), when almost all of it was the slide's picture in base64."""
+    text, img = 0, 0
+    def walk(x):
+        nonlocal text, img
+        if isinstance(x, dict):
+            if isinstance(x.get("inline_data"), dict):
+                img += len(str(x["inline_data"].get("data") or "")) * 3 // 4
+                return
+            if isinstance(x.get("text"), str):
+                text += len(x["text"])
+            for v in x.values():
+                if isinstance(v, (dict, list)):
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(body)
+    return text, img
+
+
 def log_tokens(model, usage, body_chars, ok, started, quota=False, kind="ask", what=None):
     """For the developer, and the counts of today in the settings: one JSON line per question or slide read (model,
-    tokens, size, seconds; kind: ask / read / skip; what: see ask_what). Never holds the question, the answer or the slide; never raises."""
+    tokens, size, seconds; kind: ask / read / skip; what: see ask_what). body_chars: a number, or (text characters, picture
+    bytes) from body_size. Never holds the question, the answer or the slide; never raises."""
     try:
         u = usage or {}
+        img = None
+        if isinstance(body_chars, tuple):
+            body_chars, img = body_chars
         row = {"t": time.strftime("%Y-%m-%d %H:%M:%S"), "kind": kind, "model": model, "ok": bool(ok), "quota": bool(quota),
                "sec": round(time.monotonic() - started, 1), "chars": body_chars,
                "prompt": u.get("promptTokenCount"), "out": u.get("candidatesTokenCount"),
                "thoughts": u.get("thoughtsTokenCount"), "total": u.get("totalTokenCount")}
+        if img:
+            row["img"] = img
         if what:
             row["what"] = what
         TOKENS_FILE = os.path.join(LOCAL_DIR, "tokens.jsonl")
@@ -4882,7 +4910,7 @@ def _ask_again(reader, key, body, failed_model, task, what=None):
         first = next(pieces, "")
     except MathError as e:
         reader.failed(model, e)
-        log_tokens(model, None, len(json.dumps(body, ensure_ascii=False)), False, started, e.kind == "quota", what=what)
+        log_tokens(model, None, body_size(body), False, started, e.kind == "quota", what=what)
         return None
     if not first.strip():   # (no text - empty, or blocked with only a reason: the cut answer and its ⚠ line are worth more than that)
         return None
@@ -9900,7 +9928,7 @@ def diag_text():
         f"דפדפן: {os.path.basename((_default_chromium_exe() if os.name == 'nt' else '') or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
         f"מפתח Gemini: {'יש' if m.get('key') else 'אין'} · קריאת נוסחאות: {'פועלת' if math_on(m) else 'כבויה'}",
         f"צילום: {(s.get('capture') or {}).get('mode') or 'screen'}",
-        f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקופיות, {u['quota']} פעמים מכסה",
+        f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקופיות, {u['failed']} ניסיונות שנכשלו (מתוכם {u['quota']} מכסה)",
     ]
     tail = ""
     try:
@@ -12880,7 +12908,7 @@ def _app_handler():
                     return self._json({"ok": False, "error": f"לא מצאתי במחשב את {a['app']}. " + a["install"]}, 400)
                 return self._json({"ok": False, "error": "עוד לא בחרת איך הבנתי עונה. בהגדרות ← מפתח בוחרים מפתח או מנוי."}, 400)
             reader = math_reader()
-            minutes = 0
+            minutes, tries, what, started, used = 0, [], "ask", time.monotonic(), ""
             try:
                 if d.get("where") == "mini":   # the small window: the server knows what was said
                     question, minutes = mini_question(d)   # ("what I missed" - 3 / 7 / 15 minutes: a ready question over more minutes than the usual 5)
@@ -12897,7 +12925,7 @@ def _app_handler():
                 body = tutor_body(d)
                 what = ask_what(d, minutes)
                 pieces, first, last_err, quota_err = None, "", None, None
-                usage, started, chars, used, info = {}, time.monotonic(), len(json.dumps(body, ensure_ascii=False)), "", {}
+                usage, started, chars, used, info = {}, time.monotonic(), body_size(body), "", {}
                 task = bool(d.get("task"))   # (a whole lecture takes longer to start, and may try more models)
                 if via:   # one try: the CLI picks its own model; its error is said as it is (not logged in, the plan's limit...)
                     used = "cli:" + via + ((":" + cli_model(via, s)) if cli_model(via, s) else "")   # (which model, for tokens.jsonl)
@@ -12935,6 +12963,7 @@ def _app_handler():
                         if not e.other:
                             raise
                         last_err, pieces = e, None
+                        tries.append(f"{model} {time.monotonic() - started:.1f}s")
                         if e.kind == "quota":
                             quota_err = e
                             if spare and not any("lite" in m for m in models):   # (a quota says nothing about the light model)
@@ -12954,6 +12983,10 @@ def _app_handler():
                     raise quota_err or last_err or MathError("Gemini לא ענה.")   # (the quota is what one can act on)
             except MathError as e:
                 q = e.kind == "quota"   # the free quota is used up: the page offers to go on in another AI app
+                if tries or via:   # (a question that reached Gemini or the CLI and got no answer: "Report a problem" showed "(אין)" after
+                    # four failed tries in the no-GPU laptop test, 17.12.2026. What failed and how long, never the question.)
+                    save_error_text("שאלה בלי תשובה", f"{e} · {what} · {time.monotonic() - started:.1f}s" +
+                                    (f" · {used or via}" if via else " · " + ", ".join(tries)))
                 return self._json({"ok": False, "error": str(e), "quota": q, "wait": e.wait if q else 0}, 429 if q else 400)
             except Exception:
                 save_error("tutor")

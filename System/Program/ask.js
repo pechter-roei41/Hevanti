@@ -490,6 +490,10 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       // the sources in the answer: clickable only where the page can open the transcript, and only for times that were sent
       const known = timesIn(context), src = {go: opts.onSource || null, known: known.size ? known : null};
       if (!extra.task) src.collect = [];   // (a whole-lecture task keeps its times in the text: there they are the way around it)
+      // a question that got no answer is not kept: asked again, the same error stood twice in the small window, one above the other
+      // (no-GPU laptop test, 17.12.2026). Its text is only "Gemini did not answer": nothing of the conversation is lost.
+      for (const old of conv.querySelectorAll(".qa.err")) old.remove();
+      follow2.hidden = false;
       const qa = mk("div", "qa"), ae = mk("div", "a wait"), qe = mk("p", "q", shown); qe.dir = "auto"; qa.append(qe, ae);   // dir=auto: a question in English keeps its "?" at the end
       for (let i = 0; i < 3; i++) { const l = mk("span", "sk"); l.setAttribute("aria-hidden", "true"); ae.appendChild(l); }   // the waiting look: three quiet lines (the screen reader gets the word "חושב" from the status line below)
       sayReady("חושב");
@@ -525,6 +529,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         if (e.name === "AbortError") renderAnswer(doc, ae, (text ? text + "\n" : "") + "(נעצר)", src);
         else {
           qa.classList.add("err"); ae.classList.remove("wait"); ae.textContent = e.message || "לא הצלחתי לקבל תשובה."; sayReady(ae.textContent);
+          follow2.hidden = true;   // ("עוד פרטים" / "תן דוגמה" under a failure read as if they were about it: they are about the answer before it)
           if (e.quota) offerElsewhere(qa, q || DEF_Q, extra, e.wait);   // the free quota is used up
         }
       } finally { setBusy(false); ctl = null; if (opts.compact) { try { ta.focus(); } catch (e) {} } }
