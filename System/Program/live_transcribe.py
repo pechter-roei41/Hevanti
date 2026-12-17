@@ -4247,10 +4247,12 @@ CLI_APPS = {
 # quick answer, and it uses less of the plan. Claude Code's names are its aliases (the latest of each kind; tried for real). Codex's come
 # from its own catalog (`codex debug models`: gpt-6-luna "fast and affordable", gpt-6.2-sol "go-to", gpt-6.3-astra "most capable").
 # A plan may not have a model: then the question goes again with the CLI's own default (kind "model", cli_answer_start).
-# Antigravity has none yet: its names (`agy models`) were not seen, and it stops on a name it does not know.
+# Antigravity's (`agy models` with a Google AI plan, 17.12.2026: one model, Gemini 4 Hydrogen, at four efforts): low / medium / high.
 CLI_MODELS = {
     "claude": [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")],
     "codex": [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6.2-sol", "GPT-6.2 Sol"), ("gpt-6.3-astra", "GPT-6.3 Astra")],
+    "agy": [("gemini-4-hydrogen-low", "Gemini 4 Hydrogen, Low"), ("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen, Medium"),
+            ("gemini-4-hydrogen-high", "Gemini 4 Hydrogen, High")],
 }
 CLI_MODEL_KINDS = ["מהיר", "מאוזן", "מתקדם"]   # (in CLI_MODELS' order)
 CLI_START_S = 45        # a live question: until the CLI starts to write (it starts a program and logs in first: 2-5 s measured with Claude)
@@ -4259,8 +4261,8 @@ CLI_READ_S = 90         # once it writes: the longest silence between two pieces
 CLI_PROCS = set()       # running CLI processes: ended when Hevanti quits (hard_exit)
 _CLI_FOUND = {"at": 0.0, "found": {}}
 _CLI_LOGIN = re.compile(r"not logged in|log ?in|/login|sign ?in|authenticat|unauthori[sz]ed|\b401\b|invalid api key|credentials", re.I)
-_CLI_MODEL = re.compile(r"model\b.{0,60}\b(not (found|supported|available|exist)|does not exist|unknown|invalid|unsupported|not allowed|access)"
-                        r"|(unknown|invalid|unsupported) model", re.I)
+_CLI_MODEL = re.compile(r"model\b.{0,60}\b(not (found|supported|available|exist|recognized)|does not exist|unknown|invalid|unsupported|not allowed|access)"
+                        r"|(unknown|invalid|unsupported) model|invalid model selection", re.I)
 _CLI_LIMIT = re.compile(r"usage limit|rate.?limit|limit reached|hit your limit|quota|\b429\b|too many requests", re.I)
 
 
@@ -4407,7 +4409,7 @@ def cli_args(app, sys_file, model=""):
         return ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only", *pick,
                 "-c", 'approval_policy="never"', "-c", "model_instructions_file=" + json.dumps(sys_file), "-"]
     if app == "agy":   # (no flag for the instructions: they go first in the message - see cli_stream)
-        return ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands"]
+        return ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands", *pick]
     raise ValueError(app)
 
 

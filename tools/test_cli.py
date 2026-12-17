@@ -227,10 +227,16 @@ check("...Claude answers with the fast model unless another was chosen", seen()[
 check("...and the page is told which models there are and which is chosen",
       [(m["id"], m["kind"]) for m in r["math"]["cli_apps"]["claude"]["models"]] == [("haiku", "מהיר"), ("sonnet", "מאוזן"), ("opus", "מתקדם")]
       and r["math"]["cli_apps"]["claude"]["model"] == "haiku" and len(r["math"]["cli_apps"]["codex"]["models"]) == 3
-      and r["math"]["cli_apps"]["agy"]["models"] == [], r["math"]["cli_apps"])
+      and len(r["math"]["cli_apps"]["agy"]["models"]) == 3, r["math"]["cli_apps"])
+check("...and each CLI gets its model on the command line (Antigravity too)",
+      all(L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[-2:] == ["--model", L.CLI_MODELS[a][1][0]] or
+          L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[L.cli_args(a, "f", L.CLI_MODELS[a][1][0]).index("--model") + 1] == L.CLI_MODELS[a][1][0]
+          for a in L.CLI_APPS))
+check("Antigravity's words for a model the plan does not have are a model error",
+      L.cli_error("agy", 'invalid model selection (--model "x"): model x is not recognized as a known model').kind == "model")
 r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus --dangerously"}})
 check("a model that is not on the list is refused", r.get("ok") is False and L.cli_model("claude") == "haiku", r)
-r = cmd({"action": "math_set", "cli_model": {"app": "agy", "model": "x"}})
+r = cmd({"action": "math_set", "cli_model": {"app": "agy", "model": "gemini-9"}})
 check("...and so is a model for a CLI with no choice", r.get("ok") is False, r)
 r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus"}})
 code, text = ask("מה זה?")
@@ -262,6 +268,8 @@ WG = os.path.join(tmp, "winget.py")
 open(WG, "w", encoding="utf-8").write("import json,sys; json.dump(sys.argv[1:], open(%r, 'w'))\n" % os.path.join(tmp, "wg.json"))
 os.environ["HEVANTI_WINGET"] = sys.executable + "|" + WG
 saved = os.environ.pop("HEVANTI_CLI_AGY")
+real_argv0 = L.cli_argv0
+L.cli_argv0 = lambda app: None if app == "agy" else real_argv0(app)   # (not installed here, whatever this computer has)
 L.cli_found("now")
 r = cmd({"action": "cli_install", "app": "agy"})
 for _ in range(100):
@@ -274,6 +282,7 @@ check("'התקנה' runs winget with the company's own package, quietly, and not
 check("...when the program is still not found after it, the page is told it failed, with the site", L.CLI_JOBS["agy"]["state"] == "failed"
       and "antigravity.google" in L.CLI_JOBS["agy"]["text"], L.CLI_JOBS["agy"])
 os.environ["HEVANTI_CLI_AGY"] = saved
+L.cli_argv0 = real_argv0
 L.CLI_JOBS.clear()
 r = cmd({"action": "cli_install", "app": "agy"})
 check("...an installed program is not installed again", r.get("ok") and r["job"]["state"] == "done", r)
