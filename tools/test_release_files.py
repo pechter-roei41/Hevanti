@@ -81,6 +81,19 @@ check("the installer job checks both downloads against the same SHA-256 as the Z
       all(h in setup_job for h in (embed_yml.group(1), pip_yml.group(1))) and setup_job.count("Get-FileHash") >= 2 and "is not the pinned file" in setup_job)
 check("...and the check comes before the installer folder is built from them",
       setup_job.index("Get-FileHash") < setup_job.index("build_setup_dir.py"))
+# installer-smoke builds the installer the way the release does (found 17.12.2026: it took the newest get-pip from bootstrap.pypa.io
+# and checked nothing, so a Python or get-pip change of the release was never what the smoke test installed)
+smoke = txt(".github", "workflows", "installer-smoke.yml")
+check("installer-smoke: the same Python version, the same get-pip address, no bootstrap.pypa.io",
+      set(re.findall(r"python-([0-9.]+)-embed-amd64\.zip", smoke)) == {pyver} and gp_url in smoke and "bootstrap.pypa.io" not in smoke,
+      (re.findall(r"python-([0-9.]+)-embed", smoke), gp_url in smoke))
+check("installer-smoke: both downloads checked against the release's SHA-256, before the folder is built",
+      all(h in smoke for h in (embed_yml.group(1), pip_yml.group(1))) and smoke.count("Get-FileHash embed.zip") == 1
+      and smoke.index("Get-FileHash") < smoke.index("python tools/build_setup_dir.py"))
+check("installer-smoke runs when the packages, the pinned Python or the version change, also on a pull request",
+      all(smoke.count(f'"{f}"') == 2 for f in ("System/requirements.txt", "System/get_python.ps1", "System/VERSION.txt", ".github/workflows/release.yml"))
+      and "pull_request:" in smoke)
+check("installer-smoke also installs into a Hebrew folder with spaces", re.search(r"smoke_install\.ps1 .*-Under .*\"[^\"]*[א-ת][^\"]* [^\"]*\"", smoke) is not None)
 # the OCR installer
 shas = re.search(r"\$sha = @\{(.*?)\}", ocr, re.S).group(1)
 pins = dict(re.findall(r"'(\w+)' = '([0-9A-F]{64})'", shas))
