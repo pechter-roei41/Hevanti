@@ -1443,6 +1443,22 @@ check("unclear: a board of sharp writing is sent", not L.shot_unclear(_shot("boa
 check("unclear: ...the same board out of focus is not", L.shot_unclear(_shot("board_blur.jpg", _im.filter(_PFi.GaussianBlur(5)))))
 check("unclear: a grey screen and a dark one are not sent",
       L.shot_unclear(_shot("grey.jpg", _PI.new("RGB", (1920, 1080), (128, 128, 128)))) and L.shot_unclear(_shot("dark.jpg", _PI.new("RGB", (1920, 1080), (40, 52, 40)))))
+# (17.12.2026, a real run) a board in a small player is soft but full of writing: it is sent; a grey window with only the taskbar is not
+_im = _PI.new("RGB", (1920, 1080), (225, 228, 230)); _dr = _PD.Draw(_im)
+for _i in range(9):
+    for _x in (80, 1000):
+        _dr.text((_x, 60 + _i * 110), "dy/dx = xy + 3y - 9  " + str(_i), fill=(60, 70, 90), font=_PF.truetype(_font, 40))
+_small = _im.resize((766, 431), _PI.LANCZOS).filter(_PFi.GaussianBlur(0.7))
+_g = _small.convert("L"); _a = np.asarray(_g, dtype=np.float32)
+_lap = np.abs(_a[1:-1, 1:-1] * 4 - _a[:-2, 1:-1] - _a[2:, 1:-1] - _a[1:-1, :-2] - _a[1:-1, 2:])
+check("unclear: (the small board is soft by the edge score alone, as in the real run)",
+      float(np.partition(_lap.ravel(), -600)[-600:].mean()) < L.UNCLEAR_EDGE)
+check("unclear: a board of writing in a small, soft player (766x431) is sent", not L.shot_unclear(_shot("small_board.jpg", _small)))
+_gt = _PI.new("RGB", (1920, 1080), (128, 128, 128)); _gd = _PD.Draw(_gt); _gd.rectangle([0, 1032, 1920, 1080], fill=(32, 38, 48))
+for _x in range(600, 1300, 40):   # (the taskbar's icons, soft as in the real pictures: their edge score was 76-84)
+    _gd.rectangle([_x, 1044, _x + 24, 1068], fill=((_x * 7) % 200 + 40, (_x * 13) % 200 + 40, (_x * 29) % 200 + 40))
+_gt.paste(_gt.crop((0, 1020, 1920, 1080)).filter(_PFi.GaussianBlur(0.8)), (0, 1020))
+check("unclear: a window painted grey, with only the taskbar under it, is not sent", L.shot_unclear(_shot("grey_taskbar.jpg", _gt)))
 check("unclear: a picture it cannot open is not called unclear (it is sent, as before)", L.shot_unclear(os.path.join(_ud, "missing.jpg")) is False)
 check("unclear: reading slides skips it, even with 'every slide' on", L.MathReader.worth_sending(L.MathReader(), os.path.join(_ud, "grey.jpg")) is False)
 _ss = L.safe_shot

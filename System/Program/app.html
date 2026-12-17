@@ -1650,6 +1650,7 @@ function drawMath() {
       (m.on ? "קריאת נוסחאות: נקראו בהפעלה הזו " + (m.done || 0) + " שקופיות" + (m.skipped ? " (עוד " + m.skipped + " לא נשלחו: טקסט מודפס ברור)" : "") + (m.waiting ? ", ממתינות " + m.waiting : "") + "." : "קריאת נוסחאות כבויה.");
   }
   $("#pastMath").hidden = !(m.on && pastHasImgs);
+  $("#pastMath").title = "שולח ל‑" + ((m.cli_ok && ((m.cli_apps || {})[m.via] || {}).name) || "Gemini") + " את השקופיות שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד";   // (the subscription reads them too, 17.12.2026)
 }
 // how the answers are written (16.12.2026): the Gemini key, or the student's own AI subscription through its program on this computer (CLI)
 function drawVia(m) {
@@ -2516,7 +2517,7 @@ function render(d) {
   if (view === "past") drawStudyWhere();
   drawSetup(); drawSetModel(); drawSetOcr(); drawHome(); if (view === "home") setupFocus();
   keyNag(d);
-  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); }
+  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); BZMAsk.setWho(d.math); }
   if (view === "yt") ytHead(s);
   floatHead(s);
 }
