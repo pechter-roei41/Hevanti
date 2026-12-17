@@ -336,6 +336,41 @@ json.dump({"entrypoint": "..\\..\\evil.exe"}, open(os.path.join(PK, "codex-packa
 check("...and only a plain file name in that folder (not a path out of it)", os.name != "nt" or L.cli_winget_exe("codex") is None)
 check("the folders installers use are searched too (a fresh install is not in Hevanti's PATH yet)",
       os.name != "nt" or os.path.join("Microsoft", "WinGet", "Links").lower() in L.cli_search_path().lower())
+# Reading a slide through the subscription (17.12.2026): the picture goes with the message, the answer is the slide's text
+mode("ok")
+img = os.path.join(tmp, "09-00-00.jpg")
+with open(img, "wb") as f:
+    f.write(b"\xff\xd8\xff\xe0 a picture")
+text, m = L.cli_read("claude", img)
+sv = seen()
+msg = json.loads(sv["stdin"]) if sv["stdin"].startswith("{") else {}
+blocks = (msg.get("message") or {}).get("content") or []
+check("Claude Code reads a slide: the picture in its JSON message on stdin, the reading instructions with it, the balanced model",
+      text == "שלום לכולם." and m == "sonnet" and "--input-format" in sv["args"] and "stream-json" in sv["args"]
+      and [b.get("type") for b in blocks] == ["image", "text"] and blocks[0]["source"]["media_type"] == "image/jpeg"
+      and L.MATH_PROMPT in blocks[1]["text"] and img not in " ".join(sv["args"]), (m, sv["args"], text))
+text, m = L.cli_read("codex", img)
+sv = seen()
+check("Codex reads a slide: the picture's file with --image, the instructions on stdin, the prompt from stdin",
+      text == "שלום לכולם." and "--image=" + img in sv["args"] and sv["args"][-1] == "-" and L.MATH_PROMPT in sv["stdin"], sv["args"])
+mode("nomodel")
+text, m = L.cli_read("claude", img)
+check("...a model the plan does not have: read again with the program's own", text == "שלום לכולם." and m == "", m)
+mode("login")
+try:
+    L.cli_read("claude", img); ok = False
+except L.MathError as e:
+    ok = e.kind == "login"
+check("...not signed in: a clear error, not an empty slide", ok)
+mode("ok")
+L.save_settings(math={"via": "claude", "on": True})
+check("the formula switch works with only a subscription (no key)", L.math_on(L.math_settings()) and cmd({"action": "math_set"})["math"]["on"])
+L.save_settings(math={})
+r = cmd({"action": "math_set", "via": "claude"})
+check("connecting a subscription turns the reading on, like a new key", r["ok"] and L.math_settings().get("on") is True, L.math_settings())
+L.save_settings(math={"via": "claude", "on": False})
+cmd({"action": "math_set", "via": "claude"})
+check("...but a reading turned off stays off", L.math_settings().get("on") is False)
 srv.stop()
 print()
 print("all passed" if not fails else "FAILED: " + ", ".join(fails))

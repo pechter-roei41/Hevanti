@@ -3813,8 +3813,9 @@ class MathReader(threading.Thread):
                         continue
                     path = self.pending.pop(0)
             s = math_settings()
-            key = read_secret(s.get("key"))
-            if not math_on(s) or not key:
+            via = cli_via(s)   # (the answers go through the student's subscription: the slides are read there too, 17.12.2026)
+            key = read_secret(s.get("key")) if not via else ""
+            if not math_on(s) or not (key or via):
                 continue
             name, sd = os.path.basename(path), os.path.dirname(path)
             if not os.path.isfile(path) or name in read_math(sd):
@@ -3829,7 +3830,15 @@ class MathReader(threading.Thread):
                 last = time.time()
                 try:
                     text, model, usage, t0 = None, "", {}, time.monotonic()
-                    for model in self.models_to_try(key, prefer_lite=True):   # a busy / retired model: the next one
+                    if via:
+                        try:
+                            text, m = cli_read(via, path, usage)
+                        except MathError as e:
+                            log_tokens("cli:" + via, None, 0, False, t0, e.kind == "quota", kind="read")
+                            raise MathError(str(e), 0)   # (said once in the settings; this slide is not tried again)
+                        model = "cli:" + via + (":" + m if m else "")
+                        log_tokens(model, usage, os.path.getsize(path) if os.path.isfile(path) else 0, True, t0, kind="read")
+                    for model in ([] if via else self.models_to_try(key, prefer_lite=True)):   # a busy / retired model: the next one
                         try:
                             text = gemini_read(path, key, model, usage)
                             self.worked(model)
@@ -3949,7 +3958,7 @@ def math_settings():
 def math_on(s):
     """Reading formulas and handwriting (every saved slide goes to Gemini). A NEW key starts with it on (math_set); someone
     who already had a key keeps what they chose, so an update never starts sending slides by itself."""
-    return bool(s.get("key")) and bool(s.get("on"))
+    return (bool(s.get("key")) or bool(cli_via(s))) and bool(s.get("on"))   # (17.12.2026: or through the subscription)
 
 
 def math_add(path):
@@ -3982,7 +3991,7 @@ def math_set(d):
         elif "on" not in s and "on" not in d:
             s["on"] = True   # a new key: reading formulas and handwriting is on by default (turned off in Settings, and it says so there)
     if "on" in d:
-        s["on"] = bool(d.get("on")) and bool(s.get("key"))
+        s["on"] = bool(d.get("on")) and (bool(s.get("key")) or str(s.get("via") or "") in CLI_APPS)
     if "ask" in d:
         s["ask"] = bool(d.get("ask"))
     if "via" in d:   # how the answers are written: "" the Gemini key, or the student's own AI through its CLI (16.12.2026)
@@ -3991,8 +4000,12 @@ def math_set(d):
             return {"ok": False, "error": "אין אפשרות כזו."}
         if via:
             s["via"] = via
+            if "on" not in s and "on" not in d:
+                s["on"] = True   # (as a new key: reading formulas and handwriting starts on; the settings say so, and turn it off)
         else:
             s.pop("via", None)
+            if not s.get("key"):
+                s.pop("on", None)
     if "cli_model" in d:   # {"app": "claude", "model": "haiku"}: which model answers through the subscription (17.12.2026)
         c = d.get("cli_model") if isinstance(d.get("cli_model"), dict) else {}
         app, model = str(c.get("app") or ""), str(c.get("model") or "")
@@ -4429,10 +4442,15 @@ def cli_model_list(app):
     return [{"id": m[0], "name": m[1], "kind": CLI_MODEL_KINDS[i]} for i, m in enumerate(CLI_MODELS.get(app, []))]
 
 
-def cli_args(app, sys_file, model=""):
-    """The arguments after the program: only fixed words and Hevanti's own file name - never the student's text.
-    `model` is used only when it is one of CLI_MODELS (a fixed word)."""
+def cli_args(app, sys_file, model="", image=None):
+    """The arguments after the program: only fixed words and Hevanti's own file names - never the student's text.
+    `model` is used only when it is one of CLI_MODELS (a fixed word). `image`: a slide Hevanti saved, to read (17.12.2026):
+    Claude Code gets it inside its JSON message on stdin, Codex as the file."""
     pick = ["--model", model] if model and model in [m[0] for m in CLI_MODELS.get(app, [])] else []
+    if image and app == "claude":
+        pick += ["--input-format", "stream-json"]
+    if image and app == "codex":
+        pick += ["--image=" + image]   # (one value, with "=": the "-" after it stays "read the prompt from stdin")
     if app == "claude":
         return ["-p", "--safe-mode", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config", *pick,
                 "--system-prompt-file", sys_file, "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
@@ -4526,7 +4544,7 @@ def cli_error(app, text):
     return MathError(f"{info['app']} לא ענה" + (f": {text}" if text else ".") , other=True)
 
 
-def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read_timeout=CLI_READ_S, model=None):
+def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read_timeout=CLI_READ_S, model=None, image=None, raw=None):
     """The answer of the student's CLI, piece by piece (like gemini_stream). MathError before the first piece: not installed, not logged in,
     the subscription's limit, no answer in time. The process is ended when the answer is done, stopped or cut."""
     import subprocess
@@ -4535,13 +4553,21 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
     name = CLI_APPS[app]
     if not argv0:
         raise MathError(f"{name['app']} לא מותקן במחשב. " + name["install"], kind="missing")
-    system, prompt = cli_prompt(app, body)
+    system, prompt = raw if raw else cli_prompt(app, body)   # (raw: (instructions, text) as they are - reading a slide)
     fd, sys_file = tempfile.mkstemp(prefix="hevanti-", suffix=".md", dir=cli_dir())
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(system)
     if app == "agy":
         stdin_text = json.dumps({"event": "user", "message": {"content": "הוראות קבועות (מהאפליקציה הבנתי; פעל לפיהן):\n" + system
                                                                           + "\n\n" + prompt}}, ensure_ascii=False) + "\n"
+    elif image and app == "claude":   # the slide inside the message (a content block, as Claude's API takes it)
+        import base64
+        with open(image, "rb") as f:
+            data = base64.b64encode(f.read()).decode("ascii")
+        mime = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+        stdin_text = json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}},
+            {"type": "text", "text": prompt}]}}) + "\n"
     else:
         stdin_text = prompt
     env = dict(os.environ)
@@ -4550,7 +4576,7 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
     env.update(PYTHONIOENCODING="utf-8", NO_COLOR="1")
     flags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     try:
-        p = subprocess.Popen(argv0 + cli_args(app, sys_file, cli_model(app) if model is None else model), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        p = subprocess.Popen(argv0 + cli_args(app, sys_file, cli_model(app) if model is None else model, image), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              cwd=cli_dir(), env=env, creationflags=flags)
     except OSError as e:
         _remove_quietly(sys_file)
@@ -4744,6 +4770,30 @@ def cli_login(app):
 
     threading.Thread(target=wait, daemon=True, name="cli-login").start()
     return {"ok": True}
+
+
+CLI_READ_SYSTEM = "אתה מעתיק תוכן של הרצאה מצילום מסך, בדיוק כפי שהוא כתוב. אל תסביר ואל תוסיף דבר."
+
+
+def cli_read_model(app):
+    """Reading a slide: the balanced model (tried on a whiteboard, 17.12.2026: Sonnet read it all in 5 s; Haiku 14 s, a little less)."""
+    ms = CLI_MODELS.get(app, [])
+    return ms[1][0] if len(ms) > 1 else (ms[0][0] if ms else "")
+
+
+def cli_read(app, path, usage=None):
+    """Formulas and handwriting on a saved slide, through the student's own subscription (like gemini_read). (text, the model)."""
+    model = cli_read_model(app)
+    raw = (CLI_READ_SYSTEM, MATH_PROMPT)
+    for m in ([model, ""] if model else [""]):
+        try:
+            text = "".join(cli_stream(app, {}, usage, 90, model=m, image=path, raw=raw)).strip()
+            break
+        except MathError as e:
+            if e.kind != "model" or not m:
+                raise
+    text = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", text).strip()
+    return ("" if not text or text == MATH_EMPTY else text[:OCR_MAX]), m
 
 
 def cli_answer_start(app, body, usage=None, start_timeout=CLI_START_S, info=None):
