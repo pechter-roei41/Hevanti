@@ -3669,9 +3669,10 @@ class MathReader(threading.Thread):
             via = cli_via(s)
             return {"on": math_on(s), "has_key": bool(s.get("key")), "model": self.model,
                     "ask": answers_ready(s),   # (a key with "answer here" on, or the student's own AI through its CLI)
-                    "via": str(s.get("via") or ""), "cli_ok": bool(via), "cli": cli_found(),
+                    "via": str(s.get("via") or "") if str(s.get("via") or "") not in CLI_HIDDEN else "", "cli_ok": bool(via),
+                    "cli": {a: f for a, f in cli_found().items() if a not in CLI_HIDDEN},
                     "cli_apps": {k: dict({x: v[x] for x in ("name", "app", "install", "login", "site")}, model=cli_model(k, s),
-                                         models=cli_model_list(k)) for k, v in CLI_APPS.items()},
+                                         models=cli_model_list(k)) for k, v in CLI_APPS.items() if k not in CLI_HIDDEN},
                     "cli_jobs": cli_jobs(),
                     "notes": str(s.get("notes") or ""),
                     "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
@@ -3986,7 +3987,7 @@ def math_set(d):
         s["ask"] = bool(d.get("ask"))
     if "via" in d:   # how the answers are written: "" the Gemini key, or the student's own AI through its CLI (16.12.2026)
         via = str(d.get("via") or "")
-        if via and via not in CLI_APPS:
+        if via and (via not in CLI_APPS or via in CLI_HIDDEN):
             return {"ok": False, "error": "אין אפשרות כזו."}
         if via:
             s["via"] = via
@@ -4255,6 +4256,10 @@ CLI_MODELS = {
             ("gemini-4-hydrogen-high", "Gemini 4 Hydrogen, High")],
 }
 CLI_MODEL_KINDS = ["מהיר", "מאוזן", "מתקדם"]   # (in CLI_MODELS' order)
+# Not offered in 2.33 (17.12.2026): Antigravity cannot turn its tools off (about 60: commands, files, web pages, a browser; no flag
+# removes them, --mode plan and --sandbox did not), and it saves every conversation Hevanti sends (the lecture text, ~1 MB each).
+# The code stays, for when both are solved. Hidden: not listed for the page, refused by math_set, and a saved choice is not used.
+CLI_HIDDEN = {"agy"}
 CLI_START_S = 45        # a live question: until the CLI starts to write (it starts a program and logs in first: 2-5 s measured with Claude)
 CLI_TASK_START_S = 150  # a whole-lecture task
 CLI_READ_S = 90         # once it writes: the longest silence between two pieces
@@ -4350,7 +4355,7 @@ def cli_via(s=None):
     """The CLI the student chose for the answers, when it is installed; "" for the Gemini key."""
     s = math_settings() if s is None else s
     via = str(s.get("via") or "")
-    return via if via in CLI_APPS and cli_found().get(via) else ""
+    return via if via in CLI_APPS and via not in CLI_HIDDEN and cli_found().get(via) else ""
 
 
 def answers_ready(s=None):
@@ -11098,12 +11103,12 @@ class App:
             return math_set(d)
         if a == "cli_check":   # the settings: "check the connection" of the student's own AI through its CLI
             app = str(d.get("app") or "")
-            if app not in CLI_APPS:
+            if app not in CLI_APPS or app in CLI_HIDDEN:
                 return {"ok": False, "text": "אין אפשרות כזו."}
             return dict(cli_check(app), found=cli_found())
         if a in ("cli_install", "cli_login", "cli_job"):   # the buttons "התקנה" / "התחברות", and their state (17.12.2026)
             app = str(d.get("app") or "")
-            if app not in CLI_APPS:
+            if app not in CLI_APPS or app in CLI_HIDDEN:
                 return {"ok": False, "text": "אין אפשרות כזו."}
             r = cli_install(app) if a == "cli_install" else cli_login(app) if a == "cli_login" else {"ok": True}
             return dict(r, job=cli_jobs().get(app), found=cli_found())
@@ -12421,7 +12426,7 @@ def _app_handler():
             via = cli_via(s)   # the student's own AI subscription, through its CLI (16.12.2026)
             key = read_secret(s.get("key")) if not via else ""
             if not via and (not key or s.get("ask") is False):
-                if str(s.get("via") or "") in CLI_APPS:   # chosen, but not on this computer (any more)
+                if str(s.get("via") or "") in CLI_APPS and str(s.get("via")) not in CLI_HIDDEN:   # chosen, but not on this computer (any more)
                     a = CLI_APPS[s["via"]]
                     return self._json({"ok": False, "error": f"לא מצאתי במחשב את {a['app']}. " + a["install"]}, 400)
                 return self._json({"ok": False, "error": "עוד לא בחרת איך הבנתי עונה. בהגדרות ← מפתח בוחרים מפתח או מנוי."}, 400)

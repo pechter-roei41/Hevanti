@@ -227,7 +227,14 @@ check("...Claude answers with the fast model unless another was chosen", seen()[
 check("...and the page is told which models there are and which is chosen",
       [(m["id"], m["kind"]) for m in r["math"]["cli_apps"]["claude"]["models"]] == [("haiku", "מהיר"), ("sonnet", "מאוזן"), ("opus", "מתקדם")]
       and r["math"]["cli_apps"]["claude"]["model"] == "haiku" and len(r["math"]["cli_apps"]["codex"]["models"]) == 3
-      and len(r["math"]["cli_apps"]["agy"]["models"]) == 3, r["math"]["cli_apps"])
+      and "agy" not in r["math"]["cli_apps"] and len(L.CLI_MODELS["agy"]) == 3, r["math"]["cli_apps"])
+check("Gemini's subscription (Antigravity) is hidden in 2.33: not listed, not found, not chosen, no install or sign-in",
+      "agy" not in r["math"]["cli"] and cmd({"action": "math_set", "via": "agy"}).get("ok") is False
+      and cmd({"action": "cli_check", "app": "agy"}).get("ok") is False and cmd({"action": "cli_install", "app": "agy"}).get("ok") is False
+      and cmd({"action": "cli_login", "app": "agy"}).get("ok") is False)
+L.save_settings(math=dict(L.math_settings(), via="agy"))
+check("...and a saved choice of it is not used (no answers, the page shows no choice)", L.cli_via() == "" and cmd({"action": "math_set"})["math"]["via"] == "")
+L.save_settings(math=dict(L.math_settings(), via="claude"))
 check("...and each CLI gets its model on the command line (Antigravity too)",
       all(L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[-2:] == ["--model", L.CLI_MODELS[a][1][0]] or
           L.cli_args(a, "f", L.CLI_MODELS[a][1][0])[L.cli_args(a, "f", L.CLI_MODELS[a][1][0]).index("--model") + 1] == L.CLI_MODELS[a][1][0]
@@ -271,6 +278,7 @@ saved = os.environ.pop("HEVANTI_CLI_AGY")
 real_argv0 = L.cli_argv0
 L.cli_argv0 = lambda app: None if app == "agy" else real_argv0(app)   # (not installed here, whatever this computer has)
 L.cli_found("now")
+L.CLI_HIDDEN.discard("agy")   # (the install itself is the same for every CLI: tried on Antigravity's package)
 r = cmd({"action": "cli_install", "app": "agy"})
 for _ in range(100):
     if (L.CLI_JOBS.get("agy") or {}).get("state") != "running":
@@ -285,6 +293,7 @@ os.environ["HEVANTI_CLI_AGY"] = saved
 L.cli_argv0 = real_argv0
 L.CLI_JOBS.clear()
 r = cmd({"action": "cli_install", "app": "agy"})
+L.CLI_HIDDEN.add("agy")
 check("...an installed program is not installed again", r.get("ok") and r["job"]["state"] == "done", r)
 # "התחברות": the CLI's own sign-in; Hevanti waits for its status
 SIGNED = os.path.join(tmp, "signed")
