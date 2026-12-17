@@ -127,6 +127,8 @@ L.media_status_loop = lambda: None
 L.start_quick_draft = lambda slot: None   # (the Zipformer has its own test: no download and no pip here)
 L.MIN_CHUNK_S, L.MAX_CHUNK_S, L.GPU_MIN_CHUNK_S, L.GPU_MAX_CHUNK_S = 2, 4, 3, 5
 L.IDLE_FLUSH_S = 30.0
+L.KEEP_LATE = False   # (the sound a slow computer cannot transcribe in time is kept since 17.12.2026: its own part at the end; the parts before it test skipping, what still happens with no room)
+L.kick_catchup = lambda: None   # (the kept sound is transcribed by catchup_one, called by the test itself)
 logged = []
 real_log = L.log
 L.log = lambda msg: (logged.append(str(msg)), real_log(msg))[0]
@@ -561,6 +563,134 @@ if mi:
     check("the ★ comes after every line that began before it and before every line that began after it (time order in the file)",
           all(stamp(x) <= m for x in spoken(tr[:mi[0]])) and all(stamp(x) >= m for x in spoken(tr[mi[0] + 1:])), tr)
     check("the window's list has it in time order too", [t_ for t_, _ in live.all] == sorted(t_ for t_, _ in live.all), live.all)
+
+# ----------------------- Z: the sound a slow computer cannot transcribe in time is kept, and transcribed after the lecture (17.12.2026)
+L.KEEP_LATE = True
+import wave  # noqa: E402
+import shutil  # noqa: E402
+
+
+def kept_now():
+    return L.kept_jobs()
+
+
+for d, _j, _w in kept_now():
+    shutil.rmtree(d, ignore_errors=True)
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 60, 20
+wZ = FakeWhisper(delay=0.3)
+live, audio, tr = run("שמירה בצד", [speech(45.0)], wZ, speed=20, wait_s=30)
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 7000, 1400
+jobs = kept_now()
+check("far behind: the dropped sound is kept in a file (not skipped), for this lecture's transcript",
+      len(jobs) == 1 and jobs[0][2] and os.path.normcase(jobs[0][1]["transcript"]) == os.path.normcase(app.session.transcript), jobs)
+check("...outside the library (LOCALAPPDATA\\Hevanti\\kept-audio), never next to the lectures",
+      jobs and os.path.normcase(jobs[0][0]).startswith(os.path.normcase(os.path.join(os.environ["LOCALAPPDATA"], "Hevanti", "kept-audio"))), jobs[:1])
+kept_s = 0.0
+for d, _j, wavs in jobs:
+    for w in wavs:
+        with wave.open(os.path.join(d, w), "rb") as f:
+            kept_s += f.getnframes() / f.getframerate()
+            check("...as mono 16 kHz", f.getnchannels() == 1 and f.getframerate() == L.TARGET_SR, (f.getnchannels(), f.getframerate()))
+notes = [x for x in tr if L.KEEP_NOTE in x]
+check("...the transcript says how much and from when, and that it comes after the lecture (no 'skipped')",
+      notes and re.search(r"\[\d+ שניות מ-\d\d:\d\d:\d\d יתומללו אחרי סוף ההרצאה", notes[0]) and not any("[דילגתי על" in x for x in tr), tr[:6])
+check("...and the black window says it was kept, not lost", any("נשמרו בצד ויתומללו אחרי סוף ההרצאה" in x for x in logged) and not any("לא יתומלל" in x for x in logged), logged[-6:])
+check("...the lecture still goes on from 'now' and ends properly", len(spoken(tr)) >= 3 and tr[-1].startswith("# סוף"), tr[-3:])
+heard = sum(c["sec"] for c in wZ.calls)
+check("...and nothing is lost: what was transcribed live plus what was kept is the whole lecture",
+      abs(heard + kept_s - 45.0) < 3.0, (round(heard, 1), round(kept_s, 1)))
+
+# a lecture is running: the kept sound waits (it would make that lecture late)
+busy = L.Session("live", "he")
+app.session = busy
+d, job, wavs = jobs[0]
+check("while a lecture runs, the kept sound is not transcribed", L.catchup_one(d, job, wavs) == "paused" and os.listdir(d), os.listdir(d))
+busy.done = True
+wC = FakeWhisper()
+before = lines_of(job["transcript"])
+while True:
+    jobs = kept_now()
+    if not jobs:
+        break
+    r = L.catchup_one(*jobs[0], model=wC)
+    if r != "done":
+        break
+after = lines_of(job["transcript"])
+words_after = spoken(after)
+check("after the lecture: the kept sound is transcribed, and its lines go into the transcript", r == "done" and len(words_after) > len(spoken(before)) and wC.calls, (r, len(spoken(before)), len(words_after)))
+check("...in pieces of at most 28 s cut in pauses", wC.calls and all(c["sec"] <= 28.5 for c in wC.calls), [c["sec"] for c in wC.calls])
+new = [x for x in after if x not in before]
+check("...each note of a kept stretch is replaced once (two stretches may start in the same second)",
+      sum("תומללו אחרי סוף ההרצאה" in x for x in after) == sum(L.KEEP_NOTE in x for x in before), [x for x in after if "אחרי סוף" in x])
+check("...the new lines carry their own times, in time order among themselves (where they go between others: merge, below)",
+      [L._elapsed(x) for x in new if "תומללו" not in x] == sorted(L._elapsed(x) for x in new if "תומללו" not in x)
+      and all(L._elapsed(x) is not None for x in new if "תומללו" not in x), new)
+check("...the note now says it was transcribed after the lecture", any("תומללו אחרי סוף ההרצאה" in x for x in after) and not any(L.KEEP_NOTE in x for x in after), [x for x in after if "אחרי סוף" in x])
+check("...the header stays first and the end stays last", after[0].startswith("# תמלול") and after[-1].startswith("# סוף"), (after[0][:20], after[-1]))
+check("...and the kept file is deleted", not kept_now() and not os.listdir(L.kept_dir()), os.listdir(L.kept_dir()))
+
+# merge_kept by itself: quick-draft lines of the stretch go, others stay, a stretch that failed says it was skipped
+st = 1_700_000_000.0
+base = ["# תמלול הרצאה", f"[{L._clock(st + 10)} | +0:00:10] אחת", f"[{L._clock(st + 70)} | +0:01:10] [{L.keep_note(30, st + 20, last=True)}]",
+        f"[{L._clock(st + 25)} | +0:00:25] טיוטה{L.TAIL_DRAFT_MARK}", f"[{L._clock(st + 90)} | +0:01:30] שלוש", "# סוף: 10:00"]
+m = L.merge_kept(base, st, st + 20, 30, [(st + 20, "שתיים א"), (st + 35, "שתיים ב")])
+check("merge: the new lines go between the lines around them, the draft of the stretch goes",
+      [x.split("] ", 1)[1] for x in m[1:4]] == ["אחת", "שתיים א", "שתיים ב"] and not any(L.TAIL_DRAFT_MARK in x for x in m) and m[-1] == "# סוף: 10:00", m)
+m2 = L.merge_kept(base, st, st + 20, 30, [], ok=False)
+check("merge: a stretch that could not be transcribed is said to be skipped, and the draft stays", any("[דילגתי על 30 שניות מ-" in x for x in m2) and any(L.TAIL_DRAFT_MARK in x for x in m2), m2)
+
+# stopping with a backlog: the last seconds are kept too (the save does not wait)
+L.TAIL_BUDGET_S = 2
+wK2 = FakeWhisper(delay=1.5)
+t_stop = [0.0]
+live, audio, tr = run("זנב שמור", [np.concatenate([speech(3.8), silence(0.2)] * 8)], wK2, speed=400, wait_s=5, during=stop_timed)
+took = time.time() - t_stop[0]
+L.TAIL_BUDGET_S = 20
+check("stopped with a backlog: the last seconds are kept to transcribe after the lecture, and said",
+      any(L.KEEP_NOTE in x and "אחרונות" in x for x in tr) and kept_now(), tr[-3:])
+check("...and the lecture is still saved within seconds", took < 15 and tr[-1].startswith("# סוף"), took)
+
+# the lecture is renamed or moved before its kept sound is transcribed: the sound follows it
+jobs = kept_now()
+lec = os.path.dirname(jobs[0][1]["transcript"]) if jobs else ""
+r = app.change_lecture("rename_lecture", {"f": L.lib_rel(lec), "name": "שם חדש"}) if lec else {}
+jobs = kept_now()
+check("a lecture renamed before its kept sound was transcribed: the sound goes to the transcript at its new name",
+      r.get("ok") and jobs and os.path.isfile(jobs[0][1]["transcript"]) and "שם חדש" in jobs[0][1]["transcript"], (r, jobs[:1]))
+while kept_now():
+    if L.catchup_one(*kept_now()[0], model=FakeWhisper()) != "done":
+        break
+after = lines_of(jobs[0][1]["transcript"]) if jobs else []
+check("...and it is put in there (its note says so; the end stays last)",
+      after and any("תומללו אחרי סוף ההרצאה" in x for x in after) and after[-1].startswith("# סוף"), after[-4:])
+for d, _j, _w in kept_now():
+    shutil.rmtree(d, ignore_errors=True)
+
+# a transcript that cannot be written (held for good): tried 3 times, then that stretch is skipped (Hevanti must not stay open forever)
+held = os.path.join(os.environ["BZM_DATA_DIR"], "held")
+os.makedirs(os.path.join(held, "lecture.txt"), exist_ok=True)   # (a folder where the transcript should be: opening it always fails)
+kz = L.KeptAudio(os.path.join(held, "lecture.txt"), "he", "", time.time() - 60)
+L.os.path.isfile, real_isfile = (lambda p: True if p.endswith(os.path.join("held", "lecture.txt")) else real_isfile(p)), L.os.path.isfile
+kz.save(np.zeros(L.TARGET_SR * 2, dtype=np.float32), time.time() - 30)
+tries = {}
+rs = [L.catchup_step(tries, model=FakeWhisper()) for _ in range(3)]
+L.os.path.isfile = real_isfile
+check("a transcript that cannot be written: tried 3 times, then the stretch is skipped (nothing waits forever)", rs == ["error"] * 3 and not kept_now(), (rs, kept_now()))
+
+# a lecture deleted right after it started keeps nothing
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 60, 20
+live, audio, tr = run("שמירה ומחיקה", [speech(20.0)], FakeWhisper(delay=0.3), speed=20, wait_s=15, discard=True)
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 7000, 1400
+check("a lecture deleted when it is stopped leaves no kept sound", not kept_now(), kept_now())
+
+# no room on the disk: skipped as before
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 60, 20
+del logged[:]
+import _disk  # noqa: E402
+with _disk.free_space(_disk.FULL):
+    live, audio, tr = run("שמירה בלי מקום", [speech(45.0)], FakeWhisper(delay=0.3), speed=20, wait_s=30)
+L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 7000, 1400
+check("no room on the disk: nothing is kept, the gap is skipped and said as before", not kept_now() and any("[דילגתי על" in x for x in tr), tr[:5])
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()

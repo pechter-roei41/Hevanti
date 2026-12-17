@@ -106,5 +106,7 @@ Type: filesandordirs; Name: "{localappdata}\Hevanti\mini-profile"
 Type: filesandordirs; Name: "{localappdata}\Hevanti\quick-profile"
 Type: files; Name: "{localappdata}\Hevanti\tokens.jsonl"
 Type: files; Name: "{localappdata}\Hevanti\app.json"
+; sound of lectures kept to transcribe after the lecture (a slow computer; deleted once transcribed)
+Type: filesandordirs; Name: "{localappdata}\Hevanti\kept-audio"
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\System"

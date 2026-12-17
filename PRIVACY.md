@@ -19,6 +19,7 @@
 | יומן שגיאות | `System\error_log.txt` בתיקיית ההתקנה | בלי מפתחות ובלי חלק הכתובת שאחרי הסימן ? של קישור. מוגבל לכ-1MB. |
 | רישום שימוש של שאלות ל-Gemini | `%LOCALAPPDATA%\Hevanti\tokens.jsonl` | ספירה בלבד (מתי ובאיזה מודל, כמה), בלי תוכן השאלות. |
 | הקלטות שהורדו מקישור | `%LOCALAPPDATA%\Hevanti\videos` | |
+| קול מהרצאה שהמחשב לא הספיק לתמלל בזמן אמת | `%LOCALAPPDATA%\Hevanti\kept-audio` | זמני: מתומלל אחרי סוף ההרצאה ונמחק מיד אחרי זה. לא נשלח לשום מקום. |
 | פרופילי דפדפן של החלון הצף וחלון ההתחלה המהירה | `%LOCALAPPDATA%\Hevanti` | |
 
 הבנתי מקשיבה לצליל של הרמקולים של המחשב בלבד (לא למיקרופון), ומצלמת את המסך רק כשהיא רצה ובאזור שבחרת. ברירת המחדל היא כל המסך הראשי, ולכן כדאי לבחור חלון אחד או חלק מהמסך. חלונות של כלי AI ושל הבנתי נצבעים באפור כדי שתשובה לא תישמר כשקופית.
@@ -72,7 +73,7 @@ Google עשויה להשתמש במה שנשלח ל-Gemini לפי התנאים �
 
 Hevanti (version 2.28, 30 Nov 2026) runs on your computer. It has no server and no account of its own, collects no statistics and sends no usage data.
 
-**Kept on your computer:** transcripts, slide pictures and the text read from them (in `Documents\הבנתי`); the settings and your Gemini key (encrypted with Windows DPAPI); the speech models; an error log without keys; a count of questions to Gemini without their content. If the lectures folder sits inside OneDrive or Google Drive, that service copies it to your account.
+**Kept on your computer:** transcripts, slide pictures and the text read from them (in `Documents\הבנתי`); the settings and your Gemini key (encrypted with Windows DPAPI); the speech models; an error log without keys; a count of questions to Gemini without their content; on a computer too slow for the lecture, the sound it could not transcribe in time, until it is transcribed after the lecture (then deleted). If the lectures folder sits inside OneDrive or Google Drive, that service copies it to your account.
 
 **Sent to others:** (1) If you saved a Gemini key: your question, the last minutes of the transcript, the current slide and the text of earlier slides go to Google when you ask; and, without a click, slide pictures that are not clear printed text go to Google for formula and handwriting reading (can be turned off in Settings). Slides can show other people's faces and names. On the free tier Google may use this to improve its products. (2) A daily check of which Gemini models answer (with the key, no content). (3) Download of the speech model from Hugging Face, of Python and packages from python.org and PyPI, of Tesseract from GitHub (checked by SHA-256), and of yt-dlp and NVIDIA libraries from PyPI when needed. (4) On start, a request to GitHub for the latest version (can be turned off). (5) Recordings from links are downloaded from the address you give; YouTube plays in YouTube's own player under its terms and is never downloaded. (6) If you connected a Claude or ChatGPT subscription and chose it for answers: the same question and transcript (without the slide picture) go through the company's own program on your computer (Claude Code or Codex) to Anthropic or OpenAI with your account, and so does the reading of formulas and handwriting on slides. (7) Cloud sync (off by default) and your own AI apps read lectures only when you turn them on or ask. "Report a problem" sends nothing: it only shows text you copy.
 
