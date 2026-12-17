@@ -164,7 +164,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
   // builtin: answers inside Hevanti with the student's free Gemini key (set from Hevanti's state)
   // (the key is a must since 12.12.2026: there is no "paid AI plan" way any more; the copy buttons stay for a used-up quota
   // and for "external AI" in the settings)
-  const AI = {connected: {}, apps: {}, courseFn: null, builtin: false, external: false};
+  // who: who writes the answers here - "Gemini" with the key, or the subscription's name ("Claude", "ChatGPT") through its CLI (17.12.2026)
+  const AI = {connected: {}, apps: {}, courseFn: null, builtin: false, external: false, who: "Gemini"};
   // the default way to ask: inside Hevanti, whenever there is a key and "answer here" is on
   const hereDefault = () => AI.builtin;
   const DEF_Q = "תסביר בפשטות את מה שנאמר בדקות האחרונות";
@@ -367,7 +368,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const here = mk("button", "here", "תשובה כאן"); here.type = "button";
     const SEND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';   // (an arrow to the left: the way a line of Hebrew goes)
     const STOP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-    here.title = "Gemini עונה כאן, בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית שעל המסך" : "") + ". Enter לשליחה, Shift+Enter לשורה חדשה";
+    const hereTitle = () => AI.who + " עונה כאן, בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית שעל המסך" : "") + ". Enter לשליחה, Shift+Enter לשורה חדשה";
+    here.title = hereTitle();
     const chips = mk("div", "chips2"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "שאלות מוכנות");
     for (const c of opts.chips || ["תסביר בפשטות את מה שנאמר עכשיו", "תן דוגמה", "מה כתוב בשקופית?", "למה זה חשוב?"]) {
       const b = mk("button", "", c); b.type = "button";
@@ -533,6 +535,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     });
     function refresh() {
       here.hidden = !AI.builtin; updEmpty();
+      if (!opts.compact) here.title = hereTitle();   // (the floating window's round button is just "שליחה (Enter)")
       // no key: the answers come from Gemini with the key (Roei, 13.12.2026), so the box says to paste one; copying the question to another
       // AI is only for a used-up quota, or for a student who turned on "external AI" in the settings (off by default)
       const noKey = !AI.builtin, shut = noKey && !AI.external;
@@ -543,7 +546,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       hint.textContent = lone ? "הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את ה-AI. שם Ctrl+V ושליחה."
         : shut ? ""
         : !AI.builtin ? "כדי לקבל תשובה כאן, בתוך הבנתי: בהגדרות ← מפתח (בערך דקה). עד אז אפשר להעתיק את השאלה ל-AI אחר. " + COPY_HINT
-        : hereDefault() ? "\"תשובה כאן\": Gemini עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
+        : hereDefault() ? "\"תשובה כאן\": " + AI.who + " עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
         : COPY_HINT + ' "תשובה כאן" עונה במכסה החינמית.';
       const names = connectedNames();
       conn.hidden = !names.length || opts.noConnHint || !AI.external;
@@ -682,6 +685,12 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     on = !!on;
     if (on !== AI.builtin) { AI.builtin = on; for (const b of boxes) b(); }
   }
+  // the page passes Hevanti's math state: through a subscription its name, else Gemini (the key)
+  function setWho(math) {
+    const m = math || {}, app = m.cli_ok && (m.cli_apps || {})[m.via];
+    const who = (app && app.name) || "Gemini";
+    if (who !== AI.who) { AI.who = who; for (const b of boxes) b(); }
+  }
   // Stopping a lecture: one rule for the app and the small window. "cancel" = still loading (nothing recorded: cancel at once, no question);
   // "short" = stopped within quick_stop_s seconds of the start of the transcript (almost empty: ask whether to delete it); "normal" = save.
   // The number comes from the server (QUICK_STOP_S in live_transcribe.py), measured from ready_at (the start of recording, not of loading the model).
@@ -691,5 +700,5 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const secs = s.ready_at ? (now || Date.now() / 1000) - s.ready_at : 1e9;
     return secs <= (s.quick_stop_s || 10) ? {kind: "short", secs} : {kind: "normal", secs};
   }
-  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setExternal};
+  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setExternal, setWho};
 })();

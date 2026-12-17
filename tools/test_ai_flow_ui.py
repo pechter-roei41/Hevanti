@@ -198,6 +198,17 @@ with sync_playwright() as p:
     err = pg.evaluate("[...__d.querySelectorAll('.qa.err .a')].pop().textContent")
     check("Gemini busy (not the quota): the page says so", "עמוס" in err, err)
     check("...and offers no other AI (it is not the quota)", pg.evaluate("__d.querySelectorAll('.alt-box').length") == before, before)
+    # the send button names who answers (17.12.2026, a real run: it said "Gemini" while Claude was answering through the subscription)
+    TIP = "__d.querySelector('button.here').title"
+    check("the send button: with the key, Gemini answers here", pg.evaluate(TIP).startswith("Gemini עונה כאן"), pg.evaluate(TIP))
+    pg.evaluate("""BZMAsk.setWho({cli_ok: true, via: 'claude', cli_apps: {claude: {name: 'Claude'}, codex: {name: 'ChatGPT'}}})""")
+    check("...through the Claude subscription it says Claude", pg.evaluate(TIP).startswith("Claude עונה כאן") and "Gemini" not in pg.evaluate(TIP), pg.evaluate(TIP))
+    pg.evaluate("""BZMAsk.setWho({cli_ok: true, via: 'codex', cli_apps: {claude: {name: 'Claude'}, codex: {name: 'ChatGPT'}}})""")
+    check("...through ChatGPT it says ChatGPT", pg.evaluate(TIP).startswith("ChatGPT עונה כאן"), pg.evaluate(TIP))
+    HINT = "(__d.querySelector('p.hint') || {}).textContent || ''"
+    check("...and so does the line under the box", "ChatGPT עונה בתוך הבנתי" in pg.evaluate(HINT) and "Gemini" not in pg.evaluate(HINT), pg.evaluate(HINT))
+    pg.evaluate("""BZMAsk.setWho({cli_ok: false, via: 'codex', cli_apps: {codex: {name: 'ChatGPT'}}})""")
+    check("...a subscription chosen but not on this computer: back to Gemini (the key)", pg.evaluate(TIP).startswith("Gemini עונה כאן"), pg.evaluate(TIP))
     check("the ask box: no script errors", pg.errs == [], pg.errs)
 
     # ---------------------------------------------------------------- the floating window

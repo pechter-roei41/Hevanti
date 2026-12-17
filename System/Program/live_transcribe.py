@@ -3162,8 +3162,26 @@ def slide_needs_ai(text, stats, ink):
 # The number is the mean of the 600 strongest |Laplacian| values at 1280 px: it is about the sharpest writing on the screen,
 # however little of it there is (a dark title slide with one word: 229). Measured on 16.12.2026 on 526 real slides of 5 courses:
 # everything under 91 was empty, grey, dark or an almost empty board (13 slides); the first board worth reading was at 99.7.
+# (17.12.2026) Soft is not enough: a board filmed in a small player or a 480p video is soft too, and still readable (a real run:
+# three boards with formulas at 69-75, read right by Claude and Codex; two boards of a real lecture at 88). What the empty ones
+# have in common is that the picture is empty: a grey window or a dark screen has its edges in one strip (the taskbar), a board
+# across the whole picture. So a picture is unclear only when it is soft AND has writing in under UNCLEAR_SPREAD of a 16x9 grid
+# (a cell counts with 6 points of |Laplacian| > 24, at 1280 px). On the same 526 slides: the 8 empty ones (black, grey, a dark
+# green screen) at 0.00-0.23, every board at 0.36 or more; a board blurred out of focus (Gaussian 5 at 1080p) at 0.00.
 UNCLEAR_EDGE = 95
+UNCLEAR_SPREAD = 0.30
 _UNCLEAR = {}   # path -> (mtime, unclear)
+
+
+def _ink_spread(lap, cols=16, rows=9, level=24, points=6):
+    """The share of a cols x rows grid that has writing in it (a few clear edge points), from a |Laplacian| map."""
+    h, w = lap.shape
+    n = 0
+    for j in range(rows):
+        for i in range(cols):
+            if int((lap[j * h // rows:(j + 1) * h // rows, i * w // cols:(i + 1) * w // cols] > level).sum()) >= points:
+                n += 1
+    return n / (cols * rows)
 
 
 def shot_unclear(path):
@@ -3181,9 +3199,10 @@ def shot_unclear(path):
         a = np.asarray(g, dtype=np.float32)
         if a.shape[0] < 3 or a.shape[1] < 3:
             return False
-        lap = np.abs(a[1:-1, 1:-1] * 4 - a[:-2, 1:-1] - a[2:, 1:-1] - a[1:-1, :-2] - a[1:-1, 2:]).ravel()
-        k = min(600, lap.size)
-        out = float(np.partition(lap, -k)[-k:].mean()) < UNCLEAR_EDGE
+        lap = np.abs(a[1:-1, 1:-1] * 4 - a[:-2, 1:-1] - a[2:, 1:-1] - a[1:-1, :-2] - a[1:-1, 2:])
+        flat = lap.ravel()
+        k = min(600, flat.size)
+        out = float(np.partition(flat, -k)[-k:].mean()) < UNCLEAR_EDGE and _ink_spread(lap) < UNCLEAR_SPREAD
         if len(_UNCLEAR) > 500:
             _UNCLEAR.clear()
         _UNCLEAR[path] = (mt, out)
