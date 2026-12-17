@@ -18,6 +18,7 @@ os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import live_transcribe as L  # noqa: E402
+import _disk  # noqa: E402  (tools/_disk.py: the tests' own free space, HEVANTI_TEST_DISK_FREE_MB)
 
 fails = []
 
@@ -1017,12 +1018,23 @@ check("backup of an empty library says so and makes no file", not _e["ok"] and n
 _d5 = _mk_lecture("קורס גיבוי", "הרצאה 1", _mine)
 open(os.path.join(_d5, "שאלות ותשובות.md"), "w", encoding="utf-8").write("שאלה")
 open(os.path.join(_d5, "x.tmp"), "w").write("temp")
-_bk = L.backup_library(_bk_out)
-with _zf.ZipFile(_bk["path"]) as _z:
-    _names = _z.namelist()
+# a full disk: refused before anything is written, with the reason in Hebrew (the real free space must not decide the
+# tests below: a nearly full temp disk once made _bk["path"] a KeyError that hid every later check)
+with _disk.free_space(_disk.FULL):
+    _full = L.backup_library(_bk_out)
+_left = os.listdir(_bk_out) if os.path.isdir(_bk_out) else []
+check("backup on a full disk is refused, says so in Hebrew and writes no file (not even a .part)",
+      _full.get("ok") is False and "אין מספיק מקום בדיסק לגיבוי" in _full.get("error", "") and "path" not in _full and not _left,
+      (_full, _left))
+with _disk.free_space(_disk.ROOMY):
+    _bk = L.backup_library(_bk_out)
+_names = []
+if _bk.get("ok"):
+    with _zf.ZipFile(_bk["path"]) as _z:
+        _names = _z.namelist()
 check("backup: one ZIP with the lecture, the Q&A and the state, without temp files, and no video",
-      _bk["ok"] and any(n.endswith("שאלות ותשובות.md") for n in _names) and any(n.endswith("הרצאה 1.txt") for n in _names)
-      and not any(n.endswith(".tmp") or n.endswith(".mp4") for n in _names) and not os.path.exists(_bk["path"] + ".part"), (_bk, _names))
+      _bk.get("ok") and any(n.endswith("שאלות ותשובות.md") for n in _names) and any(n.endswith("הרצאה 1.txt") for n in _names)
+      and not any(n.endswith(".tmp") or n.endswith(".mp4") for n in _names) and not os.path.exists(_bk.get("path", "") + ".part"), (_bk, _names))
 check("backup does not change the library", os.path.isfile(L.lecture_txt(_d5)) and os.path.isfile(os.path.join(_d5, "x.tmp")))
 _pg = open(os.path.join(L.SCRIPT_DIR, "app.html"), encoding="utf-8").read()
 check("the page has the backup button and warns that a downloaded recording is deleted for good", 'id="libBackup"' in _pg and "נמחקת, לצמיתות" in _pg and "backup_status" in _pg)

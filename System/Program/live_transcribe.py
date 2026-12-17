@@ -4310,11 +4310,13 @@ def cli_dir():
     return d
 
 
-def cli_search_path():
+def cli_search_path(windows=None):
     """Where to look for a CLI: Hevanti's PATH, the PATH saved in Windows now (an install moments ago changed it, and a running program
-    does not see that), and the folders the installers use (winget's links, Claude Code's and Antigravity's own, npm's)."""
+    does not see that), and the folders the installers use (winget's links, Claude Code's and Antigravity's own, npm's).
+    `windows`: None = this computer's (tests pass True to check the Windows folders on any OS)."""
+    windows = os.name == "nt" if windows is None else windows
     dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
-    if os.name == "nt":
+    if windows:
         try:
             import winreg
             for root, sub in ((winreg.HKEY_CURRENT_USER, "Environment"),
@@ -4337,12 +4339,14 @@ def cli_search_path():
     return os.pathsep.join(out)
 
 
-def cli_winget_exe(app):
+def cli_winget_exe(app, windows=None):
     """The program winget put in its own package folder, when it made no command for it (17.12.2026: OpenAI.Codex is
-    codex-x86_64-pc-windows-msvc.exe there, named in its codex-package.json, and no "codex" link was made). None when not there."""
+    codex-x86_64-pc-windows-msvc.exe there, named in its codex-package.json, and no "codex" link was made). None when not there.
+    `windows`: as in cli_search_path."""
+    windows = os.name == "nt" if windows is None else windows
     wid, exe = CLI_APPS.get(app, {}).get("winget"), CLI_APPS.get(app, {}).get("exe")
     root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
-    if not wid or os.name != "nt" or not os.path.isdir(root):
+    if not wid or not windows or not os.path.isdir(root):
         return None
     for d in sorted(os.listdir(root)):
         if not d.lower().startswith(wid.lower() + "_"):
@@ -4362,40 +4366,55 @@ def cli_winget_exe(app):
     return None
 
 
-def cli_argv0(app):
-    """How to start this CLI with no shell: [program] for an .exe; for an npm .cmd shim, [node, the script] read from the shim (a .cmd
-    can only run through cmd.exe, which would read the arguments again); None when it is not installed."""
+def cli_shim_argv(path, node=None):
+    """An npm .cmd shim -> how to start what it starts, with no shell: [node, the script] or [the .exe it names]; [] when it names an
+    .exe that is not there; None when it cannot tell (not read, no script named, the script or node missing). `node`: None = the
+    node.exe next to the shim, else the one on PATH (tests pass their own)."""
     import shutil
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return []
+    # (npm's shim first names "%dp0%\node.exe" - the node next to it, if any - and only then the script: skip node itself, 17.12.2026)
+    m = next((x for x in re.finditer(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
+              if os.path.basename(x.group(1)).lower() != "node.exe"), None)
+    if not m:
+        return None
+    target = os.path.normpath(os.path.join(os.path.dirname(path), *re.split(r"[\\/]", m.group(1))))
+    if target.lower().endswith(".exe"):
+        return [target] if os.path.isfile(target) else []
+    if node is None:
+        node = os.path.join(os.path.dirname(path), "node.exe")
+        node = node if os.path.isfile(node) else shutil.which("node")
+    if node and os.path.isfile(target):
+        return [node, target]
+    return None
+
+
+def cli_argv0(app, where=None, windows=None):
+    """How to start this CLI with no shell: [program] for an .exe; for an npm .cmd shim, [node, the script] read from the shim (a .cmd
+    can only run through cmd.exe, which would read the arguments again); None when it is not installed.
+    `where` (the folders to search) and `windows`: None = this computer's; tests pass their own, to check Windows' cases on any OS."""
+    import shutil
+    windows = os.name == "nt" if windows is None else windows
     exe = CLI_APPS.get(app, {}).get("exe")
     test = os.environ.get("HEVANTI_CLI_" + str(app).upper())   # (tests: a made-up CLI, given as "python script")
     if test:
         return test.split("|")
     if not exe:
         return None
-    where = cli_search_path()
+    where = cli_search_path(windows) if where is None else where
     path = shutil.which(exe, path=where)
     if not path:
-        w = cli_winget_exe(app)
+        w = cli_winget_exe(app, windows)
         return [w] if w else None
-    if path.lower().endswith(".exe") or os.name != "nt":
+    if path.lower().endswith(".exe") or not windows:
         return [path]
     if path.lower().endswith((".cmd", ".bat")):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                text = f.read()
-        except OSError:
-            return None
-        # (npm's shim first names "%dp0%\node.exe" - the node next to it, if any - and only then the script: skip node itself, 17.12.2026)
-        m = next((x for x in re.finditer(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
-                  if os.path.basename(x.group(1)).lower() != "node.exe"), None)
-        if m:
-            target = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1)))
-            if target.lower().endswith(".exe"):
-                return [target] if os.path.isfile(target) else None
-            node = os.path.join(os.path.dirname(path), "node.exe")
-            node = node if os.path.isfile(node) else shutil.which("node")
-            if node and os.path.isfile(target):
-                return [node, target]
+        r = cli_shim_argv(path)
+        if r is not None:
+            return r or None
     exe_path = shutil.which(exe + ".exe", path=where)
     return [exe_path] if exe_path else None
 
