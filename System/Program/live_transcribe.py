@@ -4221,11 +4221,11 @@ def _stream_warning(text_seen, block, finish):
 # own company with the student's own login, as it does when the student uses it in a terminal.
 CLI_APPS = {
     "claude": {"name": "Claude", "app": "Claude Code", "exe": "claude", "login": "claude",
-               "install": "להתקין את Claude Code (claude.com/claude-code), ואז בטרמינל להריץ פעם אחת claude ולהתחבר עם החשבון של המנוי."},
+               "install": "צריך להתקין את Claude Code (claude.com/claude-code), להריץ פעם אחת בטרמינל את הפקודה claude ולהתחבר עם החשבון של המנוי."},
     "codex": {"name": "ChatGPT", "app": "Codex", "exe": "codex", "login": "codex login",
-              "install": "להתקין את Codex (בטרמינל: npm install -g @openai/codex), ואז להריץ פעם אחת codex login ולהתחבר עם החשבון של ChatGPT."},
+              "install": "צריך להתקין את Codex (בטרמינל: \u2066npm install -g @openai/codex\u2069), להריץ פעם אחת codex login ולהתחבר עם החשבון של ChatGPT."},
     "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login",
-            "install": "להתקין את Antigravity CLI (antigravity.google/docs/cli), ואז בטרמינל להריץ פעם אחת agy login ולהתחבר עם חשבון Google."},
+            "install": "צריך להתקין את Antigravity CLI (antigravity.google/docs/cli), להריץ פעם אחת בטרמינל agy login ולהתחבר עם חשבון Google."},
 }
 CLI_START_S = 45        # a live question: until the CLI starts to write (it starts a program and logs in first: 2-5 s measured with Claude)
 CLI_TASK_START_S = 150  # a whole-lecture task
@@ -4410,9 +4410,9 @@ def cli_error(app, text):
     info = CLI_APPS[app]
     text = " ".join(str(text or "").split())[:300]
     if _CLI_LIMIT.search(text):
-        return MathError(f"נגמרה כרגע המכסה של המנוי ב-{info['name']}. אפשר לנסות שוב אחר כך, או לבחור בהגדרות את מפתח Gemini.", kind="quota")
+        return MathError(f"הגעת למגבלת השימוש של המנוי ב-{info['name']}. אפשר לנסות שוב מאוחר יותר, או לעבור בהגדרות למפתח Gemini.", kind="quota")
     if _CLI_LOGIN.search(text):
-        return MathError(f"{info['app']} לא מחובר לחשבון. בטרמינל (PowerShell): {info['login']}, להתחבר, ולנסות שוב.", kind="login")
+        return MathError(f"{info['app']} לא מחובר לחשבון. מריצים בטרמינל (PowerShell) את {info['login']}, מתחברים ומנסים שוב.", kind="login")
     return MathError(f"{info['app']} לא ענה" + (f": {text}" if text else ".") , other=True)
 
 
@@ -5954,7 +5954,7 @@ def quiet_sound_warning(state, level, seconds, now):
     return None
 
 
-IDLE_NOTICE = "לא נשמע כאן כלום כבר רבע שעה, ונראה שההרצאה נגמרה. לעצור את ההקלטה?"
+IDLE_NOTICE = "כבר רבע שעה לא נשמע כלום. ההרצאה נגמרה? לעצור את ההקלטה?"
 
 
 def idle_ask_due(last_t, idle_from, now, playing):
@@ -12200,7 +12200,7 @@ def _app_handler():
                 if str(s.get("via") or "") in CLI_APPS:   # chosen, but not on this computer (any more)
                     a = CLI_APPS[s["via"]]
                     return self._json({"ok": False, "error": f"לא מצאתי במחשב את {a['app']}. " + a["install"]}, 400)
-                return self._json({"ok": False, "error": "התשובות בתוך הבנתי לא מוגדרות: בהגדרות ← מפתח או מנוי."}, 400)
+                return self._json({"ok": False, "error": "עוד לא בחרת איך הבנתי עונה. בהגדרות ← מפתח בוחרים מפתח או מנוי."}, 400)
             reader = math_reader()
             minutes = 0
             try:
@@ -13898,7 +13898,7 @@ def run_live(sess, lang, course=""):
                     last_t = max(last_t, pending_marks[-1][0])
                 due = idle_ask_due(last_t, now_file.info.get("idle_from") or start.timestamp(), time.time(), MEDIA_STATUS == "Playing")
                 if due and not now_file.info.get("idle_ask"):
-                    log("לא נשמע כלום כבר רבע שעה. אם ההרצאה נגמרה, אפשר לעצור את ההקלטה (בחלון הצף או במסך ההרצאה).")
+                    log("כבר רבע שעה לא נשמע כלום. אם ההרצאה נגמרה, אפשר לעצור את ההקלטה בחלון הצף או במסך ההרצאה.")
                     with APP.lock:
                         APP.idle_n += 1   # (the round button says so too, when the floating window is closed)
                 now_file.info["idle_ask"] = IDLE_NOTICE if due else None

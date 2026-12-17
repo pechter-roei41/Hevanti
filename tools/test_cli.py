@@ -138,7 +138,7 @@ for app in ("claude", "codex", "agy"):
         list(L.cli_stream(app, body))
         check(f"{app}: the plan's limit is an error", False)
     except L.MathError as e:
-        check(f"{app}: the plan's limit: said, as a quota (the page offers to copy to another AI)", e.kind == "quota" and "מכסה" in str(e), str(e))
+        check(f"{app}: the plan's limit: said, as a quota (the page offers to copy to another AI)", e.kind == "quota" and "מגבלת השימוש" in str(e), str(e))
 mode("slow")
 t0 = time.time()
 try:
