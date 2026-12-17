@@ -42,12 +42,12 @@ During a live lecture the student is listening, so interactions must be quick an
 
 - Must work on an average student laptop; no local AI model by default.
 - Transcription runs on the CPU by default and is much faster and keeps pace with long lectures on an NVIDIA graphics card. Hevanti detects the card at start-up; when it is there but unused, the home page offers a one-click install of the NVIDIA libraries (about 1 GB, once) and a restart, as one low strip under the lecture buttons with a close X (closed for this run only, nothing is saved), and on every other page a capsule in the top bar offers the same install (never both at once; with no card, or a card in use, there is no capsule and no device pill). Anyone with an NVIDIA card should be steered to it. There is no "is my computer good enough" checklist: the guide only recommends the card.
-- The built-in AI is Gemini, through the student's own API key (stored encrypted via Windows DPAPI; a key that cannot be encrypted is not saved): a key, or (since 16.12.2026) a connected subscription through its own command-line program, is a must: without one of them there is no "answer here", so the interface makes that state and its fix obvious (the home page's first state, and a reminder dialog once in every launch while there is no key). When the free quota runs out: reduce usage and show a clear message.
+- The built-in AI is Gemini through the student's own API key (stored encrypted via Windows DPAPI; a key that cannot be encrypted is not saved), or the student's own Claude or ChatGPT subscription through its command-line program: a key, or (since 16.12.2026) a connected subscription through its own command-line program, is a must: without one of them there is no "answer here", so the interface makes that state and its fix obvious (the home page's first state, and a reminder dialog once in every launch while there is no key). When the free quota runs out: reduce usage and show a clear message.
 - Settings and the key are saved whole or not at all; a damaged settings file is kept and the last good copy is used, never read as "no settings" quietly.
 - A live question tries at most two Gemini models (and the light one once more when the quota stopped them, with at most 8 seconds spent finding which models answer) and gives up within about 25 seconds; an answer that Gemini blocks or cuts shows why.
 - Transcription that falls far behind is protected: the floating window shows the delay in seconds (over 10 with a graphics card; with none, more than a whole piece of 20-28 seconds and a few seconds, since pieces are longer there), and sound that waited more than about five minutes is skipped and said so. No automatic catch-up yet (to be decided after measuring on a real student laptop).
 - One app window: "paste a key" and "to the app" in the floating window and "open the app" in the quick-start window show the window that is already open (restored from the taskbar if minimized) instead of opening another one.
-- Nothing leaves the computer without the student's consent: questions, summaries and exports only when asked; with a saved key, pictures of slides with formulas or handwriting go to Gemini by themselves (on by default, can be turned off, written in PRIVACY.md); the model and update checks send no lecture content; cloud sync is off until turned on; the app listens only on 127.0.0.1.
+- Nothing leaves the computer without the student's consent: questions, summaries and exports only when asked; with a saved key, pictures of slides with formulas or handwriting go to Gemini by themselves (with a connected subscription instead, through its command-line program) (on by default, can be turned off, written in PRIVACY.md); the model and update checks send no lecture content; cloud sync is off until turned on; the app listens only on 127.0.0.1.
 - Only computer audio is captured, not the microphone.
 - YouTube plays in YouTube's own player, never downloaded.
 - Formulas are rendered with KaTeX.
@@ -67,7 +67,7 @@ Real code, tests (`tools/test_*.py`), a 40-second how-to video (`System/Program/
 2. Privacy by default: local first, no server, consent before anything is sent.
 3. Hebrew and right-to-left are the primary experience, not a translation.
 4. Works on the average student's laptop and free tools.
-5. The AI is Gemini through the student's own key: Hevanti holds no model, no server and no key of its own.
+5. The AI is the student's own: Gemini through their own key, or (since 2.33) their own Claude or ChatGPT subscription through the company's command-line program on their computer. Hevanti holds no model, no server and no key of its own.
 
 ## Accessibility & Inclusion
 

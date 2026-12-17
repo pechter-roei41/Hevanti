@@ -101,5 +101,10 @@ for name, text in (("get_python.ps1", gp), ("install_ocr.ps1", ocr)):
     check(f"{name}: a file that is not the expected one is deleted and stops the install", "Remove-Item $path" in text and "throw" in text)
     check(f"{name}: stops at the first error", "$ErrorActionPreference = 'Stop'" in text)
 
+# the list of tests in docs/testing.md is made from tests.yml (tools/list_tests.py): a test added to CI without the list fails here
+import subprocess  # noqa: E402
+_lt = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "list_tests.py")], capture_output=True, text=True, encoding="utf-8")
+check("docs/testing.md lists every test that CI runs (python tools/list_tests.py --write)", _lt.returncode == 0, _lt.stderr.strip())
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

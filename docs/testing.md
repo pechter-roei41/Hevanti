@@ -13,9 +13,70 @@ python tools/test_mcp.py
 python tools/test_course_ai.py
 ```
 
-`.github/workflows/tests.yml` runs these on Windows and Linux: `test_core`, `test_contrast` (colours and contrast, computed from DESIGN.md), `test_settings` (saving settings and the key, deleting every copy of it), `test_gemini` (every error Google gives, a stream that stops or is cut, the limits), `test_ai_flow` (the question to Gemini from the sound to the answer, with a made-up Gemini), `test_cli` (answers through the student's own Claude Code / Codex / Antigravity, with a made-up CLI), `test_mcp`, `test_course_ai`, `test_quota`, `test_youtube_rect`, `test_stop`, `test_model_download` (model download progress, restart, quit and the stop budget; no network), `test_panopto`, `test_live_loop`, `test_hotkeys` (the shortcuts; on Windows they are really registered and released), `test_uninstall` (removal, run on made-up folders, pip never called), `test_update` (the update check against a made-up GitHub), `test_ai_config` (the AI apps' settings files and the cloud copy), `test_recording`, `test_course_guess`, `test_slides`, plus `test_av` (needs `av` and `faster-whisper`). `test_core` also covers the quick-start decision and its commands, the floating button and the report; `test_core_ui.py`, `test_design3.py` (the decisions of design round 3 stay: one solid green at home, two selected shapes, the lecture menu, the split settings tabs, the report dialog holds the tool's messages), `test_narrow.py` (320 px: no sideways scroll on any screen, light and dark; the focus ring of the floating window) and `test_mini_send.py` (the floating window's round send arrow, the box growing to four lines, Enter and Shift+Enter, the follow-ups at the end of the last answer), `test_live_panel.py` (the live lecture screen: the transcript full width by default, one button opens and closes the side panel, remembered in `live_panel`) and `test_mini_sound.py` (the floating window and the live screen say when the speakers are muted or the sound is very quiet), `test_ai_flow_ui.py` (the page offers ChatGPT/Gemini/Claude when the quota is used up) need Playwright and Edge, so they run on Windows only; elsewhere set `HEVANTI_TEST_CHROMIUM=<path to a Chromium>` and install the `playwright` Python package. With no Playwright or no browser they print SKIP and exit 0, except in CI on Windows, where that is a failure (`tools/_browser.py`).
+`.github/workflows/tests.yml` runs every test below on each push and pull request; the list is made from its step names (`python tools/list_tests.py --write` after adding or renaming a test step; `test_release_files` fails CI while the list is behind). The browser tests (Windows only in CI) need Playwright and Edge; elsewhere set `HEVANTI_TEST_CHROMIUM=<path to a Chromium>` and install the `playwright` Python package. With no Playwright or no browser they print SKIP and exit 0, except in CI on Windows, where that is a failure (`tools/_browser.py`). `test_av` needs `av` and `faster-whisper`.
 
-`test_modals.py` (every dialog works with the keyboard), `test_home_modes.py` (the states of the home page: which one shows, the same home with a lecture running or saved plus only "למסך ההרצאה", one green and one shadow each, 320 px) and `test_review_222.py` (the saved course at home when `/api/app` or `/api/library` answers late, the top bar at 390 px, settings details) run with the browser tests. `tools/scan_secrets.py` looks for a real key in the tracked files (CI). The packages of the installer are pinned with SHA-256 in `System/requirements.txt` (update it with `tools/pin_requirements.py`, then test); the downloads in `get_python.ps1`, `install_ocr.ps1` and `release.yml` are checked by SHA-256 too, and the release runs every test before it builds.
+<!-- tests:start (made by tools/list_tests.py --write) -->
+
+52 tests in CI:
+
+| test | what it checks | runs on |
+|---|---|---|
+| `test_core` | The core - the marks, the settings the floating window relies on | Windows, Linux |
+| `test_core_ui` | The core in a browser - the marks tab, the consent, the ask box, the floating window | Windows |
+| `test_design3` | Design round 3 - one green on the home page, the selected shapes, the lecture menu, the split settings (browser) | Windows |
+| `test_modals` | Every dialog works with the keyboard - the focus goes in, Tab stays inside, Escape cancels, the focus comes back (browser) | Windows |
+| `test_narrow` | Nothing scrolls sideways at 320 px, and the focus ring of the floating window (browser) | Windows |
+| `test_mini_send` | The floating window's ask box - the round arrow inside the box, one to four lines, Enter and Shift+Enter, the follow-ups at the end of the answer (browser) | Windows |
+| `test_mini_sound` | The floating window says when the speakers are muted (browser) | Windows |
+| `test_live_panel` | The live lecture screen - the transcript full width by default, one button opens and closes the question and the screenshot, remembered (browser) | Windows |
+| `test_mini_idle` | The floating window with no lecture - the note, the star off, the start button and the last lecture at the bottom (browser) | Windows |
+| `test_motion` | The quiet motion - the sliding tabs, a mark drawn like a highlighter, the check of the saved card; all off with motion off (browser) | Windows |
+| `test_review_222` | The review of 2.22 - the saved course at home whichever answer is late, the top bar, the settings, the star (browser) | Windows |
+| `test_home_modes` | The home page by state - first time, a lecture running, a lecture just saved, a regular day; one green each (browser) | Windows |
+| `test_readiness` | The readiness fixes - no cards on an empty lecture, no doubled title, the key box, Enter cancels a link offer, no microphone icon (browser) | Windows |
+| `test_ai_flow` | The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini) | Windows, Linux |
+| `test_cli` | Answers through the student's own subscription - Claude Code, Codex, Antigravity (a made-up CLI for each) | Windows, Linux |
+| `test_ai_flow_ui` | The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini) | Windows |
+| `test_token` | The secret of a run - the pages and what they show only for a browser that came with it | Windows, Linux |
+| `test_settings` | Saving the settings and the key - whole or not at all, a damaged file, two threads at once, no key without encryption | Windows, Linux |
+| `test_gemini` | The connection to Gemini - every error Google gives, a stream that stops, is cut or is slow, at most two models for a live question | Windows, Linux |
+| `test_offline_lecture` | No internet or a network that interferes mid-lecture - what the student is told, and a formula slide read once the connection is back | Windows, Linux |
+| `test_contrast` | Colours - the pages use the tokens of DESIGN.md, and every colour pair keeps its contrast (computed) | Windows, Linux |
+| `test_mcp` | The AI connector | Windows, Linux |
+| `test_course_ai` | The AI of each course | Windows, Linux |
+| `test_review_p1` | Findings of the review of 16.11.2026 (P0/P1) - known bugs are listed, a fixed one must lose its mark | Windows, Linux |
+| `test_review_p2` | Findings of the review of 16.11.2026 (P2) - the backup folder, settings log, report cleaner, uninstall, course names, glossary, player, tabs, headings, wording (the browser part runs where Edge or Chrome exists) | Windows, Linux |
+| `test_review_1122` | Findings of the review of 22.11.2026 (P1) - the landing page menu stays hidden, the profile-kill helper spares a window opened during its pause | Windows, Linux |
+| `test_button_freeze` | The floating button logs its errors and recovers from a stuck turn (the guards are in place) | Windows, Linux |
+| `test_long_rename` | A rename that fails on a path over 260 characters keeps the lecture (Windows) | Windows, Linux |
+| `test_monitor` | Which screen is photographed when there are two or more | Windows, Linux |
+| `test_hardening` | Small hardening fixes - a context too long, a request too big, model order, a network in the way, a monotonic clock | Windows, Linux |
+| `test_privacy_gate` | The privacy gate - 127.0.0.1 only, the secret of the run, another site or Host refused | Windows, Linux |
+| `test_model_pins` | The pinned models and packages - a model that is not the pinned file is never used, requirements.txt matches pin_requirements.py | Windows, Linux |
+| `test_gemini_limits` | The waiting times and limits of a question to Gemini - the real numbers and the sums, the models tried, the light model, the quota | Windows, Linux |
+| `test_release_files` | The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place | Windows, Linux |
+| `test_marks` | The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before | Windows, Linux |
+| `test_hotkeys` | The global shortcuts - each key's action on its own thread, the pause and the mark, the keys in the guide; on Windows the real registration and release | Windows, Linux |
+| `test_uninstall` | Removing Hevanti - "no" deletes nothing, the key always goes, the lectures only after their own "yes", the shared models folder keeps others' files | Windows, Linux |
+| `test_update` | The update check - newer, same and older versions, a broken answer, turned off sends nothing, only the project's GitHub page is opened | Windows, Linux |
+| `test_ai_config` | The AI apps' settings and the cloud copy - only our entry changes, one backup, a broken file is not touched, the cloud copy is text only | Windows, Linux |
+| `test_quota` | The free quota and the paid-plan question | Windows, Linux |
+| `test_youtube_rect` | Photographing the YouTube player | Windows, Linux |
+| `test_stop` | Stopping a lecture right after starting it | Windows, Linux |
+| `test_model_download` | Model download progress, restart, quit and the stop budget | Windows, Linux |
+| `test_zip_download` | Quick draft model download | Windows, Linux |
+| `test_icons` | Icons are not leaked | Windows, Linux |
+| `test_panopto` | Recordings from Panopto | Windows, Linux |
+| `test_live_loop` | The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card) | Windows, Linux |
+| `test_av` | Reading a recording with a new PyAV | Windows, Linux |
+| `test_recording` | A recorded lecture - blocks, the watched part first, silence, the player's state and page (no model) | Windows, Linux |
+| `test_course_guess` | Which course is the lecture about to start - from a window's title or the weekly schedule | Windows, Linux |
+| `test_slides` | Slides and questions - only stable slides, a picture when a question begins, "what I missed" (3, 7, 15 minutes) | Windows, Linux |
+| `test_smooth_capture` | Smooth screen capture - Desktop Duplication, and mss when it cannot (a video does not jump at every look) | Windows, Linux |
+
+<!-- tests:end -->
+
+`tools/scan_secrets.py` looks for a real key in the tracked files (CI). The packages of the installer are pinned with SHA-256 in `System/requirements.txt` (update it with `tools/pin_requirements.py`, then test); the downloads in `get_python.ps1`, `install_ocr.ps1` and `release.yml` are checked by SHA-256 too, and the release runs every test before it builds.
 
 `tools/review_design.py` is a measurement review (overflow at narrow widths and at larger text, click targets under 24 px, controls with no name, focus rings, text contrast from the real colours; made-up data, changes nothing): run it before a design round.
 
