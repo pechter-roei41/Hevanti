@@ -215,7 +215,25 @@ check("...and the quick-start window is not held back for a missing key", "מפ�
 code, text = ask("מה זה?")
 check("a question through the server is answered by the CLI", code == 200 and text.startswith("שלום לכולם."), (code, text))
 check("...the CLI got the conversation so far", "תשובה קודמת" in seen()["stdin"])
-check("...and it is counted in the token log (no content)", any('"cli:claude"' in ln for ln in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8")))
+check("...and it is counted in the token log (no content)", any('"cli:claude:haiku"' in ln for ln in open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8")))
+check("...Claude answers with the fast model unless another was chosen", seen()["args"][seen()["args"].index("--model") + 1] == "haiku", seen()["args"])
+check("...and the page is told which models there are and which is chosen",
+      [m["id"] for m in r["math"]["cli_apps"]["claude"]["models"]] == ["haiku", "sonnet", "opus", ""] and r["math"]["cli_apps"]["claude"]["model"] == "haiku"
+      and r["math"]["cli_apps"]["codex"]["models"] == [], r["math"]["cli_apps"]["claude"])
+r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus --dangerously"}})
+check("a model that is not on the list is refused", r.get("ok") is False and L.cli_model("claude") == "haiku", r)
+r = cmd({"action": "math_set", "cli_model": {"app": "codex", "model": "x"}})
+check("...and so is a model for a CLI with no choice", r.get("ok") is False, r)
+r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "opus"}})
+code, text = ask("מה זה?")
+check("choosing Opus: the next question goes with --model opus", r.get("ok") and code == 200 and seen()["args"][seen()["args"].index("--model") + 1] == "opus"
+      and r["math"]["cli_apps"]["claude"]["model"] == "opus", seen()["args"])
+r = cmd({"action": "math_set", "cli_model": {"app": "claude", "model": ""}})
+code, text = ask("מה זה?")
+check("'what is set in Claude Code': no --model at all", r.get("ok") and code == 200 and "--model" not in seen()["args"], seen()["args"])
+L.save_settings(math=dict(L.math_settings(), cli_model={"claude": "gpt"}))
+check("an unknown saved model falls back to the fast one", L.cli_model("claude") == "haiku")
+cmd({"action": "math_set", "cli_model": {"app": "claude", "model": "haiku"}})
 mode("login")
 code, text = ask("מה זה?")
 d = json.loads(text) if code != 200 else {}

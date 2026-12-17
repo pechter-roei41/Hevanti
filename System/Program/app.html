@@ -830,6 +830,11 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           </div>
           <div id="viaCli" hidden>
             <p id="viaHow"></p>
+            <div class="viachoice" id="viaModelBox" role="radiogroup" aria-labelledby="viaModelH" style="margin:14px 0" hidden>
+              <p style="margin:0"><b id="viaModelH">איזה מודל עונה</b> <span class="sub" id="viaModelSub"></span></p>
+              <div id="viaModels"></div>
+            </div>
+            <p class="sub" id="viaModelOwn" hidden></p>
             <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span class="sub" id="viaCheckSt" role="status"></span></div>
             <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</p>
           </div>
@@ -1105,7 +1110,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude, ChatGPT או Gemini. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code, Codex או Antigravity), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. אם התוכנה לא מותקנת, או שעוד לא התחברתם אליה, כתוב שם מה להריץ בטרמינל (למשל <span class="say" lang="en">codex login</span>), ואחר כך לוחצים שוב. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude, ChatGPT או Gemini. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code, Codex או Antigravity), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. אם התוכנה לא מותקנת, או שעוד לא התחברתם אליה, כתוב שם מה להריץ בטרמינל (למשל <span class="say" lang="en">codex login</span>), ואחר כך לוחצים שוב. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. עם Claude בוחרים שם גם איזה מודל עונה: Haiku (הכי מהיר, ברירת המחדל), Sonnet או Opus. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</li>
           <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכולה לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
@@ -1652,8 +1657,30 @@ function drawVia(m) {
   for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "מותקן" : "לא מותקן") + ")"; }
   const a = apps[via];
   $("#viaCli").hidden = !a;
+  drawViaModels(a, via);
   if (a) cmdText($("#viaHow"), found[via] ? a.app + " מותקן במחשב. אם עוד לא התחברת אליו, מריצים בטרמינל (PowerShell) את " + a.login + ", מתחברים עם החשבון של המנוי ולוחצים \"בדיקת חיבור\"."
                                                : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install);
+}
+// Which model answers through the subscription (17.12.2026): only Claude has a choice; the others answer with their own default.
+function drawViaModels(a, via) {
+  const ms = (a && a.models) || [], box = $("#viaModels");
+  $("#viaModelBox").hidden = !ms.length;
+  $("#viaModelOwn").hidden = !a || !!ms.length;
+  if (a && !ms.length) $("#viaModelOwn").textContent = "המודל: מה ש‑" + a.app + " בוחר בעצמו.";
+  if (!ms.length) return;
+  $("#viaModelSub").textContent = "(מודל מהיר עונה מהר יותר בזמן ההרצאה, וגם מנצל פחות מהמנוי)";
+  if (box.dataset.app !== via) {
+    box.textContent = ""; box.dataset.app = via;
+    for (const o of ms) {
+      const lab = el("label", "row miniopt"), inp = document.createElement("input");
+      inp.type = "radio"; inp.name = "viaModel"; inp.value = o.id;
+      inp.addEventListener("change", () => { if (inp.checked) mathSend({cli_model: {app: via, model: o.id}}, "נשמר. התשובות ייכתבו ב‑" + (o.id ? o.name : "מודל שמוגדר ב‑" + a.app) + "."); });
+      lab.append(inp, el("b", "", o.name));
+      if (o.note) lab.append(" ", el("span", "sub", "(" + o.note + ")"));
+      box.appendChild(lab);
+    }
+  }
+  for (const inp of box.querySelectorAll("input")) inp.checked = inp.value === (a.model || "");
 }
 for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListener("change", async () => {
   if (!r.checked) return;

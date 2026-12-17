@@ -3670,7 +3670,9 @@ class MathReader(threading.Thread):
             return {"on": math_on(s), "has_key": bool(s.get("key")), "model": self.model,
                     "ask": answers_ready(s),   # (a key with "answer here" on, or the student's own AI through its CLI)
                     "via": str(s.get("via") or ""), "cli_ok": bool(via), "cli": cli_found(),
-                    "cli_apps": {k: {x: v[x] for x in ("name", "app", "install", "login")} for k, v in CLI_APPS.items()},
+                    "cli_apps": {k: dict({x: v[x] for x in ("name", "app", "install", "login")}, model=cli_model(k, s),
+                                         models=[{"id": m[0], "name": m[1], "note": m[2]} for m in CLI_MODELS.get(k, [])])
+                                 for k, v in CLI_APPS.items()},
                     "notes": str(s.get("notes") or ""),
                     "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
                     "waiting": self.q.qsize(), "done": self.done, "skipped": self.skipped, "error": self.error,
@@ -3990,6 +3992,14 @@ def math_set(d):
             s["via"] = via
         else:
             s.pop("via", None)
+    if "cli_model" in d:   # {"app": "claude", "model": "haiku"}: which model answers through the subscription (17.12.2026)
+        c = d.get("cli_model") if isinstance(d.get("cli_model"), dict) else {}
+        app, model = str(c.get("app") or ""), str(c.get("model") or "")
+        if app not in CLI_MODELS or model not in [m[0] for m in CLI_MODELS[app]]:
+            return {"ok": False, "error": "אין אפשרות כזו."}
+        saved = dict(s.get("cli_model") or {}) if isinstance(s.get("cli_model"), dict) else {}
+        saved[app] = model
+        s["cli_model"] = saved
     # (12.12.2026: the key is a must. The old "plan" ("paid": a paid ChatGPT / Claude / Gemini plan instead of a key) is gone:
     # a "plan" sent by an old page is ignored, and one saved by an older version is dropped here and never read)
     s.pop("plan", None)
@@ -4227,6 +4237,13 @@ CLI_APPS = {
     "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login",
             "install": "צריך להתקין את Antigravity CLI (antigravity.google/docs/cli), להריץ פעם אחת בטרמינל agy login ולהתחבר עם חשבון Google."},
 }
+# Which model answers through the subscription (17.12.2026). Only Claude Code for now: its aliases (the latest model of each kind) were
+# checked for real; Codex's and Antigravity's model names depend on the plan and were not tried, so they answer with their own default.
+# The first is the default: a live question wants a quick answer. "" = what the student set in Claude Code itself.
+CLI_MODELS = {
+    "claude": [("haiku", "Haiku", "הכי מהיר"), ("sonnet", "Sonnet", "מאוזן"), ("opus", "Opus", "הכי חזק, ולפעמים איטי יותר"),
+               ("", "מה שמוגדר אצלך ב‑Claude Code", "")],
+}
 CLI_START_S = 45        # a live question: until the CLI starts to write (it starts a program and logs in first: 2-5 s measured with Claude)
 CLI_TASK_START_S = 150  # a whole-lecture task
 CLI_READ_S = 90         # once it writes: the longest silence between two pieces
@@ -4323,10 +4340,23 @@ def cli_prompt(app, body):
     return system, "\n\n".join(out)
 
 
-def cli_args(app, sys_file):
-    """The arguments after the program: only fixed words and Hevanti's own file name - never the student's text."""
+def cli_model(app, s=None):
+    """The model chosen for this CLI: one of CLI_MODELS (the first when nothing, or something unknown, was saved); "" = the CLI's own."""
+    opts = [m[0] for m in CLI_MODELS.get(app, [])]
+    if not opts:
+        return ""
+    s = math_settings() if s is None else s
+    saved = (s.get("cli_model") or {}) if isinstance(s.get("cli_model"), dict) else {}
+    m = saved.get(app)
+    return m if isinstance(m, str) and m in opts else opts[0]
+
+
+def cli_args(app, sys_file, model=""):
+    """The arguments after the program: only fixed words and Hevanti's own file name - never the student's text.
+    `model` is used only when it is one of CLI_MODELS (a fixed word)."""
     if app == "claude":
-        return ["-p", "--safe-mode", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config",
+        pick = ["--model", model] if model and model in [m[0] for m in CLI_MODELS["claude"]] else []
+        return ["-p", "--safe-mode", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config", *pick,
                 "--system-prompt-file", sys_file, "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
     if app == "codex":
         return ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only",
@@ -4440,7 +4470,7 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
     env.update(PYTHONIOENCODING="utf-8", NO_COLOR="1")
     flags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     try:
-        p = subprocess.Popen(argv0 + cli_args(app, sys_file), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        p = subprocess.Popen(argv0 + cli_args(app, sys_file, cli_model(app)), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              cwd=cli_dir(), env=env, creationflags=flags)
     except OSError as e:
         _remove_quietly(sys_file)
@@ -12222,7 +12252,7 @@ def _app_handler():
                 usage, started, chars, used, info = {}, time.monotonic(), len(json.dumps(body, ensure_ascii=False)), "", {}
                 task = bool(d.get("task"))   # (a whole lecture takes longer to start, and may try more models)
                 if via:   # one try: the CLI picks its own model; its error is said as it is (not logged in, the plan's limit...)
-                    used = "cli:" + via
+                    used = "cli:" + via + ((":" + cli_model(via, s)) if cli_model(via, s) else "")   # (which model, for tokens.jsonl)
                     try:
                         pieces = cli_stream(via, body, usage, CLI_TASK_START_S if task else CLI_START_S, info=info)
                         first = next(pieces, "")
