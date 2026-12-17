@@ -33,7 +33,7 @@
 .askp .ais button.here.stop{background:transparent;color:var(--accent)}
 .askp .chips2{display:flex;gap:6px;flex-wrap:wrap}
 .askp .chips2 button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:2px 11px;font:inherit;font-size:13px;cursor:pointer}
-.askp .chips2 button:hover{border-color:var(--accent)}
+.askp .chips2 button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .askp .conv{display:grid;gap:8px;align-content:start;max-height:min(55vh,560px);overflow-y:auto}
 .askp .conv:empty,.askp [hidden]{display:none!important}
 .askp .qa{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
@@ -89,11 +89,11 @@
 .askp .empty p{margin:0;color:var(--muted);font-size:calc(14px * var(--tx, 1))}
 .askp .empty .ex{display:grid;gap:8px;width:min(260px,100%);margin-top:4px}
 .askp .empty .ex button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:9px 12px;font:inherit;font-size:calc(14px * var(--tx, 1));cursor:pointer}
-.askp .empty .ex button:hover{border-color:var(--accent)}
+.askp .empty .ex button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .askp .basis{justify-self:end;max-width:96%;font-size:calc(14px * var(--tx, 1));line-height:1.5;color:var(--muted)}
 /* a small pill (it read as grey text before, design review): the green of a ghost action, the label size */
 .askp .basis .btog{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:3px 12px;min-height:30px;border-radius:999px}
-.askp .basis .btog:hover{border-color:var(--accent)}
+.askp .basis .btog:hover{border-color:var(--accent);background:var(--accent-soft)}
 .askp .basis .btog:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .basis .btog svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .askp .basis .btog[aria-expanded=true] svg{transform:rotate(-90deg)}
