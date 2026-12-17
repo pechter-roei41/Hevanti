@@ -6046,16 +6046,26 @@ class AudioQueue(queue.Queue):
         self.gap_chunks = 0     # dropped, and the next buffer to be taken is the first one after them
         self.gap_seen = 0       # dropped before the buffer the reader just took (the reader sets it back to 0)
         self.dropped_total = 0
+        self.spill = False      # keep what is dropped for the reader (a live lecture keeps it to transcribe after the lecture: KeptAudio)
+        self.spilled = []
 
     def put(self, item, block=True, timeout=None):
         with self.mutex:
             if len(self.queue) >= self.max:
                 drop = max(1, len(self.queue) - self.keep)
                 for _ in range(drop):
-                    self.queue.popleft()
+                    gone = self.queue.popleft()
+                    if self.spill:
+                        self.spilled.append(gone)
                 self.gap_chunks += drop
                 self.dropped_total += drop
         super().put(item, block, timeout)
+
+    def take_spilled(self):
+        """The dropped buffers kept since the last call (spill on), oldest first."""
+        with self.mutex:
+            out, self.spilled = self.spilled, []
+        return out
 
     def _get(self):   # (under the queue's lock: no buffer is dropped between taking one and marking the gap before it)
         item = self.queue.popleft()
@@ -6064,6 +6074,329 @@ class AudioQueue(queue.Queue):
             self.gap_chunks = 0
         return item
 
+
+
+# ---------- the sound a slow computer could not transcribe in time: kept, and transcribed after the lecture (17.12.2026) ----------
+# On a computer with no graphics card that is slower than the lecture, the sound that waited too long used to be skipped (about 4
+# minutes at a time, said in the transcript). Now it is written to a temporary file (mono, 16 kHz, about 2 MB a minute) in
+# LOCALAPPDATA\Hevanti\kept-audio (never in the library, never sent anywhere), and once no lecture or recording is running it is
+# transcribed and its lines are put in the transcript at their own times. The file is deleted once its lines are in. Roei chose this
+# (17.12.2026) over skipping; with no room on the disk, or for a YouTube video (it can be played again), it is skipped as before.
+KEEP_LATE = True                         # (off: skipped as before 17.12.2026 - the tests of skipping, which is still what happens with no room)
+KEEP_NOTE = "יתומללו אחרי סוף ההרצאה"   # (the transcript's note for kept sound; replaced once it is transcribed)
+KEEP_PIECE_S = (20, 28)                  # pieces of kept sound, cut in a pause (the CPU's live pieces)
+
+
+def kept_dir():
+    return os.path.join(LOCAL_DIR, "kept-audio")
+
+
+def _clock(t):
+    return datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S")
+
+
+def keep_note(secs, t, last=False):
+    """The note written where sound was kept: how much, from when, and that it comes later."""
+    return f"{secs:.0f} שניות{' אחרונות' if last else ''} מ-{_clock(t)} {KEEP_NOTE}: התמלול מאחר מדי"
+
+
+def kept_done_note(secs, t):
+    return f"{secs:.0f} שניות מ-{_clock(t)} תומללו אחרי סוף ההרצאה: התמלול מאחר מדי"
+
+
+def kept_lost_note(secs, t):
+    return f"דילגתי על {secs:.0f} שניות מ-{_clock(t)}: התמלול מאחר מדי"
+
+
+class KeptAudio:
+    """The kept sound of one live lecture: a folder with job.json (which transcript, language, course, when it started) and one
+    <start time>.wav for each stretch. Made on the first stretch only."""
+
+    def __init__(self, transcript, lang, course, start_ts):
+        self.job = {"transcript": transcript, "lang": lang, "course": course, "start": start_ts, "version": VERSION}
+        self.dir = None
+        self.n = 0
+
+    def save(self, a16, t):
+        """Keep a stretch (mono float at 16 kHz, starting at time t). False when it cannot be kept (no room, an error): then it is skipped."""
+        import shutil
+        import wave
+        try:
+            data = (np.clip(np.asarray(a16, dtype=np.float32), -1, 1) * 32767).astype(np.int16).tobytes()
+            os.makedirs(kept_dir(), exist_ok=True)
+            if shutil.disk_usage(kept_dir()).free < len(data) + DISK_SPARE:
+                return False
+            if self.dir is None:
+                self.dir = os.path.join(kept_dir(), f"{int(self.job['start'])}-{os.getpid()}")
+                os.makedirs(self.dir, exist_ok=True)
+                self._write_job()
+            path = os.path.join(self.dir, f"{t:.3f}.wav")
+            with wave.open(path + ".part", "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(TARGET_SR)
+                w.writeframes(data)
+            os.replace(path + ".part", path)
+            self.n += 1
+            return True
+        except Exception:
+            save_error("keep the late sound")
+            return False
+
+    def _write_job(self):
+        tmp = os.path.join(self.dir, "job.json.part")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.job, f, ensure_ascii=False)
+        os.replace(tmp, os.path.join(self.dir, "job.json"))
+
+    def finish(self, transcript):
+        """The lecture is saved (at its final place, after a course change): the kept sound may be transcribed now."""
+        if self.dir is None:
+            return
+        self.job["transcript"] = transcript
+        try:
+            self._write_job()
+        except OSError:
+            save_error("keep the late sound")
+        kick_catchup()
+
+    def drop(self):
+        """The lecture was deleted: its kept sound goes too."""
+        if self.dir is not None:
+            import shutil
+            shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def kept_moved(old_txt, new_txt):
+    """A lecture was moved to another course or renamed: its kept sound goes into the transcript at the new place."""
+    for d, job, _wavs in kept_jobs():
+        if os.path.normcase(os.path.abspath(job.get("transcript") or "")) == os.path.normcase(os.path.abspath(old_txt)):
+            job["transcript"] = new_txt
+            tmp = os.path.join(d, "job.json.part")
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(job, f, ensure_ascii=False)
+                os.replace(tmp, os.path.join(d, "job.json"))
+            except OSError:
+                save_error("keep the late sound")
+
+
+def kept_jobs():
+    """[(folder, job, [wav files, oldest first])] of every lecture with kept sound, oldest lecture first."""
+    out = []
+    try:
+        names = sorted(os.listdir(kept_dir()))
+    except OSError:
+        return out
+    for name in names:
+        d = os.path.join(kept_dir(), name)
+        try:
+            with open(os.path.join(d, "job.json"), encoding="utf-8") as f:
+                job = json.load(f)
+            wavs = sorted((x for x in os.listdir(d) if x.endswith(".wav")), key=lambda x: float(x[:-4]))
+        except (OSError, ValueError):
+            continue
+        out.append((d, job, wavs))
+    return out
+
+
+_STAMP = re.compile(r"^\[\d\d:\d\d:\d\d \| \+(\d+):(\d\d):(\d\d)\] ")
+
+
+def _elapsed(line):
+    m = _STAMP.match(line)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
+
+
+def merge_kept(lines, start_ts, t0, secs, said, ok=True):
+    """The transcript's lines with a kept stretch put in: `said` = [(time, text)] in time order (its lines go in at their own times,
+    before the first later line or the end); the note of the stretch says it was transcribed (ok) or skipped; quick-draft lines of
+    that stretch go (the full text replaces them). Lines are kept as they are otherwise. Returns the new list of lines."""
+    def stamp(t):
+        return f"[{_clock(t)} | +{datetime.timedelta(seconds=int(max(0, t - start_ts)))}] "
+    a, b = t0 - start_ts - 1, t0 - start_ts + secs + 1
+    mine = f"מ-{_clock(t0)} {KEEP_NOTE}"
+    out, noted = [], False
+    for x in lines:
+        if mine in x and not noted:   # (only the first: two stretches may start in the same second, each has its own note)
+            noted = True
+            e = x.split("] [", 1)[0] + "] " if x.startswith("[") and "] [" in x else ""
+            out.append(e + "[" + (kept_done_note(secs, t0) if ok else kept_lost_note(secs, t0)) + "]")
+            continue
+        el = _elapsed(x)
+        if ok and el is not None and x.endswith(TAIL_DRAFT_MARK) and a <= el <= b:
+            continue
+        out.append(x)
+    for t, text in said if ok else []:
+        el = t - start_ts
+        at = len(out)
+        for i, x in enumerate(out):
+            if i == 0 and x.startswith("#"):
+                continue
+            xe = _elapsed(x)
+            if (xe is not None and xe > el) or x.startswith("# סוף"):
+                at = i
+                break
+        out.insert(at, stamp(t) + text)
+    return out
+
+
+def _rewrite_lines(path, lines):
+    tmp = path + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    for attempt in range(5):   # (an antivirus or OneDrive may hold the file for a moment)
+        try:
+            os.replace(tmp, path)
+            return
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.4)
+
+
+CATCHUP = {"left_s": 0.0, "working": False}   # (/api/app "catchup": how many seconds of kept sound still wait)
+_CATCHUP_EVT = threading.Event()
+_CATCHUP_THREAD = [None]
+_CATCHUP_LOCK = threading.Lock()
+
+
+def kick_catchup():
+    """Kept sound may be transcribed (a lecture ended, or Hevanti started with some left from last time)."""
+    with _CATCHUP_LOCK:
+        if _CATCHUP_THREAD[0] is None or not _CATCHUP_THREAD[0].is_alive():
+            _CATCHUP_THREAD[0] = threading.Thread(target=_catchup_loop, daemon=True)
+            _CATCHUP_THREAD[0].start()
+    _CATCHUP_EVT.set()
+
+
+def session_running():
+    """A lecture, a video or a recording is running: kept sound waits (it would make that one late)."""
+    s = getattr(APP, "session", None) if "APP" in globals() and APP is not None else None
+    return s is not None and not s.done
+
+
+def catchup_busy():
+    """Kept sound is waiting to be transcribed: Hevanti does not close by itself while so (as for a recording transcribed in the background)."""
+    return CATCHUP["left_s"] > 0
+
+
+def _kept_left():
+    import wave
+    total = 0.0
+    for d, _job, wavs in kept_jobs():
+        for w in wavs:
+            try:
+                with wave.open(os.path.join(d, w), "rb") as f:
+                    total += f.getnframes() / f.getframerate()
+            except Exception:
+                pass
+    CATCHUP["left_s"] = total
+    return total
+
+
+def _catchup_loop():
+    tries = {}   # (a stretch whose transcript cannot be written - a file held for good - is not tried forever: Hevanti would never close)
+    while True:
+        _CATCHUP_EVT.clear()
+        if _kept_left() <= 0:
+            CATCHUP["working"] = False
+            _CATCHUP_EVT.wait()
+            continue
+        if session_running():
+            CATCHUP["working"] = False
+            _CATCHUP_EVT.wait(3)
+            continue
+        if catchup_step(tries) == "error":
+            time.sleep(5)
+
+
+def catchup_step(tries, model=None):
+    """One stretch of the oldest lecture with kept sound. An error is tried again later, and after 3 the stretch is skipped."""
+    jobs = kept_jobs()
+    if not jobs:
+        return "none"
+    d, job, wavs = jobs[0]
+    key = os.path.join(d, wavs[0]) if wavs else d
+    try:
+        return catchup_one(d, job, wavs, model=model)
+    except Exception:
+        save_error("transcribe the kept sound")
+        tries[key] = tries.get(key, 0) + 1
+        if tries[key] >= 3 and wavs:
+            log("לא הצלחתי להכניס לתמלול קטע שנשמר מההרצאה (הקובץ תפוס?) - דילגתי עליו.")
+            _remove_quietly(key)
+            if len(wavs) == 1:
+                import shutil
+                shutil.rmtree(d, ignore_errors=True)
+        return "error"
+
+
+def catchup_one(d, job, wavs, model=None):
+    """Transcribe the oldest kept stretch of one lecture and put its lines in the transcript. A lecture that starts in the meantime
+    stops it (it is done again later, from its start). Returns "done", "paused", "gone" or "failed"."""
+    import shutil
+    import wave
+    path = job.get("transcript") or ""
+    if not wavs:
+        shutil.rmtree(d, ignore_errors=True)
+        return "done"
+    if not os.path.isfile(path):   # the lecture was deleted, or moved before its sound was transcribed: nothing to put it in
+        shutil.rmtree(d, ignore_errors=True)
+        log("השניות שנשמרו מהרצאה שכבר לא נמצאת במקומה נמחקו (ההרצאה נמחקה או הועברה לפני שתומללו).")
+        return "gone"
+    wav = os.path.join(d, wavs[0])
+    t0 = float(wavs[0][:-4])
+    start_ts = float(job.get("start") or t0)
+    try:
+        with wave.open(wav, "rb") as f:
+            sr = f.getframerate()
+            a = np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+    except Exception:
+        save_error("read the kept sound")
+        a, sr = None, TARGET_SR
+    secs = 0.0 if a is None else len(a) / sr
+    said, ok = [], a is not None
+    if ok:
+        CATCHUP["working"] = True
+        try:
+            if model is None:
+                if session_running():
+                    return "paused"
+                model, beam, _desc = get_model(job.get("lang") or "he", stub_av=True)
+            else:
+                model, beam = model, 1
+            set_terms(read_glossary(job.get("course") or NO_COURSE), job.get("course") or "")
+            log(f"משלים את התמלול: {secs:.0f} שניות מ-{_clock(t0)} שהמחשב לא הספיק בזמן ההרצאה...")
+            pos, prev = 0, ""
+            lo, hi = KEEP_PIECE_S
+            while pos < len(a):
+                if session_running():
+                    return "paused"
+                left = len(a) - pos
+                c = find_cut(a[pos:], sr, lo, hi) if left > hi * sr else left
+                piece = a[pos:pos + c]
+                if len(piece) >= sr // 2 and rms(piece) >= SILENCE_RMS:
+                    text = transcribe(model, beam, resample(piece, sr), prev)
+                    if text:
+                        said.append((t0 + pos / sr, text))
+                        prev = (prev + " " + text)[-400:]
+                pos += c
+        except Exception:
+            save_error("transcribe the kept sound")
+            ok, said = False, []
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    _rewrite_lines(path, merge_kept(lines, start_ts, t0, secs, said, ok))
+    _remove_quietly(wav)
+    if len(wavs) == 1:
+        shutil.rmtree(d, ignore_errors=True)
+    if "APP" in globals() and APP is not None:
+        with APP.lock:
+            APP.lib_rev += 1
+    log(f"התמלול הושלם: {secs:.0f} שניות מ-{_clock(t0)} נוספו להרצאה." if ok else
+        f"לא הצלחתי לתמלל {secs:.0f} שניות מ-{_clock(t0)} שנשמרו - דילגתי עליהן.")
+    return "done" if ok else "failed"
 
 class DefaultSpeakers:
     """Asks Windows which speakers/headphones are the default right now (a cheap call),
@@ -10807,6 +11140,7 @@ class App:
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
                     "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID,
+                    "catchup": {"left_s": int(CATCHUP["left_s"]), "working": CATCHUP["working"]},
                     "consent": bool(load_settings().get("consent_ok")),
                     "live_panel": load_settings().get("live_panel") is True}
 
@@ -11498,6 +11832,7 @@ class App:
         except OSError:
             save_error(a)
             return {"ok": False, "error": "לא הצלחתי (אולי קובץ מההרצאה פתוח בתוכנה אחרת)."}
+        kept_moved(os.path.join(src, old + ".txt"), lecture_txt(dest))   # (sound kept from it, not transcribed yet, follows it)
         with self.lock:
             self.lib_rev += 1
         return {"ok": True, "f": lib_rel(dest)}
@@ -13607,6 +13942,8 @@ def main():
     if not first and os.environ.get("BZM_NO_BROWSER") != "1":
         console_show()  # no browser opened: the address is written in this window
     threading.Thread(target=_after_first_window, args=(first == "quick",), daemon=True).start()
+    if kept_jobs():   # sound kept from a lecture that ended with Hevanti closing before it was transcribed: done now, in the background
+        kick_catchup()
     show("=" * 50)
     show(f"{PRODUCT} פועלת. האפליקציה נפתחה בדפדפן. אם לא נפתחה: {APP.link()}")
     show("החלון הזה הוא הסימן שהאפליקציה פועלת. אפשר למזער אותו. סגירה שלו עוצרת אותה.")
@@ -13615,7 +13952,7 @@ def main():
     try:
         while not APP.quit_evt.wait(1.0):
             s = APP.session
-            idle = s is None or s.done
+            idle = (s is None or s.done) and not catchup_busy()   # (kept sound still being transcribed keeps Hevanti running, like a recording in the background)
             if idle and time.time() - APP.last_seen > IDLE_EXIT_S and not _button_keeps_running():
                 log(f"האפליקציה סגורה ושום דבר לא רץ כבר {max(1, round(IDLE_EXIT_S / 60))} דקות - {PRODUCT} נסגרה. כדי לפתוח שוב: מהקיצור של הבנתי.")
                 break
@@ -13744,6 +14081,9 @@ def run_live(sess, lang, course=""):
     lecture_rel = lib_rel(ldir)
     transcript_rel = lecture_rel + "/" + os.path.basename(path)
     write_lock = threading.Lock()
+    # what the computer cannot transcribe in time is kept and transcribed after the lecture (KeptAudio); a video can be played again
+    kept = None if yt or not KEEP_LATE else KeptAudio(path, LANG, course, start.timestamp())
+    q.spill = kept is not None
 
     pending_marks, marks_lock = [], threading.Lock()   # (time, text) of ★ not written yet: see mark()
 
@@ -14125,6 +14465,18 @@ def run_live(sess, lang, course=""):
                 # the quick draft (fast, a fraction of real time on the CPU) hears exactly the skipped sound: write it, marked, rather than
                 # lose what the lecturer said last
                 rest = buf[pos:]
+                rest_t = buf_t + pos / buf_sr
+                if kept is not None and kept.save(resample(rest, buf_sr), rest_t):
+                    # kept: transcribed in full after the lecture (its quick-draft lines, written now, are replaced then)
+                    lines, heard = tail_draft(rest, buf_sr)
+                    if lines:
+                        cuts = [a for a, _ in lines] + [len(rest)]
+                        for (a, line), b in zip(lines, cuts[1:]):
+                            say(rest_t + a / buf_sr, line, (b - a) / buf_sr)
+                    log(f"עצירה: {secs:.0f} השניות האחרונות נשמרו בצד ויתומללו מיד אחרי ההרצאה, כדי לשמור אותה עכשיו."
+                        + (" בינתיים הן כתובות מהטיוטה המהירה." if lines else ""))
+                    note(keep_note(secs, rest_t, last=True))
+                    break
                 lines, heard = tail_draft(rest, buf_sr)
                 if lines:
                     cuts = [a for a, _ in lines] + [len(rest)]
@@ -14157,13 +14509,24 @@ def run_live(sess, lang, course=""):
 
     def skip_gap(frames):
         """The sound that waited was too much (the computer is too slow for this lecture) and the oldest of it was dropped:
-        say what was skipped, and start the words after the gap with their own time."""
+        keep it to transcribe after the lecture (or, when it cannot be kept, say what was skipped), and start the words after the
+        gap with their own time."""
         nonlocal blocks, n, t0
         chunks, q.gap_seen = q.gap_seen, 0
         secs = chunks * frames / sr
+        spilled = [(t, d) for g, t, d in q.take_spilled() if g == audio.gen]
         if n > 0:   # what came before the gap is transcribed first
             handle_chunk(np.concatenate(blocks), t0, sr)
         blocks, n, t0 = [], 0, None
+        if kept is not None and spilled:
+            gap_t = spilled[0][0]
+            gap = np.concatenate([to_mono(d, ch) for _, d in spilled])
+            if kept.save(resample(gap, sr), gap_t):
+                secs = len(gap) / sr
+                log(f"התמלול מאחר מאוד: המחשב איטי מדי להרצאה הזאת. {secs:.0f} שניות של ההרצאה נשמרו בצד ויתומללו אחרי סוף ההרצאה, "
+                    "כדי להמשיך מהרגע הנוכחי. כדאי לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען.")
+                note(keep_note(secs, gap_t))
+                return
         log(f"התמלול מאחר מאוד: המחשב איטי מדי להרצאה הזאת. דילגתי על {secs:.0f} שניות של ההרצאה (מה שנאמר בהן לא יתומלל) כדי להמשיך מהרגע הנוכחי. "
             "כדאי לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען.")
         note(f"דילגתי על {secs:.0f} שניות: התמלול מאחר מדי")
@@ -14405,6 +14768,11 @@ def run_live(sess, lang, course=""):
             with APP.lock:
                 APP.saved_n += 1
         now_file.ended = True
+        if kept is not None:   # (after the course change: the kept sound goes into the transcript at its final place)
+            if os.path.isfile(path) and not (sess.discard and not (yt and old[0])):
+                kept.finish(path)
+            else:
+                kept.drop()
         if not os.path.isdir(ldir):
             sess.transcript = None
         else:
@@ -14485,6 +14853,7 @@ def uninstall():
     if _ask("להסיר גם ספריות כלליות שהכלי התקין (" + ", ".join(SHARED_PKGS) + ")? אם יש לך תוכנות Python אחרות, עדיף לבחור N."):
         subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", *SHARED_PKGS])
     remove_settings_files()   # the key and every copy of it go, whatever is answered below about the recordings
+    shutil.rmtree(kept_dir(), ignore_errors=True)   # (sound of lectures kept to transcribe later: lecture audio, it always goes)
     show("ההגדרות והמפתח נמחקו.")
     for local in (LOCAL_DIR, OLD_LOCAL_DIR):
         if os.path.isdir(local):

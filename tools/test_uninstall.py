@@ -66,6 +66,7 @@ def setup():
         f.truncate(12 * 1024 * 1024)   # (over 0.01GB: a smaller folder goes without a question)
     put(os.path.join(d["lib"], "קורס", "הרצאה", "הרצאה.txt"), "[10:00:00 | +0:00:00] שלום")
     put(L.ERROR_LOG)
+    put(os.path.join(d["local"], "kept-audio", "1-2", "100.000.wav"), "x")   # (sound kept to transcribe after a lecture)
     setup.n = getattr(setup, "n", 0) + 1
     if os.path.isdir(os.path.dirname(L.SETTINGS_FILE)):   # (Linux CI: the settings folder may not exist yet - saving must make it)
         import shutil
@@ -121,6 +122,7 @@ check("'no' to the shared packages: only the tool's are removed", len(pip_calls)
 check("'no' to the downloads and the lectures: the key and the settings go all the same", not any(os.path.exists(f) for f in L.settings_secret_files()))
 check("...the lectures stay, and it says so", os.path.exists(os.path.join(d["lib"], "קורס", "הרצאה", "הרצאה.txt")) and any("נשארו" in x for x in shown), shown)
 check("...the downloads stay", os.path.exists(os.path.join(d["local"], "downloads", "rec.mp4")))
+check("...but sound kept from a lecture to transcribe later goes all the same (it is lecture audio)", not os.path.exists(os.path.join(d["local"], "kept-audio")))
 check("the key is deleted BEFORE the questions about the recordings and the lectures",
       [i for i, x in enumerate(shown) if "המפתח נמחקו" in x][0] < min(i for i, x in enumerate(shown) if "נשארו" in x), shown)
 

@@ -146,7 +146,7 @@ with sync_playwright() as p:
                 d["session"] = state["session"]
                 d["update"] = None
                 d["key_nag"] = state.get("key_nag", False)   # (the "a key is a must" dialog: only when a test asks for it)
-                for k in ("models", "gpu", "pending"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
+                for k in ("models", "gpu", "pending", "catchup"):   # (the first-run steps: the Hebrew model and the NVIDIA card, as the server would say them)
                     if k in state:
                         d[k] = state[k]
                 if "go" in state:
@@ -273,6 +273,18 @@ with sync_playwright() as p:
     check("the lecture ended in this run: home is a regular day", wait_mode(pg, "day"))
     check("ended: the same home as with no lecture", pg.evaluate(TEXT_JS) == day_html)
     check("ended: the two start buttons are back", pg.is_visible("#startQuick") and pg.is_visible("#recTile"))
+    # a slow computer kept sound it could not transcribe in time: the top bar says it is being completed now (17.12.2026)
+    state["catchup"] = {"left_s": 480, "working": True}
+    pg.wait_for_function("document.querySelector('#statePill').textContent.startsWith('משלים תמלול ברקע')", timeout=6000)
+    check("kept sound being transcribed after the lecture: the top bar says so, with the minutes of lecture left",
+          pg.inner_text("#statePill") == "משלים תמלול ברקע: עוד 8 דק' הרצאה" and "הקול נשמר" in (pg.get_attribute("#statePill", "title") or ""),
+          (pg.inner_text("#statePill"), pg.get_attribute("#statePill", "title")))
+    check("...and home is the same regular day (no new button)", wait_mode(pg, "day") and pg.evaluate(TEXT_JS) == day_html)
+    one_green(pg, "catch-up")
+    shot(pg, "catch-up")
+    state["catchup"] = {"left_s": 0, "working": False}
+    pg.wait_for_function("!document.querySelector('#statePill').textContent.startsWith('משלים')", timeout=6000)
+    check("...and when it is done the bar is back, with no hint left on it", not pg.get_attribute("#statePill", "title"), pg.get_attribute("#statePill", "title"))
     one_green(pg, "day")
     check("day: the lecture has marks - the white button 'לעבור על הסימונים' is on the green card",
           pg.is_visible("#resGo") and pg.inner_text("#resGo").startswith("לעבור על הסימונים"), pg.evaluate("document.querySelector('#resGo').outerHTML"))
