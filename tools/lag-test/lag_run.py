@@ -1,11 +1,14 @@
-"""בדיקת איחור בתמלול חי: אותה הרצאה פעמיים, פעם בקטעים הקצרים (כמו קודם) ופעם בקטעים הארוכים (החדשים), ורושמת כל דקה את האיחור.
+"""בדיקת איחור בתמלול חי: הרצאה אחת של חצי שעה, שורה בכל דקה (איחור, עבודה, מעבד, זיכרון), דילוגים, זמן העצירה והשמירה, וסיכום.
 
-Two live runs of the same lecture on this computer, one with the old 10-18 s pieces and one with the new 20-28 s pieces, and a line for every
-minute: the lag, how hard Whisper works, the CPU load and speed. It runs a separate copy of Hevanti (its own data folder, so the library and the
-settings of the student are never touched), plays the file through the speakers (the sound is heard: headphones are fine) and listens to it
-the way a real lecture is heard. Run it with run-lag-test.bat. About 50 minutes for 20 minutes of lecture.
+One live run on this computer with Hevanti's normal settings, and a line for every minute: the lag, how hard Whisper works (r: seconds of
+work for each second of lecture), the CPU load and speed, the memory. At the end: the sound Hevanti skipped because it fell too far behind,
+the time from "stop" to "saved", and a plain verdict (keeps up or not, and what a 90-minute lecture would lose). It runs a separate copy of
+Hevanti (its own data folder: the student's library and settings are never touched). The lecture either plays from a file through the
+speakers, or plays in a browser (no file: it says when to start it). Run it with run-lag-test.bat.
 
-  python lag_run.py [file] [minutes=20]      (LAGTEST_COOL_S: the rest between the runs, default 300 seconds)"""
+  python lag_run.py [file or "-" for a browser] [minutes=30]
+  LAGTEST_COMPARE=1: the old comparison, short pieces against long ones (two runs, LAGTEST_COOL_S rest between them)
+  LAGTEST_ONLY=old|new: one run of that comparison"""
 import ctypes
 import datetime
 import json
@@ -21,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "System", "Program")
 MODELS = os.environ.get("BZM_MODEL_DIR") or os.path.join(os.environ.get("LOCALAPPDATA", ""), "Hevanti", "models")
 URL = "http://127.0.0.1:8765"
+NOW = (("now", "ההגדרות הרגילות של הבנתי", {}),)
 RUNS = (("old", "קטעים קצרים (10 עד 18 שניות, כמו קודם)", {"LT_CPU_MIN_CHUNK_S": "10", "LT_CPU_MAX_CHUNK_S": "18"}),
         ("new", "קטעים ארוכים (20 עד 28 שניות, החדשים)", {}))
 
@@ -64,6 +68,66 @@ def cpu_speed():
     except Exception:
         pass
     return None
+
+
+class MEM(ctypes.Structure):
+    _fields_ = [("len", ctypes.c_uint32), ("load", ctypes.c_uint32)] + [(n, ctypes.c_uint64) for n in ("tp", "ap", "tf", "af", "tv", "av", "ae")]
+
+
+class PMC(ctypes.Structure):
+    _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32)] + [(n, ctypes.c_size_t) for n in ("peak", "ws", "a", "b", "c", "d", "pf", "pfpeak")]
+
+
+def memory_percent():
+    """The computer's memory in use, % (Task Manager's "Memory")."""
+    m = MEM()
+    m.len = ctypes.sizeof(MEM)
+    return m.load if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else None
+
+
+def process_mb(pid):
+    """How much memory Hevanti's own process holds now, MB (its working set)."""
+    h = ctypes.windll.kernel32.OpenProcess(0x1000 | 0x0010, False, pid)   # (query limited information | read)
+    if not h:
+        return None
+    try:
+        c = PMC()
+        c.cb = ctypes.sizeof(PMC)
+        return round(c.ws / 2 ** 20) if ctypes.windll.psapi.GetProcessMemoryInfo(h, ctypes.byref(c), c.cb) else None
+    finally:
+        ctypes.windll.kernel32.CloseHandle(h)
+
+
+def skipped_seconds(data_dir):
+    """(in the middle, at the stop): what Hevanti wrote into the transcript about sound it never transcribed. In the middle, "[דילגתי על N
+    שניות: התמלול מאחר מדי]": it fell too far behind and dropped the oldest waiting sound. At the stop, "[דילגתי על N שניות אחרונות: ...]":
+    the last seconds it had not reached yet, left out so the lecture is saved at once (silence counts there too)."""
+    import re
+    found, tail = [], []
+    for root, _, names in os.walk(data_dir):
+        for n in names:
+            if n.endswith(".txt"):
+                try:
+                    with open(os.path.join(root, n), encoding="utf-8", errors="replace") as f:
+                        text = f.read()
+                    found += [int(m) for m in re.findall(r"\[דילגתי על (\d+) שניות:", text)]
+                    tail += [int(m) for m in re.findall(r"\[דילגתי על (\d+) שניות אחרונות", text)]
+                except OSError:
+                    pass
+    return found, tail
+
+
+def close_leftovers(folder):
+    """The test copy's own Edge (the floating window's profile lives in its folder) is not a child of it, so taskkill /T misses it:
+    end every process whose command line names this run's folder, and nothing else."""
+    ps = ("$f = '" + folder.replace("'", "''") + "'; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and "
+          "$_.CommandLine.Contains($f) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+    for _ in range(3):   # (Edge may start a helper while it closes: look again)
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=60)
+        except Exception:
+            pass
+        time.sleep(1)
 
 
 def get(path):
@@ -166,41 +230,114 @@ def one_run(label, title, extra_env, video, minutes, out_dir, player_ps1):
             i0, t0 = i1, t1
             st = live()
             row = {"minute": minute, "lag": st.get("lag"), "lag_show": st.get("lag_show"), "pending": st.get("pending"), "load": st.get("load"),
-                   "lines": st.get("total"), "cpu": cpu, "speed": cpu_speed()}
+                   "lines": st.get("total"), "cpu": cpu, "speed": cpu_speed(), "mem": memory_percent(), "mb": process_mb(srv.pid)}
             rows.append(row)
-            say(f"  דקה {minute:2d}: איחור {row['lag']} שניות, עבודה {row['load']} (מתחת ל-1 עומד בקצב), מעבד {cpu}%, מהירות המעבד {row['speed']}%")
+            lag = "?" if row["lag"] is None else f"{row['lag']:.0f}"
+            load = "?" if row["load"] is None else f"{row['load']:.2f}"
+            say(f"  דקה {minute:2d}: איחור {lag} שניות, עבודה {load} (מתחת ל-1 עומד בקצב), מעבד {cpu}%, מהירות המעבד {row['speed']}%, "
+                f"זיכרון {row['mem']}% (הבנתי {row['mb']}MB)")
             if minute == 3 and not (row["lines"] or 0):
                 say("אחרי 3 דקות אין תמלול בכלל. כנראה הקול מושתק. הבדיקה נעצרת.")
                 return None
+        say("עוצר ושומר את ההרצאה (כמו לחיצה על \"עצירת הקלטה\")...")
+        t_stop, stop_s = time.time(), None
+        post("/api/cmd", {"action": "stop"})
+        while time.time() - t_stop < 300:
+            try:
+                ses = get("/api/app").get("session") or {}
+            except Exception:
+                ses = {}
+            if ses.get("saved") or ses.get("done"):
+                stop_s = round(time.time() - t_stop, 1)
+                break
+            time.sleep(0.5)
+        rows[-1]["stop_s"] = stop_s
+        rows[-1]["skipped"], rows[-1]["tail"] = skipped_seconds(data)
+        say(f"  נשמרה אחרי {stop_s} שניות" if stop_s is not None else "  לא נשמרה תוך 5 דקות")
         return rows
     finally:
         for p in (player, srv):
             if p is not None:
                 subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        close_leftovers(local)
         time.sleep(3)
+
+
+def slope(rows):
+    """How many seconds the lag grows each minute (least squares over the minutes; the first 3 minutes left out: the start is uneven)."""
+    pts = [(r["minute"], r["lag"]) for r in rows if r["lag"] is not None and r["minute"] > 3]
+    if len(pts) < 3:
+        return None
+    mx, my = statistics.mean(p[0] for p in pts), statistics.mean(p[1] for p in pts)
+    den = sum((x - mx) ** 2 for x, _ in pts)
+    return sum((x - mx) * (y - my) for x, y in pts) / den if den else 0.0
+
+
+def loss_in_90_min(r):
+    """Minutes of a 90-minute lecture never transcribed at this r: the queue (about 300 s of sound) fills after 300/(r-1) s, then keeps
+    about the last 60 s, so every 240/(r-1) s after that about 240 s more are dropped (AudioQueue in live_transcribe.py)."""
+    if r <= 1:
+        return 0
+    t, lost = 300 / (r - 1), 0
+    while round(t) < 90 * 60:   # (a drop due right as the lecture ends does not happen)
+        lost += 4
+        t += 240 / (r - 1)
+    return lost
 
 
 def summarize(label, title, rows):
     lags = [r["lag"] for r in rows if r["lag"] is not None]
     loads = [r["load"] for r in rows if r["load"]]
     speeds = [r["speed"] for r in rows if r["speed"]]
+    mems = [r["mem"] for r in rows if r.get("mem") is not None]
+    mbs = [r["mb"] for r in rows if r.get("mb") is not None]
+    cpus = [r["cpu"] for r in rows if r.get("cpu") is not None]
+    if not lags:
+        return f"{title}\n  אין נתוני איחור (התמלול לא התחיל?)", 0
     late = sum(1 for r in rows if r["lag"] is not None and r["lag_show"] and r["lag"] > r["lag_show"])
     first, last = lags[: max(1, len(lags) // 4)], lags[-max(1, len(lags) // 4):]
     trend = statistics.mean(last) - statistics.mean(first)
+    grow = slope(rows)
+    r_trend = 1 + grow / 60 if grow is not None and grow > 1 else None   # (a flat lag says only r <= 1: then r is Whisper's own measure)
+    r_work = statistics.median(loads) if loads else None
+    skips = rows[-1].get("skipped") or []
+    stop_s = rows[-1].get("stop_s")
     lines = [f"{title}",
              f"  איחור: ממוצע {statistics.mean(lags):.0f} שניות, הכי גבוה {max(lags):.0f}",
              f"  ברבע הראשון {statistics.mean(first):.0f} שניות, ברבע האחרון {statistics.mean(last):.0f} שניות: " +
              ("האיחור עולה" if trend > 3 else "האיחור יורד" if trend < -3 else "האיחור יציב"),
-             f"  עבודה לכל שנייה של הרצאה (מתחת ל-1 עומד בקצב): חציוני {statistics.median(loads):.2f}" if loads else "  עבודה: אין נתון",
-             f"  \"מאחר\" היה מופיע בחלון הצף ב-{late} מתוך {len(rows)} דקות"]
+             (f"  r (שניות עבודה לכל שנייה של הרצאה, מתחת ל-1 עומד בקצב): חציוני {r_work:.2f}" if r_work is not None else "  r: אין נתון") +
+             (f"; לפי שינוי האיחור {r_trend:.2f}" if r_trend is not None else ""),
+             f"  \"מאחר\" היה מופיע בחלון הצף ב-{late} מתוך {len(rows)} דקות",
+             f"  דילוגים באמצע ההרצאה: {len(skips)}" + (f" (על {sum(skips)} שניות שלא תומללו)" if skips else ""),
+             f"  בעצירה לא תומללו {sum(rows[-1].get('tail') or [])} שניות אחרונות" if rows[-1].get("tail") else "  בעצירה: הכול תומלל",
+             f"  מעבד: ממוצע {statistics.mean(cpus):.0f}%, הכי גבוה {max(cpus)}%" if cpus else "  מעבד: אין נתון",
+             f"  זיכרון המחשב: הכי גבוה {max(mems)}%; הבנתי עצמה: הכי גבוה {max(mbs)}MB" if mems and mbs else "  זיכרון: אין נתון",
+             f"  עצירה ושמירה: {stop_s} שניות" if stop_s is not None else "  עצירה ושמירה: לא נשמרה תוך 5 דקות"]
     if speeds:
         lines.append(f"  מהירות המעבד: בדקה הראשונה {speeds[0]}%, בסוף {speeds[-1]}%, הנמוכה ביותר {min(speeds)}%")
+    r = max(x for x in (r_work, r_trend) if x is not None) if (r_work is not None or r_trend is not None) else None
+    if skips or (r is not None and r > 1.0) or trend > 30:
+        verdict = "לא עומד בקצב"
+        if r is not None and r > 1:
+            verdict += f": בהרצאה של 90 דקות היו הולכות לאיבוד כ-{loss_in_90_min(r)} דקות"
+    elif r is not None and r > 0.8:
+        verdict = "עומד בקצב, אבל בלי הרבה מרווח (r בין 0.8 ל-1)"
+    else:
+        verdict = "עומד בקצב"
+    lines.append("  השורה התחתונה: " + verdict)
+    if stop_s is not None and stop_s > 15:
+        lines.append("  העצירה ארכה יותר מ-15 שניות (סף ההפצה ב-real-lecture-test.md)")
     return "\n".join(lines), statistics.mean(lags)
 
 
 def main():
-    video = sys.argv[1].strip('"') if len(sys.argv) > 1 else input("לגרור לכאן קובץ הרצאה בעברית (וידאו או שמע, לפחות 25 דקות) ולהקיש Enter: ").strip().strip('"')
-    minutes = int(sys.argv[2]) if len(sys.argv) > 2 else 20
+    video = sys.argv[1].strip('"') if len(sys.argv) > 1 else input(
+        "לגרור לכאן קובץ הרצאה בעברית (וידאו או שמע, לפחות 35 דקות) ולהקיש Enter,\n"
+        "או רק Enter כדי לנגן את ההרצאה בעצמך בדפדפן (הבדיקה תגיד מתי להתחיל): ").strip().strip('"')
+    if video in ("", "-"):
+        os.environ["LAGTEST_EXTERNAL"] = "1"
+    minutes = int(sys.argv[2]) if len(sys.argv) > 2 else 30
     cool = int(os.environ.get("LAGTEST_COOL_S") or 300)
     if not os.path.isfile(video) and not os.environ.get("LAGTEST_EXTERNAL"):
         sys.exit("הקובץ לא נמצא: " + video)
@@ -221,21 +358,22 @@ def main():
     with open(ps1, "w", encoding="utf-8-sig") as f:
         f.write(PLAY_PS1)
     say("מוודא שאין עוד משהו כבד פתוח... לסגור דפדפנים ותוכנות אחרות ככל האפשר. המחשב צריך להיות מחובר לחשמל.")
-    results, summary = {}, [f"בדיקת איחור בתמלול חי, {stamp}", f"קובץ: {os.path.basename(video)}, {minutes} דקות לכל ריצה", ""]
-    only = os.environ.get("LAGTEST_ONLY")   # "old" or "new": a single run (when the lecture can be wound back by hand between them)
-    for n, (label, title, extra) in enumerate(r for r in RUNS if only in (None, "", r[0])):
+    results, summary = {}, [f"בדיקת איחור בתמלול חי, {stamp}", (f"קובץ: {os.path.basename(video)}" if not os.environ.get("LAGTEST_EXTERNAL") else "ההרצאה התנגנה בדפדפן") + f", {minutes} דקות", ""]
+    only = os.environ.get("LAGTEST_ONLY")   # "old" or "new": a single run of the comparison
+    runs = RUNS if os.environ.get("LAGTEST_COMPARE") or only else NOW
+    for n, (label, title, extra) in enumerate(r for r in runs if only in (None, "", r[0])):
         rows = one_run(label, title, extra, video, minutes, out_dir, ps1)
         if not rows:
             summary.append(f"{title}: הריצה לא הושלמה")
             break
         results[label] = rows
         with open(os.path.join(out_dir, f"{label}.csv"), "w", encoding="utf-8-sig") as f:
-            f.write("minute,lag_s,lag_show_s,pending_s,work_per_second,lines,cpu_percent,cpu_speed_percent\n")
+            f.write("minute,lag_s,lag_show_s,pending_s,work_per_second,lines,cpu_percent,cpu_speed_percent,memory_percent,hevanti_mb\n")
             for r in rows:
-                f.write(",".join(str(r[k]) for k in ("minute", "lag", "lag_show", "pending", "load", "lines", "cpu", "speed")) + "\n")
+                f.write(",".join(str(r.get(k)) for k in ("minute", "lag", "lag_show", "pending", "load", "lines", "cpu", "speed", "mem", "mb")) + "\n")
         text, _ = summarize(label, title, rows)
         summary += [text, ""]
-        if n == 0 and cool:
+        if n == 0 and cool and len(runs) > 1 and not only:
             say(f"\nמנוחה של {cool // 60} דקות, כדי שהמעבד יתקרר לפני הריצה השנייה...")
             time.sleep(cool)
     if len(results) == 2:
@@ -247,7 +385,7 @@ def main():
         f.write("\n".join(summary) + "\n")
     say("\n" + "\n".join(summary))
     say(f"\nהתוצאות נשמרו ב: {out_dir}")
-    say("לשלוח לקלוד את הקובץ summary.txt ואת שני קבצי ה-csv שבתיקייה.")
+    say("לשלוח לקלוד את הקובץ summary.txt ואת קובצי ה-csv שבתיקייה.")
 
 
 if __name__ == "__main__":

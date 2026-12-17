@@ -18,6 +18,7 @@ TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import live_transcribe as L  # noqa: E402
+import _disk  # noqa: E402  (tools/_disk.py: the tests' own free space, HEVANTI_TEST_DISK_FREE_MB)
 
 L.ERROR_LOG = os.path.join(TMP, "error_log.txt")   # (the real error log must not collect what these tests break on purpose)
 PROG = os.path.join(HERE, "System", "Program")
@@ -72,19 +73,26 @@ def upload(name, body):
 
 
 try:
-    s1, r1 = upload("Zoom recording.mp4", b"LECTURE-A-" * 10)
-    p1 = r1.get("path")
-    a_before = open(p1, "rb").read() if p1 and os.path.isfile(p1) else None
-    s2, r2 = upload("Zoom recording.mp4", b"LECTURE-B-" * 20)
-    p2 = r2.get("path")
-    a_after = open(p1, "rb").read() if p1 and os.path.isfile(p1) else None
-    check("P1 upload: a second recording with the same name does not replace the first",
-          a_before is not None and a_after == a_before, (p1, p2, a_after[:12] if a_after else a_after))
-    check("P1 upload: the second recording is whole in its own file",
-          bool(p2) and p2 != p1 and os.path.isfile(p2 or "") and open(p2, "rb").read() == b"LECTURE-B-" * 20, (p1, p2))
-    s3, r3 = upload("Zoom recording.mp4", b"")
-    size_now = os.path.getsize(p1) if p1 and os.path.isfile(p1) else None
-    check("P1 upload: an empty body does not shrink an existing recording to 0 bytes", size_now != 0, size_now)
+    # a full disk: refused with the reason in Hebrew, and nothing (not even a .part) is left in the videos folder
+    with _disk.free_space(_disk.FULL):
+        sf, rf = upload("Full disk.mp4", b"LECTURE-F-" * 10)
+    _vids = os.listdir(L.VIDEO_DIR) if os.path.isdir(L.VIDEO_DIR) else []
+    check("upload on a full disk is refused, says so in Hebrew and writes no file",
+          sf == 200 and not rf.get("path") and "אין מספיק מקום פנוי בדיסק" in rf.get("error", "") and not _vids, (sf, rf, _vids))
+    with _disk.free_space(_disk.ROOMY):   # (the real free space must not decide the checks below)
+        s1, r1 = upload("Zoom recording.mp4", b"LECTURE-A-" * 10)
+        p1 = r1.get("path")
+        a_before = open(p1, "rb").read() if p1 and os.path.isfile(p1) else None
+        s2, r2 = upload("Zoom recording.mp4", b"LECTURE-B-" * 20)
+        p2 = r2.get("path")
+        a_after = open(p1, "rb").read() if p1 and os.path.isfile(p1) else None
+        check("P1 upload: a second recording with the same name does not replace the first",
+              a_before is not None and a_after == a_before, (p1, p2, a_after[:12] if a_after else a_after))
+        check("P1 upload: the second recording is whole in its own file",
+              bool(p2) and p2 != p1 and os.path.isfile(p2 or "") and open(p2, "rb").read() == b"LECTURE-B-" * 20, (p1, p2))
+        s3, r3 = upload("Zoom recording.mp4", b"")
+        size_now = os.path.getsize(p1) if p1 and os.path.isfile(p1) else None
+        check("P1 upload: an empty body does not shrink an existing recording to 0 bytes", size_now != 0, size_now)
 finally:
     try:
         srv.stop()
