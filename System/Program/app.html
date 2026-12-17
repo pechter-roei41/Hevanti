@@ -702,10 +702,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <li id="stKey">
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
-              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח משלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. יש לך כבר מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר לענות דרכו.</p>
+              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח משלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר להשתמש בו במקום.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
               <div class="hpaste" id="setupSub" hidden>
-                <p class="sub">הבנתי תענה דרך התוכנה של המנוי שלך, במחשב הזה. איזה מנוי?</p>
+                <p class="sub">איזה מנוי יש לך? הבנתי תשתמש בתוכנה שלו, כאן במחשב.</p>
                 <div class="row" id="setupSubApps" role="group" aria-label="איזה מנוי"></div>
                 <p class="sub" id="setupSubHow"></p>
                 <p class="capstat" id="setupSubStat" role="status"></p>
@@ -821,7 +821,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div style="display:grid;gap:12px;margin-top:10px">
         <div class="optbox" id="viaBox">
           <h2>איך הבנתי עונה</h2>
-          <p>אפשר מפתח Gemini חינמי, או המנוי שכבר יש לך ל‑Claude, ל‑ChatGPT או ל‑Gemini: הבנתי מפעילה את התוכנה שלהם במחשב (בלי חלון), והתשובה נכתבת כאן ובחלון הצף.</p>
+          <p>אפשר לענות עם מפתח Gemini חינמי, או עם מנוי שכבר יש לך ל‑Claude, ל‑ChatGPT או ל‑Gemini. עם מנוי, הבנתי מפעילה במחשב את התוכנה של החברה בלי לפתוח חלון, והתשובה מופיעה כאן ובחלון הצף כרגיל.</p>
           <div class="viachoice" role="radiogroup" aria-label="איך הבנתי עונה">
             <label class="row miniopt"><input type="radio" name="via" value=""><b>מפתח Gemini חינמי</b> <span class="sub" id="viaSt-">(גם לקריאת נוסחאות)</span></label>
             <label class="row miniopt"><input type="radio" name="via" value="claude"><b>המנוי שלי ל‑Claude</b> <span class="sub" id="viaSt-claude"></span></label>
@@ -831,7 +831,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <div id="viaCli" hidden>
             <p id="viaHow"></p>
             <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span class="sub" id="viaCheckSt" role="status"></span></div>
-            <p class="sub">מה ששואלים (השאלה והדקות האחרונות מההרצאה) נשלח לחברה של המנוי, לפי התנאים של המנוי שלך. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</p>
+            <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</p>
           </div>
         </div>
         <div class="optbox">
@@ -1105,7 +1105,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude, ChatGPT או Gemini. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code, Codex או Antigravity), בלי חלון ובלי כלים: היא רק כותבת תשובה. אם התוכנה לא מותקנת, או שעוד לא התחברתם אליה, כתוב שם מה להריץ בטרמינל (למשל <span class="say" lang="en">codex login</span>), ואחר כך לוחצים שוב. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude, ChatGPT או Gemini. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code, Codex או Antigravity), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. אם התוכנה לא מותקנת, או שעוד לא התחברתם אליה, כתוב שם מה להריץ בטרמינל (למשל <span class="say" lang="en">codex login</span>), ואחר כך לוחצים שוב. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</li>
           <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכולה לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
@@ -1133,7 +1133,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>להסתיר את החלון:</b> <kbd>Esc</kbd> (אם פתוחה שאלה כמו "לעצור?" או "לסגור את הבנתי?", הוא קודם מבטל אותה, ולחיצה נוספת מסתירה), או ה-X בכפתור העגול. החלון מתכווץ חזרה לכפתור, והלוגו חוזר. "בלי אנימציות ותנועה" בהגדרות הנגישות מבטל את הגדילה והסיבוב.</li>
           <li><b>מקורות:</b> ליד משפט בתשובה מופיעה השעה שבה זה נאמר. בהרצאה שמורה ובנגן, לחיצה עליה קופצת לשם.</li>
           <li><b>התמלול מאחר?</b> בחלון הצף, בשורת "מה פספסתי" (בצד שמאל), מופיע "מאחר ב־N שניות" (עם שעון) כשהתמלול לא עומד בקצב: עם כרטיס מסך, כשהאיחור מעל 10 שניות. במחשב בלי כרטיס מסך הבנתי כותבת בקטעים ארוכים (20 עד 28 שניות), ולכן ההודעה מופיעה רק כשהאיחור עובר קטע שלם ועוד כמה שניות (בערך חצי דקה). מצביעים עליה ורואים שהתשובה עוד לא כוללת את השניות האחרונות. אם המחשב איטי מדי להרצאה, הבנתי מדלגת על קול שחיכה יותר מדי (בערך 5 דקות) ואומרת על כמה שניות דילגה.</li>
-          <li><b>ההרצאה נגמרה ושכחתם לעצור?</b> אחרי רבע שעה שלא נשמע בה כלום, הבנתי שואלת (בחלון הצף, במסך ההרצאה, או מעל הכפתור העגול) אם לעצור את ההקלטה. <b>להמשיך להקליט</b> משאיר אותה רצה.</li>
+          <li><b>ההרצאה נגמרה ושכחתם לעצור?</b> אם כבר רבע שעה לא נשמע כלום, הבנתי שואלת (בחלון הצף, במסך ההרצאה, או מעל הכפתור העגול) אם לעצור את ההקלטה. <b>להמשיך להקליט</b> משאיר אותה רצה.</li>
           <li><b>משהו פרטי על המסך?</b> <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עוצר את הצילום. התמלול ממשיך.</li>
           <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך. כשיוצאים מהנגן ההקלטה נסגרת, ובפעם הבאה היא נפתחת באותה דקה. אם התמלול עוד לא נגמר, הוא ממשיך ברקע (בבית: <b>מתמלל ברקע</b>, עם <b>ביטול</b>).</li>
         </ul>
@@ -1649,17 +1649,17 @@ function drawMath() {
 function drawVia(m) {
   const apps = m.cli_apps || {}, found = m.cli || {}, via = m.via || "";
   for (const r of document.querySelectorAll('input[name="via"]')) r.checked = r.value === via;
-  for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "נמצא במחשב" : "לא מותקן") + ")"; }
+  for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "מותקן" : "לא מותקן") + ")"; }
   const a = apps[via];
   $("#viaCli").hidden = !a;
-  if (a) $("#viaHow").textContent = found[via] ? a.app + " נמצא במחשב. אם עוד לא התחברת אליו: בטרמינל (PowerShell) להריץ " + a.login + " ולהתחבר עם החשבון של המנוי. אחר כך \"בדיקת חיבור\"."
+  if (a) $("#viaHow").textContent = found[via] ? a.app + " מותקן במחשב. אם עוד לא התחברת אליו, מריצים בטרמינל (PowerShell) את " + a.login + ", מתחברים עם החשבון של המנוי ולוחצים \"בדיקת חיבור\"."
                                                : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install;
 }
 for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListener("change", async () => {
   if (!r.checked) return;
   const apps = (app && app.math && app.math.cli_apps) || {};
   $("#viaCheckSt").textContent = "";
-  await mathSend({via: r.value}, r.value ? "נשמר: התשובות ייכתבו דרך המנוי ל‑" + (apps[r.value] || {}).name + "." : "נשמר: התשובות ייכתבו עם מפתח Gemini.");
+  await mathSend({via: r.value}, r.value ? "נשמר. מעכשיו התשובות מגיעות מ‑" + (apps[r.value] || {}).name + ", דרך המנוי שלך." : "נשמר. מעכשיו התשובות מגיעות מ‑Gemini, עם המפתח שלך.");
 });
 $("#viaCheck").addEventListener("click", async () => {
   const via = (app && app.math && app.math.via) || ""; if (!via) return;
@@ -1841,7 +1841,7 @@ function drawSetupSub() {
   for (const id of Object.keys(apps)) {
     const b = el("button", "btn ghost small", apps[id].name); b.type = "button"; b.dataset.app = id;
     b.setAttribute("aria-describedby", "setupSubHow");
-    b.title = apps[id].app + (found[id] ? " נמצא במחשב" : " לא מותקן");
+    b.title = apps[id].app + (found[id] ? " מותקן" : " לא מותקן");
     b.onclick = () => setupSubPick(id);
     box.appendChild(b);
   }
@@ -1856,11 +1856,11 @@ async function setupSubPick(id) {
   if (r.found && app && app.math) app.math.cli = r.found;
   if (!r.ok) {
     $("#setupSubStat").textContent = r.text || "";
-    $("#setupSubHow").textContent = r.found && !r.found[id] ? "" : "אחרי שמתחברים: ללחוץ שוב על " + a.name + ".";
+    $("#setupSubHow").textContent = r.found && !r.found[id] ? "" : "אחרי שמתחברים, לוחצים שוב על " + a.name + ".";
     return;
   }
   $("#setupSubStat").textContent = "";
-  await mathSend({via: id}, "מחובר: התשובות ייכתבו דרך המנוי ל‑" + a.name + ".");
+  await mathSend({via: id}, "מחובר. מעכשיו התשובות מגיעות מ‑" + a.name + ", דרך המנוי שלך.");
   drawSetup(); drawHome(); setupFocus();
 }
 $("#setupSubGo").addEventListener("click", () => {
