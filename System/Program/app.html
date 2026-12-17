@@ -702,7 +702,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <li id="stKey">
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
-              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח משלך. יוצרים אותו פעם אחת, בלי כרטיס אשראי, ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר להשתמש בו במקום.</p>
+              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח חינמי משלך. יוצרים אותו פעם אחת ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר להשתמש בו במקום.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
               <div class="hpaste" id="setupSub" hidden>
                 <p class="sub">איזה מנוי יש לך? הבנתי תשתמש בתוכנה שלו, כאן במחשב.</p>
@@ -836,7 +836,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         </div>
         <div class="optbox">
           <h2>מפתח Gemini ותשובות בתוך הבנתי</h2>
-          <p>את התשובות בתוך הבנתי כותב Gemini של Google. בשביל זה צריך "מפתח": קוד חינמי של Google, בלי כרטיס אשראי.</p>
+          <p>את התשובות בתוך הבנתי כותב Gemini של Google. בשביל זה צריך "מפתח": קוד חינמי של Google.</p>
           <ol><li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google רגיל.</li><li>לוחצים <b>Create API key</b>, ואז <b>Copy key</b>.</li><li>מדביקים כאן ולוחצים <b>"שמירה ובדיקה"</b>. המפתח נשמר מוצפן, רק במחשב הזה.</li></ol>
           <div class="row"><input type="password" id="mathKey" placeholder="להדביק כאן את מפתח Gemini" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn small" id="mathSave" type="button">שמירה ובדיקה</button></div>
           <label class="row miniopt"><input type="checkbox" id="askOn"><b>להפעיל "תשובה כאן" בכל תיבת שאלה</b></label>
@@ -1100,7 +1100,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="guide">
       <details class="gpart" id="g-key">
         <summary><h2 id="g-keyT">חיבור לתשובות (דקה, פעם אחת)</h2></summary>
-        <p>יש שתי דרכים, ובוחרים אחת: <b>מפתח Gemini חינמי</b> של Google ("מפתח" הוא קוד שמאפשר להבנתי לשאול בשמך, בלי כרטיס אשראי), או <b>המנוי שכבר יש לך</b> ל‑Claude, ל‑ChatGPT או ל‑Gemini.</p>
+        <p>יש שתי דרכים, ובוחרים אחת: <b>מפתח Gemini חינמי</b> של Google ("מפתח" הוא קוד שמאפשר להבנתי לשאול בשמך), או <b>המנוי שכבר יש לך</b> ל‑Claude, ל‑ChatGPT או ל‑Gemini.</p>
         <ol class="gsteps">
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
@@ -1215,7 +1215,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </div></div>
 <div class="modal" id="keyNag" hidden role="dialog" aria-modal="true" aria-labelledby="keyNagT" aria-describedby="keyNagP"><div class="card">
   <h3 id="keyNagT">צריך מפתח Gemini</h3>
-  <p id="keyNagP" style="margin:0">בלי מפתח, הבנתי לא יכולה לענות על שאלות. יוצרים אותו פעם אחת אצל Google, בלי כרטיס אשראי, ומדביקים בהגדרות. זה לוקח בערך דקה, והמפתח נשמר מוצפן, רק במחשב הזה.</p>
+  <p id="keyNagP" style="margin:0">בלי מפתח, הבנתי לא יכולה לענות על שאלות. יוצרים אותו פעם אחת אצל Google, בחינם, ומדביקים בהגדרות. זה לוקח בערך דקה, והמפתח נשמר מוצפן, רק במחשב הזה.</p>
   <div class="row"><button class="btn" id="keyNagGo" type="button">להדבקת המפתח</button><button class="btn quiet" id="keyNagNo" type="button">אחר כך</button></div>
 </div></div>
 <div class="modal" id="report" hidden role="dialog" aria-modal="true" aria-labelledby="repT"><div class="card wide">
