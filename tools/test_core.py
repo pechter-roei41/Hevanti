@@ -235,6 +235,15 @@ L.log_tokens("gemini-3.6-flash", None, 10, False, time.time(), True)
 L._USAGE["at"] = 0
 ut = L.usage_today()
 check("today's counts: questions, slides read, slides not sent, quota", ut == {"asks": 1, "reads": 1, "skipped": 1, "failed": 1, "quota": 1}, ut)
+# what a question was, in the log (16.12.2026): a question, "what did I miss" with its minutes, a whole-lecture task; never any content
+check("token log: ask_what tells a question, 'what I missed' and a task apart",
+      L.ask_what({}) == "ask" and L.ask_what({"minutes": 7}) == "missed:7" and L.ask_what({}, 15) == "missed:15"
+      and L.ask_what({"task": "summary"}) == "task:summary" and L.ask_what({"minutes": "x"}) == "ask")
+L.log_tokens("gemini-3.6-flash", {"totalTokenCount": 9}, 10, True, time.time(), what="missed:7")
+last = json.loads(open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
+check("token log: the row holds 'what' and still no question, answer or slide", last.get("what") == "missed:7" and set(last) <= {
+      "t", "kind", "model", "ok", "quota", "sec", "chars", "prompt", "out", "thoughts", "total", "what"}, last)
+L._USAGE["at"] = 0
 # ---- the keyboard shortcuts keep listening: a slow beep (a Bluetooth device) or a slow mark must not stop them ----
 gate = threading.Event()
 orig_mark, orig_toggle = L.PauseHotkey._mark, L.PauseHotkey._toggle
