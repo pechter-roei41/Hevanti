@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-52 tests in CI:
+53 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -66,6 +66,7 @@ python tools/test_course_ai.py
 | `test_model_download` | Model download progress, restart, quit and the stop budget | Windows, Linux |
 | `test_zip_download` | Quick draft model download | Windows, Linux |
 | `test_icons` | Icons are not leaked | Windows, Linux |
+| `test_lag_run` | The lag test's own verdict (tools/lag-test) - on the edge, a cut run, a piped path | Windows, Linux |
 | `test_panopto` | Recordings from Panopto | Windows, Linux |
 | `test_live_loop` | The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card) | Windows, Linux |
 | `test_av` | Reading a recording with a new PyAV | Windows, Linux |
