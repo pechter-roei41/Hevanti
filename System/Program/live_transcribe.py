@@ -4305,6 +4305,31 @@ def cli_search_path():
     return os.pathsep.join(out)
 
 
+def cli_winget_exe(app):
+    """The program winget put in its own package folder, when it made no command for it (17.12.2026: OpenAI.Codex is
+    codex-x86_64-pc-windows-msvc.exe there, named in its codex-package.json, and no "codex" link was made). None when not there."""
+    wid, exe = CLI_APPS.get(app, {}).get("winget"), CLI_APPS.get(app, {}).get("exe")
+    root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
+    if not wid or os.name != "nt" or not os.path.isdir(root):
+        return None
+    for d in sorted(os.listdir(root)):
+        if not d.lower().startswith(wid.lower() + "_"):
+            continue
+        folder = os.path.join(root, d)
+        names = [exe + ".exe"]
+        try:
+            with open(os.path.join(folder, exe + "-package.json"), encoding="utf-8") as f:
+                entry = str(json.load(f).get("entrypoint") or "")
+            if entry and os.path.basename(entry) == entry and entry.lower().endswith(".exe"):   # (a plain file name in that folder)
+                names.insert(0, entry)
+        except (OSError, ValueError, AttributeError):
+            pass
+        for n in names:
+            if os.path.isfile(os.path.join(folder, n)):
+                return os.path.join(folder, n)
+    return None
+
+
 def cli_argv0(app):
     """How to start this CLI with no shell: [program] for an .exe; for an npm .cmd shim, [node, the script] read from the shim (a .cmd
     can only run through cmd.exe, which would read the arguments again); None when it is not installed."""
@@ -4318,7 +4343,8 @@ def cli_argv0(app):
     where = cli_search_path()
     path = shutil.which(exe, path=where)
     if not path:
-        return None
+        w = cli_winget_exe(app)
+        return [w] if w else None
     if path.lower().endswith(".exe") or os.name != "nt":
         return [path]
     if path.lower().endswith((".cmd", ".bat")):

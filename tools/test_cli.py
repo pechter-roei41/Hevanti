@@ -325,6 +325,15 @@ a0 = L.cli_argv0("codex") if os.name == "nt" else ["x", os.path.join(SHIM, "node
 check("npm's codex.cmd: started as node with codex.js (not the missing node.exe it names first)",
       bool(a0) and a0[-1].endswith(os.path.join("codex", "bin", "codex.js")), a0)
 os.environ["PATH"], os.environ["HEVANTI_CLI_CODEX"] = path0, saved
+# winget's OpenAI.Codex: a long file name in its package folder and no "codex" command (17.12.2026)
+PK = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WinGet", "Packages", "OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe")
+os.makedirs(PK, exist_ok=True)
+open(os.path.join(PK, "codex-x86_64-pc-windows-msvc.exe"), "w").close()
+json.dump({"entrypoint": "codex-x86_64-pc-windows-msvc.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
+check("a program winget left in its package folder with no command is found by the name its package gives",
+      os.name != "nt" or (L.cli_winget_exe("codex") or "").endswith("codex-x86_64-pc-windows-msvc.exe"), L.cli_winget_exe("codex"))
+json.dump({"entrypoint": "..\\..\\evil.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
+check("...and only a plain file name in that folder (not a path out of it)", os.name != "nt" or L.cli_winget_exe("codex") is None)
 check("the folders installers use are searched too (a fresh install is not in Hevanti's PATH yet)",
       os.name != "nt" or os.path.join("Microsoft", "WinGet", "Links").lower() in L.cli_search_path().lower())
 srv.stop()
