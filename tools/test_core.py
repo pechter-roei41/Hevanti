@@ -1093,9 +1093,9 @@ check("a new course says when it already existed, and when its name was changed"
 _srcs = [open(os.path.join(L.SCRIPT_DIR, f), encoding="utf-8").read() for f in ("live_transcribe.py", "app.html", "ask.js", "mini.html", "quick.html")]
 check("no message points to a 'gear' or an 'API key' setting that does not exist (it is Settings, then 'מפתח')",
       not any("גלגל השיניים" in x or "מפתח API" in x for x in _srcs) and "בהגדרות ← מפתח" in _srcs[0], "")
-check("CLAUDE.md-level claim: the secret file is readable by the same Windows user (honest wording in the docs)",
-      "same Windows user" in open(os.path.join(os.path.dirname(L.SCRIPT_DIR), "..", "CLAUDE.md"), encoding="utf-8").read()
-      if os.path.exists(os.path.join(os.path.dirname(L.SCRIPT_DIR), "..", "CLAUDE.md")) else True)
+_internals = os.path.join(os.path.dirname(L.SCRIPT_DIR), "..", "docs", "internals.md")
+check("docs/internals.md claim: the secret file is readable by the same Windows user (honest wording in the docs)",
+      "same Windows user" in open(_internals, encoding="utf-8").read() if os.path.exists(_internals) else True)
 
 # --- 15.11.2026, a real run with the lecture of Dvir Ross: slides of YouTube, quiet sound, a star in a YouTube lecture ---
 _marks = chr(0x202b), chr(0x202c)
