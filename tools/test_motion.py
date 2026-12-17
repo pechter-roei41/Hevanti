@@ -201,10 +201,10 @@ with sync_playwright() as p:
         check(f"a mark made now, {why}: no animation, and the band is already the whole line", r[1]["anim"] == "none" and r[1]["starAnim"] == "none" and band[1]["band"] and band[2]["band"], (r, band))
         pg.context.close()
 
-    # ---- hover (16.12.2026): every button rises 1px and a shaped one gets a shadow; with motion off nothing moves ----
-    PICK = """() => { const b = [...document.querySelectorAll('button.btn,button.go,button.app')].find(x => x.offsetParent && !x.disabled);
+    # ---- hover (17.12.2026): a button is coloured, never moved: no rise, no shadow; an outline (ghost) button fills soft green ----
+    PICK = """() => { const b = [...document.querySelectorAll('button.btn,button.go,button.app,.kinds button')].find(x => x.offsetParent && !x.disabled);
                       if (!b) return false; b.id = b.id || 'hovme'; return '#' + b.id; }"""
-    LOOK = "s => { const c = getComputedStyle(document.querySelector(s)); return {tr: c.translate, sh: c.boxShadow}; }"
+    LOOK = "s => { const c = getComputedStyle(document.querySelector(s)); return {tr: c.translate, tf: c.transform, sh: c.boxShadow, bg: c.backgroundColor}; }"
     for path in ("/", "/quick"):
         for why, setup, motion in (("motion on", "", "no-preference"), ("system motion off", "", "reduce"),
                                    ("app motion off", "document.documentElement.classList.add('a-still')", "no-preference")):
@@ -215,15 +215,26 @@ with sync_playwright() as p:
                 check(f"hover {path}: a button to point at", False)
                 pg.context.close()
                 continue
+            pg.mouse.move(0, 0)
             rest = pg.evaluate(LOOK, sel)
             pg.hover(sel)
             pg.wait_for_timeout(400)
             on = pg.evaluate(LOOK, sel)
-            if motion == "no-preference" and not setup:
-                check(f"hover {path}: the button rises 1px and gets a shadow", on["tr"] == "0px -1px" and on["sh"] != "none" and rest["tr"] in ("none", "0px"), (rest, on))
-            else:
-                check(f"hover {path}, {why}: nothing moves and no shadow comes", on["tr"] in ("none", "0px") and on["sh"] == rest["sh"], (rest, on))
+            check(f"hover {path}, {why}: the button does not move and gets no shadow",
+                  on["tr"] in ("none", "0px") and on["tf"] == rest["tf"] and on["sh"] == rest["sh"], (rest, on))
             pg.context.close()
+    # an outline button is filled with the soft green under the mouse, on every page that has one
+    SOFT = """() => { const t = document.createElement('i'); t.style.color = 'var(--accent-soft)'; document.body.append(t);
+                      const c = getComputedStyle(t).color; t.remove(); return c; }"""
+    for path, css in (("/", "button.btn.ghost:not(.hstop)"), ("/quick", ".kinds button:not([aria-checked=true])")):
+        pg = page(path=path)
+        sel = pg.evaluate("c => { const b = [...document.querySelectorAll(c)].find(x => x.offsetParent && !x.disabled); if (!b) return false; b.id = b.id || 'hovghost'; return '#' + b.id; }", css)
+        if sel:
+            pg.hover(sel); pg.wait_for_timeout(300)
+            check(f"hover {path}: an outline button fills with the soft green", pg.evaluate(LOOK, sel)["bg"] == pg.evaluate(SOFT), (pg.evaluate(LOOK, sel), pg.evaluate(SOFT)))
+        else:
+            check(f"hover {path}: an outline button to point at", False)
+        pg.context.close()
 
     # ---- the real way a mark arrives in a lecture that is running: pollLive, with a made-up /api/live ----
     batches = [

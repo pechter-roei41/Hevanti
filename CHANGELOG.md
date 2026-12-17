@@ -9,7 +9,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 - **The installer downloads the Hebrew model** (`--download-models`, a task ticked by default, skipped in a silent install; 3 minutes with nothing arriving end it there, and Hevanti goes on when it opens). Test in `test_model_download.py`.
 - **★ at once on the live screen** (`marks` in `/api/live`), and **a question after 15 minutes with nothing new** whether to stop the recording (`IDLE_ASK_S`, `idle_continue`).
 - **Tutor:** small talk stays small talk, an unclear question gets one sentence asking to rephrase, a full follow-up uses the last answer. A live question goes to the light model after a busy or slow one. A picture with nothing clear in it is not sent (`shot_unclear`). A full stop after an inline formula stays on its line. The token log records what each question was.
-- **Hover:** every button rises 1px (a soft shadow under shaped ones); still with motion off. Test in `test_motion.py`.
+- **Hover:** a button is coloured, never moved: outline buttons fill with the soft green (`--accent-soft`), solid ones brighten a little; no rise, no shadow. Test in `test_motion.py`.
 
 ## 2.32 (13.12.2026)
 
