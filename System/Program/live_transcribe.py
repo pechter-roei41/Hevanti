@@ -3669,8 +3669,11 @@ class MathReader(threading.Thread):
             via = cli_via(s)
             return {"on": math_on(s), "has_key": bool(s.get("key")), "model": self.model,
                     "ask": answers_ready(s),   # (a key with "answer here" on, or the student's own AI through its CLI)
-                    "via": str(s.get("via") or ""), "cli_ok": bool(via), "cli": cli_found(),
-                    "cli_apps": {k: {x: v[x] for x in ("name", "app", "install", "login")} for k, v in CLI_APPS.items()},
+                    "via": str(s.get("via") or "") if str(s.get("via") or "") not in CLI_HIDDEN else "", "cli_ok": bool(via),
+                    "cli": {a: f for a, f in cli_found().items() if a not in CLI_HIDDEN},
+                    "cli_apps": {k: dict({x: v[x] for x in ("name", "app", "install", "login", "site")}, model=cli_model(k, s),
+                                         models=cli_model_list(k)) for k, v in CLI_APPS.items() if k not in CLI_HIDDEN},
+                    "cli_jobs": cli_jobs(),
                     "notes": str(s.get("notes") or ""),
                     "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
                     "waiting": self.q.qsize(), "done": self.done, "skipped": self.skipped, "error": self.error,
@@ -3810,8 +3813,9 @@ class MathReader(threading.Thread):
                         continue
                     path = self.pending.pop(0)
             s = math_settings()
-            key = read_secret(s.get("key"))
-            if not math_on(s) or not key:
+            via = cli_via(s)   # (the answers go through the student's subscription: the slides are read there too, 17.12.2026)
+            key = read_secret(s.get("key")) if not via else ""
+            if not math_on(s) or not (key or via):
                 continue
             name, sd = os.path.basename(path), os.path.dirname(path)
             if not os.path.isfile(path) or name in read_math(sd):
@@ -3826,7 +3830,15 @@ class MathReader(threading.Thread):
                 last = time.time()
                 try:
                     text, model, usage, t0 = None, "", {}, time.monotonic()
-                    for model in self.models_to_try(key, prefer_lite=True):   # a busy / retired model: the next one
+                    if via:
+                        try:
+                            text, m = cli_read(via, path, usage)
+                        except MathError as e:
+                            log_tokens("cli:" + via, None, 0, False, t0, e.kind == "quota", kind="read")
+                            raise MathError(str(e), 0)   # (said once in the settings; this slide is not tried again)
+                        model = "cli:" + via + (":" + m if m else "")
+                        log_tokens(model, usage, os.path.getsize(path) if os.path.isfile(path) else 0, True, t0, kind="read")
+                    for model in ([] if via else self.models_to_try(key, prefer_lite=True)):   # a busy / retired model: the next one
                         try:
                             text = gemini_read(path, key, model, usage)
                             self.worked(model)
@@ -3946,7 +3958,7 @@ def math_settings():
 def math_on(s):
     """Reading formulas and handwriting (every saved slide goes to Gemini). A NEW key starts with it on (math_set); someone
     who already had a key keeps what they chose, so an update never starts sending slides by itself."""
-    return bool(s.get("key")) and bool(s.get("on"))
+    return (bool(s.get("key")) or bool(cli_via(s))) and bool(s.get("on"))   # (17.12.2026: or through the subscription)
 
 
 def math_add(path):
@@ -3979,17 +3991,29 @@ def math_set(d):
         elif "on" not in s and "on" not in d:
             s["on"] = True   # a new key: reading formulas and handwriting is on by default (turned off in Settings, and it says so there)
     if "on" in d:
-        s["on"] = bool(d.get("on")) and bool(s.get("key"))
+        s["on"] = bool(d.get("on")) and (bool(s.get("key")) or str(s.get("via") or "") in CLI_APPS)
     if "ask" in d:
         s["ask"] = bool(d.get("ask"))
     if "via" in d:   # how the answers are written: "" the Gemini key, or the student's own AI through its CLI (16.12.2026)
         via = str(d.get("via") or "")
-        if via and via not in CLI_APPS:
+        if via and (via not in CLI_APPS or via in CLI_HIDDEN):
             return {"ok": False, "error": "אין אפשרות כזו."}
         if via:
             s["via"] = via
+            if "on" not in s and "on" not in d:
+                s["on"] = True   # (as a new key: reading formulas and handwriting starts on; the settings say so, and turn it off)
         else:
             s.pop("via", None)
+            if not s.get("key"):
+                s.pop("on", None)
+    if "cli_model" in d:   # {"app": "claude", "model": "haiku"}: which model answers through the subscription (17.12.2026)
+        c = d.get("cli_model") if isinstance(d.get("cli_model"), dict) else {}
+        app, model = str(c.get("app") or ""), str(c.get("model") or "")
+        if app not in CLI_MODELS or model not in [m[0] for m in CLI_MODELS[app]]:
+            return {"ok": False, "error": "אין אפשרות כזו."}
+        saved = dict(s.get("cli_model") or {}) if isinstance(s.get("cli_model"), dict) else {}
+        saved[app] = model
+        s["cli_model"] = saved
     # (12.12.2026: the key is a must. The old "plan" ("paid": a paid ChatGPT / Claude / Gemini plan instead of a key) is gone:
     # a "plan" sent by an old page is ignored, and one saved by an older version is dropped here and never read)
     s.pop("plan", None)
@@ -4219,20 +4243,44 @@ def _stream_warning(text_seen, block, finish):
 # through stdin or a file of its own - never on the command line - and turns off what the CLI can do besides writing text: tools,
 # commands, MCP servers, saved sessions, the instructions files of a project. Nothing goes to a server of Hevanti: the CLI talks to its
 # own company with the student's own login, as it does when the student uses it in a terminal.
+# (17.12.2026) A student who never opened a terminal connects with two buttons: "התקנה" runs winget (Microsoft's installer, in Windows
+# 10/11) with the company's own package, and "התחברות" runs the CLI's own sign-in, which opens the browser; Hevanti then waits until the
+# CLI says it is signed in and checks that it answers. The commands are fixed lists of words, never the student's text.
 CLI_APPS = {
-    "claude": {"name": "Claude", "app": "Claude Code", "exe": "claude", "login": "claude",
-               "install": "צריך להתקין את Claude Code (claude.com/claude-code), להריץ פעם אחת בטרמינל את הפקודה claude ולהתחבר עם החשבון של המנוי."},
-    "codex": {"name": "ChatGPT", "app": "Codex", "exe": "codex", "login": "codex login",
-              "install": "צריך להתקין את Codex (בטרמינל: \u2066npm install -g @openai/codex\u2069), להריץ פעם אחת codex login ולהתחבר עם החשבון של ChatGPT."},
-    "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login",
-            "install": "צריך להתקין את Antigravity CLI (antigravity.google/docs/cli), להריץ פעם אחת בטרמינל agy login ולהתחבר עם חשבון Google."},
+    "claude": {"name": "Claude", "app": "Claude Code", "exe": "claude", "login": "claude auth login", "winget": "Anthropic.ClaudeCode",
+               "login_args": ["auth", "login"], "status_args": ["auth", "status"], "site": "claude.com/claude-code",
+               "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
+    "codex": {"name": "ChatGPT", "app": "Codex", "exe": "codex", "login": "codex login", "winget": "OpenAI.Codex",
+              "login_args": ["login"], "status_args": ["login", "status"], "site": "developers.openai.com/codex",
+              "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
+    "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login", "winget": "Google.AntigravityCLI",
+            "login_args": ["login"], "status_args": ["login", "--status"], "site": "antigravity.google/docs/cli",
+            "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
 }
+# Which model answers through the subscription (17.12.2026): fast, balanced, advanced. The first is the default: a live question wants a
+# quick answer, and it uses less of the plan. Claude Code's names are its aliases (the latest of each kind; tried for real). Codex's come
+# from its own catalog (`codex debug models`: gpt-6-luna "fast and affordable", gpt-6.2-sol "go-to", gpt-6.3-astra "most capable").
+# A plan may not have a model: then the question goes again with the CLI's own default (kind "model", cli_answer_start).
+# Antigravity's (`agy models` with a Google AI plan, 17.12.2026: one model, Gemini 4 Hydrogen, at four efforts): low / medium / high.
+CLI_MODELS = {
+    "claude": [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")],
+    "codex": [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6.2-sol", "GPT-6.2 Sol"), ("gpt-6.3-astra", "GPT-6.3 Astra")],
+    "agy": [("gemini-4-hydrogen-low", "Gemini 4 Hydrogen, Low"), ("gemini-4-hydrogen-medium", "Gemini 4 Hydrogen, Medium"),
+            ("gemini-4-hydrogen-high", "Gemini 4 Hydrogen, High")],
+}
+CLI_MODEL_KINDS = ["מהיר", "מאוזן", "מתקדם"]   # (in CLI_MODELS' order)
+# Not offered in 2.33 (17.12.2026): Antigravity cannot turn its tools off (about 60: commands, files, web pages, a browser; no flag
+# removes them, --mode plan and --sandbox did not), and it saves every conversation Hevanti sends (the lecture text, ~1 MB each).
+# The code stays, for when both are solved. Hidden: not listed for the page, refused by math_set, and a saved choice is not used.
+CLI_HIDDEN = {"agy"}
 CLI_START_S = 45        # a live question: until the CLI starts to write (it starts a program and logs in first: 2-5 s measured with Claude)
 CLI_TASK_START_S = 150  # a whole-lecture task
 CLI_READ_S = 90         # once it writes: the longest silence between two pieces
 CLI_PROCS = set()       # running CLI processes: ended when Hevanti quits (hard_exit)
 _CLI_FOUND = {"at": 0.0, "found": {}}
 _CLI_LOGIN = re.compile(r"not logged in|log ?in|/login|sign ?in|authenticat|unauthori[sz]ed|\b401\b|invalid api key|credentials", re.I)
+_CLI_MODEL = re.compile(r"model\b.{0,60}\b(not (found|supported|available|exist|recognized)|does not exist|unknown|invalid|unsupported|not allowed|access)"
+                        r"|(unknown|invalid|unsupported) model|invalid model selection", re.I)
 _CLI_LIMIT = re.compile(r"usage limit|rate.?limit|limit reached|hit your limit|quota|\b429\b|too many requests", re.I)
 
 
@@ -4241,6 +4289,58 @@ def cli_dir():
     d = os.path.join(LOCAL_DIR, "cli")
     os.makedirs(d, exist_ok=True)
     return d
+
+
+def cli_search_path():
+    """Where to look for a CLI: Hevanti's PATH, the PATH saved in Windows now (an install moments ago changed it, and a running program
+    does not see that), and the folders the installers use (winget's links, Claude Code's and Antigravity's own, npm's)."""
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    if os.name == "nt":
+        try:
+            import winreg
+            for root, sub in ((winreg.HKEY_CURRENT_USER, "Environment"),
+                              (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
+                try:
+                    with winreg.OpenKey(root, sub) as k:
+                        dirs += [os.path.expandvars(d) for d in str(winreg.QueryValueEx(k, "Path")[0]).split(os.pathsep) if d]
+                except OSError:
+                    pass
+        except ImportError:
+            pass
+        local, home, roaming = os.environ.get("LOCALAPPDATA", ""), os.path.expanduser("~"), os.environ.get("APPDATA", "")
+        dirs += [os.path.join(local, "Microsoft", "WinGet", "Links"), os.path.join(home, ".local", "bin"),
+                 os.path.join(local, "agy", "bin"), os.path.join(roaming, "npm")]
+    seen, out = set(), []
+    for d in dirs:
+        if d.lower() not in seen:
+            seen.add(d.lower())
+            out.append(d)
+    return os.pathsep.join(out)
+
+
+def cli_winget_exe(app):
+    """The program winget put in its own package folder, when it made no command for it (17.12.2026: OpenAI.Codex is
+    codex-x86_64-pc-windows-msvc.exe there, named in its codex-package.json, and no "codex" link was made). None when not there."""
+    wid, exe = CLI_APPS.get(app, {}).get("winget"), CLI_APPS.get(app, {}).get("exe")
+    root = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WinGet", "Packages")
+    if not wid or os.name != "nt" or not os.path.isdir(root):
+        return None
+    for d in sorted(os.listdir(root)):
+        if not d.lower().startswith(wid.lower() + "_"):
+            continue
+        folder = os.path.join(root, d)
+        names = [exe + ".exe"]
+        try:
+            with open(os.path.join(folder, exe + "-package.json"), encoding="utf-8") as f:
+                entry = str(json.load(f).get("entrypoint") or "")
+            if entry and os.path.basename(entry) == entry and entry.lower().endswith(".exe"):   # (a plain file name in that folder)
+                names.insert(0, entry)
+        except (OSError, ValueError, AttributeError):
+            pass
+        for n in names:
+            if os.path.isfile(os.path.join(folder, n)):
+                return os.path.join(folder, n)
+    return None
 
 
 def cli_argv0(app):
@@ -4253,9 +4353,11 @@ def cli_argv0(app):
         return test.split("|")
     if not exe:
         return None
-    path = shutil.which(exe)
+    where = cli_search_path()
+    path = shutil.which(exe, path=where)
     if not path:
-        return None
+        w = cli_winget_exe(app)
+        return [w] if w else None
     if path.lower().endswith(".exe") or os.name != "nt":
         return [path]
     if path.lower().endswith((".cmd", ".bat")):
@@ -4264,7 +4366,9 @@ def cli_argv0(app):
                 text = f.read()
         except OSError:
             return None
-        m = re.search(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
+        # (npm's shim first names "%dp0%\node.exe" - the node next to it, if any - and only then the script: skip node itself, 17.12.2026)
+        m = next((x for x in re.finditer(r'"%(?:~)?dp0%?\\?([^"%]+?\.(?:js|cjs|mjs|exe))"', text, re.I)
+                  if os.path.basename(x.group(1)).lower() != "node.exe"), None)
         if m:
             target = os.path.normpath(os.path.join(os.path.dirname(path), m.group(1)))
             if target.lower().endswith(".exe"):
@@ -4273,7 +4377,7 @@ def cli_argv0(app):
             node = node if os.path.isfile(node) else shutil.which("node")
             if node and os.path.isfile(target):
                 return [node, target]
-    exe_path = shutil.which(exe + ".exe")
+    exe_path = shutil.which(exe + ".exe", path=where)
     return [exe_path] if exe_path else None
 
 
@@ -4290,7 +4394,7 @@ def cli_via(s=None):
     """The CLI the student chose for the answers, when it is installed; "" for the Gemini key."""
     s = math_settings() if s is None else s
     via = str(s.get("via") or "")
-    return via if via in CLI_APPS and cli_found().get(via) else ""
+    return via if via in CLI_APPS and via not in CLI_HIDDEN and cli_found().get(via) else ""
 
 
 def answers_ready(s=None):
@@ -4323,16 +4427,38 @@ def cli_prompt(app, body):
     return system, "\n\n".join(out)
 
 
-def cli_args(app, sys_file):
-    """The arguments after the program: only fixed words and Hevanti's own file name - never the student's text."""
+def cli_model(app, s=None):
+    """The model chosen for this CLI: one of CLI_MODELS (the first when nothing, or something unknown, was saved); "" = the CLI's own."""
+    opts = [m[0] for m in CLI_MODELS.get(app, [])]
+    if not opts:
+        return ""
+    s = math_settings() if s is None else s
+    saved = (s.get("cli_model") or {}) if isinstance(s.get("cli_model"), dict) else {}
+    m = saved.get(app)
+    return m if isinstance(m, str) and m in opts else opts[0]
+
+
+def cli_model_list(app):
+    return [{"id": m[0], "name": m[1], "kind": CLI_MODEL_KINDS[i]} for i, m in enumerate(CLI_MODELS.get(app, []))]
+
+
+def cli_args(app, sys_file, model="", image=None):
+    """The arguments after the program: only fixed words and Hevanti's own file names - never the student's text.
+    `model` is used only when it is one of CLI_MODELS (a fixed word). `image`: a slide Hevanti saved, to read (17.12.2026):
+    Claude Code gets it inside its JSON message on stdin, Codex as the file."""
+    pick = ["--model", model] if model and model in [m[0] for m in CLI_MODELS.get(app, [])] else []
+    if image and app == "claude":
+        pick += ["--input-format", "stream-json"]
+    if image and app == "codex":
+        pick += ["--image=" + image]   # (one value, with "=": the "-" after it stays "read the prompt from stdin")
     if app == "claude":
-        return ["-p", "--safe-mode", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config",
+        return ["-p", "--safe-mode", "--tools", "", "--disable-slash-commands", "--no-session-persistence", "--strict-mcp-config", *pick,
                 "--system-prompt-file", sys_file, "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
     if app == "codex":
-        return ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only",
+        return ["exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only", *pick,
                 "-c", 'approval_policy="never"', "-c", "model_instructions_file=" + json.dumps(sys_file), "-"]
     if app == "agy":   # (no flag for the instructions: they go first in the message - see cli_stream)
-        return ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands"]
+        return ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands", *pick]
     raise ValueError(app)
 
 
@@ -4411,12 +4537,14 @@ def cli_error(app, text):
     text = " ".join(str(text or "").split())[:300]
     if _CLI_LIMIT.search(text):
         return MathError(f"הגעת למגבלת השימוש של המנוי ב-{info['name']}. אפשר לנסות שוב מאוחר יותר, או לעבור בהגדרות למפתח Gemini.", kind="quota")
+    if _CLI_MODEL.search(text):
+        return MathError(f"המודל שנבחר לא זמין במנוי שלך ב-{info['name']}.", kind="model")
     if _CLI_LOGIN.search(text):
-        return MathError(f"{info['app']} לא מחובר לחשבון. מריצים בטרמינל (PowerShell) את {info['login']}, מתחברים ומנסים שוב.", kind="login")
+        return MathError(f"{info['app']} עוד לא מחובר לחשבון שלך. לוחצים \"התחברות\" ומתחברים בדפדפן.", kind="login")
     return MathError(f"{info['app']} לא ענה" + (f": {text}" if text else ".") , other=True)
 
 
-def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read_timeout=CLI_READ_S):
+def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read_timeout=CLI_READ_S, model=None, image=None, raw=None):
     """The answer of the student's CLI, piece by piece (like gemini_stream). MathError before the first piece: not installed, not logged in,
     the subscription's limit, no answer in time. The process is ended when the answer is done, stopped or cut."""
     import subprocess
@@ -4424,14 +4552,22 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
     argv0 = cli_argv0(app)
     name = CLI_APPS[app]
     if not argv0:
-        raise MathError(f"לא מצאתי במחשב את {name['app']}. " + name["install"], kind="missing")
-    system, prompt = cli_prompt(app, body)
+        raise MathError(f"{name['app']} לא מותקן במחשב. " + name["install"], kind="missing")
+    system, prompt = raw if raw else cli_prompt(app, body)   # (raw: (instructions, text) as they are - reading a slide)
     fd, sys_file = tempfile.mkstemp(prefix="hevanti-", suffix=".md", dir=cli_dir())
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(system)
     if app == "agy":
         stdin_text = json.dumps({"event": "user", "message": {"content": "הוראות קבועות (מהאפליקציה הבנתי; פעל לפיהן):\n" + system
                                                                           + "\n\n" + prompt}}, ensure_ascii=False) + "\n"
+    elif image and app == "claude":   # the slide inside the message (a content block, as Claude's API takes it)
+        import base64
+        with open(image, "rb") as f:
+            data = base64.b64encode(f.read()).decode("ascii")
+        mime = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+        stdin_text = json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}},
+            {"type": "text", "text": prompt}]}}) + "\n"
     else:
         stdin_text = prompt
     env = dict(os.environ)
@@ -4440,7 +4576,7 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
     env.update(PYTHONIOENCODING="utf-8", NO_COLOR="1")
     flags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     try:
-        p = subprocess.Popen(argv0 + cli_args(app, sys_file), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        p = subprocess.Popen(argv0 + cli_args(app, sys_file, cli_model(app) if model is None else model, image), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              cwd=cli_dir(), env=env, creationflags=flags)
     except OSError as e:
         _remove_quietly(sys_file)
@@ -4513,6 +4649,167 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
         end()
 
 
+CLI_JOBS = {}   # app -> {"what": "install" | "login", "state": "running" | "done" | "failed", "text": what to show}
+CLI_INSTALL_S = 900   # winget: a download of up to ~200 MB on a slow line
+CLI_LOGIN_S = 600     # the student signs in in the browser: up to ten minutes
+
+
+def cli_jobs():
+    return {a: dict(j) for a, j in CLI_JOBS.items()}
+
+
+def cli_signed_in(app):
+    """True / False from the CLI's own status command (no answer is asked, nothing is spent); None when it cannot tell."""
+    import subprocess
+    argv0 = cli_argv0(app)
+    if not argv0 or os.environ.get("HEVANTI_CLI_" + app.upper()):
+        return None if not argv0 else _test_signed_in(app)
+    try:
+        p = subprocess.run(argv0 + CLI_APPS[app]["status_args"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
+                           cwd=cli_dir(), creationflags=0x08000000 if os.name == "nt" else 0)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if app == "claude":
+        try:
+            return bool(json.loads(p.stdout.decode("utf-8", "replace")).get("loggedIn"))
+        except ValueError:
+            return None
+    return p.returncode == 0
+
+
+def _test_signed_in(app):   # (tests: the made-up CLI's status is a file)
+    f = os.environ.get("HEVANTI_CLI_SIGNED")
+    return bool(f) and os.path.exists(f)
+
+
+def _cli_job(app, what, text):
+    CLI_JOBS[app] = {"what": what, "state": "running", "text": text, "at": time.time()}
+
+
+def _cli_job_end(app, ok, text):
+    CLI_JOBS[app] = dict(CLI_JOBS.get(app) or {}, state="done" if ok else "failed", text=text)
+
+
+def cli_install(app):
+    """The "התקנה" button: winget installs the company's own package, in the background. The page asks cli_job for its state."""
+    import subprocess
+    import shutil
+    info = CLI_APPS[app]
+    if (CLI_JOBS.get(app) or {}).get("state") == "running":
+        return {"ok": True}
+    if cli_found("now").get(app):
+        _cli_job_end(app, True, f"{info['app']} כבר מותקן.")
+        return {"ok": True}
+    test = os.environ.get("HEVANTI_WINGET")   # (tests: a made-up winget)
+    winget = test.split("|") if test else ([shutil.which("winget")] if shutil.which("winget") else None)
+    if not winget:
+        return {"ok": False, "text": f"אין במחשב הזה את מתקין התוכנות של Windows (winget). אפשר להתקין את {info['app']} מהאתר: {info['site']}"}
+    _cli_job(app, "install", f"מתקין את {info['app']}... זה יכול לקחת כמה דקות. אם Windows שואלת אם לאשר, לוחצים \"כן\".")
+
+    def run():
+        try:
+            p = subprocess.run(winget + ["install", "--id", info["winget"], "--exact", "--source", "winget", "--silent",
+                                         "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"],
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=CLI_INSTALL_S,
+                               creationflags=0x08000000 if os.name == "nt" else 0)
+            out = (p.stdout + p.stderr).decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            return _cli_job_end(app, False, f"ההתקנה של {info['app']} לקחה יותר מדי זמן. לנסות שוב, או להתקין מהאתר: {info['site']}")
+        except (OSError, subprocess.SubprocessError) as e:
+            return _cli_job_end(app, False, f"לא הצלחתי להפעיל את ההתקנה ({e.__class__.__name__}). אפשר להתקין מהאתר: {info['site']}")
+        if cli_found("now").get(app):
+            return _cli_job_end(app, True, f"{info['app']} הותקן.")
+        log(f"winget {info['winget']}: exit {p.returncode}: " + " ".join(out.split())[-300:])
+        _cli_job_end(app, False, f"ההתקנה של {info['app']} לא הצליחה. לנסות שוב, או להתקין מהאתר: {info['site']}")
+
+    threading.Thread(target=run, daemon=True, name="cli-install").start()
+    return {"ok": True}
+
+
+def cli_login(app):
+    """The "התחברות" button: the CLI's own sign-in, in a window of its own (it opens the browser; if the browser cannot come back to it,
+    it asks there for a code). Hevanti waits until the CLI says it is signed in, then checks that it answers."""
+    import subprocess
+    info = CLI_APPS[app]
+    if (CLI_JOBS.get(app) or {}).get("state") == "running" and CLI_JOBS[app].get("what") == "login":
+        return {"ok": True}
+    argv0 = cli_argv0(app)
+    if not argv0:
+        return {"ok": False, "text": f"{info['app']} לא מותקן במחשב. " + info["install"]}
+    if cli_signed_in(app):
+        _cli_job_end(app, True, f"{info['app']} כבר מחובר.")
+        CLI_JOBS[app]["what"] = "login"
+        return {"ok": True}
+    try:
+        test = bool(os.environ.get("HEVANTI_CLI_" + app.upper()))   # (tests: no window on the screen)
+        proc = subprocess.Popen(argv0 + info["login_args"], cwd=cli_dir(), stdin=subprocess.DEVNULL if test else None,
+                                creationflags=(0x08000000 if test else 0x00000010) if os.name == "nt" else 0)   # CREATE_NEW_CONSOLE: a window of its own
+    except OSError as e:
+        return {"ok": False, "text": f"לא הצלחתי לפתוח את ההתחברות ({e.__class__.__name__})."}
+    CLI_PROCS.add(proc)
+    _cli_job(app, "login", f"נפתח דפדפן: מתחברים שם עם החשבון של המנוי ב-{info['name']}, ואז חוזרים לכאן. "
+                           "אם נפתח גם חלון שחור שמבקש קוד, מעתיקים את הקוד מהדפדפן ומדביקים בחלון השחור.")
+
+    def wait():
+        t0 = time.time()
+        while time.time() - t0 < CLI_LOGIN_S:
+            time.sleep(3)
+            if cli_signed_in(app):
+                try:
+                    if proc.poll() is None:
+                        proc.terminate()
+                except OSError:
+                    pass
+                CLI_PROCS.discard(proc)
+                return _cli_job_end(app, True, f"{info['app']} מחובר.")
+            if proc.poll() is not None and time.time() - t0 > 10 and not cli_signed_in(app):
+                CLI_PROCS.discard(proc)
+                return _cli_job_end(app, False, "ההתחברות נסגרה לפני שהסתיימה. לוחצים שוב \"התחברות\".")
+        CLI_PROCS.discard(proc)
+        _cli_job_end(app, False, "ההתחברות לא הסתיימה. לוחצים שוב \"התחברות\".")
+
+    threading.Thread(target=wait, daemon=True, name="cli-login").start()
+    return {"ok": True}
+
+
+CLI_READ_SYSTEM = "אתה מעתיק תוכן של הרצאה מצילום מסך, בדיוק כפי שהוא כתוב. אל תסביר ואל תוסיף דבר."
+
+
+def cli_read_model(app):
+    """Reading a slide: the balanced model (tried on a whiteboard, 17.12.2026: Sonnet read it all in 5 s; Haiku 14 s, a little less)."""
+    ms = CLI_MODELS.get(app, [])
+    return ms[1][0] if len(ms) > 1 else (ms[0][0] if ms else "")
+
+
+def cli_read(app, path, usage=None):
+    """Formulas and handwriting on a saved slide, through the student's own subscription (like gemini_read). (text, the model)."""
+    model = cli_read_model(app)
+    raw = (CLI_READ_SYSTEM, MATH_PROMPT)
+    for m in ([model, ""] if model else [""]):
+        try:
+            text = "".join(cli_stream(app, {}, usage, 90, model=m, image=path, raw=raw)).strip()
+            break
+        except MathError as e:
+            if e.kind != "model" or not m:
+                raise
+    text = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", text).strip()
+    return ("" if not text or text == MATH_EMPTY else text[:OCR_MAX]), m
+
+
+def cli_answer_start(app, body, usage=None, start_timeout=CLI_START_S, info=None):
+    """(pieces, first piece, the model used): the chosen model, or the CLI's own when the plan does not have it."""
+    model = cli_model(app)
+    try:
+        pieces = cli_stream(app, body, usage, start_timeout, info=info, model=model)
+        return pieces, next(pieces, ""), model
+    except MathError as e:
+        if e.kind != "model" or not model:
+            raise
+        log(f"{CLI_APPS[app]['app']}: the model {model} is not in this plan - the question goes with its own model.")
+    pieces = cli_stream(app, body, usage, start_timeout, info=info, model="")
+    return pieces, next(pieces, ""), ""
+
+
 def cli_check(app):
     """The "check" button: is it installed, logged in, and does it answer? {"ok": bool, "text": what to show}."""
     cli_found("now")
@@ -4520,12 +4817,14 @@ def cli_check(app):
             "contents": [{"role": "user", "parts": [{"text": "כתוב את המילה: מחובר"}]}]}
     t0 = time.monotonic()
     try:
-        text = "".join(cli_stream(app, body, start_timeout=60)).strip()
+        pieces, first, model = cli_answer_start(app, body, start_timeout=60)
+        text = (first + "".join(pieces)).strip()
     except MathError as e:
-        return {"ok": False, "text": str(e)}
+        return {"ok": False, "text": str(e), "need": {"missing": "install", "login": "login"}.get(e.kind, "")}
     if not text:
-        return {"ok": False, "text": f"{CLI_APPS[app]['app']} לא החזיר תשובה."}
-    return {"ok": True, "text": f"{CLI_APPS[app]['app']} מחובר וענה תוך {time.monotonic() - t0:.0f} שניות."}
+        return {"ok": False, "text": f"{CLI_APPS[app]['app']} לא החזיר תשובה.", "need": ""}
+    note = "" if model == cli_model(app) else " המודל שנבחר לא זמין במנוי, אז עונה המודל הרגיל של התוכנה."
+    return {"ok": True, "text": f"{CLI_APPS[app]['app']} מחובר וענה תוך {time.monotonic() - t0:.0f} שניות." + note, "need": ""}
 
 
 def _ask_again(reader, key, body, failed_model, task, what=None):
@@ -10880,9 +11179,15 @@ class App:
             return math_set(d)
         if a == "cli_check":   # the settings: "check the connection" of the student's own AI through its CLI
             app = str(d.get("app") or "")
-            if app not in CLI_APPS:
+            if app not in CLI_APPS or app in CLI_HIDDEN:
                 return {"ok": False, "text": "אין אפשרות כזו."}
             return dict(cli_check(app), found=cli_found())
+        if a in ("cli_install", "cli_login", "cli_job"):   # the buttons "התקנה" / "התחברות", and their state (17.12.2026)
+            app = str(d.get("app") or "")
+            if app not in CLI_APPS or app in CLI_HIDDEN:
+                return {"ok": False, "text": "אין אפשרות כזו."}
+            r = cli_install(app) if a == "cli_install" else cli_login(app) if a == "cli_login" else {"ok": True}
+            return dict(r, job=cli_jobs().get(app), found=cli_found())
         if a == "math_lecture":
             ld = lecture_from_rel(d.get("f"))
             if ld is None:
@@ -12197,7 +12502,7 @@ def _app_handler():
             via = cli_via(s)   # the student's own AI subscription, through its CLI (16.12.2026)
             key = read_secret(s.get("key")) if not via else ""
             if not via and (not key or s.get("ask") is False):
-                if str(s.get("via") or "") in CLI_APPS:   # chosen, but not on this computer (any more)
+                if str(s.get("via") or "") in CLI_APPS and str(s.get("via")) not in CLI_HIDDEN:   # chosen, but not on this computer (any more)
                     a = CLI_APPS[s["via"]]
                     return self._json({"ok": False, "error": f"לא מצאתי במחשב את {a['app']}. " + a["install"]}, 400)
                 return self._json({"ok": False, "error": "עוד לא בחרת איך הבנתי עונה. בהגדרות ← מפתח בוחרים מפתח או מנוי."}, 400)
@@ -12222,10 +12527,10 @@ def _app_handler():
                 usage, started, chars, used, info = {}, time.monotonic(), len(json.dumps(body, ensure_ascii=False)), "", {}
                 task = bool(d.get("task"))   # (a whole lecture takes longer to start, and may try more models)
                 if via:   # one try: the CLI picks its own model; its error is said as it is (not logged in, the plan's limit...)
-                    used = "cli:" + via
+                    used = "cli:" + via + ((":" + cli_model(via, s)) if cli_model(via, s) else "")   # (which model, for tokens.jsonl)
                     try:
-                        pieces = cli_stream(via, body, usage, CLI_TASK_START_S if task else CLI_START_S, info=info)
-                        first = next(pieces, "")
+                        pieces, first, model_used = cli_answer_start(via, body, usage, CLI_TASK_START_S if task else CLI_START_S, info=info)
+                        used = "cli:" + via + ((":" + model_used) if model_used else "")
                     except MathError as e:
                         log_tokens(used, None, chars, False, started, e.kind == "quota", what=what)
                         raise

@@ -702,13 +702,14 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <li id="stKey">
               <h2 class="hstep"><span class="hnum" aria-hidden="true">1</span>חיבור לתשובות</h2>
               <p class="hdone" id="stKeyDone">✓ מחובר.</p>
-              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח חינמי משלך. יוצרים אותו פעם אחת ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude, ל‑ChatGPT או ל‑Gemini? אפשר להשתמש בו במקום.</p>
+              <p class="sub">את התשובות כותב Gemini של Google, עם מפתח חינמי משלך. יוצרים אותו פעם אחת ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude או ל‑ChatGPT? אפשר להשתמש בו במקום.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
               <div class="hpaste" id="setupSub" hidden>
                 <p class="sub">איזה מנוי יש לך? הבנתי תשתמש בתוכנה שלו, כאן במחשב.</p>
                 <div class="row" id="setupSubApps" role="group" aria-label="איזה מנוי"></div>
                 <p class="sub" id="setupSubHow"></p>
                 <p class="capstat" id="setupSubStat" role="status"></p>
+                <div class="row" id="setupSubAct"></div>
               </div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
@@ -821,17 +822,22 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div style="display:grid;gap:12px;margin-top:10px">
         <div class="optbox" id="viaBox">
           <h2>איך הבנתי עונה</h2>
-          <p>אפשר לענות עם מפתח Gemini חינמי, או עם מנוי שכבר יש לך ל‑Claude, ל‑ChatGPT או ל‑Gemini. עם מנוי, הבנתי מפעילה במחשב את התוכנה של החברה בלי לפתוח חלון, והתשובה מופיעה כאן ובחלון הצף כרגיל.</p>
+          <p>אפשר לענות עם מפתח Gemini חינמי, או עם מנוי שכבר יש לך ל‑Claude או ל‑ChatGPT. עם מנוי, הבנתי מפעילה במחשב את התוכנה של החברה בלי לפתוח חלון, והתשובה מופיעה כאן ובחלון הצף כרגיל.</p>
           <div class="viachoice" role="radiogroup" aria-label="איך הבנתי עונה">
-            <label class="row miniopt"><input type="radio" name="via" value=""><b>מפתח Gemini חינמי</b> <span class="sub" id="viaSt-">(גם לקריאת נוסחאות)</span></label>
+            <label class="row miniopt"><input type="radio" name="via" value=""><b>מפתח Gemini חינמי</b> <span class="sub" id="viaSt-"></span></label>
             <label class="row miniopt"><input type="radio" name="via" value="claude"><b>המנוי שלי ל‑Claude</b> <span class="sub" id="viaSt-claude"></span></label>
             <label class="row miniopt"><input type="radio" name="via" value="codex"><b>המנוי שלי ל‑ChatGPT</b> <span class="sub" id="viaSt-codex"></span></label>
-            <label class="row miniopt"><input type="radio" name="via" value="agy"><b>המנוי שלי ל‑Gemini</b> <span class="sub" id="viaSt-agy"></span></label>
           </div>
           <div id="viaCli" hidden>
             <p id="viaHow"></p>
-            <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span class="sub" id="viaCheckSt" role="status"></span></div>
-            <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</p>
+            <div class="viachoice" id="viaModelBox" role="radiogroup" aria-labelledby="viaModelH" style="margin:14px 0" hidden>
+              <p style="margin:0"><b id="viaModelH">איזה מודל עונה</b> <span class="sub" id="viaModelSub"></span></p>
+              <div id="viaModels"></div>
+            </div>
+            <p class="sub" id="viaModelOwn" hidden></p>
+            <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span id="viaAct"></span></div>
+            <p class="sub" id="viaCheckSt" role="status"></p>
+            <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי (אפשר לכבות בלשונית "התאמת התשובות").</p>
           </div>
         </div>
         <div class="optbox">
@@ -853,8 +859,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <div class="optbox">
           <h2>קריאת נוסחאות וכתב יד</h2>
           <label class="row miniopt"><input type="checkbox" id="mathOn"><b>לקרוא נוסחאות וכתב יד בכל שקופית חדשה</b></label>
-          <p>הקריאה הרגילה של השקופיות לא מבינה נוסחאות וכתב יד. כשזה פועל, שקופית שאינה טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלחת ל‑Gemini (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והוא כותב את הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
-          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח, ושולח ל‑Google שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). אפשר לכבות כאן בכל רגע.</p>
+          <p>הקריאה הרגילה של השקופיות לא מבינה נוסחאות וכתב יד. כשזה פועל, שקופית שאינה טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלחת ל‑Gemini, או לחברה של המנוי כשעונים דרך המנוי (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והיא חוזרת עם הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
+          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח או מחברים מנוי, ושולח ל‑Google (או לחברה של המנוי) שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). עם מנוי, כל שקופית כזו נספרת במגבלת השימוש שלו. אפשר לכבות כאן בכל רגע.</p>
         </div>
         <div class="optbox">
           <h2>פרטיות ומכסה</h2>
@@ -1100,12 +1106,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     <div class="guide">
       <details class="gpart" id="g-key">
         <summary><h2 id="g-keyT">חיבור לתשובות (דקה, פעם אחת)</h2></summary>
-        <p>יש שתי דרכים, ובוחרים אחת: <b>מפתח Gemini חינמי</b> של Google ("מפתח" הוא קוד שמאפשר להבנתי לשאול בשמך), או <b>המנוי שכבר יש לך</b> ל‑Claude, ל‑ChatGPT או ל‑Gemini.</p>
+        <p>יש שתי דרכים, ובוחרים אחת: <b>מפתח Gemini חינמי</b> של Google ("מפתח" הוא קוד שמאפשר להבנתי לשאול בשמך), או <b>המנוי שכבר יש לך</b> ל‑Claude או ל‑ChatGPT.</p>
         <ol class="gsteps">
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude, ChatGPT או Gemini. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code, Codex או Antigravity), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. אם התוכנה לא מותקנת, או שעוד לא התחברתם אליה, כתוב שם מה להריץ בטרמינל (למשל <span class="say" lang="en">codex login</span>), ואחר כך לוחצים שוב. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. קריאת נוסחאות וכתב יד מהשקופיות עובדת רק עם מפתח Gemini.</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודקת לבד מה חסר ומובילה צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקינה אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודקת שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
           <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכולה לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
@@ -1628,12 +1634,12 @@ function drawMath() {
   const m = (app && app.math) || {}, sig = JSON.stringify([m, pastHasImgs, mathMsg]);
   if (sig === mathSig) return;
   mathSig = sig;
-  $("#mathOn").checked = !!m.on; $("#mathOn").disabled = !m.has_key; $("#mathForget").hidden = !m.has_key;
+  $("#mathOn").checked = !!m.on; $("#mathOn").disabled = !m.has_key && !m.cli_ok; $("#mathForget").hidden = !m.has_key;
   $("#askOn").checked = !!m.ask; $("#askOn").disabled = !m.has_key;
   if (document.activeElement !== $("#notesIn") && $("#notesIn").value !== (m.notes || "")) { $("#notesIn").value = m.notes || ""; notesCount(); }
   $("#notesIn").disabled = $("#notesSave").disabled = !m.has_key && !m.cli_ok;
   drawVia(m);
-  if (m.cli_ok) $("#mathSum").textContent = "· תשובות דרך המנוי ל‑" + ((m.cli_apps || {})[m.via] || {}).name;
+  if (m.cli_ok) $("#mathSum").textContent = "· תשובות דרך המנוי ל‑" + ((m.cli_apps || {})[m.via] || {}).name + (m.on ? ", נוסחאות פועל" : "");
   else $("#mathSum").textContent = m.has_key ? "· " + [m.ask ? "תשובות פועלות" : "תשובות כבויות", m.on ? "נוסחאות פועל" : ""].filter(Boolean).join(", ") : "· חסר מפתח";
   $("#mathStat").textContent = (m.has_key ? "המפתח שמור." + todayLine(m.today) : "עוד אין מפתח.") + (m.error ? " " + m.error : "") + (mathMsg ? " " + mathMsg : "");
   $("#mathStat").title = m.has_key ? "הספירה היומית לפי שעון המחשב" : "";
@@ -1652,8 +1658,29 @@ function drawVia(m) {
   for (const id of Object.keys(apps)) { const st = $("#viaSt-" + id); if (st) st.textContent = "(" + apps[id].app + ": " + (found[id] ? "מותקן" : "לא מותקן") + ")"; }
   const a = apps[via];
   $("#viaCli").hidden = !a;
-  if (a) cmdText($("#viaHow"), found[via] ? a.app + " מותקן במחשב. אם עוד לא התחברת אליו, מריצים בטרמינל (PowerShell) את " + a.login + ", מתחברים עם החשבון של המנוי ולוחצים \"בדיקת חיבור\"."
-                                               : "כדי לענות דרך המנוי ל‑" + a.name + ": " + a.install);
+  drawViaModels(a, via);
+  if (a) $("#viaHow").textContent = found[via] ? a.app + " (התוכנה של " + a.name + ") מותקן במחשב. \"בדיקת חיבור\" בודקת שהוא מחובר לחשבון שלך ועונה, ואם צריך מציעה להתחבר."
+                                       : "בשביל לענות דרך המנוי ל‑" + a.name + " צריך את התוכנה שלהם, " + a.app + ". \"בדיקת חיבור\" תציע להתקין אותה ולהתחבר.";
+}
+// Which model answers through the subscription (17.12.2026): only Claude has a choice; the others answer with their own default.
+function drawViaModels(a, via) {
+  const ms = (a && a.models) || [], box = $("#viaModels");
+  $("#viaModelBox").hidden = !ms.length;
+  $("#viaModelOwn").hidden = !a || !!ms.length;
+  if (a && !ms.length) $("#viaModelOwn").textContent = "המודל: מה ש‑" + a.app + " בוחר בעצמו.";
+  if (!ms.length) return;
+  $("#viaModelSub").textContent = "(מהיר עונה מהר יותר בזמן ההרצאה ומנצל פחות מהמנוי; מתקדם עונה לעומק)";
+  if (box.dataset.app !== via) {
+    box.textContent = ""; box.dataset.app = via;
+    for (const o of ms) {
+      const lab = el("label", "row miniopt"), inp = document.createElement("input");
+      inp.type = "radio"; inp.name = "viaModel"; inp.value = o.id;
+      inp.addEventListener("change", () => { if (inp.checked) mathSend({cli_model: {app: via, model: o.id}}, "נשמר. התשובות ייכתבו ב‑" + o.name + " (" + o.kind + ")."); });
+      lab.append(inp, el("b", "", o.kind), " ", el("span", "sub", "(" + o.name + ")"));
+      box.appendChild(lab);
+    }
+  }
+  for (const inp of box.querySelectorAll("input")) inp.checked = inp.value === (a.model || "");
 }
 for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListener("change", async () => {
   if (!r.checked) return;
@@ -1663,11 +1690,48 @@ for (const r of document.querySelectorAll('input[name="via"]')) r.addEventListen
 });
 $("#viaCheck").addEventListener("click", async () => {
   const via = (app && app.math && app.math.via) || ""; if (!via) return;
-  const b = $("#viaCheck"), st = $("#viaCheckSt"); b.disabled = true; st.textContent = "בודק (עד דקה)...";
-  let r; try { r = await api("/api/cmd", {action: "cli_check", app: via}); } catch (e) { r = {ok: false, text: "לא הצלחתי לבדוק."}; }
-  b.disabled = false; cmdText(st, (r.ok ? "✓ " : "") + (r.text || ""));
-  if (r.found && app && app.math) { app.math.cli = r.found; mathSig = ""; drawMath(); }
+  const b = $("#viaCheck"); b.disabled = true;
+  await cliFlow(via, $("#viaCheckSt"), $("#viaAct"), () => {});
+  b.disabled = false;
+  mathSig = ""; drawMath();
 });
+// Connecting the student's own subscription with no terminal (17.12.2026): check -> if needed "התקנה" (winget) -> "התחברות" (the program's
+// own sign-in, in the browser) -> a one-word answer -> connected. The same steps on the first screen and in the settings.
+const cliRun = new WeakMap();   // (a newer flow in the same place stops an older one)
+async function cliFlow(id, stat, act, onOk) {
+  const a = (((app && app.math) || {}).cli_apps || {})[id] || {}, run = {};
+  cliRun.set(stat, run);
+  act.textContent = ""; stat.textContent = "בודק את " + a.app + " (עד דקה)...";
+  let r; try { r = await api("/api/cmd", {action: "cli_check", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  if (cliRun.get(stat) !== run) return;
+  if (r.found && app && app.math) app.math.cli = r.found;
+  if (r.ok) { cmdText(stat, "✓ " + (r.text || "")); return onOk(r); }
+  cmdText(stat, r.text || "");
+  if (r.need === "install") cliButton(act, "התקנה", () => cliJob(id, "cli_install", stat, act, onOk));
+  else if (r.need === "login") cliButton(act, "התחברות", () => cliJob(id, "cli_login", stat, act, onOk));
+  else cliButton(act, "לנסות שוב", () => cliFlow(id, stat, act, onOk));
+}
+function cliButton(act, label, fn) {
+  act.textContent = "";
+  const b = el("button", "btn ghost small", label); b.type = "button"; b.onclick = fn;
+  act.append(b); b.focus();
+}
+async function cliJob(id, action, stat, act, onOk) {
+  const run = {}; cliRun.set(stat, run);
+  act.textContent = "";
+  let r; try { r = await api("/api/cmd", {action, app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  while (r.ok && r.job && r.job.state === "running") {
+    if (cliRun.get(stat) !== run) return;
+    cmdText(stat, r.job.text || "");
+    await new Promise(ok => setTimeout(ok, 2000));
+    try { r = await api("/api/cmd", {action: "cli_job", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  }
+  if (cliRun.get(stat) !== run) return;
+  if (r.found && app && app.math) app.math.cli = r.found;
+  if (r.ok && r.job && r.job.state === "done") return cliFlow(id, stat, act, onOk);   // installed -> maybe sign in; signed in -> the answer
+  cmdText(stat, (r.job && r.job.text) || r.text || "");
+  cliButton(act, "לנסות שוב", () => cliJob(id, action, stat, act, onOk));
+}
 async function mathSend(d, okText) {
   let r; try { r = await api("/api/cmd", Object.assign({action: "math_set"}, d)); } catch (e) { r = {ok: false}; }
   if (r.math && app) { app.math = r.math; mathSig = ""; drawMath(); }
@@ -1690,7 +1754,7 @@ $("#mathSave").addEventListener("click", async () => {
   if (r.ok) $("#mathKey").value = "";
   else { mathMsg = "המפתח לא נשמר: " + (r.error || "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5) ולנסות שוב."); mathSig = ""; drawMath(); }
 });
-$("#mathOn").addEventListener("change", () => mathSend({on: $("#mathOn").checked}, $("#mathOn").checked ? "קריאת הנוסחאות פועלת." : "קריאת הנוסחאות כבויה. שקופיות לא נשלחות ל-Google."));
+$("#mathOn").addEventListener("change", () => mathSend({on: $("#mathOn").checked}, $("#mathOn").checked ? "קריאת הנוסחאות פועלת." : "קריאת הנוסחאות כבויה. שקופיות לא נשלחות."));
 $("#askOn").addEventListener("change", () => mathSend({ask: $("#askOn").checked}, $("#askOn").checked ? "תשובות בתוך הבנתי פועלות." : "תשובות בתוך הבנתי כבויות."));
 // ---------- the first time (the home page's first state, instead of the old popup): connect the answers, then a first lecture ----------
 // (30.11.2026) Then the Hebrew model (about 1.6GB, downloaded only when the student presses "הורדה"), then the NVIDIA card when
@@ -1854,19 +1918,14 @@ function drawSetupSub() {
 async function setupSubPick(id) {
   const m = (app && app.math) || {}, a = (m.cli_apps || {})[id] || {};
   for (const b of $("#setupSubApps").children) b.setAttribute("aria-pressed", b.dataset.app === id ? "true" : "false");
-  $("#setupSubHow").textContent = ""; $("#setupSubStat").textContent = "בודק את " + a.app + " (עד דקה)...";
+  $("#setupSubHow").textContent = "הבנתי תבדוק אם התוכנה של " + a.name + " (" + a.app + ") מותקנת ומחוברת, ותוביל אותך בכל צעד שחסר.";
   for (const b of $("#setupSubApps").children) b.disabled = true;
-  let r; try { r = await api("/api/cmd", {action: "cli_check", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  await cliFlow(id, $("#setupSubStat"), $("#setupSubAct"), async () => {
+    $("#setupSubStat").textContent = ""; $("#setupSubHow").textContent = "";
+    await mathSend({via: id}, "מחובר. מעכשיו התשובות מגיעות מ‑" + a.name + ", דרך המנוי שלך.");
+    drawSetup(); drawHome(); setupFocus();
+  });
   for (const b of $("#setupSubApps").children) b.disabled = false;
-  if (r.found && app && app.math) app.math.cli = r.found;
-  if (!r.ok) {
-    cmdText($("#setupSubStat"), r.text || "");
-    $("#setupSubHow").textContent = r.found && !r.found[id] ? "" : "אחרי שמתחברים, לוחצים שוב על " + a.name + ".";
-    return;
-  }
-  $("#setupSubStat").textContent = "";
-  await mathSend({via: id}, "מחובר. מעכשיו התשובות מגיעות מ‑" + a.name + ", דרך המנוי שלך.");
-  drawSetup(); drawHome(); setupFocus();
 }
 $("#setupSubGo").addEventListener("click", () => {
   const box = $("#setupSub"); box.hidden = !box.hidden; $("#setupSubGo").setAttribute("aria-expanded", String(!box.hidden));
