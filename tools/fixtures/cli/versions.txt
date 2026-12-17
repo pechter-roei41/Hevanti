@@ -1,0 +1,4 @@
+claude --version
+2.1.351 (Claude Code)
+codex --version
+codex-cli 0.178.0

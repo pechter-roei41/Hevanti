@@ -313,29 +313,91 @@ for _ in range(60):
 r = cmd({"action": "cli_job", "app": "codex"})
 check("...once the CLI says it is signed in, the page is told so", r["job"]["state"] == "done", r)
 mode("ok")
-# npm's shim (codex.cmd as npm writes it): the script, not the "node.exe next to it" it names first (found on 17.12.2026)
+# ---- finding the real installs, on any OS: Windows' layouts are passed in as folders and windows=True (they broke twice on 17.12.2026).
+# tools/fixtures/cli/ holds real files from a Windows install: npm's codex.cmd, winget's codex-package.json, `claude auth status`
+# (personal details replaced) and the --version lines (Hevanti does not read those; they are for the manual check in docs/testing.md).
+FX = os.path.join(HERE, "tools", "fixtures", "cli")
+saved_cx, saved_cl = os.environ.pop("HEVANTI_CLI_CODEX"), os.environ.pop("HEVANTI_CLI_CLAUDE", None)
+# npm: the shim first names "%dp0%\node.exe" (the node next to it, if any) and only then the script
 SHIM = os.path.join(tmp, "npmbin")
-os.makedirs(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin"))
-open(os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js"), "w").close()
-open(os.path.join(SHIM, "codex.cmd"), "w").write('@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n)\r\n'
-                                              'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n')
-saved, path0 = os.environ.pop("HEVANTI_CLI_CODEX"), os.environ["PATH"]
-os.environ["PATH"] = SHIM + os.pathsep + path0
-a0 = L.cli_argv0("codex") if os.name == "nt" else ["x", os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js")]
-check("npm's codex.cmd: started as node with codex.js (not the missing node.exe it names first)",
-      bool(a0) and a0[-1].endswith(os.path.join("codex", "bin", "codex.js")), a0)
-os.environ["PATH"], os.environ["HEVANTI_CLI_CODEX"] = path0, saved
-# winget's OpenAI.Codex: a long file name in its package folder and no "codex" command (17.12.2026)
-PK = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WinGet", "Packages", "OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe")
+JS = os.path.join(SHIM, "node_modules", "@openai", "codex", "bin", "codex.js")
+os.makedirs(os.path.dirname(JS))
+open(JS, "w").close()
+with open(os.path.join(FX, "npm-codex.cmd"), "rb") as f, open(os.path.join(SHIM, "codex.cmd"), "wb") as g:
+    g.write(f.read())
+a0 = L.cli_shim_argv(os.path.join(SHIM, "codex.cmd"), node="NODE")
+check("npm's real codex.cmd: started as node with codex.js (not the node.exe it names first)", a0 == ["NODE", JS], a0)
+open(os.path.join(SHIM, "node.exe"), "w").close()
+a0 = L.cli_shim_argv(os.path.join(SHIM, "codex.cmd"))
+check("...with the node.exe next to the shim when there is one", a0 == [os.path.join(SHIM, "node.exe"), JS], a0)
+os.remove(JS)
+check("...and nothing to start when npm's script is gone (the shim alone is not an install)",
+      L.cli_shim_argv(os.path.join(SHIM, "codex.cmd"), node="NODE") is None)
+open(JS, "w").close()
+open(os.path.join(SHIM, "other.cmd"), "w").write('@ECHO off\r\n"%dp0%\\missing\\tool.exe" %*\r\n')
+check("a shim that names an .exe that is not there: not installed", L.cli_shim_argv(os.path.join(SHIM, "other.cmd")) == [])
+open(os.path.join(SHIM, "plain.cmd"), "w").write("@echo hi\r\n")
+check("a .cmd that names no script: cannot tell (look for the .exe instead)", L.cli_shim_argv(os.path.join(SHIM, "plain.cmd")) is None)
+check("a shim that cannot be read: not installed", L.cli_shim_argv(os.path.join(SHIM, "missing.cmd")) == [])
+# winget's OpenAI.Codex: a long file name in its package folder (named by its real codex-package.json) and no "codex" command
+PKS = os.path.join(os.environ["LOCALAPPDATA"], "Microsoft", "WinGet", "Packages")
+PK = os.path.join(PKS, "OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe")
 os.makedirs(PK, exist_ok=True)
-open(os.path.join(PK, "codex-x86_64-pc-windows-msvc.exe"), "w").close()
-json.dump({"entrypoint": "codex-x86_64-pc-windows-msvc.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
+with open(os.path.join(FX, "winget-codex-package.json"), "rb") as f, open(os.path.join(PK, "codex-package.json"), "wb") as g:
+    g.write(f.read())
+REAL = os.path.join(PK, json.load(open(os.path.join(FX, "winget-codex-package.json")))["entrypoint"])
+check("winget's real codex-package.json names the long .exe", REAL.endswith("codex-x86_64-pc-windows-msvc.exe"), REAL)
+check("...and before it is there, winget's codex is not found", L.cli_winget_exe("codex", windows=True) is None)
+open(REAL, "w").close()
 check("a program winget left in its package folder with no command is found by the name its package gives",
-      os.name != "nt" or (L.cli_winget_exe("codex") or "").endswith("codex-x86_64-pc-windows-msvc.exe"), L.cli_winget_exe("codex"))
+      L.cli_winget_exe("codex", windows=True) == REAL, L.cli_winget_exe("codex", windows=True))
+EMPTY = os.path.join(tmp, "empty-path")
+os.makedirs(EMPTY)
+check("...also through cli_argv0, when no folder has a codex command", L.cli_argv0("codex", where=EMPTY, windows=True) == [REAL],
+      L.cli_argv0("codex", where=EMPTY, windows=True))
+check("...and not on another OS (winget is Windows')", L.cli_winget_exe("codex", windows=False) is None)
 json.dump({"entrypoint": "..\\..\\evil.exe"}, open(os.path.join(PK, "codex-package.json"), "w"))
-check("...and only a plain file name in that folder (not a path out of it)", os.name != "nt" or L.cli_winget_exe("codex") is None)
+os.remove(REAL)
+check("...and only a plain file name in that folder (not a path out of it)", L.cli_winget_exe("codex", windows=True) is None)
+# winget's Antigravity: agy.exe right in its package folder, no package file (as on a real install)
+PA = os.path.join(PKS, "Google.AntigravityCLI_Microsoft.Winget.Source_8wekyb3d8bbwe")
+os.makedirs(PA)
+open(os.path.join(PA, "agy.exe"), "w").close()
+check("winget's agy.exe with no package file is found by its plain name", L.cli_winget_exe("agy", windows=True) == os.path.join(PA, "agy.exe"))
+check("Claude Code has no winget folder here: not found", L.cli_argv0("claude", where=EMPTY, windows=True) is None)
 check("the folders installers use are searched too (a fresh install is not in Hevanti's PATH yet)",
-      os.name != "nt" or os.path.join("Microsoft", "WinGet", "Links").lower() in L.cli_search_path().lower())
+      all(os.path.join(*x).lower() in L.cli_search_path(windows=True).lower()
+          for x in (("Microsoft", "WinGet", "Links"), (".local", "bin"), ("agy", "bin"), ("npm",))))
+path0 = os.environ["PATH"]
+os.environ["PATH"] = EMPTY
+check("...and only on Windows (elsewhere just the PATH)", L.cli_search_path(windows=False) == EMPTY, L.cli_search_path(windows=False))
+os.environ["PATH"] = path0
+# Signed in or not, from each CLI's real status output (Claude Code: JSON with loggedIn; Codex: the exit code)
+real_argv0 = L.cli_argv0
+
+
+def status_says(text, code=0):
+    prog = "import sys; sys.stdout.write(open(sys.argv[1], encoding='utf-8').read()); sys.exit(int(sys.argv[2]))"
+    out = os.path.join(tmp, "status.txt")
+    open(out, "w", encoding="utf-8").write(text)
+    L.cli_argv0 = lambda app, *a, **k: [sys.executable, "-c", prog, out, str(code)]
+
+
+status = open(os.path.join(FX, "claude-auth-status.json"), encoding="utf-8").read()
+status_says(status)
+check("Claude Code's real `auth status` (signed in) reads as signed in", L.cli_signed_in("claude") is True)
+status_says(status.replace('"loggedIn": true', '"loggedIn": false'))
+check("...and loggedIn false as not signed in", L.cli_signed_in("claude") is False)
+status_says("Error: something else")
+check("...and something that is not JSON as 'cannot tell'", L.cli_signed_in("claude") is None)
+status_says("Logged in using ChatGPT")
+check("Codex's real `login status` (exit 0) reads as signed in", L.cli_signed_in("codex") is True)
+status_says("Not logged in", 1)
+check("...and a non-zero exit as not signed in", L.cli_signed_in("codex") is False)
+L.cli_argv0 = real_argv0
+os.environ["HEVANTI_CLI_CODEX"] = saved_cx
+if saved_cl is not None:
+    os.environ["HEVANTI_CLI_CLAUDE"] = saved_cl
 # Reading a slide through the subscription (17.12.2026): the picture goes with the message, the answer is the slide's text
 mode("ok")
 img = os.path.join(tmp, "09-00-00.jpg")
