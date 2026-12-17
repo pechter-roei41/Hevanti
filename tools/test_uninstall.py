@@ -137,6 +137,9 @@ src = open(os.path.join(ROOT, "System", "Program", "live_transcribe.py"), encodi
 check("--uninstall in the command line runs uninstall()", '"--uninstall" in sys.argv' in src and "uninstall()" in src[src.index('"--uninstall" in sys.argv'):][:200])
 iss = open(os.path.join(ROOT, "installer", "hevanti.iss"), encoding="utf-8").read()
 check("the installer's own uninstall takes Hevanti out of the AI apps too (--disconnect-ai)", "--disconnect-ai" in iss)
+_prep = iss[iss.find("function PrepareToInstall"):]
+check("the installer stops Hevanti's own Python before copying (else locked files make it ask for a reboot)",
+      "function PrepareToInstall" in iss and "ExpandConstant('{app}\\python\\')" in _prep and "Stop-Process" in _prep and "ewWaitUntilTerminated" in _prep)
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
