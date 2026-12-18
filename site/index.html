@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>הבנתי - חלון צף שעונה על מה שפספסת בהרצאות זום והקלטות</title>
-<meta name="description" content="הבנתי מתמלל הרצאות זום והקלטות ופותחת חלון צף מעל ההרצאה, גם במסך מלא. שואלים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף. קוד פתוח, ל-Windows.">
+<meta name="description" content="הבנתי מתמלל הרצאות זום והקלטות ופותח חלון צף מעל ההרצאה, גם במסך מלא. שואלים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף. קוד פתוח, ל-Windows.">
 <meta name="theme-color" content="#0D1B16">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="he_IL">
@@ -100,7 +100,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div class="hero-col" style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:26px">
 <h1 id="h1" class="hero-h1" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(44px,7.2vw,88px);line-height:1.06;letter-spacing:-0.015em;text-wrap:balance">חלון צף מעל ההרצאה
 <span style="display:inline-block;margin-top:10px;background:#FFD93D;color:#0D1B16;padding:0 16px 4px;border-radius:8px;transform:rotate(-1.2deg)">שעונה על מה שפספסת.</span></h1>
-<p class="hero-sub" style="margin:0;font-size:20px;line-height:1.65;max-width:540px;color:#C9D8CF;text-wrap:pretty">הבנתי מתמלל את הרצאת הזום או ההקלטה שלך, ופותחת חלון צף שנשאר מעל ההרצאה, גם במסך מלא. כותבים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף שעל המסך, בלי להחליף חלון ובלי לאבד את החוט.</p>
+<p class="hero-sub" style="margin:0;font-size:20px;line-height:1.65;max-width:540px;color:#C9D8CF;text-wrap:pretty">הבנתי מתמלל את הרצאת הזום או ההקלטה שלך, ופותח חלון צף שנשאר מעל ההרצאה, גם במסך מלא. כותבים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף שעל המסך, בלי להחליף חלון ובלי לאבד את החוט.</p>
 <p style="margin:0;max-width:540px;font-size:17px;line-height:1.6;color:#CFE0D6;border:1px solid #2F4A3C;border-radius:14px;padding:12px 16px;text-wrap:pretty"><b style="color:#F5F0E3">נכון להיום, רק להרצאות מקוונות והקלטות, במחשב עם Windows:</b> זום חי, הקלטה או יוטיוב. הבנתי שומע את המחשב ולא את המיקרופון, ולכן הוא לא מתאים לכיתה פיזית, ואין לו גרסה לטלפון או ל-Mac.</p>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px">
 <a href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#3DDC97;color:#06140E;text-decoration:none;font-weight:800;font-size:20px;padding:15px 28px;border-radius:14px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;box-shadow:0 12px 26px -12px rgba(0,0,0,0.6)">
@@ -145,7 +145,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="font-weight:800;font-size:15px;line-height:1.4">חשבון אינפיניטסימלי 2</div>
 </div>
 <div style="display:flex;align-items:center;gap:6px;position:relative">
-<button type="button" id="markBtn" aria-pressed="false" aria-label="סמן את הרגע הזה" style="width:44px;height:44px;border:1.5px solid #33503F;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
+<button type="button" id="markBtn" aria-pressed="false" aria-label="סימון הרגע הזה" style="width:44px;height:44px;border:1.5px solid #33503F;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z" fill="#FFD93D" stroke="#FFD93D" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </button>
 <button type="button" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="winMenu" aria-label="עוד פעולות" style="width:44px;height:44px;border:1.5px solid #33503F;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
@@ -305,7 +305,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
 <div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#3DDC97">1</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">לוחצים &quot;התחלת הרצאה&quot;</h3>
-<p style="margin:0;color:#C9D8CF">חלון קטן נפתח באמצע המסך: בוחרים קורס וסוג הרצאה (חיה בעברית, חיה באנגלית או מוקלטת), ולוחצים. הבנתי מתמלל ושומרת תמונה של כל שקף חדש.</p>
+<p style="margin:0;color:#C9D8CF">חלון קטן נפתח באמצע המסך: בוחרים קורס וסוג הרצאה (חיה בעברית, חיה באנגלית או מוקלטת), ולוחצים. הבנתי מתמלל ושומר תמונה של כל שקף חדש.</p>
 </div>
 
 <div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
@@ -398,13 +398,13 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
-<summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>אפשר להשתמש בה בכיתה פיזית?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+<summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>אפשר להשתמש בו בכיתה פיזית?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">לא בזמן אמת. הבנתי קולט רק את מה שהמחשב משמיע, לא את המיקרופון. אפשר להקליט את השיעור בטלפון, להעלות את הקובץ אחרי כן ולשאול עליו כמו על כל הקלטה. הכללים של המוסד ושל המרצה חלים גם כאן: בדקו אותם לפני שמקליטים.</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>צריך מפתח Gemini?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כדי לקבל תשובות בתוך הבנתי, כן, אבל אין צורך להבין בזה כלום: בפעם הראשונה לוחצים &quot;יצירת מפתח והדבקה&quot;, והבנתי פותח את הדף הנכון אצל גוגל ומסביר מה ללחוץ. המפתח אישי, בלי כרטיס אשראי, והמכסה היא של גוגל. בלי מפתח אפשר להעתיק את השאלה עם חמש הדקות האחרונות ל-ChatGPT, Gemini או Claude, או לחבר אליה את Claude או ChatGPT שיש לך עליהם מנוי.</p>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כדי לקבל תשובות בתוך הבנתי, כן, אבל אין צורך להבין בזה כלום: בפעם הראשונה לוחצים &quot;יצירת מפתח והדבקה&quot;, והבנתי פותח את הדף הנכון אצל גוגל ומסביר מה ללחוץ. המפתח אישי, בלי כרטיס אשראי, והמכסה היא של גוגל. בלי מפתח אפשר להעתיק את השאלה עם חמש הדקות האחרונות ל-ChatGPT, Gemini או Claude, או לחבר אליו את Claude או ChatGPT שיש לך עליהם מנוי.</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
@@ -433,7 +433,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>Windows מזהיר אותי בהתקנה</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
-<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הקובץ עדיין לא חתום דיגיטלית, ולכן Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>). בוחרים &quot;מידע נוסף&quot; ואז &quot;הפעל בכל זאת&quot;. הקוד פתוח, ואפשר לבדוק מה בדיוק מותקן. את הקובץ סרקנו ב-<a href="https://www.virustotal.com/gui/file/6a0754c2cf0938cf18b7cf941f5364decd80b77f89f8e8b174aac9e060aa25ac/detection" style="color:inherit;font-weight:700">VirusTotal</a>: אף אחד מ-64 המנועים לא סימן אותו (גרסה 2.32).</p>
+<p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הקובץ עדיין לא חתום דיגיטלית, ולכן Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>). בוחרים &quot;מידע נוסף&quot; ואז &quot;הפעל בכל זאת&quot;. הקוד פתוח, ואפשר לבדוק מה בדיוק מותקן. את הקובץ סרקנו ב-<a href="https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection" style="color:inherit;font-weight:700">VirusTotal</a>: אף אחד מ-64 המנועים לא סימן אותו (גרסה 2.34).</p>
 </details>
 
 <details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
@@ -468,7 +468,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">תנאי שימוש</a>
 <a href="https://github.com/pechter-roei41/hevanti/issues" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">דיווח על תקלה</a>
 <a href="mailto:hevanti.support@gmail.com" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B"><span dir="ltr" style="unicode-bidi:isolate">hevanti.support@gmail.com</span></a>
-<a href="https://www.virustotal.com/gui/file/6a0754c2cf0938cf18b7cf941f5364decd80b77f89f8e8b174aac9e060aa25ac/detection" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">בדיקת וירוסים (נסרקה גרסה 2.32)</a>
+<a href="https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">בדיקת וירוסים (נסרקה גרסה 2.34)</a>
 </div>
 <div>האחריות לעמוד בכללי ההקלטה של המוסד ושל המרצה היא של המשתמש. התוכנה ניתנת כמו שהיא, ללא אחריות, ברישיון MIT.</div>
 </div>
@@ -500,7 +500,7 @@ ex:{t:'דוגמה: f(x)=2x ו-a=1, אז L=2. רוצים ש-f תהיה במרחק
     var h='';
     raw.forEach(function(l){
       var m=!!marks[l.id];
-      var label=m?('מסומנת, '+l.time+'. לחצו כדי להסיר את הסימון'):('סמן את הרגע '+l.time);
+      var label=m?('מסומנת, '+l.time+'. לחצו כדי להסיר את הסימון'):('סימון הרגע '+l.time);
       h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:6px;margin-bottom:2px;background:'+(m?'#FFE680':'transparent')+'">'
        +'<span dir="ltr" style="font-family:Consolas,\'Cascadia Mono\',ui-monospace,monospace;font-size:13px;line-height:1.4;color:#55635A;min-width:40px;text-align:left">'+l.time+'</span>'
        +'<span style="flex:1;min-width:0;font-size:16px;line-height:1.5">'+esc(l.text)+'</span>'
