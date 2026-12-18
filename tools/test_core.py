@@ -271,7 +271,20 @@ check("token log: ask_what tells a question, 'what I missed' and a task apart",
 L.log_tokens("gemini-3.6-flash", {"totalTokenCount": 9}, 10, True, time.time(), what="missed:7")
 last = json.loads(open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
 check("token log: the row holds 'what' and still no question, answer or slide", last.get("what") == "missed:7" and set(last) <= {
-      "t", "kind", "model", "ok", "quota", "sec", "chars", "prompt", "out", "thoughts", "total", "what"}, last)
+      "t", "kind", "model", "ok", "quota", "sec", "chars", "img", "prompt", "out", "thoughts", "total", "what"}, last)
+# the size of a question in the log: the text and the slide's picture apart (17.12.2026: "274,000 characters of context" was the picture)
+_body = {"systemInstruction": {"parts": [{"text": "abc"}]}, "contents": [{"role": "user", "parts": [
+    {"inline_data": {"mime_type": "image/png", "data": "A" * 4000}}, {"text": "hello"}]}]}
+check("token log: body_size counts text and picture bytes apart", L.body_size(_body) == (8, 3000), L.body_size(_body))
+L.log_tokens("gemini-3.6-flash", None, L.body_size(_body), False, time.time(), what="ask")
+last = json.loads(open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
+check("token log: 'chars' is the text only, 'img' the picture", last.get("chars") == 8 and last.get("img") == 3000, last)
+_src = L.inspect.getsource(L.make_handler) if hasattr(L, "inspect") and hasattr(L, "make_handler") else open(L.__file__, encoding="utf-8").read()
+_ask_src = _src[_src.index("def _ask(self, d):"):_src.index("ld_at_start = tutor_lecture_dir(d)")]
+check("a question with no answer is written to the error log (what failed and how long, never the question)",
+      'save_error_text("שאלה בלי תשובה"' in _ask_src and "question" not in _ask_src[_ask_src.index('save_error_text("שאלה בלי תשובה"'):][:300], _ask_src[-600:])
+L._USAGE["at"] = 0
+check("report: today's failed tries are counted", "1 ניסיונות שנכשלו" in L.diag_text() or "2 ניסיונות שנכשלו" in L.diag_text(), [x for x in L.diag_text().splitlines() if "Gemini היום" in x])
 L._USAGE["at"] = 0
 # ---- the keyboard shortcuts keep listening: a slow beep (a Bluetooth device) or a slow mark must not stop them ----
 gate = threading.Event()
@@ -773,6 +786,12 @@ check("a piece that cannot be transcribed is skipped, the lecture goes on", "def
 _ask = open(os.path.join(L.SCRIPT_DIR, "ask.js"), encoding="utf-8").read()
 _mini = open(os.path.join(L.SCRIPT_DIR, "mini.html"), encoding="utf-8").read()
 check("a new lecture starts a new conversation in the small window (no old answers in 'more details')", "reset: resetChat" in _ask and "box.reset()" in _mini)
+_ah = _ask[_ask.index("async function askHere"):]
+_ah = _ah[:_ah.index("here.addEventListener")]
+check("a failed question asked again leaves one error, not two (no-GPU laptop test 17.12.2026)",
+      'conv.querySelectorAll(".qa.err")' in _ah and _ah.index('querySelectorAll(".qa.err")') < _ah.index('conv.appendChild(qa)'))
+check("no 'עוד פרטים' / 'תן דוגמה' under a failure, back on the next question",
+      "follow2.hidden = true" in _ah[_ah.index('qa.classList.add("err")'):] and "follow2.hidden = false" in _ah[:_ah.index('conv.appendChild(qa)')])
 
 # third-party notices (audit 12.11.2026): the file, the full texts, the written offer for the GPL libraries, the visible credit
 _sys = os.path.dirname(L.SCRIPT_DIR)

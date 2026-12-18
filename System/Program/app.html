@@ -1155,7 +1155,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
-          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
+          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>, וגם האחרונה ביניהן.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום, מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
@@ -2390,8 +2390,9 @@ function drawHomeDay() {
     b.addEventListener("click", () => { location.hash = "c=" + encodeURIComponent(c.name); });
     li.appendChild(b); return li;
   }));
-  // the last three lectures (after the one in the green card)
-  const rest = items.slice(1, 4);
+  // the last three lectures, the one in the green card too (17.12.2026, Roei: a lecture that just ended was missing from this list -
+  // a no-GPU laptop test looked for it there, and the guide says it waits there)
+  const rest = items.slice(0, 3);
   $("#hRecentSec").hidden = !rest.length;
   $("#hRecent").replaceChildren(...rest.map(x => {
     const li = el("li"), t = el("div", "t"), name = el("b", "", lecName(x)), course = x.course && x.course !== NO_COURSE ? x.course : "";
