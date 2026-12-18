@@ -40,7 +40,7 @@ Everything else supports these two.
 **Windows:** download `Hevanti-Setup.exe` from the [latest release](https://github.com/pechter-roei41/hevanti/releases/latest) and run it. It installs for your user only (no administrator), with its own Python and every package inside; your lectures are kept in `Documents\הבנתי`. The same app as a folder: `Hevanti.zip` - extract it, double-click `Install`, then `Hevanti`.
 
 
-**Virus scan:** [`Hevanti-Setup.exe` 2.32 on VirusTotal](https://www.virustotal.com/gui/file/6a0754c2cf0938cf18b7cf941f5364decd80b77f89f8e8b174aac9e060aa25ac/detection): none of the 64 engines that scanned it flagged it as malicious (scanned 13.12.2026). SHA-256: `6a0754c2cf0938cf18b7cf941f5364decd80b77f89f8e8b174aac9e060aa25ac`. The installer is not signed yet, so Windows may still show "Windows protected your PC" once. A scan describes one exact file; later releases are scanned again.
+**Virus scan:** [`Hevanti-Setup.exe` 2.34 on VirusTotal](https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection): none of the 64 engines that scanned it flagged it as malicious (scanned 18.12.2026). SHA-256: `d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f`. The installer is not signed yet, so Windows may still show "Windows protected your PC" once. A scan describes one exact file; later releases are scanned again.
 
 ## Privacy
 
