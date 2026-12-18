@@ -7,8 +7,9 @@ redirects = []
 [functions."*"]
 
 [build]
-publish = "C:\\Users\\רועי\\hevanti-new"
+publish = "C:\\Users\\רועי\\hevanti-new\\.claude\\worktrees\\quick-start-window-ux-2a8fb0"
 publishOrigin = "default"
+base = "C:\\Users\\רועי\\hevanti-new\\.claude\\worktrees\\quick-start-window-ux-2a8fb0"
 
 [build.environment]
 
