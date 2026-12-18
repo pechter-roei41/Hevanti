@@ -31,6 +31,8 @@
 .askp .conn b{color:var(--accent)}
 .askp .ais button.here{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:800}
 .askp .ais button.here.stop{background:transparent;color:var(--accent)}
+.askp .ais button.here:not(:disabled):hover{background:var(--accent);filter:brightness(1.07)}
+.askp .ais button.here.stop:hover{background:var(--accent-soft);filter:none}
 .askp .chips2{display:flex;gap:6px;flex-wrap:wrap}
 .askp .chips2 button{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:999px;padding:2px 11px;font:inherit;font-size:13px;cursor:pointer}
 .askp .chips2 button:hover{border-color:var(--accent);background:var(--accent-soft)}
@@ -46,6 +48,7 @@
 .askp .qa.err .a{color:var(--rec)}
 .askp .convbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .askp .convbar button{border:0;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:4px 8px;min-height:28px}
+.askp .convbar button:hover{background:var(--sunk);color:var(--fg);border-radius:8px}
 .askp .keyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
 .askp .keyrow button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:4px 14px;min-height:36px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .askp .keyrow button:hover{background:var(--accent-soft)}
