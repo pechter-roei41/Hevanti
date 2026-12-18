@@ -233,8 +233,8 @@ def one_run(label, title, extra_env, video, minutes, out_dir, player_ps1):
                    "lines": st.get("total"), "cpu": cpu, "speed": cpu_speed(), "mem": memory_percent(), "mb": process_mb(srv.pid)}
             rows.append(row)
             lag = "?" if row["lag"] is None else f"{row['lag']:.0f}"
-            load = "?" if row["load"] is None else f"{row['load']:.2f}"
-            say(f"  דקה {minute:2d}: איחור {lag} שניות, עבודה {load} (מתחת ל-1 עומד בקצב), מעבד {cpu}%, מהירות המעבד {row['speed']}%, "
+            load = "?" if row["load"] is None else f"{row['load']:.2f}" + (" - עומד בקצב" if row["load"] <= 1 else " - לא עומד בקצב בדקה הזאת")
+            say(f"  דקה {minute:2d}: איחור {lag} שניות, עבודה {load}, מעבד {cpu}%, מהירות המעבד {row['speed']}%, "
                 f"זיכרון {row['mem']}% (הבנתי {row['mb']}MB)")
             if minute == 3 and not (row["lines"] or 0):
                 say("אחרי 3 דקות אין תמלול בכלל. כנראה הקול מושתק. הבדיקה נעצרת.")
@@ -285,7 +285,7 @@ def loss_in_90_min(r):
     return lost
 
 
-def summarize(label, title, rows):
+def summarize(label, title, rows, planned=None):
     lags = [r["lag"] for r in rows if r["lag"] is not None]
     loads = [r["load"] for r in rows if r["load"]]
     speeds = [r["speed"] for r in rows if r["speed"]]
@@ -317,14 +317,19 @@ def summarize(label, title, rows):
     if speeds:
         lines.append(f"  מהירות המעבד: בדקה הראשונה {speeds[0]}%, בסוף {speeds[-1]}%, הנמוכה ביותר {min(speeds)}%")
     r = max(x for x in (r_work, r_trend) if x is not None) if (r_work is not None or r_trend is not None) else None
-    if skips or (r is not None and r > 1.0) or trend > 30:
+    loss = loss_in_90_min(r) if r is not None else 0
+    if skips or loss or trend > 30:
         verdict = "לא עומד בקצב"
-        if r is not None and r > 1:
-            verdict += f": בהרצאה של 90 דקות היו הולכות לאיבוד כ-{loss_in_90_min(r)} דקות"
+        if loss:
+            verdict += f": בהרצאה של 90 דקות היו הולכות לאיבוד כ-{loss} דקות"
+    elif r is not None and r > 1.0:   # (just over 1: the lag grows slowly, but a 90-minute lecture loses nothing - it used to say "לא עומד בקצב: 0 דקות")
+        verdict = f"על הגבול: r {r:.2f}, האיחור גדל לאט, אבל בהרצאה של 90 דקות לא היה הולך לאיבוד כלום"
     elif r is not None and r > 0.8:
         verdict = "עומד בקצב, אבל בלי הרבה מרווח (r בין 0.8 ל-1)"
     else:
         verdict = "עומד בקצב"
+    if planned and len(rows) < planned:
+        verdict += f" (הבדיקה נקטעה אחרי {len(rows)} מתוך {planned} דקות: מסקנה חלקית)"
     lines.append("  השורה התחתונה: " + verdict)
     if stop_s is not None and stop_s > 15:
         lines.append("  העצירה ארכה יותר מ-15 שניות (סף ההפצה ב-real-lecture-test.md)")
@@ -335,6 +340,7 @@ def main():
     video = sys.argv[1].strip('"') if len(sys.argv) > 1 else input(
         "לגרור לכאן קובץ הרצאה בעברית (וידאו או שמע, לפחות 35 דקות) ולהקיש Enter,\n"
         "או רק Enter כדי לנגן את ההרצאה בעצמך בדפדפן (הבדיקה תגיד מתי להתחיל): ").strip().strip('"')
+    video = video.lstrip("\ufeff").strip().strip('"')   # (a line piped in from PowerShell starts with a BOM: "הקובץ לא נמצא", 17.12.2026)
     if video in ("", "-"):
         os.environ["LAGTEST_EXTERNAL"] = "1"
     minutes = int(sys.argv[2]) if len(sys.argv) > 2 else 30
@@ -371,7 +377,7 @@ def main():
             f.write("minute,lag_s,lag_show_s,pending_s,work_per_second,lines,cpu_percent,cpu_speed_percent,memory_percent,hevanti_mb\n")
             for r in rows:
                 f.write(",".join(str(r.get(k)) for k in ("minute", "lag", "lag_show", "pending", "load", "lines", "cpu", "speed", "mem", "mb")) + "\n")
-        text, _ = summarize(label, title, rows)
+        text, _ = summarize(label, title, rows, minutes)
         summary += [text, ""]
         if n == 0 and cool and len(runs) > 1 and not only:
             say(f"\nמנוחה של {cool // 60} דקות, כדי שהמעבד יתקרר לפני הריצה השנייה...")

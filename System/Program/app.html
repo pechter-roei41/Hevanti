@@ -93,7 +93,7 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .btn[disabled]{opacity:.5;pointer-events:none}
 
 main{max-width:1240px;margin:0 auto;padding:22px 16px 80px}
-.tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--sunk);border:1px solid var(--line);border-radius:14px;color:var(--fg)}   /* the first-time tip about the settings: closable, shown once */
+.tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;color:var(--fg)}   /* the first-time tip about the settings: closable, shown once */
 .tip span{flex:1 1 260px}
 h1{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,4.5vw,38px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
 h2{font-size:21px;margin:0;text-wrap:balance}
@@ -712,7 +712,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
               <p class="sub">את התשובות כותב Gemini של Google, עם מפתח חינמי משלך. יוצרים אותו פעם אחת ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude או ל‑ChatGPT? אפשר להשתמש בו במקום.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
               <div class="hpaste" id="setupSub" hidden>
-                <p class="sub">איזה מנוי יש לך? הבנתי ישתמש בתוכנה שלו, כאן במחשב.</p>
+                <p class="sub">איזה מנוי יש לך? הבנתי ישתמש בתוכנה שלו, כאן במחשב. אפשר גם לדלג ולחבר אחר כך, בהגדרות ← מפתח.</p>
                 <div class="row" id="setupSubApps" role="group" aria-label="איזה מנוי"></div>
                 <p class="sub" id="setupSubHow"></p>
                 <p class="capstat" id="setupSubStat" role="status"></p>
@@ -1118,7 +1118,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומר ובודק לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT. הבנתי מפעיל במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודק לבד מה חסר ומוביל צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקין אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודק שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT (אפשר גם לדלג ולחבר אחר כך, ב<b>הגדרות ← מפתח</b>). הבנתי מפעיל במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודק לבד מה חסר ומוביל צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקין אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודק שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
           <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכול לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכול להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
@@ -1155,7 +1155,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
-          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>.</li>
+          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>, וגם האחרונה ביניהן.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום, מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
@@ -1926,7 +1926,7 @@ function drawSetupSub() {
 async function setupSubPick(id) {
   const m = (app && app.math) || {}, a = (m.cli_apps || {})[id] || {};
   for (const b of $("#setupSubApps").children) b.setAttribute("aria-pressed", b.dataset.app === id ? "true" : "false");
-  $("#setupSubHow").textContent = "הבנתי יבדוק אם התוכנה של " + a.name + " (" + a.app + ") מותקנת ומחוברת, ויוביל אותך בכל צעד שחסר.";
+  $("#setupSubHow").textContent = "הבנתי יבדוק אם " + a.app + " (התוכנה של " + a.name + ") מותקנת ומחוברת, ויוביל אותך בכל צעד שחסר.";
   for (const b of $("#setupSubApps").children) b.disabled = true;
   await cliFlow(id, $("#setupSubStat"), $("#setupSubAct"), async () => {
     $("#setupSubStat").textContent = ""; $("#setupSubHow").textContent = "";
@@ -2390,8 +2390,9 @@ function drawHomeDay() {
     b.addEventListener("click", () => { location.hash = "c=" + encodeURIComponent(c.name); });
     li.appendChild(b); return li;
   }));
-  // the last three lectures (after the one in the green card)
-  const rest = items.slice(1, 4);
+  // the last three lectures, the one in the green card too (17.12.2026, Roei: a lecture that just ended was missing from this list -
+  // a no-GPU laptop test looked for it there, and the guide says it waits there)
+  const rest = items.slice(0, 3);
   $("#hRecentSec").hidden = !rest.length;
   $("#hRecent").replaceChildren(...rest.map(x => {
     const li = el("li"), t = el("div", "t"), name = el("b", "", lecName(x)), course = x.course && x.course !== NO_COURSE ? x.course : "";

@@ -297,6 +297,9 @@ with sync_playwright() as p:
     check("day: lecture number counted in the course", "הרצאה 2" in pg.inner_text("#resTitle"), pg.inner_text("#resTitle"))
     check("day: two course cards", pg.locator("#hCourses li").count() == 2)
     check("day: three recent lectures, each with 'פתיחה'", pg.locator("#hRecent li").count() == 3 and pg.locator("#hRecent button").count() == 3)
+    check("day: the newest lecture (in the green card) is in the recent list too, first",
+          pg.evaluate("document.querySelector('#hRecent li b').textContent") in pg.evaluate("document.querySelector('#resTitle').textContent"),
+          pg.evaluate("[document.querySelector('#hRecent li b').textContent, document.querySelector('#resTitle').textContent]"))
     pg.click("#startQuick")
     pg.wait_for_timeout(400)
     check("day: 'התחלת הרצאה' only asks for the quick-start window", "quick_new" in cmds, cmds)

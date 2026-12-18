@@ -197,7 +197,8 @@ with sync_playwright() as p:
     pg.evaluate("__a.askHere('שאלה בזמן עומס')")
     err = pg.evaluate("[...__d.querySelectorAll('.qa.err .a')].pop().textContent")
     check("Gemini busy (not the quota): the page says so", "עמוס" in err, err)
-    check("...and offers no other AI (it is not the quota)", pg.evaluate("__d.querySelectorAll('.alt-box').length") == before, before)
+    # (asking again drops the earlier failed blocks, with their offers: 17.12.2026 - so the new block itself is what is checked)
+    check("...and offers no other AI (it is not the quota)", pg.evaluate("[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box').length") == 0, before)
     # the send button names who answers (17.12.2026, a real run: it said "Gemini" while Claude was answering through the subscription)
     TIP = "__d.querySelector('button.here').title"
     check("the send button: with the key, Gemini answers here", pg.evaluate(TIP).startswith("Gemini עונה כאן"), pg.evaluate(TIP))
@@ -272,8 +273,9 @@ with sync_playwright() as p:
     reset()
     del ctx_asked[:]
     mini.wait_for_selector("#miss button[data-m='7']", state="visible", timeout=10000)
+    mini.evaluate("document.querySelectorAll('.alt-box').forEach(b => b.dataset.old = '1')")   # (a new failure replaces the old block: wait for a new offer)
     mini.click("#miss button[data-m='7']")
-    mini.wait_for_function("document.querySelectorAll('.alt-box').length >= 2", timeout=15000)
+    mini.wait_for_function("document.querySelector('.alt-box:not([data-old])')", timeout=15000)
     with mini.expect_popup() as pop:
         mini.evaluate(f"{last_alt()}.querySelector('.ais button:nth-child(2)').click()")
     pop.value.close()

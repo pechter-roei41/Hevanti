@@ -189,6 +189,9 @@ jobs:
       - name: Icons are not leaked
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_icons.py
+      - name: The lag test's own verdict (tools/lag-test) - on the edge, a cut run, a piped path
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_lag_run.py
       - name: Recordings from Panopto
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_panopto.py
