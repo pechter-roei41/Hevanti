@@ -83,6 +83,8 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .btn{border:0;border-radius:12px;padding:9px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
 .btn:hover{filter:brightness(1.07)}
 .btn.ghost:hover{background:var(--accent-soft);filter:none}
+.btn.quiet:hover{background:var(--line);filter:none}
+.btn.danger:hover{background:var(--surface);filter:brightness(.97)}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);padding:7px 15px}
 .btn.quiet{background:var(--sunk);color:var(--fg)}
 .btn.danger{background:transparent;color:var(--rec);border:1.5px solid var(--rec);padding:7px 15px}
@@ -653,6 +655,16 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .seg.glide-on button,.seg.glide-on button[aria-pressed="true"]{background:transparent;box-shadow:none}
 /* hover (17.12.2026): a button never moves or casts a shadow under the mouse; it is coloured instead. An outline button fills
    with the soft green (as the home "התחלת הרצאה"), a solid one gets a little brighter. Same with motion on or off. */
+/* hover on every button (18.12.2026): the ones that had none get a colour too (an audit with :hover forced on every control) */
+.brand:hover{background:var(--sunk);border-radius:999px}
+.big .bigx:hover{background:var(--sunk)}
+.seg button:not([aria-pressed="true"]):hover{background:var(--accent-soft)}
+.seg.glide-on button:not([aria-pressed="true"]):hover{background:var(--sunk)}
+.tabs button:not([aria-pressed="true"]):hover{border-color:var(--accent);background:var(--accent-soft)}
+.ptabs button:not([aria-selected="true"]):hover{border-color:var(--accent);background:var(--accent-soft)}
+.ctabs button:not([aria-selected="true"]):hover{border-color:var(--accent);background:var(--accent-soft)}
+.linkish:not(:disabled):hover{background:var(--accent-soft);border-radius:6px}
+.pano summary:hover,.log summary:hover,.shotdelbox summary:hover,li.shot details.ocr summary:hover,.fold>summary:hover,.moremenu summary:hover{background:var(--sunk);border-radius:8px}
 </style>
 </head>
 <body>
