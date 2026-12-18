@@ -649,6 +649,10 @@ L.TAIL_BUDGET_S = 20
 check("stopped with a backlog: the last seconds are kept to transcribe after the lecture, and said",
       any(L.KEEP_NOTE in x and "אחרונות" in x for x in tr) and kept_now(), tr[-3:])
 check("...and the lecture is still saved within seconds", took < 15 and tr[-1].startswith("# סוף"), took)
+_src = open(L.__file__, encoding="utf-8").read()
+_kb = _src[_src.index("kept.save(resample(rest, buf_sr), rest_t)"):][:400]
+check("...and only its newest piece is drafted: the rest is transcribed after the lecture anyway (the stop took 16.5 s on a no-GPU laptop)",
+      "tail_draft(rest, buf_sr, TAIL_DRAFT_KEPT_BUDGET_S)" in _kb and L.TAIL_DRAFT_KEPT_BUDGET_S == 0, _kb[:200])
 
 # the lecture is renamed or moved before its kept sound is transcribed: the sound follows it
 jobs = kept_now()

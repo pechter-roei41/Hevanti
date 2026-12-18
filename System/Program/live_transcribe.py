@@ -11030,6 +11030,8 @@ def tail_draft_line(text):
 
 TAIL_DRAFT_PIECE_S = (8, 12)   # the quick draft of the skipped end is written as lines of this many seconds (cut in a pause), not one line of a minute
 TAIL_DRAFT_BUDGET_S = 8         # ...and is given at most this long too: a laptop far behind does not draft minutes of sound (review of 6.12.2026)
+TAIL_DRAFT_KEPT_BUDGET_S = 0    # ...but when that sound is kept (transcribed in full after the lecture, its draft lines replaced then), only the newest
+                                # piece is drafted: the stop took 16.5 s on a laptop with no graphics card, 8 of them drafting lines soon replaced (17.12.2026)
 
 
 def tail_draft_cuts(n, sr, cut=None):
@@ -14468,7 +14470,7 @@ def run_live(sess, lang, course=""):
         warn_lag(lag)
         return True
 
-    def tail_draft(buf, buf_sr):
+    def tail_draft(buf, buf_sr, budget=None):
         """The quick draft of the sound a stopping lecture has no time to transcribe: ([(start sample, line)] in time order, the first sample the
         draft heard). It drafts the newest pieces first, within TAIL_DRAFT_BUDGET_S; ([], len(buf)) when there is no quick draft."""
         qd = quick[0]
@@ -14476,7 +14478,7 @@ def run_live(sess, lang, course=""):
             return [], len(buf)
         lo, hi = TAIL_DRAFT_PIECE_S
         cuts = tail_draft_cuts(len(buf), buf_sr, lambda a: find_cut(buf[a:], buf_sr, lo, hi))
-        done, until = [], time.time() + TAIL_DRAFT_BUDGET_S
+        done, until = [], time.time() + (TAIL_DRAFT_BUDGET_S if budget is None else budget)
         try:
             for a, b in reversed(cuts):
                 if done and time.time() >= until:
@@ -14501,7 +14503,7 @@ def run_live(sess, lang, course=""):
                 rest_t = buf_t + pos / buf_sr
                 if kept is not None and kept.save(resample(rest, buf_sr), rest_t):
                     # kept: transcribed in full after the lecture (its quick-draft lines, written now, are replaced then)
-                    lines, heard = tail_draft(rest, buf_sr)
+                    lines, heard = tail_draft(rest, buf_sr, TAIL_DRAFT_KEPT_BUDGET_S)
                     if lines:
                         cuts = [a for a, _ in lines] + [len(rest)]
                         for (a, line), b in zip(lines, cuts[1:]):
