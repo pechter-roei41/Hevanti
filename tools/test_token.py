@@ -50,7 +50,7 @@ def get(path, cookie=None, headers=None):
 
 for path in ("/", "/mini", "/quick", "/player"):
     st, hd, body = get(path)
-    check(f"a page without the secret: {path} is refused", st == 403 and "הבנתי נפתחת רק מהקיצור" in body.decode("utf-8"), (st, body[:80]))
+    check(f"a page without the secret: {path} is refused", st == 403 and "הבנתי נפתח רק מהקיצור" in body.decode("utf-8"), (st, body[:80]))
 for path in ("/api/app", "/api/library", "/api/live", "/api/diag", "/api/transcript?f=x", "/shot", "/shots/a.jpg", "/media"):
     st, hd, body = get(path)
     check(f"what the pages show, without the secret: {path} is refused", st == 403, st)

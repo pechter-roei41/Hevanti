@@ -114,6 +114,7 @@ The student is listening to a lecture while using it, so the system is quiet. Su
 - One solid-green action per screen; everything else is a hairline outline or a quiet fill.
 - Flat by default: tonal layers and a 1px hairline, one soft shadow for the primary action only.
 - Hebrew first and right-to-left: empty text boxes start at the right, shortcut keys stay left-to-right.
+- Hebrew grammar: Hevanti speaks of itself in the masculine ("הבנתי מתמלל", "הבנתי בודק"); the student is addressed in a form that fits everyone (plural "תפתחו", infinitive "לבחור", impersonal "בוחרים", or the written "שלך"), never "אתה" or "את".
 - Warm in both themes: cream paper by day, warm dark paper at night.
 - One logo, drawn the same at every size: a bubble with a short tail and the letter ה.
 

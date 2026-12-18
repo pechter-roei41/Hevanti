@@ -213,7 +213,7 @@ async function poll() {
     fails++;
     if (fails >= 3 && !closedMsg) {
       closedMsg = true;
-      msg("הכלי נסגר. הסרטון ימשיך רק עד איפה שהוא כבר נטען, וה-AI המחובר לא יודע איפה אתה. " +
+      msg("הבנתי נסגר. הסרטון ימשיך רק עד איפה שהוא כבר נטען, וה-AI המחובר לא יודע לאיזו דקה הגעת. " +
           "כדי להמשיך: להפעיל שוב את הבנתי (מהקיצור) ולפתוח את ההקלטה מהספרייה.");
       $("#chip").textContent = "הכלי סגור"; $("#chip").className = "chip err";
     }
@@ -421,7 +421,7 @@ v.addEventListener("loadedmetadata", () => { drawBar(); if (!resumed && st.resum
 v.addEventListener("error", () => {
   const code = v.error ? v.error.code : 0;
   msg("הדפדפן לא מצליח לנגן את הקובץ הזה (סוג קובץ שהדפדפן לא מכיר). התמלול והשקופיות כאן בכל זאת. " +
-      "אפשר לצפות בנגן אחר, ולכתוב בשאלה איפה אתה (למשל: אני ב-34:10).");
+      "אפשר לצפות בנגן אחר, ולכתוב בשאלה לאיזו דקה הגעת (למשל: אני ב-34:10).");
   fetch("/api/place", {method: "POST", body: JSON.stringify({error: "media " + code})}).catch(() => {});
 });
 function resume() {
