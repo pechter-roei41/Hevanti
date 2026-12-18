@@ -1676,7 +1676,7 @@ def setup_download_models(quiet_s=SETUP_QUIET_S):
     installed, in a window of their own with the progress, so that the first launch only asks how to answer. A download that cannot
     finish here (no internet, the window closed) is not an error: what came down stays, and Hevanti goes on from it when it opens.
     Returns 0 always (the setup goes on)."""
-    show("הבנתי מורידה עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת). אפשר לסגור את החלון: ההורדה תמשיך כשהבנתי תיפתח.")
+    show("הבנתי מוריד עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת). אפשר לסגור את החלון: ההורדה תמשיך כשהבנתי תיפתח.")
     if not model_on_disk("he"):
         model_download("he")
         moved, since = DL_BYTES[0], time.monotonic()
@@ -1694,12 +1694,12 @@ def setup_download_models(quiet_s=SETUP_QUIET_S):
                 if c is not None:
                     c.set()
                 sys.stdout.write("\n")
-                show("ההורדה לא מתקדמת (אין אינטרנט?). מה שכבר ירד נשמר, והבנתי תמשיך ממנו כשתיפתח.")
+                show("ההורדה לא מתקדמת (אין אינטרנט?). מה שכבר ירד נשמר, והבנתי ימשיך ממנו כשייפתח.")
                 time.sleep(2)
                 return 0
         sys.stdout.write("\n")
         if st != "ready":
-            show("מודל התמלול לא ירד עד הסוף: " + (MODEL_DL["he"]["error"] or "") + " הבנתי תמשיך את ההורדה כשתיפתח.")
+            show("מודל התמלול לא ירד עד הסוף: " + (MODEL_DL["he"]["error"] or "") + " הבנתי ימשיך את ההורדה כשייפתח.")
             time.sleep(3)
             return 0
     show("מודל התמלול בעברית מוכן.")
@@ -3268,7 +3268,7 @@ class OcrWorker(threading.Thread):
             self.cfg = ocr_config(self.exe) if self.exe else None
             self.ready = self.cfg is not None
             if not self.ready:
-                log("טיפ: כדי שהבנתי תקרא את הטקסט בשקופיות (חיפוש בשקופיות, מילים באנגלית לתמלול), "
+                log("טיפ: כדי שהבנתי יקרא את הטקסט בשקופיות (חיפוש בשקופיות, מילים באנגלית לתמלול), "
                     "להריץ פעם אחת את install_ocr בתיקייה System.")
         return self.ready
 
@@ -4296,13 +4296,13 @@ def _stream_warning(text_seen, block, finish):
 CLI_APPS = {
     "claude": {"name": "Claude", "app": "Claude Code", "exe": "claude", "login": "claude auth login", "winget": "Anthropic.ClaudeCode",
                "login_args": ["auth", "login"], "status_args": ["auth", "status"], "site": "claude.com/claude-code",
-               "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
+               "install": "לוחצים \"התקנה\" והבנתי יתקין אותו."},
     "codex": {"name": "ChatGPT", "app": "Codex", "exe": "codex", "login": "codex login", "winget": "OpenAI.Codex",
               "login_args": ["login"], "status_args": ["login", "status"], "site": "developers.openai.com/codex",
-              "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
+              "install": "לוחצים \"התקנה\" והבנתי יתקין אותו."},
     "agy": {"name": "Gemini", "app": "Antigravity", "exe": "agy", "login": "agy login", "winget": "Google.AntigravityCLI",
             "login_args": ["login"], "status_args": ["login", "--status"], "site": "antigravity.google/docs/cli",
-            "install": "לוחצים \"התקנה\" והבנתי תתקין אותו."},
+            "install": "לוחצים \"התקנה\" והבנתי יתקין אותו."},
 }
 # Which model answers through the subscription (17.12.2026): fast, balanced, advanced. The first is the default: a live question wants a
 # quick answer, and it uses less of the plan. Claude Code's names are its aliases (the latest of each kind; tried for real). Codex's come
@@ -5034,7 +5034,7 @@ def now_line(now=None):
     return f"(השעה עכשיו במחשב של הסטודנט: {now.strftime('%H:%M')}, יום {_DAYS_HE[now.weekday()]}, {now.day}.{now.month}.{now.year})"
 
 
-IMAGE_NOTE = ("(התמונה היא צילום מסך שהבנתי צילמה לבד מהמסך של הסטודנט בזמן ההרצאה; הסטודנט לא העלה אותה, אז לא לכתוב "
+IMAGE_NOTE = ("(התמונה היא צילום מסך שהבנתי צילם לבד מהמסך של הסטודנט בזמן ההרצאה; הסטודנט לא העלה אותה, אז לא לכתוב "
               "\"התמונה שהעלית\" אלא \"בשקופית\" או \"על המסך\". אם רובה ריק, שחור או אפור, להתעלם ממנה.)")   # laptop test 12.12.2026
 
 
@@ -5944,7 +5944,7 @@ class YtNow(LiveNow):
                f"סרטון: {title} ({self.url})",
                f"אתה כאן: {hms(pos)}{dur} ({'מתנגן' if playing else 'בהשהיה'})" + ("" if alive else " - הנגן סגור"),
                f"עודכן: {datetime.datetime.now():%H:%M:%S}",
-               f"תמלול מלא: {self.transcript_rel} (רק החלקים שכבר נוגנו - הבנתי מתמללת תוך כדי צפייה)"]
+               f"תמלול מלא: {self.transcript_rel} (רק החלקים שכבר נוגנו - הבנתי מתמלל תוך כדי צפייה)"]
         sl = self.slide_at(pos)
         if sl:
             out.append(f"השקופית שעל המסך עכשיו: {sl[1]} (מ-{hms(sl[0])})")
@@ -6534,7 +6534,7 @@ def silenced_notice(state, silenced, now):
         state["silenced_since"] = now
     if now - state["silenced_since"] < SILENCED_WARN_S:
         return None
-    return "הרמקולים מושתקים במחשב, אז הבנתי לא שומעת את ההרצאה. להחזיר את הקול (אפשר גם עם אוזניות)."
+    return "הרמקולים מושתקים במחשב, אז הבנתי לא שומע את ההרצאה. להחזיר את הקול (אפשר גם עם אוזניות)."
 
 
 class AudioInput:
@@ -7622,7 +7622,7 @@ def project_instructions(course, app):
     cloud = (f'בתיקייה "{MIRROR_DIR_NAME}/{clean_name(course)}" ב-Google Drive' if mirror else
              "בתיקיית הסנכרון לענן של הבנתי (עוד לא הופעלה: \"סנכרון לענן\" בחיבור AI)")
     if app == "claude":
-        return (f'הפרויקט הזה הוא הקורס "{course}". ההרצאות שלו בהבנתי (Hevanti), שמחוברת אליך בכלים של hevanti.\n'
+        return (f'הפרויקט הזה הוא הקורס "{course}". ההרצאות שלו בהבנתי (Hevanti), שמחובר אליך בכלים של hevanti.\n'
                 f'בכל שאלה על הקורס או על ההרצאה ("מה הוא אמר עכשיו?", "מה כתוב בשקופית?", "תכין מבחן תרגול"): '
                 f'להשתמש בכלים של hevanti ותמיד לתת course="{course}". קודם now על מה שקורה עכשיו; transcript '
                 'להרצאה של הקורס (whole_course=true לכל הקורס, part=2,3 כשארוך); slide לשקופית; search לחיפוש.\n'
@@ -7845,7 +7845,7 @@ def set_mirror(path):
         return {"ok": False, "error": "התיקייה לא נמצאה. צריך את Google Drive למחשב (או OneDrive) מותקן ומחובר."}
     norm = lambda x: os.path.normcase(os.path.realpath(x))
     if norm(path) not in {norm(b) for _a, b in find_cloud_folders()}:   # only a cloud folder Hevanti found itself: never any folder or a network share (audit #29)
-        return {"ok": False, "error": "אפשר לסנכרן רק לתיקייה של Google Drive או OneDrive שהבנתי מצאה במחשב."}
+        return {"ok": False, "error": "אפשר לסנכרן רק לתיקייה של Google Drive או OneDrive שהבנתי מצא במחשב."}
     save_settings(mirror=path)
     MIRROR.start()
     MIRROR.lectures_changed()
@@ -10046,8 +10046,8 @@ SITE_HOSTS = ("vimeo.com", "zoom.us", "panopto", "kaltura", "facebook.com", "fb.
 # while it plays on the screen.
 YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com",
                  "yewtu.be", "piped.video", "piped.kavin.rocks", "invidio.us", "invidious.io", "inv.nadeko.net")   # (YouTube front-ends: the same videos)
-YOUTUBE_MSG = ("הבנתי לא מורידה סרטונים מיוטיוב (התנאים של יוטיוב לא מתירים). אפשר להדביק כאן את הקישור של הסרטון ביוטיוב: "
-               "הוא ייפתח בנגן של יוטיוב בתוך הבנתי, והבנתי תתמלל ותצלם את השקופיות תוך כדי צפייה.")   # (10.12.2026: it said to open
+YOUTUBE_MSG = ("הבנתי לא מוריד סרטונים מיוטיוב (התנאים של יוטיוב לא מתירים). אפשר להדביק כאן את הקישור של הסרטון ביוטיוב: "
+               "הוא ייפתח בנגן של יוטיוב בתוך הבנתי, והבנתי יתמלל ותצלם את השקופיות תוך כדי צפייה.")   # (10.12.2026: it said to open
                # the video in YouTube and choose "live lecture"; a YouTube link pasted here opens in the official player since 2.x)
 
 
@@ -10188,7 +10188,7 @@ LINK_MESSAGES = {
 }
 
 
-PANOPTO_MSG = ("הקלטה בפנופטו דורשת התחברות, אז הבנתי לא יכולה להוריד אותה מהקישור. במקום זה: \"הרצאה מוקלטת\" ← "
+PANOPTO_MSG = ("הקלטה בפנופטו דורשת התחברות, אז הבנתי לא יכול להוריד אותה מהקישור. במקום זה: \"הרצאה מוקלטת\" ← "
                "\"הקלטה מפנופטו\" - גוררים פעם אחת את הכפתור לשורת הסימניות, ואז לוחצים עליו כשההקלטה פתוחה בפנופטו.")
 
 
@@ -11235,7 +11235,7 @@ class App:
             s = self.session
         if quitting and short_on_quit(s):   # Hevanti closes right after a lecture started: it is not saved (10.12.2026: it was)
             discard = True
-            log("ההרצאה נמחקה (הבנתי נסגרה מיד אחרי שההרצאה התחילה).")
+            log("ההרצאה נמחקה (הבנתי נסגר מיד אחרי שההרצאה התחילה).")
         if s is not None and not s.done:
             s.discard = bool(discard) or (quitting and s.discard)
             if not s.stop.is_set():
@@ -11298,7 +11298,7 @@ class App:
                 old = self.session
             if old is not None and old.stop.is_set() and not old.done:   # still writing the last seconds of the one that was stopped
                 return {"ok": False, "stopping": True,
-                        "error": "הבנתי עוד מסיימת לתמלל את ההרצאה הקודמת. אפשר להתחיל חדשה ברגע שהיא מסיימת (כמה שניות)."}
+                        "error": "הבנתי עוד מסיים לתמלל את ההרצאה הקודמת. אפשר להתחיל חדשה ברגע שהוא מסיים (כמה שניות)."}
         if a in ("start_live", "start_youtube", "start_recording"):   # no transcription model on the computer: nothing starts (it downloads first)
             blocked = model_gate(d.get("lang"))
             if blocked:
@@ -11665,9 +11665,9 @@ class App:
                 time.sleep(TAB_CLOSED_WAIT_S)
                 if self.page_seen < t0:
                     if _button_keeps_running():   # the floating button is on: Hevanti stays running (the next lecture starts from the button); it closes with the black window
-                        log("חלון האפליקציה נסגר, אבל הכפתור הצף פועל - הבנתי נשארת פועלת.")
+                        log("חלון האפליקציה נסגר, אבל הכפתור הצף פועל - הבנתי נשאר פועל.")
                         return
-                    log("הטאב של הבנתי נסגר - הבנתי נסגרת.")
+                    log("הטאב של הבנתי נסגר - הבנתי נסגר.")
                     self.quit_evt.set()
             threading.Thread(target=later, daemon=True).start()
             return {"ok": True}
@@ -12600,7 +12600,7 @@ def _app_handler():
 
         def _no_token_page(self):
             body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
-                    "הבנתי נפתחת רק מהקיצור שלה (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם."
+                    "הבנתי נפתח רק מהקיצור שלו (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם."
                     # a Panopto bookmark dragged before 2.27 still opens /#rec=...: pass the link on to SEND_PATH (the part after # never reaches the server)
                     "<script>if(/^#rec=/.test(location.hash))location.replace('" + SEND_PATH + "?'+location.hash.slice(1))</script>").encode("utf-8")
             self.close_connection = True
@@ -13932,7 +13932,7 @@ def main():
             except Exception:
                 save_error("relaunch")
                 open_start_window(make_link(url, token), act)   # (an older copy that does not know "relaunch")
-            log(f"{PRODUCT} כבר פועלת. הבאתי את החלון שלה לקדמה.")
+            log(f"{PRODUCT} כבר פועל. הבאתי את החלון שלו לקדמה.")
             return "forwarded"
         log("שים לב: נראה שהכלי כבר פתוח בחלון אחר (אולי גרסה ישנה). כדאי לסגור אותו - שני חלונות מתמללים פעמיים.")
     server = AppServer()
@@ -13980,7 +13980,7 @@ def main():
     if kept_jobs():   # sound kept from a lecture that ended with Hevanti closing before it was transcribed: done now, in the background
         kick_catchup()
     show("=" * 50)
-    show(f"{PRODUCT} פועלת. האפליקציה נפתחה בדפדפן. אם לא נפתחה: {APP.link()}")
+    show(f"{PRODUCT} פועל. האפליקציה נפתחה בדפדפן. אם לא נפתחה: {APP.link()}")
     show("החלון הזה הוא הסימן שהאפליקציה פועלת. אפשר למזער אותו. סגירה שלו עוצרת אותה.")
     show("=" * 50)
     app_gone = False
@@ -13989,13 +13989,13 @@ def main():
             s = APP.session
             idle = (s is None or s.done) and not catchup_busy()   # (kept sound still being transcribed keeps Hevanti running, like a recording in the background)
             if idle and time.time() - APP.last_seen > IDLE_EXIT_S and not _button_keeps_running():
-                log(f"האפליקציה סגורה ושום דבר לא רץ כבר {max(1, round(IDLE_EXIT_S / 60))} דקות - {PRODUCT} נסגרה. כדי לפתוח שוב: מהקיצור של הבנתי.")
+                log(f"האפליקציה סגורה ושום דבר לא רץ כבר {max(1, round(IDLE_EXIT_S / 60))} דקות - {PRODUCT} נסגר. כדי לפתוח שוב: מהקיצור של הבנתי.")
                 break
             if idle and (app_window_closed() or app_gone):   # the app's window was closed with nothing running: the tool closes too, unless the floating button is on (it stays: the next lecture starts from it)
                 app_gone = True
                 if _button_keeps_running():
                     continue
-                log(f"החלון של {PRODUCT} נסגר - {PRODUCT} נסגרת.")
+                log(f"החלון של {PRODUCT} נסגר - {PRODUCT} נסגר.")
                 break
             if not idle:
                 app_gone = False
@@ -14014,7 +14014,7 @@ def main():
         try:
             now_text = open(NOW_FILE, encoding="utf-8").read() if os.path.exists(NOW_FILE) else ""
             if not now_text or "הרצאה חיה - התמלול רץ" in now_text or "סרטון יוטיוב - התמלול רץ" in now_text:
-                write_now_file(f"מצב: {PRODUCT} סגורה - אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n")
+                write_now_file(f"מצב: {PRODUCT} סגור - אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n")
         except OSError:
             pass
     return "closed"

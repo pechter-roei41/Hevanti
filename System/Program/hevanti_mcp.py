@@ -428,14 +428,14 @@ class Server:
         where = f" בקורס \"{cur}\"" if cur else ""
         if first.startswith("מצב: הרצאה חיה"):
             if age > LIVE_STALE_S:
-                return (f"סטטוס: נראה שהתמלול נעצר - הקובץ לא התעדכן כבר {int(age // 60)} דקות (ייתכן שהבנתי נסגרה "
+                return (f"סטטוס: נראה שהתמלול נעצר - הקובץ לא התעדכן כבר {int(age // 60)} דקות (ייתכן שהבנתי נסגר "
                         "או שההרצאה נעצרה). אל תניח שההרצאה עדיין רצה.")
             return (f"סטטוס: 🔴 הרצאה חיה רצה עכשיו{where}. אם השאלה קשורה לחומר - הסבר אותה בהקשר של מה שנאמר "
                     "עכשיו ושל השקופית (בקצרה, הסטודנט מקשיב).")
         if first.startswith(("מצב: צפייה", "מצב: סרטון")):
             if age > REC_STALE_S:   # (Hevanti was closed or crashed while a recording was open: the file stays as it was)
                 return (f"סטטוס: הקובץ לא התעדכן כבר {int(age // 60)} דקות, אז אולי הסטודנט כבר לא צופה "
-                        "(ייתכן שהבנתי נסגרה). אל תניח שהוא עדיין צופה, ובדוק אם השאלה קשורה להקלטה.")
+                        "(ייתכן שהבנתי נסגר). אל תניח שהוא עדיין צופה, ובדוק אם השאלה קשורה להקלטה.")
             return f"סטטוס: הסטודנט צופה עכשיו בהקלטה או בסרטון{where}. השאלה כנראה על המקום שהוא נמצא בו."
         return "סטטוס: אין כרגע הרצאה חיה. אפשר לענות כרגיל, ולהשתמש ב-`transcript` ו-`moment` להרצאות שנשמרו."
 
@@ -445,7 +445,7 @@ class Server:
             return [text(err)]
         body = self.lib.now_text()
         if not body.strip():
-            return [text("הבנתי לא פועלת כרגע, או שעוד לא התחילה הרצאה (אין now_watching.txt). "
+            return [text("הבנתי לא פועל כרגע, או שעוד לא התחילה הרצאה (אין now_watching.txt). "
                          "אפשר להשתמש ב-`lectures` וב-`transcript` להרצאות שכבר נשמרו.")]
         out = []
         status = self.now_status(body)
