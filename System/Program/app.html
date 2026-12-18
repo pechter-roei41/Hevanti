@@ -91,7 +91,7 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .btn[disabled]{opacity:.5;pointer-events:none}
 
 main{max-width:1240px;margin:0 auto;padding:22px 16px 80px}
-.tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--sunk);border:1px solid var(--line);border-radius:14px;color:var(--fg)}   /* the first-time tip about the settings: closable, shown once */
+.tip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:14px;color:var(--fg)}   /* the first-time tip about the settings: closable, shown once */
 .tip span{flex:1 1 260px}
 h1{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,4.5vw,38px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
 h2{font-size:21px;margin:0;text-wrap:balance}
@@ -700,7 +700,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
               <p class="sub">את התשובות כותב Gemini של Google, עם מפתח חינמי משלך. יוצרים אותו פעם אחת ומדביקים כאן. המפתח נשמר מוצפן, רק במחשב הזה. כבר יש לך מנוי ל‑Claude או ל‑ChatGPT? אפשר להשתמש בו במקום.</p>
               <div class="row"><button class="btn" id="setupGo" type="button">יצירת מפתח והדבקה</button><button class="btn ghost" id="setupSubGo" type="button" aria-expanded="false" aria-controls="setupSub">יש לי מנוי</button></div>
               <div class="hpaste" id="setupSub" hidden>
-                <p class="sub">איזה מנוי יש לך? הבנתי תשתמש בתוכנה שלו, כאן במחשב.</p>
+                <p class="sub">איזה מנוי יש לך? הבנתי תשתמש בתוכנה שלו, כאן במחשב. אפשר גם לדלג ולחבר אחר כך, בהגדרות ← מפתח.</p>
                 <div class="row" id="setupSubApps" role="group" aria-label="איזה מנוי"></div>
                 <p class="sub" id="setupSubHow"></p>
                 <p class="capstat" id="setupSubStat" role="status"></p>
@@ -1106,7 +1106,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומרת ובודקת לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT. הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודקת לבד מה חסר ומובילה צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקינה אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודקת שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT (אפשר גם לדלג ולחבר אחר כך, ב<b>הגדרות ← מפתח</b>). הבנתי מפעילה במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודקת לבד מה חסר ומובילה צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקינה אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודקת שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
           <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכולה לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכולה להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
@@ -1914,7 +1914,7 @@ function drawSetupSub() {
 async function setupSubPick(id) {
   const m = (app && app.math) || {}, a = (m.cli_apps || {})[id] || {};
   for (const b of $("#setupSubApps").children) b.setAttribute("aria-pressed", b.dataset.app === id ? "true" : "false");
-  $("#setupSubHow").textContent = "הבנתי תבדוק אם התוכנה של " + a.name + " (" + a.app + ") מותקנת ומחוברת, ותוביל אותך בכל צעד שחסר.";
+  $("#setupSubHow").textContent = "הבנתי תבדוק אם " + a.app + " (התוכנה של " + a.name + ") מותקנת ומחוברת, ותוביל אותך בכל צעד שחסר.";
   for (const b of $("#setupSubApps").children) b.disabled = true;
   await cliFlow(id, $("#setupSubStat"), $("#setupSubAct"), async () => {
     $("#setupSubStat").textContent = ""; $("#setupSubHow").textContent = "";

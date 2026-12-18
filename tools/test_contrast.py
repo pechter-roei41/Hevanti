@@ -51,6 +51,7 @@ TEXT, GRAPHIC = 4.5, 3.0
 PAIRS = [
     # (what, light foreground, light background, dark foreground, dark background, minimum)
     ("player: the notice's second line (muted) on its green bar (accent-soft)", "css:--muted", "css:--accent-soft", "cssdark:--muted", "cssdark:--accent-soft", TEXT),
+    ("home: the first-time settings tip (ink) on its green bar (accent-soft)", "css:--fg", "css:--accent-soft", "cssdark:--fg", "cssdark:--accent-soft", TEXT),
     ("player: the notice's title (ink) on its green bar (accent-soft)", "css:--fg", "css:--accent-soft", "cssdark:--fg", "cssdark:--accent-soft", TEXT),
     ("placeholder (ink-muted) on a field of paper", "ink-muted", "paper", "night-muted", "night-paper", TEXT),
     ("placeholder (ink-muted) on a sheet", "ink-muted", "sheet", "night-muted", "night-sheet", TEXT),
