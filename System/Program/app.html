@@ -682,6 +682,7 @@ main{max-width:1320px;padding:26px 32px 80px}
   .axbar.draw .axstrip .bm{animation:ax-star .3s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards}
   .axbar.draw .bq{animation:ax-in .2s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards}
 }
+@media (prefers-reduced-motion:no-preference){.bq.new{animation:hv-pop .5s cubic-bezier(.2,.8,.2,1)}}   /* the bubble of an answer that has just been saved lands on the axis */
 @keyframes ax-open{from{transform:none}}
 @keyframes ax-star{0%{transform:scale(.4);opacity:0}15%{opacity:1}60%{transform:scale(1.25)}100%{transform:scale(1)}}
 @keyframes ax-in{from{opacity:0}}
@@ -2671,6 +2672,10 @@ function timeAxis(host) {
       bar.querySelectorAll(".bq").forEach(x => x.style.setProperty("--d", after.toFixed(3) + "s"));
       bar.classList.add("draw"); afterMotion(bar, () => { if (strip.contains(veil)) whole(); });
     },
+    land(i) {   // the question that has just been answered: its bubble pops, once
+      const x = bar.querySelectorAll(".bq")[d.qa.findIndex(q => q.i === i)]; if (host.hidden || !x) return;
+      x.classList.add("new"); afterMotion(x, () => x.classList.remove("new"));
+    },
     now(t) { whole(); const k = slideAt(t); lit.hidden = k < 0; pos = t; stop = null; move(t, null, false);
       if (k >= 0) { const a = d.slides[k].t, b = k + 1 < d.slides.length ? d.slides[k + 1].t : d.len; lit.style.setProperty("--x", pct(a, d.len).toFixed(2) + "%"); lit.style.width = (pct(b, d.len) - pct(a, d.len)).toFixed(2) + "%"; } },
     reset() { pos = 0; stop = null; lit.hidden = true; },
@@ -3854,7 +3859,7 @@ function drawPastMarkRows() {
       if (!pastAskBox || !pastAskBox.builtin()) { toast("כדי לקבל תשובה בתוך הבנתי צריך לחבר מפתח או מנוי (הגדרות ← מפתח). אפשר גם \"הסבר לכל הרגעים\" כאן למעלה."); return; }
       setPTab("study"); $("#pastAskFold").open = true;
       pastAskBox.askHere(markQuestion(m), {title: markTitle(m), at: m.x.c, context: async () => markContext(m),
-        onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
+        onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); $("#pastAxis").axis.land(0); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
       $("#pastAsk").scrollIntoView({block: "start", behavior: "smooth"});
     });
     go.setAttribute("aria-label", "בתמלול: הסימון של " + m.x.c); ex.setAttribute("aria-label", ex.textContent + ": הסימון של " + m.x.c);

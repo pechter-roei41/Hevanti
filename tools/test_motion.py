@@ -697,6 +697,92 @@ with sync_playwright() as p:
         check(f"axis, {why}: the finished axis at once", finished(r), r)
         pg.context.close()
 
+    # ---- 4. a new mark lands on the axis ----
+    def player(motion="no-preference", scheme="light", still=False, marks=(600, 1200), width=1100):
+        """The player with a made-up recording; pg.st["marks"] is what the next look at the server gives."""
+        pg = b.new_context(viewport={"width": width, "height": 900}, locale="he-IL", reduced_motion=motion, color_scheme=scheme).new_page()
+        pg.errs = []
+        pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+        pg.st = {"rev": 1, "phase": "done", "note": "", "progress": 100, "complete": True, "slides_done": True, "title": "הקלטה", "duration": 3600, "lang": "he", "ready": [], "resume": None,
+                 "transcript": "x", "has_video": True, "plays_video": True, "marks": [{"t": t, "kind": "חשוב"} for t in marks]}
+        lines = [{"t": t, "x": "שורה"} for t in range(0, 3600, 60)] + [{"t": 300, "img": "a.jpg"}, {"t": 2000, "img": "b.jpg"}]
+        lines.sort(key=lambda x: x["t"])
+        pg.route("**/api/state*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(dict(pg.st, **({"lines": lines} if "rev=1" not in r.request.url else {})))))
+        for path in ("**/media", "**/shots/*", "**/api/place"):
+            pg.route(path, lambda r: r.fulfill(status=204, body=""))
+        if still:
+            pg.add_init_script("localStorage.setItem('bzm.a11y', JSON.stringify({still: true}))")
+        with open(os.path.join(HERE, "System", "Program", "player.html"), encoding="utf-8") as fh:   # (with no recording open the server sends /player home)
+            html = fh.read()
+        pg.route("**/player", lambda r: r.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
+        pg.goto(url + "/player")
+        pg.wait_for_selector("#bar .star", state="attached")
+        return pg
+
+    # every landing on the player's axis, written down by the page itself as it happens (a look at the server comes every 3 s)
+    WATCH = """() => { window.landed = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('burst')) {
+        const s = [...document.querySelectorAll('#bar .star')], i = n.querySelectorAll('i'), a = i[0].getAnimations()[0], w = s.filter(x => x.classList.contains('new')), t = w[0].getAnimations()[0];
+        landed.push({dots: i.length, hidden: n.getAttribute('aria-hidden'), pe: getComputedStyle(n).pointerEvents, dur: a.effect.getComputedTiming().duration, left: w.map(x => x.style.left), star: [t.animationName, t.effect.getComputedTiming().duration],
+          at: Math.abs(i[0].getBoundingClientRect().left - 0 - (document.querySelector('#bar').getBoundingClientRect().left + document.querySelector('#bar').offsetWidth * parseFloat(w[0].style.left) / 100)) < 40,
+          bg: getComputedStyle(i[0]).backgroundColor, moving: s.filter(x => x.getAnimations().length).length, all: s.length, wide: document.documentElement.scrollWidth > document.documentElement.clientWidth}); } }).observe(document.querySelector('#bar'), {childList: true}); }"""
+    PL = """() => ({stars: [...document.querySelectorAll('#bar .star')].map(x => x.style.left + '|' + x.getAttribute('class') + '|' + getComputedStyle(x).transform), burst: document.querySelectorAll('#bar .burst').length, landed: window.landed || [], moving: document.querySelector('#bar').getAnimations({subtree: true}).length})"""
+
+    for scheme in ("light", "dark"):
+        pg = player(scheme=scheme)
+        first = pg.evaluate(PL)
+        check(f"player, {scheme}: the marks that were here when it opened do not move", len(first["stars"]) == 2 and first["moving"] == 0 and first["burst"] == 0, first)
+        pg.evaluate(WATCH)
+        pg.st["marks"] = pg.st["marks"] + [{"t": 2700, "kind": "חשוב"}]
+        pg.wait_for_function("landed.length", timeout=8000)
+        x = pg.evaluate("landed[0]")
+        check(f"player, {scheme}: only the new star moves, at the time of the mark", x["left"] == ["75%"] and x["moving"] == 1 and x["all"] == 3 and x["star"] == ["hv-land", 500] and x["at"], x)
+        check(f"player, {scheme}: eight dots in the ★ yellow, 0.45 s, not for a screen reader or the mouse", x["dots"] == 8 and x["dur"] == 450 and x["hidden"] == "true" and x["pe"] == "none" and x["bg"] == pg.evaluate(GREEN, "--mark"), x)
+        pg.wait_for_timeout(800)
+        end = pg.evaluate(PL)
+        check(f"player, {scheme}: at the end the dots are gone and it is a plain star", end["burst"] == 0 and end["moving"] == 0 and len(end["stars"]) == 3 and all(q.endswith("%|star|none") for q in end["stars"]), end)
+        pg.evaluate("barKey = ''; drawBar()")
+        pg.wait_for_timeout(3300)
+        check(f"player, {scheme}: drawn again, and looked at again: nothing moves twice", len(pg.evaluate("landed")) == 1 and pg.evaluate(PL)["moving"] == 0)
+        check(f"player, {scheme}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+    pg = player(width=390)
+    pg.evaluate(WATCH)
+    pg.st["marks"] = pg.st["marks"] + [{"t": 3600, "kind": "חשוב"}]
+    pg.wait_for_function("landed.length", timeout=8000)
+    check("player, 390 px and a mark at the very end: the dots do not widen the page", not pg.evaluate("landed[0].wide"))
+    pg.context.close()
+    for why, kw in OFF:
+        pg = player(**kw)
+        pg.evaluate(WATCH)
+        pg.st["marks"] = pg.st["marks"] + [{"t": 2700, "kind": "חשוב"}]
+        pg.wait_for_function("document.querySelectorAll('#bar .star').length === 3", timeout=8000)
+        r = pg.evaluate(PL)
+        check(f"player, {why}: the star is just there, no dots", r["burst"] == 0 and r["landed"] == [] and r["moving"] == 0 and all(q.endswith("|star|none") for q in r["stars"]), r)
+        pg.context.close()
+    # a saved lecture: the bubble of an answer that has just been saved (through the button "הסבר" of a mark)
+    BUB = "() => [...document.querySelectorAll('#pastAxis .bq')].map(x => { const a = x.getAnimations()[0]; return [Math.round(parseFloat(x.style.getPropertyValue('--x'))), x.className, a ? a.animationName + ' ' + a.effect.getComputedTiming().duration : '']; })"
+    for why, kw in (("light", {}), ("dark", {"scheme": "dark"})) + OFF:
+        pg = app_page(**kw)
+        pg.evaluate("openPast('small')")
+        pg.wait_for_function("document.querySelectorAll('#pastAxis .bq').length === 2")
+        pg.wait_for_timeout(1500)
+        pg.evaluate("BZMAsk.setBuiltin(true)")
+        pg.evaluate(STREAM)
+        pg.evaluate("[...document.querySelectorAll('#pastMkList button')].find(x => x.textContent === 'הסבר').click()")
+        pg.wait_for_function("!!window.piece")
+        r = pg.evaluate("async () => { piece('הסבר'); finish(); for (let i = 0; i < 50 && document.querySelectorAll('#pastAxis .bq').length < 3; i++) await new Promise(r => setTimeout(r, 10)); return (" + BUB + ")(); }")
+        new, old = [x for x in r if x[0] == 17], [x for x in r if x[0] != 17]
+        if why in ("light", "dark"):
+            check(f"saved lecture, {why}: only the bubble of the new answer pops, at its place", len(new) == 1 and new[0][2] == "hv-pop 500" and len(old) == 2 and all(x[2] == "" for x in old), r)
+            pg.wait_for_timeout(700)
+            pg.evaluate("drawPastQa(pastQa)")
+            r = pg.evaluate(BUB)
+            check(f"saved lecture, {why}: at the end it is a plain bubble, and drawing again does not move it", all(x[1:] == ["bq", ""] for x in r), r)
+        else:
+            check(f"saved lecture, {why}: the bubble is just there", len(r) == 3 and all(x[1:] == ["bq", ""] for x in r), r)
+        check(f"saved lecture, {why}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+
     b.close()
 
 srv.stop() if hasattr(srv, "stop") else None
