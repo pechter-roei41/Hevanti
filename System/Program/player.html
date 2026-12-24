@@ -26,88 +26,105 @@ addEventListener("storage", e => { if (e.key === "bzm.theme") bzmTheme(e.newValu
 <!-- Hevanti (הבנתי) - the recording player - (c) 2026 Hevanti. MIT License, see LICENSE.txt -->
 <style>
 :root{
-  --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4;
-  --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --mark:#F7D44C; --mark-line:#F7DD7B; --rec:#C2412D; --ready:#1F7A55; --notready:#D6D0BE;
-  --now:#FBEFB5; --now-ink:#17261F; --warn-bg:#FBF0DA; --warn-fg:#6B5020;
+  --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B; --head:#DCEBDF; --track:#BFD9C9; --tick:#1B6E4B;
+  --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --mark:#F7D44C; --mark-line:#F7DD7B; --rec:#C2412D;
+  --now:#DCEBDF; --now-ink:#17261F; --warn-bg:#FBF0DA; --warn-fg:#6B5020;
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif; --f-display:"Secular One","Assistant",sans-serif;
   --f-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E;
-  --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --mark:#E8C547; --mark-line:#594E25; --rec:#FF7A63; --ready:#5BC79A; --notready:#463F31;
-  --now:#3D3816; --now-ink:#FFF6CF; --warn-bg:#3A3122; --warn-fg:#EBD08E; color-scheme:dark}}
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87; --head:#1D3228; --track:#2F5241; --tick:#7FDDB4;
+  --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --mark:#E8C547; --mark-line:#594E25; --rec:#FF7A63;
+  --now:#25382B; --now-ink:#EAEFF3; --warn-bg:#3A3122; --warn-fg:#EBD08E; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E;
-  --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --mark:#E8C547; --mark-line:#594E25; --rec:#FF7A63; --ready:#5BC79A; --notready:#463F31;
-  --now:#3D3816; --now-ink:#FFF6CF; --warn-bg:#3A3122; --warn-fg:#EBD08E; color-scheme:dark}
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87; --head:#1D3228; --track:#2F5241; --tick:#7FDDB4;
+  --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --mark:#E8C547; --mark-line:#594E25; --rec:#FF7A63;
+  --now:#25382B; --now-ink:#EAEFF3; --warn-bg:#3A3122; --warn-fg:#EBD08E; color-scheme:dark}
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{text-wrap:balance}   /* no paragraph ends with one or two lonely words on its last line (9.12.2026, Roei); inherited by everything */
-html.a-contrast{--muted:var(--fg);--line:#7d7d7d}
+html.a-contrast.a-contrast{--muted:var(--fg);--line:#7d7d7d;--edge:var(--fg)}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
 html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 html.a-read body{line-height:1.95;letter-spacing:.015em;word-spacing:.14em}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:17px;line-height:1.6;display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
 textarea:placeholder-shown,input:not([dir="ltr"]):not([type=password]):not([type=checkbox]):not([type=radio]):placeholder-shown{direction:rtl;text-align:right}
-/* the placeholder is ink-muted (DESIGN.md), never the browser's own grey (#757575: 3.74:1 on the dark paper): 5.74:1 by day, 7.89:1 at night on paper */
+/* the placeholder is ink-muted (DESIGN.md), never the browser's own grey (#757575: 3.74:1 on the dark paper): 5.74:1 by day, 8.26:1 at night on paper */
 ::placeholder{color:var(--muted);opacity:1}
 
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:58px;padding:8px 20px;background:var(--head)}
 .brand{display:flex;align-items:center;gap:8px;font-family:var(--f-display);font-size:22px;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
-.home{font-weight:700;font-size:15px;color:var(--accent);text-decoration:none;border:1.5px solid var(--accent);border-radius:10px;padding:4px 12px;white-space:nowrap}
-.home:hover{background:var(--accent-soft)}
+.home{font-weight:700;font-size:15px;color:var(--fg);text-decoration:none;background:var(--bg);border-radius:4px;padding:6px 12px;white-space:nowrap}
+.home:hover{text-decoration:underline;text-underline-offset:4px}
 #title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 200px}
-.chip{font-size:14px;padding:3px 12px;border-radius:999px;background:var(--sunk);color:var(--muted);white-space:nowrap}
-.chip.ok{background:color-mix(in srgb,var(--ready) 18%,transparent);color:var(--ready)}
-.chip.err{background:var(--warn-bg);color:var(--warn-fg)}
-.tip{display:flex;align-items:center;gap:14px;margin:12px 16px 0;padding:10px 14px;border-radius:14px;background:var(--accent-soft);color:var(--fg);flex-wrap:wrap}   /* the same bar as .cbar in the app */
+.chip{font-size:15px;color:var(--fg);white-space:nowrap}
+.chip.err{padding:3px 12px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg)}
+.tip{display:flex;align-items:center;gap:14px;margin:12px 20px 0;padding:10px 14px;border-radius:4px;background:var(--accent-soft);color:var(--fg);flex-wrap:wrap}   /* the same bar as .cbar in the app */
 .tip[hidden]{display:none}
 .tipIcon{flex:none;display:flex}
 .tipBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tipBody b{font-size:16px;color:var(--fg)}
 .tipBody span{font-size:14px;color:var(--muted)}
-.tipX{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.tipX{flex:none;width:40px;height:40px;border-radius:4px;border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .tipX:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
-.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.2fr) minmax(260px,1fr);gap:16px;padding:16px;padding:16px;max-width:1700px;width:100%;margin:0 auto}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.2fr) minmax(260px,1fr);gap:16px 28px;padding:16px 20px;max-width:1700px;width:100%;margin:0 auto}
 .player{min-width:0;display:flex;flex-direction:column;gap:10px}
-.screen{position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
-video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
+.screen{position:relative;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
+video{width:100%;max-height:calc(100vh - 300px);display:block;background:#000}
 .screen.audio video{height:54px;max-height:none;background:var(--sunk)}
 .screen.audio{flex-direction:column;background:var(--sunk)}
-#slide{display:none;width:100%;max-height:calc(100vh - 300px);object-fit:contain;background:#000}
+#slide{display:none;width:100%;max-height:calc(100vh - 350px);object-fit:contain;background:#000}
 .screen.audio #slide.on{display:block}
-.bar[hidden],.legend span[hidden]{display:none}
-.bar{position:relative;height:10px;border-radius:5px;background:var(--notready);cursor:pointer;direction:ltr}
-.bar i{position:absolute;top:0;bottom:0;background:var(--ready);border-radius:5px}
-.bar b{position:absolute;top:-3px;width:3px;height:16px;background:var(--fg);border-radius:2px}
+.bar[hidden],.barscale[hidden],.legend span[hidden]{display:none}
+/* the time axis (DESIGN.md): the slides, the marks, what is already transcribed and the place now. Here it runs from left to right, as the video's own controls right above it */
+.bar{position:relative;height:44px;direction:ltr;cursor:pointer;touch-action:manipulation}
+.bar .strip{position:absolute;inset:0;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.bar .strip i{position:absolute;top:-1px;bottom:-1px;background:var(--track)}
+.bar .ticks{position:absolute;inset:0;width:100%;height:100%}
+.bar .ticks path{stroke:var(--tick);stroke-width:2px;vector-effect:non-scaling-stroke;fill:none}
+.bar .star{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;fill:var(--mark);stroke:var(--warn-fg);stroke-width:1.6;stroke-linejoin:round;pointer-events:none}
+.bar b{position:absolute;top:-4px;width:3px;height:52px;margin-left:-1px;background:var(--fg);pointer-events:none}
+.bar .at{position:absolute;inset-block:0;width:2px;margin-left:-1px;background:var(--accent);pointer-events:none}
+.bar:focus-visible{outline-offset:6px}
+.barscale{position:relative;height:20px;margin-top:-4px;direction:ltr;font-family:var(--f-mono);font-size:13px;line-height:20px;color:var(--muted)}
+.barscale span{position:absolute;transform:translateX(-50%)}
+.barscale span:first-child{transform:none}
+.barscale span:last-child{transform:translateX(-100%)}
+.bartip{position:absolute;bottom:calc(100% + 10px);z-index:4;width:252px;padding:6px;direction:rtl;background:var(--surface);color:var(--fg);border:1px solid var(--edge);border-radius:4px;box-shadow:0 10px 26px rgb(0 0 0/.2);pointer-events:none}   /* above the axis, over the video: the place and the text under it stay in sight */
+.bartip[hidden],.bar .at[hidden]{display:none}
+.bartip img{display:block;width:100%;max-height:150px;object-fit:contain;background:#000}
+.bartip p{margin:4px 2px 0;font-size:14px;line-height:1.4}
+.bartip .ts{padding:0}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.a-contrast .bar .strip{border-color:var(--fg)}
 .legend{font-size:14px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
-.legend span.k::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px;background:var(--ready)}
-.legend span.k.no::before{background:var(--notready)}
+.legend span.k::before{content:"";display:inline-block;width:10px;height:10px;margin-inline-end:5px;vertical-align:-1px;background:var(--track);border:1px solid var(--tick)}
+.legend span.k.no::before{background:var(--sunk);border-color:var(--edge)}
 .ask{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.askHint{border:1.5px dashed var(--line);border-radius:10px;padding:10px 14px;color:var(--muted);font-size:15px}
+.askHint{color:var(--muted);font-size:15px}
 
-.btn{border:0;border-radius:12px;padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn{border:0;border-radius:4px;padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);padding:6px 14px}
 .btn:hover{filter:brightness(1.08)}
 .btn.ghost:hover{background:var(--accent-soft);filter:none}
 .btn[hidden]{display:none}
 .hint{font-size:14px;color:var(--muted)}
-.msg{background:var(--warn-bg);color:var(--warn-fg);border-radius:10px;padding:10px 14px;font-weight:500}
+.msg{background:var(--warn-bg);color:var(--warn-fg);border-radius:4px;padding:10px 14px;font-weight:500}
 .msg[hidden]{display:none}
-.transcript{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.tools{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
+.transcript{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--edge);overflow:hidden}
+.tools{display:flex;gap:8px;align-items:center;padding:10px 3px;border-bottom:1px solid var(--line)}
 /* the search field keeps its room (a magnifier inside it says what it is even when its words are cut); "back to my place" floats at the bottom of the transcript, only when it is scrolled away (10.12.2026) */
 .findWrap{flex:1;min-width:150px;position:relative;display:flex}
 .findWrap svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .findWrap input{flex:1;min-width:0;padding-inline-start:34px !important}
-.btn.jump{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:var(--surface)}
+.btn.jump{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:var(--bg)}
 .btn.jump:hover{background:var(--accent-soft)}
-.tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
-#lines{font-size:calc(17px * var(--tx, 1));list-style:none;margin:0;padding:8px 6px 40vh;overflow-y:auto;flex:1;min-height:0;position:relative}
-#lines li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:5px 8px;border-radius:8px;cursor:pointer;align-items:start}
+.tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:6px 12px;border-radius:4px;border:1px solid var(--edge);background:var(--bg);color:var(--fg)}
+#lines{font-size:calc(17px * var(--tx, 1));list-style:none;margin:0;padding:0 0 40vh;scrollbar-color:var(--edge) transparent;scrollbar-width:thin;overflow-y:auto;flex:1;min-height:0;position:relative}
+#lines li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;align-items:start}
 #lines li:hover{background:var(--sunk)}
 #lines li.mk-imp{background:var(--mark-line)}   /* the band of a marked line: the token of DESIGN.md (yellow is only for marks) */
 #lines li.mk-lost{background:var(--sunk)}
@@ -116,24 +133,26 @@ video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
 .mk.imp{color:var(--fg);background:transparent}   /* the ★ in ink on the band (4.5:1 and more in both themes) */
 .mk.lost{color:var(--rec);background:transparent;border:1.5px solid var(--rec)}
 #lines li.now{background:var(--now);color:var(--now-ink)}
+#lines li.now.mk-imp{background:var(--mark-line);color:var(--fg);box-shadow:inset 0 0 0 2px var(--accent)}   /* a marked line that plays now: still yellow, with a green ring */
 .ts{font-family:var(--f-mono);font-size:14px;color:var(--muted);direction:ltr;unicode-bidi:isolate;padding-top:3px;white-space:nowrap}
 #lines li:focus-visible{outline-offset:-2px}
 #lines li.gap{cursor:default;color:var(--muted);font-style:italic}
 #lines li.gap:hover{background:none}
-#lines li.shot img{max-width:min(100%,260px);border-radius:6px;border:1px solid var(--line);display:block}
+#lines li.shot img{max-width:min(100%,260px);border:1px solid var(--line);display:block}
 #lines li[hidden]{display:none}
 .empty{color:var(--muted);padding:16px}
-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:4px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 #big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:20px;z-index:9;cursor:zoom-out}
 #big.on{display:flex}
-#big img{max-width:100%;max-height:100%;border-radius:8px}
+#big img{max-width:100%;max-height:100%}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:900px){
   .wrap{grid-template-columns:minmax(0,1fr);display:flex;flex-direction:column}
   .transcript{height:70vh;flex:none}
   video{max-height:45vh}
   #lines{padding-bottom:20vh}
+  .barscale span:nth-child(even):not(:last-child){display:none}
 }
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 /* hover (17.12.2026): a button never moves or casts a shadow under the mouse; it is coloured instead. An outline button fills
@@ -158,7 +177,9 @@ video{width:100%;max-height:calc(100vh - 250px);display:block;background:#000}
       <video id="v" src="/media" controls preload="metadata" dir="ltr"></video>
       <img id="slide" alt="השקף שעל המסך עכשיו">
     </div>
-    <div class="bar" id="bar" title="ירוק = כבר תומלל. לחיצה קופצת לשם." dir="ltr"><b id="head"></b></div>
+    <div class="bar" id="bar" dir="ltr" role="slider" tabindex="0" aria-label="ציר הזמן של ההקלטה" aria-valuemin="0" aria-describedby="barHint" hidden><span class="strip" id="strip"></span><span class="at" id="barAt" hidden></span><b id="head"></b><div class="bartip" id="barTip" aria-hidden="true" hidden></div></div>
+    <div class="barscale" id="barScale" aria-hidden="true" hidden></div>
+    <span class="sr-only" id="barHint">החיצים עוברים בין השקפים והסימונים. Enter מנגן מהרגע הזה.</span>
     <div class="legend"><span class="k" id="k1">תומלל</span><span class="k no" id="k2">עוד בתמלול</span><span id="saved"></span></div>
     <div class="askHint" id="askHint">לשאול על מה שנאמר: הכפתור העגול בקצה המסך, או Ctrl+Alt+Q</div>
     <div class="ask">
@@ -232,10 +253,10 @@ function apply(d) {
     if (!st.plays_video && st.has_video) $("#screen").classList.add("audio");
   }
   chip();
-  drawBar();
   if (d.lines) render(d.lines);
   else if (JSON.stringify(st.marks || []) !== marksKey) drawMarks();
   marksKey = JSON.stringify(st.marks || []);
+  drawBar();   // (after the lines: the slides are read from them)
   if (!resumed && st.resume != null && v.readyState >= 1) resume();
 }
 
@@ -252,23 +273,81 @@ function chip() {
   c.textContent = text; c.className = cls;
 }
 
+// ---------- the time axis under the video ----------
+const SVGNS = "http://www.w3.org/2000/svg", STAR_D = "M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z";
+let barKey = "", stops = [], barPos = 0, barStop = null;   // (stops: the slides and the marks, by time)
+function pc(t) { const D = dur(); return D ? 100 * Math.min(1, Math.max(0, t / D)) : 0; }
+function svgPath(cls, box, d) {
+  const s = document.createElementNS(SVGNS, "svg"), p = document.createElementNS(SVGNS, "path");
+  s.setAttribute("class", cls); s.setAttribute("viewBox", box); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.appendChild(p); return s;
+}
 function drawBar() {
-  const D = dur();
-  const all = st.complete;
-  bar.hidden = all; $("#k1").hidden = all; $("#k2").hidden = all;
-  bar.querySelectorAll("i").forEach(x => x.remove());
+  const D = dur(), slides = items.filter(x => x.img), marks = st.marks || [];
+  bar.hidden = $("#barScale").hidden = !D; $("#k1").hidden = $("#k2").hidden = !!st.complete;
   if (!D) return;
-  for (const [s, e] of st.ready || []) {
-    const i = document.createElement("i");
-    i.style.left = (100 * s / D) + "%"; i.style.width = Math.max(0.3, 100 * (e - s) / D) + "%";
-    bar.insertBefore(i, head);
+  const key = JSON.stringify([D, st.complete ? 1 : st.ready, slides.map(x => x.t), marks]);
+  if (key !== barKey) {
+    barKey = key;
+    const strip = $("#strip"); strip.replaceChildren();
+    for (const [s, e] of st.complete ? [[0, D]] : st.ready || []) {
+      const i = document.createElement("i");
+      i.style.left = pc(s) + "%"; i.style.width = Math.max(0.3, pc(e) - pc(s)) + "%"; strip.appendChild(i);
+    }
+    const ticks = svgPath("ticks", "0 0 100 1", slides.map(x => "M" + pc(x.t).toFixed(2) + " 0V1").join(""));
+    ticks.setAttribute("preserveAspectRatio", "none"); strip.appendChild(ticks);
+    bar.querySelectorAll(".star").forEach(x => x.remove());
+    for (const m of marks) if (m.kind === "חשוב") { const s = svgPath("star", "0 0 24 24", STAR_D); s.style.left = pc(m.t) + "%"; bar.insertBefore(s, head); }
+    $("#barScale").replaceChildren(...[0, 1, 2, 3, 4, 5].map(n => { const x = document.createElement("span"); x.textContent = hms(D * n / 5); x.style.left = 20 * n + "%"; return x; }));
+    stops = slides.map(x => ({kind: "slide", t: x.t})).concat(marks.map(m => ({kind: "mark", t: m.t, star: m.kind === "חשוב"}))).sort((a, b) => a.t - b.t);
+    bar.setAttribute("aria-valuemax", String(Math.round(D)));
+    if (barStop) barStop = stops.find(x => x.kind === barStop.kind && x.t === barStop.t) || null;   // (a new line came while one looks at a stop: it is kept)
   }
   moveHead();
 }
-function moveHead() { const D = dur(); head.style.left = D ? `calc(${100 * v.currentTime / D}% - 1px)` : "0"; }
-bar.addEventListener("click", e => {
-  const r = bar.getBoundingClientRect(), D = dur();
-  if (D) { v.currentTime = D * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); follow = true; }
+function moveHead() {
+  head.style.left = pc(v.currentTime) + "%";
+  if ($("#barTip").hidden) barSay(v.currentTime, null);   // (a screen reader reads the place that plays, until one looks elsewhere)
+}
+function slideAt(t) { const s = items.filter(x => x.img); let k = -1; s.forEach((x, i) => { if (x.t <= t + .5) k = i; }); return {k, n: s.length, img: k >= 0 ? s[k].img : null}; }
+function barSay(t, stop) {
+  barPos = Math.min(dur(), Math.max(0, t)); barStop = stop;
+  const s = slideAt(barPos), what = stop && stop.kind === "mark" ? (stop.star ? "★ רגע שסימנת" : "רגע שסימנת: לא הבנתי") : s.k >= 0 ? "שקף " + (s.k + 1) + " מתוך " + s.n : "";
+  const now = String(Math.round(barPos)), text = [hms(barPos), what].filter(Boolean).join(", ");
+  if (bar.getAttribute("aria-valuenow") !== now) bar.setAttribute("aria-valuenow", now);
+  if (bar.getAttribute("aria-valuetext") !== text) bar.setAttribute("aria-valuetext", text);
+  return {what, img: s.img};
+}
+function barLook(t, stop) {   // the small card: the slide of that moment, the time, and what is there
+  const d = barSay(t, stop), tip = $("#barTip"), at = $("#barAt");
+  at.style.left = pc(barPos) + "%"; at.hidden = false; tip.replaceChildren();
+  if (d.img) { const im = document.createElement("img"); im.src = "/shots/" + encodeURIComponent(d.img); im.alt = ""; tip.appendChild(im); }
+  const p = document.createElement("p"), ts = document.createElement("span"); ts.className = "ts"; ts.textContent = hms(barPos); p.append(ts, d.what ? " · " + d.what : ""); tip.appendChild(p);
+  tip.hidden = false;
+  const w = bar.offsetWidth, tw = tip.offsetWidth;   // (kept inside the axis at both ends)
+  tip.style.left = Math.max(0, Math.min(w - tw, w * pc(barPos) / 100 - tw / 2)) + "px";
+}
+function barHide() { $("#barTip").hidden = $("#barAt").hidden = true; }
+function barFrom(e) {   // the moment under the mouse; within 14 px of a mark, the mark
+  const r = bar.getBoundingClientRect(), D = dur(), t = D * (e.clientX - r.left) / r.width, near = 14 * D / r.width;
+  const m = stops.filter(x => x.kind === "mark" && Math.abs(x.t - t) <= near).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+  barLook(m ? m.t : t, m || null);
+}
+function barGo() { const t = barPos, m = barStop && barStop.kind === "mark"; barHide(); seek(m ? Math.max(0, t - MARK_LEAD_S) : t); }   // (a mark plays from a few seconds before it, as in the transcript)
+bar.addEventListener("pointermove", e => { if (e.pointerType !== "touch") barFrom(e); });
+bar.addEventListener("pointerleave", barHide);
+bar.addEventListener("click", e => { if (dur()) { barFrom(e); barGo(); } });
+bar.addEventListener("blur", barHide);
+bar.addEventListener("keydown", e => {   // left to right: the right arrow goes on in time
+  const fwd = e.key === "ArrowRight" || e.key === "ArrowUp", back = e.key === "ArrowLeft" || e.key === "ArrowDown";
+  if (e.key === "Escape" && !$("#barTip").hidden) { e.stopPropagation(); barHide(); return; }
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (!$("#barTip").hidden) barGo(); return; }
+  if (!fwd && !back && e.key !== "Home" && e.key !== "End") return;
+  e.preventDefault(); e.stopPropagation();   // (the page's own arrows move 5 seconds)
+  if (e.key === "Home") return barLook(0, null);
+  if (e.key === "End") return barLook(dur(), null);
+  const i = barStop ? stops.indexOf(barStop) : -1;
+  const next = i >= 0 ? stops[i + (fwd ? 1 : -1)] : fwd ? stops.find(x => x.t > barPos + .5) : [...stops].reverse().find(x => x.t < barPos - .5);
+  if (next) barLook(next.t, next); else if (!stops.length) barLook(barPos + (fwd ? 60 : -60), null);
 });
 
 // ---------- the transcript ----------

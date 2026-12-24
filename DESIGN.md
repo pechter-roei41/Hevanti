@@ -1,6 +1,6 @@
 ---
 name: Hevanti (הבנתי)
-description: A lecture companion drawn by time. The app has a cream ground, a pale green band on top, lines instead of cards, and the lecture as a time axis; the small windows (floating window, quick start, player) keep the older open-notebook look (cream paper, white cards). One green action, yellow only for marks.
+description: A lecture companion drawn by time. A cream ground, a pale green band on top, lines instead of cards, and the lecture as a time axis, in the app and in its small windows (floating window, quick start, player); the floating window keeps round buttons. One green action, yellow only for marks.
 colors:
   paper: "#F6F3E9"
   sheet: "#FFFFFF"
@@ -15,14 +15,13 @@ colors:
   recording-red: "#C2412D"
   caution-paper: "#FBF0DA"
   caution-ink: "#6B5020"
-  now-line: "#FBEFB5"
   mark-line: "#F7DD7B"
-  night-paper: "#1C1B16"
-  night-sheet: "#26241D"
-  night-sunk: "#2F2C23"
-  night-ink: "#F1ECDF"
-  night-muted: "#B5AFA0"
-  night-hairline: "#3E3A2E"
+  night-paper: "#14181C"
+  night-sheet: "#1C2227"
+  night-sunk: "#272E35"
+  night-ink: "#EAEFF3"
+  night-muted: "#A6B2BD"
+  night-hairline: "#2F3840"
   night-green: "#5BC79A"
   night-green-soft: "#25382B"
   night-green-line: "#587562"
@@ -121,16 +120,11 @@ components:
 
 # Design System: Hevanti (הבנתי)
 
-## Two Looks
+## One Look
 
-The app was redesigned on 24.12.2026; the small windows were left as they were, so there are two looks:
+The app was redesigned on 24.12.2026, and its small windows after it, so "The Time Axis" is the look of everything: the app (`app.html`), the floating window (`mini.html`, and `body.pipbody` in `app.html`, the one the browser opens), the quick-start window (`quick.html`) and the player (`player.html`). What the three windows do their own way is under "The small windows" there.
 
-| Look | Where | Section |
-|---|---|---|
-| **The time axis** | the whole app (`app.html`) | "The Time Axis" |
-| **The open notebook** | the floating window (`mini.html`, and `body.pipbody` in `app.html`, the one the browser opens), the quick-start window (`quick.html`), the player (`player.html`) | everything else |
-
-Shared by both, and not up for change: the logo, Board Green, yellow for the ★ mark only, the two fonts, Hebrew right to left, the dark theme, the accessibility options, one solid green per screen. The sections after "The Time Axis" also say how parts of the app behave; that holds, but where they disagree with it on how the app looks (ground, cards, corners, sizes, selected states), "The Time Axis" wins.
+Not up for change: the logo, Board Green, yellow for the ★ mark only, the two fonts, Hebrew right to left, the dark theme, the accessibility options, one solid green per screen. The sections after "The Time Axis" say how the parts behave; where they disagree with it on how something looks (ground, cards, corners, sizes, selected states), "The Time Axis" wins. Paper, Sheet, Sunk Paper, Ink and Hairline there are the same colours as Axis Ground, Surface, Sunk, Ink and Line.
 
 ## The Time Axis
 
@@ -144,11 +138,11 @@ Shared by both, and not up for change: the logo, Board Green, yellow for the ★
 - **The band** (`timeBand`) is the same drawing at 10 px, a picture only: in the week and in the ledger. In the ledger its width is the length of the lecture against the longest one in the library.
 
 ### Colour
-Cream ground and warm greys by day, the same as the small windows (Roei, 24.12.2026: a white ground was tried first and felt less like Hevanti). Slides and yellow marks stay the only colourful things on the page. The night is a neutral blue-grey.
+Cream ground and warm greys by day (Roei, 24.12.2026: a white ground was tried first and felt less like Hevanti). Slides and yellow marks stay the only colourful things on the page. The night is a neutral blue-grey.
 - **Axis Ground** (#F6F3E9, night #14181C), **Axis Surface** (#FFFFFF, night #1C2227: only what floats over the page, such as a dialog, a menu or the pointing card, and small raised things such as a shortcut key), **Axis Sunk** (#ECE7D8, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#17261F, night #EAEFF3), **Axis Muted** (#56625B, night #A6B2BD), **Axis Line** (#DDD7C4, night #2F3840: rules between rows), **Axis Edge** (#857F6B, night #6E7B87: the edge of a field or a choice group, at least 3:1).
 - **Axis Head** (#DCEBDF, night #1D3228): the band across the top. The current tab is a piece of the ground colour in it.
 - **Axis Track** and **Axis Tick** (#BFD9C9 and Board Green, night #2F5241 and #7FDDB4): the axis itself.
-- A line opened from a mark or a search is Board Green Soft here, not the pale yellow of the Now Line: yellow is only the ★.
+- A line opened from a mark or a search is Board Green Soft here, and so is the line that plays now in the player: yellow is only the ★.
 
 ### Layout and shape
 - At most 1320 px wide, 32 px at the sides (14 px on a narrow window). Sections are 30 px apart on home.
@@ -165,20 +159,26 @@ Cream ground and warm greys by day, the same as the small windows (Roei, 24.12.2
 - **Settings:** the parts at the side, the chosen one beside them, at most 860 px wide, its sections divided by lines.
 - **The first time:** the steps at the right, and beside them the video and what stays on the computer.
 
+### The small windows
+- **The floating window** changes gently: it is small and used in the middle of a lecture. The ground is cream all over, the title row too, with an Axis Edge line under it. An answer has no box, only a 2 px Axis Track line beside it (Recording Red when it failed). The text box, notices and cards have 4 px corners. **Every button keeps its round corners** (Roei, 24.12.2026): the 3/7/15 pills, ★, "⋯", the send button, the example questions, "עוד פרטים" and "תן דוגמה", the buttons of the cards and the items of the menu; so do the question bubble and the menu itself, which holds round items.
+- **The quick-start window:** its title sits in the green band. The kinds of lecture are one row divided by lines, the chosen one Board Green Soft with a green ring. All corners are 4 px.
+- **The player:** the green band on top; the transcript is a column of rows divided by hairlines, with no card around it. The line that plays is Board Green Soft; a marked line that plays stays yellow with a green ring.
+- **The player's axis** sits right under the video and always shows. It runs **from left to right**, as the video's own controls do, unlike the axis in the app. Axis Track is what is already transcribed, Axis Sunk what is not yet; a slide, a ★ and the pointing card are drawn as in the app, and a 3 px line in Ink is the place now. Pressing plays from there (a ★ from 8 seconds before it). It is one slider: the right arrow goes on in time to the next slide or mark, the left arrow goes back, Enter plays, Esc hides the card.
+
 ## Overview
 
-**Creative North Star: "The Open Notebook"**
+**Creative North Star: "The Open Notebook, Read by Time"**
 
 Hevanti is designed to sit on a page, not on a screen. The ground is cream paper, the surfaces are white sheets with a hairline edge, the headings are set in a warm, rounded Hebrew display face, and exactly one thing per screen is allowed to be solid green: the next action. Yellow is the highlighter: it marks a moment (★) and it is used nowhere else.
 
-The student is listening to a lecture while using it, so the system is quiet. Surfaces are flat, spacing is generous, and the interface never competes with the lecture. The dark theme keeps the same paper feeling: warm brown-black ground and warm ink, not the cold green-black of a code editor. Right-to-left Hebrew is the primary reading direction, and every layout is built for it first.
+The student is listening to a lecture while using it, so the system is quiet. Surfaces are flat, spacing is generous, and the interface never competes with the lecture. The dark theme is a neutral blue-grey. Right-to-left Hebrew is the primary reading direction, and every layout is built for it first.
 
 **Key Characteristics:**
 - One solid-green action per screen; everything else is a hairline outline or a quiet fill.
 - Flat: tonal layers and a 1px hairline, no shadow on any part of a screen.
 - Hebrew first and right-to-left: empty text boxes start at the right, shortcut keys stay left-to-right.
 - Hebrew grammar: Hevanti speaks of itself in the masculine ("הבנתי מתמלל", "הבנתי בודק"); the student is addressed in a form that fits everyone (plural "תפתחו", infinitive "לבחור", impersonal "בוחרים", or the written "שלך"), never "אתה" or "את". A message that asks for an action uses the plural ("בדקו את החיבור ונסו שוב"), not a bare infinitive ("לבדוק..."); a button names its action ("שמירה", "הורדה"). A slide is "שקף" everywhere the student reads; "שקופיות" stays only as the folder's name and in the markers that the code and the connected AI read.
-- Warm in both themes: cream paper by day, warm dark paper at night.
+- Cream paper by day, a neutral blue-grey at night.
 - One logo, drawn the same at every size: a bubble with a short tail and the letter ה.
 
 ## Colors
@@ -197,13 +197,12 @@ A cream-and-board-green palette with a highlighter yellow. Neutrals lean warm; t
 - **Recording Red** (#C2412D, night #FF7A63): a lecture in progress (the pill and the pulsing dot), and destructive actions.
 
 ### Neutral
-- **Paper** (#F6F3E9, night #1C1B16): the page ground.
-- **Sheet** (#FFFFFF, night #26241D): cards and the top bar.
-- **Sunk Paper** (#ECE7D8, night #2F2C23): inset fills, pills, empty-state bars.
-- **Ink** (#17261F, night #F1ECDF) and **Ink Muted** (#56625B, night #B5AFA0): text. Muted text keeps at least 4.5:1 on paper, sheet and sunk paper.
-- **Hairline** (#DDD7C4, night #3E3A2E): every card edge and divider.
+- **Paper** (#F6F3E9, night #14181C): the page ground.
+- **Sheet** (#FFFFFF, night #1C2227): only what floats over the page.
+- **Sunk Paper** (#ECE7D8, night #272E35): inset fills, pills, empty-state bars.
+- **Ink** (#17261F, night #EAEFF3) and **Ink Muted** (#56625B, night #A6B2BD): text. Muted text keeps at least 4.5:1 on paper, sheet and sunk paper.
+- **Hairline** (#DDD7C4, night #2F3840): every card edge and divider.
 - **Caution Paper / Ink** (#FBF0DA / #6B5020): a warning, as a pill ("חסר מפתח" in the top bar when there is no key, the transcript-lag pill in the floating window) or a bar with a ghost button.
-- **Now Line** (#FBEFB5): the line currently spoken in a transcript.
 
 ### Named Rules
 **The One Green Rule.** On any screen, only one control is solid green. Everything else, however useful, is a ghost button or a text link.
@@ -249,12 +248,12 @@ Flat by default. Depth comes from tone (paper, sheet, sunk paper) and a 1px hair
 
 ## Shapes
 
-Soft, notebook-like corners: 14px on cards and containers, 12px on buttons and inputs, 999px on pills, tabs and the search box, 5px on shortcut keys. Edges are always a 1px hairline (1.5px on ghost buttons, 2px in high-contrast mode). No side stripes: a state is shown with a dot, a tint or an icon, never with a thick border on one side. Icons are drawn line icons in one stroke weight (2px), never emoji.
+4px corners on controls, notices and slots, in the app and in its windows. The one exception is the buttons of the floating window, which are round (12px, the pills 999px), with its menu and the question bubble. Edges are always a 1px hairline (1.5px on ghost buttons, 2px in high-contrast mode). No side stripes: a state is shown with a dot, a tint or an icon, never with a thick border on one side. Icons are drawn line icons in one stroke weight (2px), never emoji.
 
 ## Components
 
 ### Buttons
-- **Shape:** 12px radius, 9px 18px padding, 700 weight.
+- **Shape:** 4px radius (12px in the floating window), 9px 18px padding, 700 weight.
 - **Primary:** Board Green fill with white text. Used once per screen.
 - **Ghost:** transparent with a 1.5px green outline and green text; the default for every other action.
 - **Quiet:** Sunk Paper fill with ink text, for low-priority actions (report a problem, close the app).
@@ -262,8 +261,8 @@ Soft, notebook-like corners: 14px on cards and containers, 12px on buttons and i
 - **How Hevanti answers (settings, key tab, top box):** four radio rows (the Gemini key; my Claude / ChatGPT / Gemini subscription), each with a muted note of whether its program is on this computer; the chosen subscription shows its instructions and a ghost "בדיקת חיבור" with a status line. On the first home screen "יש לי מנוי" is a ghost button next to the solid "יצירת מפתח והדבקה", and opens three small ghost buttons (Claude, ChatGPT, Gemini).
 
 ### Cards / Containers
-- **Corner Style:** 14px.
-- **Background:** Sheet; the page ground stays Paper.
+- **Corner Style:** 4px.
+- **Background:** none (the page ground); Sheet only for what floats.
 - **Border:** 1px Hairline.
 - **Internal Padding:** 16px 18px. Cards are never nested: a section inside a card is separated by a hairline.
 
@@ -271,7 +270,7 @@ Soft, notebook-like corners: 14px on cards and containers, 12px on buttons and i
 Sunk Paper pills with muted text. The recording pill is tinted red with a pulsing dot (static when motion is reduced). A status line shows a green dot when answers are ready; with no key the home page is its "let's start" state and the top bar says "חסר מפתח" in a Caution pill.
 
 ### Inputs / Fields
-- **Style:** Paper fill (inside a sheet), 1px Hairline, 12px radius; search boxes are pills.
+- **Style:** Paper fill, 1px Axis Edge, 4px radius.
 - **Direction:** an empty box starts right-to-left (caret and placeholder at the right); typed text follows its own language. Key fields stay left-to-right but their placeholder is right-aligned.
 - **Focus:** 2px green outline.
 
@@ -279,7 +278,7 @@ Sunk Paper pills with muted text. The recording pill is tinted red with a pulsin
 A pill-shaped top bar on a Sheet: logo and name on the right, tabs (בית, הקורסים שלי, איך משתמשים, הגדרות) in the middle, theme switch and status pills on the left. The current tab is a Sunk Paper pill with 800 weight. Below 700px the tabs wrap onto their own row.
 
 
-**Selected states have two shapes (design round 3; the small windows. In the app see "The Time Axis").** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
+**Selected states (see also "The Time Axis").** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
 
 ### The Saved Lecture
 Its tabs: "ההרצאה" (a free question on the lecture and the whole transcript, plus a summary saved before 2.29), "הסימונים שלי" and, when there are questions, "שאלות ותשובות". There are no study cards since 6.12.2026: one muted line above the folds says that a summary, a mock exam or a formula sheet is made in the student's own AI app through the connection, with a "איך מחברים" link. The student's marks are in one place only, the "הסימונים שלי" tab: a row per mark with "בתמלול" and "הסבר" ghost buttons and one "הסבר לכל הרגעים" on top (a long lecture inside Hevanti asks once more before it spends the free quota: the first press shows the warning under the button, the second press goes). The first-time settings tip shows on the home page only.
@@ -296,10 +295,10 @@ The ★ confirms on the button itself: it fills with the Mark Line colour for 1.
 Stop, close and "to the app" live in the "⋯" menu, so the title row stays light. "מעבר לאפליקציה" hides the floating window and shows the app on the lecture screen (live, YouTube or the player), using the open app window if there is one. The first press of "עצירת הקלטה" turns it to "לעצור?" with a Recording Red edge and text for 3 seconds (the menu stays open), the second stops; "סגירת הבנתי" asks the same way. When the lecture is saved a card replaces the question box: a Green Soft round chip with a green check, "ההרצאה נשמרה בהצלחה" (bold), the course, minutes and slides in Muted, a ghost "פתיחת ההרצאה באפליקציה" and a ghost "סגירה". The same card shape (Sheet, 1px Hairline, a Green Soft chip with a check, never yellow) shows above the place of the round button, drawn as a native window, when the floating window is closed.
 
 ### The Floating Button
-A native window, 56 px (drawn at 8 times the size and reduced, so the edge is smooth), at the edge of the screen for as long as Hevanti runs (with or without a lecture; the Recording Red dot is drawn only while a live lecture is recorded, not while it is stopping or saving): a solid Board Green circle (`#1B6E4B`, opaque, no ring, no white) with a soft black shadow under it, the logo as a thin line inside it (Paper `#F6F3E9` bubble stroke 9, the letter ה in Paper, its left leg in Green Soft `#DCEBDF`), and a Recording Red dot (`#C2412D`, 11 px across, with a 1.6 px ring in the colour of the page: Paper by day, Night Paper at night) at the bottom corner on the side of the screen's edge, centred at 80% across and 80% down (20% across on the left side), at the bottom in every corner of the screen (at the top it read as an "unread message" badge on the bubble; the ring stays because red on the green is only 1.21:1, against the ring 4.63:1 by day and 3.36:1 at night); it beats very gently, and is still when motion is off. While a recording is open in the player (nothing is recorded, so not red) the same place holds a **play sign** instead: a White disc 14 px across with a Board Green play triangle pointing right (6.22:1) in a 1.6 px ring of `#1C1B16` (17.25:1), the same in both themes, still (10.12.2026). **Shadow:** two black layers under the circle (per 56 px: a tight one 1 px down, blur 1.2, 22%, and a wide one 4 px down, blur 4, 30%, laid alpha-over), so it reads as a button lifted over the lecture and not as a flat sticker. It is drawn in its own click-through window (`HevantiMiniButtonShadow`, `WS_EX_TRANSPARENT`), 14 px bigger on every side, kept right under the button and shown, hidden, moved and blinking with it, because a layered window catches the mouse on every pixel that is not fully transparent; sideways it fades out inside the 12 px margin to the screen edge. If the shadow window fails, it is logged once and the button goes on without it. While the floating window is open (or opening) the logo is a white X (2.6 on a 24 viewBox, about 24 px) and the button stays where it is. Opening: the window grows out of the circle for 0.26 s with the easing cubic-bezier(0.2, 0.8, 0.2, 1), the content comes in after about 0.12 s, and the logo turns a quarter and fades while the X turns in and grows from 0.6 to 1. Closing takes as long: the window shrinks into the circle from the first frame with an even ease in and out, cubic-bezier(0.4, 0, 0.6, 1), while it fades out (not the opening played backwards, which stood still and then fell into the circle in its last frames), the X turns back into the logo from the click, and the keyboard goes back to the window it came from. With "no animations and motion" (or Windows animations off) it changes at once. The window sits above the button (below it at a top corner), 8 px away, inside the work area. **Hover:** with the mouse over the circle (not over its transparent edge) the button gets a halo in 0.16 s: a soft Board Green glow that fades out over 9 px (about a sixth of the button) and a thin Green Soft ring right at its edge (the glow is lost on a dark slide, the ring on a white one), (the button itself is already solid at rest). It goes when the mouse leaves; with motion off it comes and goes at once. The window is 9 px bigger on every side for the halo (the circle does not move; the transparent part lets clicks through), which fits inside the 12 px margin to the screen edge. The button never takes the keyboard, so it has no focus ring.
+A native window, 56 px (drawn at 8 times the size and reduced, so the edge is smooth), at the edge of the screen for as long as Hevanti runs (with or without a lecture; the Recording Red dot is drawn only while a live lecture is recorded, not while it is stopping or saving): a solid Board Green circle (`#1B6E4B`, opaque, no ring, no white) with a soft black shadow under it, the logo as a thin line inside it (Paper `#F6F3E9` bubble stroke 9, the letter ה in Paper, its left leg in Green Soft `#DCEBDF`), and a Recording Red dot (`#C2412D`, 11 px across, with a 1.6 px ring in the colour of the page: Paper by day, Night Paper `#14181C` at night) at the bottom corner on the side of the screen's edge, centred at 80% across and 80% down (20% across on the left side), at the bottom in every corner of the screen (at the top it read as an "unread message" badge on the bubble; the ring stays because red on the green is only 1.21:1, against the ring 4.63:1 by day and 3.36:1 at night); it beats very gently, and is still when motion is off. While a recording is open in the player (nothing is recorded, so not red) the same place holds a **play sign** instead: a White disc 14 px across with a Board Green play triangle pointing right (6.22:1) in a 1.6 px ring of `#1C1B16` (17.25:1), the same in both themes, still (10.12.2026). **Shadow:** two black layers under the circle (per 56 px: a tight one 1 px down, blur 1.2, 22%, and a wide one 4 px down, blur 4, 30%, laid alpha-over), so it reads as a button lifted over the lecture and not as a flat sticker. It is drawn in its own click-through window (`HevantiMiniButtonShadow`, `WS_EX_TRANSPARENT`), 14 px bigger on every side, kept right under the button and shown, hidden, moved and blinking with it, because a layered window catches the mouse on every pixel that is not fully transparent; sideways it fades out inside the 12 px margin to the screen edge. If the shadow window fails, it is logged once and the button goes on without it. While the floating window is open (or opening) the logo is a white X (2.6 on a 24 viewBox, about 24 px) and the button stays where it is. Opening: the window grows out of the circle for 0.26 s with the easing cubic-bezier(0.2, 0.8, 0.2, 1), the content comes in after about 0.12 s, and the logo turns a quarter and fades while the X turns in and grows from 0.6 to 1. Closing takes as long: the window shrinks into the circle from the first frame with an even ease in and out, cubic-bezier(0.4, 0, 0.6, 1), while it fades out (not the opening played backwards, which stood still and then fell into the circle in its last frames), the X turns back into the logo from the click, and the keyboard goes back to the window it came from. With "no animations and motion" (or Windows animations off) it changes at once. The window sits above the button (below it at a top corner), 8 px away, inside the work area. **Hover:** with the mouse over the circle (not over its transparent edge) the button gets a halo in 0.16 s: a soft Board Green glow that fades out over 9 px (about a sixth of the button) and a thin Green Soft ring right at its edge (the glow is lost on a dark slide, the ring on a white one), (the button itself is already solid at rest). It goes when the mouse leaves; with motion off it comes and goes at once. The window is 9 px bigger on every side for the halo (the circle does not move; the transparent part lets clicks through), which fits inside the 12 px margin to the screen edge. The button never takes the keyboard, so it has no focus ring.
 
 ### The Quick-Start Window
-A small window in the middle of the screen when Hevanti opens (the name and the logo are in the title bar of the window, and not written again inside): the heading "הרצאה חדשה", the field "איזה קורס?" with a note under it ("זוהה מכותרת החלון. אפשר להחליף." with a small sparkle), three kinds of lecture as a radio group (the chosen one Green Soft with Ink and a Green edge, never a second solid green), the one solid-green action "התחלת הרצאה" (it becomes "המשך באפליקציה" for a recording, which only opens the app), and a ghost button "פתיחת האפליקציה", the same width and height as the start button (the two are a pair). Tokens as everywhere, light and night.
+A small window in the middle of the screen when Hevanti opens (the name and the logo are in the title bar of the window, and not written again inside): the heading "הרצאה חדשה", the field "איזה קורס?" with a note under it ("זוהה מכותרת החלון. אפשר להחליף." with a small sparkle), three kinds of lecture as a radio group (one row divided by lines; the chosen one Green Soft with Ink and a Green ring, never a second solid green), the one solid-green action "התחלת הרצאה" (it becomes "המשך באפליקציה" for a recording, which only opens the app), and a ghost button "פתיחת האפליקציה", the same width and height as the start button (the two are a pair). Tokens as everywhere, light and night.
 
 ### Motion
 Motion is rare, short and never over the lecture. Four small things move, all with the easing `cubic-bezier(0.2, 0.8, 0.2, 1)` (the same as the floating window opening), and nothing else:
@@ -323,7 +322,7 @@ One mark, everywhere: a green bubble with a short tail at its lower right and th
 ### Do:
 - **Do** keep one solid-green action per screen and make every other action a ghost button or a text link.
 - **Do** design right-to-left first: empty boxes start at the right and shortcut keys are isolated left-to-right.
-- **Do** use Hairline `#DDD7C4` (night `#3E3A2E`) for every card edge and divider of the notebook, and Axis Line in the app.
+- **Do** use Axis Line `#DDD7C4` (night `#2F3840`) between rows and Axis Edge for the edge of a field or a choice group.
 - **Do** keep muted text at 4.5:1 or better on every surface, in both themes.
 - **Do** draw icons as 2px-stroke line icons and keep the logo identical at every size.
 - **Do** show a missing state with its fix: no key is the home page's "בואו נתחיל" state with "יצירת מפתח והדבקה" (and "חסר מפתח" in the top bar), "יש כרטיס NVIDIA" is a bar with an install button.
@@ -333,5 +332,5 @@ One mark, everywhere: a green bubble with a short tail at its lower right and th
 - **Don't** nest cards, and don't mark a state with a thick side border; use a dot, a tint or an icon.
 - **Don't** use emoji as icons or Secular One for body text or controls.
 - **Don't** add a second logo variant or a decorative gradient.
-- **Don't** use cold green-black for the dark theme: the notebook's night is warm (`#1C1B16`), the time axis's night is a neutral blue-grey (`#14181C`).
+- **Don't** use green-black or brown for the dark theme: the night is a neutral blue-grey (`#14181C`) in every window.
 - **Don't** let anything compete with the transcript and the question box during a live lecture.

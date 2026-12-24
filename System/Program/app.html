@@ -26,7 +26,7 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 <style>
 /* הבנתי - the time-axis look (DESIGN.md): cream ground, warm greys, a pale green band, lines instead of cards. Home = course + three ways to start +
    the library by course (with search in everything); live = transcript beside the newest screenshot;
-   transcript = a past lecture; course = exam prep + glossary + its lectures. The floating window, the quick-start window and the player keep the notebook palette. */
+   transcript = a past lecture; course = exam prep + glossary + its lectures. The floating window, the quick-start window and the player have the same palette, written in their own files. */
 :root{
   --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B;
   --head:#DCEBDF; --track:#BFD9C9; --tick:#1B6E4B;
@@ -433,20 +433,20 @@ li.shot details.ocr p{white-space:pre-wrap;margin:4px 0 0;color:var(--fg)}
 #ytLines li:hover{background:var(--sunk)}
 #ytLines li.now{background:var(--now);color:var(--now-ink)}
 /* the floating window (picture-in-picture) */
-/* the floating window that the browser opens (openFloat) copies this stylesheet: it keeps the notebook colours and corners, as mini.html does */
-body.pipbody{--bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --now:#FBEFB5; --now-ink:#17261F; --r:14px}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body.pipbody{--bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E; --now:#3D3816; --now-ink:#FFF6CF}}
-:root[data-theme="dark"] body.pipbody{--bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E; --now:#3D3816; --now-ink:#FFF6CF}
-html.a-contrast.a-contrast.a-contrast body.pipbody{--muted:var(--fg);--line:#7d7d7d}
+/* the floating window that the browser opens (openFloat) copies this stylesheet: the look of mini.html - lines, small corners, round buttons */
 body.pipbody{min-height:0;font-size:15px;line-height:1.6;padding:10px;display:grid;gap:8px;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh;box-sizing:border-box}
 .pipbody .phead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
 .pipbody .phead span{margin-inline-end:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pipbody ol{list-style:none;margin:0;padding:4px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:0}
+.pipbody ol{list-style:none;margin:0;padding:4px;overflow-y:auto;border:1px solid var(--edge);border-radius:4px;min-height:0}
 .pipbody ol li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:3px 6px;font-size:14px;line-height:1.5}
 .pipbody ol li.draft{color:var(--muted);font-style:italic}
-.pipbody .pshot img{width:100%;max-height:170px;object-fit:contain;border-radius:6px;border:1px solid var(--line);background:#000;display:block}
-.pipbody .card{padding:10px 12px}
-.pipbody .ptoast{position:fixed;bottom:8px;left:8px;right:8px;background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:10px;font-weight:600;font-size:14px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.pipbody .pshot img{width:100%;max-height:170px;object-fit:contain;border-radius:4px;border:1px solid var(--line);background:#000;display:block}
+.pipbody .card{padding:10px 12px;background:none;border-color:var(--edge)}
+.pipbody .askp .qa .a:not(.wait){border:0;border-inline-start:2px solid var(--track);border-radius:0;padding:2px 12px 2px 0;justify-self:stretch;max-width:100%}   /* an answer has no box, only a thin line beside it */
+.pipbody .askp .qa.err .a{border-color:var(--rec)}
+.pipbody .askp textarea{border-radius:4px;border-color:var(--edge)}
+.pipbody .askp .keyrow button{border-radius:12px}
+.pipbody .ptoast{position:fixed;bottom:8px;left:8px;right:8px;background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:4px;font-weight:600;font-size:14px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 .pipbody .ptoast.on{opacity:1}
 
 /* overlays */
@@ -490,7 +490,7 @@ body.pipbody{min-height:0;font-size:15px;line-height:1.6;padding:10px;display:gr
 .cfiles{margin-top:16px;display:grid;gap:12px}
 /* an empty box starts right-to-left (caret and placeholder on the right); once text is typed, dir="auto" follows the language typed */
 textarea:placeholder-shown,input:not([dir="ltr"]):not([type=password]):not([type=checkbox]):not([type=radio]):placeholder-shown{direction:rtl;text-align:right}
-/* the placeholder is ink-muted (DESIGN.md), never the browser's own grey (#757575: 3.74:1 on the dark paper): 5.74:1 by day, 7.89:1 at night on paper */
+/* the placeholder is ink-muted (DESIGN.md), never the browser's own grey (#757575: 3.74:1 on the dark paper): 5.74:1 by day, 8.26:1 at night on paper */
 ::placeholder{color:var(--muted);opacity:1}
 input[dir="ltr"]::placeholder{direction:rtl;text-align:right}
 .cfiles h2{margin:0;font-size:17px}
@@ -597,7 +597,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .pipbody.caps ol{background:#000;border-color:#444;font-size:calc(26px * var(--tx, 1))}
 .pipbody.caps ol li{font-size:inherit;line-height:1.35;grid-template-columns:minmax(0,1fr);padding:6px 8px}
 .pipbody.caps ol li .ts{display:none}
-.pipbody.caps ol li.draft{color:#B5AFA0;font-style:normal}   /* the line still being drafted: night-muted on black (yellow is only the star mark) */
+.pipbody.caps ol li.draft{color:#A6B2BD;font-style:normal}   /* the line still being drafted: night-muted on black (yellow is only the star mark) */
 .pipbody.caps .pbtn{color:#5BC79A;border-color:#5BC79A}   /* night-green on black */
 .pipbody.caps .phead{color:#fff}
 .log{margin-top:6px}   /* design 3: the tool's messages moved from the foot of every screen into the report dialog */
@@ -1389,7 +1389,7 @@ main .setpanel>.capcard.paused{padding:14px}
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקפים. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה על השם פותחת אותה בסימון הראשון, ו<b>לעבור על הסימונים</b> פותח את רשימת הסימונים. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחת, <b>הרצאות אחרונות</b> הן השבוע שלך, לפי ימים. כשהשבוע עוד ריק מופיע השבוע האחרון שהיו בו הרצאות. אחר כך <b>הקורסים שלי</b>.</li>
-          <li><b>ציר הזמן:</b> הפס הירוק, בבית ובדף ההרצאה, הוא ההרצאה מההתחלה (מימין) עד הסוף. קו הוא שקף חדש, ★ הוא רגע שסימנת ובועה היא שאלה ששאלת. כשעוברים עליו עם העכבר רואים את השעה ותמונה קטנה של השקף, ולחיצה פותחת את הרגע הזה בתמלול (או את השאלה). במקלדת: מגיעים אליו עם <kbd>Tab</kbd>, החיצים עוברים בין השקפים, הסימונים והשאלות, ו-<kbd>Enter</kbd> פותח.</li>
+          <li><b>ציר הזמן:</b> הפס הירוק, בבית ובדף ההרצאה, הוא ההרצאה מההתחלה (מימין) עד הסוף. קו הוא שקף חדש, ★ הוא רגע שסימנת ובועה היא שאלה ששאלת. כשעוברים עליו עם העכבר רואים את השעה ותמונה קטנה של השקף, ולחיצה פותחת את הרגע הזה בתמלול (או את השאלה). בנגן של הקלטה הציר נמצא מתחת לסרטון, ושם הוא מתחיל משמאל, כמו הפס של הסרטון, ולחיצה מנגנת מהרגע הזה. במקלדת: מגיעים אליו עם <kbd>Tab</kbd>, החיצים עוברים בין השקפים, הסימונים והשאלות, ו-<kbd>Enter</kbd> פותח.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש <b>סיכום ההרצאה</b>, שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום ההרצאה:</b> לחיצה אחת בלשונית <b>ההרצאה</b>, והסיכום נכתב שם ונשמר בתיקיית ההרצאה (<span class="say">סיכום.txt</span>). הוא נוצר רק כשלוחצים. במסלול החינמי של Gemini המכסה היומית עלולה להיגמר, כי נשלח התמלול של כל ההרצאה. <b>סיכום מחדש</b> מחליף את הקודם רק כשהחדש מוכן.</li>
