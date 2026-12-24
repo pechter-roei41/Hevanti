@@ -76,7 +76,7 @@ with sync_playwright() as p:
         check(f"report dialog, {theme}: the tool's messages are in it", pg.evaluate("!!document.querySelector('#report #logBox')"))
         # the sunk-paper shape is the tab's own background, or (2.22) the glide under it that slides between the tabs
         nav = pg.evaluate("(() => { const b = document.querySelector('.nav button[aria-current=page]'), s = getComputedStyle(b), g = document.querySelector('.nav.glide-on > .glide'); return [g ? getComputedStyle(g).backgroundColor : s.backgroundColor, s.fontWeight]; })()")
-        check(f"navigation, {theme}: the current tab is sunk paper, 800", nav[0] == tok(pg, "--sunk") and nav[1] == "800", nav)
+        check(f"navigation, {theme}: the current tab is a piece of the ground in the top band, 800", nav[0] == tok(pg, "--bg") and nav[1] == "800", nav)
         pg.context.close()
 
         pc = page(hash_=COURSE_HASH)

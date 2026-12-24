@@ -72,7 +72,6 @@ PAIRS = [
     ("a time that can be opened (green link) on paper, where answers are", "board-green", "paper", "night-green", "night-paper", TEXT),
     ("a time that can be opened (green link), hovered, on the soft green", "board-green", "board-green-soft", "night-green", "night-green-soft", TEXT),
     ("the text of the solid green button (white by day, near black at night) on the green", "#FFFFFF", "board-green", "#0E1A14", "night-green", TEXT),
-    ("the text of the green 'continue' card at home (white by day, near black at night) on the green", "#FFFFFF", "board-green", "#0E1A14", "night-green", TEXT),
     ("the delete-course button (recording red, danger outline) on a sheet", "recording-red", "sheet", "night-recording", "night-sheet", TEXT),
     ("hovered delete button and the blur-box close X: the ink of --accent-ink (white by day, near black at night) on recording red", "#FFFFFF", "recording-red", "#0E1A14", "night-recording", TEXT),
     ("large captions window: the draft line (night-muted) on black", "night-muted", "#000000", "night-muted", "#000000", TEXT),
@@ -90,6 +89,19 @@ PAIRS = [
     ("text (ink) on sunk paper: the course offer", "ink", "sunk-paper", "night-ink", "night-sunk", TEXT),
     ("caution text on the caution bar", "css:--warn-fg", "css:--warn-bg", "cssdark:--warn-fg", "cssdark:--warn-bg", TEXT),
     # the home page by state (17.11.2026)
+    # the time-axis look (24.12.2026): home, my courses, a saved lecture
+    ("time axis: text (ink) on the ground", "axis-ink", "axis-ground", "night-axis-ink", "night-axis-ground", TEXT),
+    ("time axis: muted text on the ground", "axis-muted", "axis-ground", "night-axis-muted", "night-axis-ground", TEXT),
+    ("time axis: muted text on a slot of the week (sunk)", "axis-muted", "axis-sunk", "night-axis-muted", "night-axis-sunk", TEXT),
+    ("time axis: muted text on a hovered slot or row, or a line opened in the transcript (green soft)", "axis-muted", "board-green-soft", "night-axis-muted", "night-green-soft", TEXT),
+    ("time axis: 'פתיחה' (green text) on a slot of the week", "board-green", "axis-sunk", "night-green", "night-axis-sunk", TEXT),
+    ("time axis: a ghost button and a link (green text) on the ground", "board-green", "axis-ground", "night-green", "night-axis-ground", TEXT),
+    ("time axis: the tabs (ink) on the top band", "axis-ink", "axis-head", "night-axis-ink", "night-axis-head", TEXT),
+    ("time axis: text (ink) on a marked line", "axis-ink", "mark-line", "night-axis-ink", "night-mark-line", TEXT),
+    ("time axis: the edge of a field or a choice group against the ground", "axis-edge", "axis-ground", "night-axis-edge", "night-axis-ground", GRAPHIC),
+    ("time axis: the line of a slide on the axis", "axis-tick", "axis-track", "night-axis-tick", "night-axis-track", GRAPHIC),
+    ("time axis: the outline of a ★ on the axis", "css:--warn-fg", "axis-track", "cssdark:--warn-fg", "night-axis-track", GRAPHIC),
+    ("time axis: the bubble of a question against the ground", "board-green", "axis-ground", "night-green", "night-axis-ground", GRAPHIC),
     ("home: the ★ drawn in yellow keeps its caution-ink outline against the sheet (the yellow alone is too light)", "css:--warn-fg", "sheet", "cssdark:--warn-fg", "night-sheet", GRAPHIC),
     ("home: the ★ outline (caution-ink) on the mark-line of a mark row", "css:--warn-fg", "mark-line", "cssdark:--warn-fg", "night-mark-line", GRAPHIC),
     ("home: the time and the words of a mark (ink) on the mark-line", "ink", "mark-line", "night-ink", "night-mark-line", TEXT),
@@ -132,9 +144,13 @@ for theme, vs_paper, vs_now in bands:
 
 # ---- the green start card text is the plain ink-on-green colour (it was a 88% mix: 3.36:1 by day), and the slider is green like the boxes ----
 _app = open(os.path.join(C.PROG, "app.html"), encoding="utf-8").read()
-check("the text of the green 'continue' card at home uses var(--accent-ink), not a mix with the green (and nothing inside sets another colour)",
-      '.hresume{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:4px;background:var(--accent);color:var(--accent-ink);' in _app
-      and not any(f".{c}{{" in _app and "color:" in _app.split(f".{c}{{", 1)[1].split("}", 1)[0] for c in ("hrlab", "hrtitle", "hrsub")))
+AXIS = {"--bg": ("axis-ground", "night-axis-ground"), "--surface": ("axis-ground", "night-axis-surface"), "--sunk": ("axis-sunk", "night-axis-sunk"), "--fg": ("axis-ink", "night-axis-ink"),
+        "--muted": ("axis-muted", "night-axis-muted"), "--line": ("axis-line", "night-axis-line"), "--edge": ("axis-edge", "night-axis-edge"), "--head": ("axis-head", "night-axis-head"),
+        "--track": ("axis-track", "night-axis-track"), "--tick": ("axis-tick", "night-axis-tick"), "--now": ("board-green-soft", "night-green-soft"), "--now-ink": ("axis-ink", "night-axis-ink")}
+for i, sel in ((0, ':root[data-look="axis"]{'), (1, ':root[data-look="axis"]:not([data-theme="light"]){'), (1, ':root[data-look="axis"][data-theme="dark"]{')):
+    got = {m.group(1): m.group(2).upper() for m in re.finditer(r"(--[a-z-]+):\s*(#[0-9A-Fa-f]{6})", _app.split(sel, 1)[1].split("}", 1)[0])}
+    want = {k: D[v[i]] for k, v in AXIS.items()}
+    check(f"app.html: the time-axis colours are the tokens of DESIGN.md ({sel[:-1]})", got == want, {k: (got.get(k), want.get(k)) for k in {*got, *want} if got.get(k) != want.get(k)})
 check("the delete-course button is the danger outline (red text on the sheet), not red on a sunk fill", 'id="cDelete" type="button">' in _app and 'class="btn danger small" id="cDelete"' in _app)
 check("the hovered delete button and the blur-box X use var(--accent-ink) on recording red, not a fixed white",
       ".btn.danger:hover{background:var(--rec);color:var(--accent-ink)}" in _app and "background:var(--rec);color:var(--accent-ink);cursor:pointer" in _app)

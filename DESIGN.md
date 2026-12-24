@@ -1,6 +1,6 @@
 ---
 name: Hevanti (הבנתי)
-description: A lecture companion that looks like an open notebook: cream paper, white cards with a hairline, one green action, yellow only for marks.
+description: A lecture companion in two looks while it is being redesigned. Home, my courses and a saved lecture are drawn by time (white ground, a pale green band, the lecture as a time axis); the other screens are still the open notebook (cream paper, white cards). One green action, yellow only for marks.
 colors:
   paper: "#F6F3E9"
   sheet: "#FFFFFF"
@@ -30,6 +30,25 @@ colors:
   night-highlighter: "#E8C547"
   night-recording: "#FF7A63"
   night-mark-line: "#594E25"
+  axis-ground: "#FFFFFF"
+  axis-sunk: "#EEF1F4"
+  axis-ink: "#14202B"
+  axis-muted: "#4D5B68"
+  axis-line: "#DBE1E6"
+  axis-edge: "#7F8D9A"
+  axis-head: "#DCEBDF"
+  axis-track: "#BFD9C9"
+  axis-tick: "#1B6E4B"
+  night-axis-ground: "#14181C"
+  night-axis-surface: "#1C2227"
+  night-axis-sunk: "#272E35"
+  night-axis-ink: "#EAEFF3"
+  night-axis-muted: "#A6B2BD"
+  night-axis-line: "#2F3840"
+  night-axis-edge: "#6E7B87"
+  night-axis-head: "#1D3228"
+  night-axis-track: "#2F5241"
+  night-axis-tick: "#7FDDB4"
 typography:
   display:
     fontFamily: "Secular One, Assistant, Segoe UI, sans-serif"
@@ -88,11 +107,10 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.lg}"
     padding: "16px 18px"
-  card-primary-action:
-    backgroundColor: "{colors.board-green}"
-    textColor: "{colors.sheet}"
-    rounded: "{rounded.lg}"
-    padding: "22px"
+  time-axis:
+    backgroundColor: "{colors.axis-track}"
+    textColor: "{colors.axis-ink}"
+    height: "44px"
   pill:
     backgroundColor: "{colors.sunk-paper}"
     textColor: "{colors.ink-muted}"
@@ -101,6 +119,44 @@ components:
 ---
 
 # Design System: Hevanti (הבנתי)
+
+## Two Looks
+
+Since 24.12.2026 the app is being redesigned in stages, so two looks live side by side:
+
+| Look | Where | Section |
+|---|---|---|
+| **The time axis** | home, my courses, a saved lecture (`html[data-look="axis"]`, set by `show()` in `app.html`) | "The Time Axis" |
+| **The open notebook** | every other screen of the app, the floating window, the quick-start window, the player | everything else |
+
+Shared by both, and not up for change: the logo, Board Green, yellow for the ★ mark only, the two fonts, Hebrew right to left, the dark theme, the accessibility options, one solid green per screen. Where the two disagree (ground, cards, corners, sizes, spacing), "The Time Axis" wins on its three screens. A screen that moves to the new look moves whole, in one change with this file.
+
+## The Time Axis
+
+**North star: a lecture is a stretch of time.** Its length, the slides that changed, the moments the student marked and the questions asked are one drawing, and the drawing is the way back in. It runs from right to left, as Hebrew reads: the start is at the right.
+
+### The axis and the band
+- **The axis** (`timeAxis`): 44 px high, Axis Track. A 2 px line in Axis Tick is a new slide, a 28 px ★ is a mark, a green bubble in a lane above is a question; hours and minutes from the start are written under it. It is on home (the last lecture) and on top of a saved lecture, where it stays in sight while the page scrolls (wide and tall windows only).
+- **Pointing** shows a small card: the picture of the slide that was on the screen, the hour (as the transcript writes it), the time from the start, and what is there ("שקף 4 מתוך 8", "★ רגע שסימנת", the question). It never covers the axis itself and stays inside it at both ends. Within 14 px of a ★ or a bubble, that one is chosen.
+- **Pressing** opens the moment in the transcript (a ★ opens 8 seconds before it) or the question in its tab. The slide of that moment is then lit on the axis.
+- **Keyboard and screen reader:** the axis is one control, a slider, never a button per slide. The left arrow goes on in time to the next slide, mark or question, the right arrow goes back, Home and End jump to the ends, Enter opens, Esc hides the card. Every stop is said in words.
+- **The band** (`timeBand`) is the same drawing at 10 px, a picture only: in the week and in the ledger. In the ledger its width is the length of the lecture against the longest one in the library.
+
+### Colour
+White ground and cool greys, so slides and yellow marks are the only colourful things on the page.
+- **Axis Ground** (#FFFFFF, night #14181C), **Axis Sunk** (#EEF1F4, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#14202B, night #EAEFF3), **Axis Muted** (#4D5B68, night #A6B2BD), **Axis Line** (#DBE1E6, night #2F3840: rules between rows), **Axis Edge** (#7F8D9A, night #6E7B87: the edge of a field or a choice group, at least 3:1).
+- **Axis Head** (#DCEBDF, night #1D3228): the band across the top. The current tab is a piece of the ground colour in it.
+- **Axis Track** and **Axis Tick** (#BFD9C9 and Board Green, night #2F5241 and #7FDDB4): the axis itself.
+- A line opened from a mark or a search is Board Green Soft here, not the pale yellow of the Now Line: yellow is only the ★.
+
+### Layout and shape
+- One column, at most 1320 px, 32 px at the sides (14 px on a narrow window). Sections are 30 px apart on home.
+- **Lines, not cards.** Parts are divided by a 1 px rule; nothing sits in a rounded box. Corners are 4 px, on controls and slots only. No shadow except on what floats (the pointing card, a menu, a dialog).
+- Page title 28 px Secular One; section titles 18 px, 800; text 16 px; the transcript stays 17 px.
+- **Home, a regular day:** the title with its two ghost buttons; "להמשיך מאיפה שעצרת" with the lecture's name (Secular One 26 px, a press opens its first mark), the axis, and the one solid green ("לעבור על הסימונים ←", or "פתיחה" when it has no marks); "הרצאות אחרונות" as a week of a timetable; the courses as rows.
+- **The week:** Sunday to Thursday, with Friday and Saturday only when they have a lecture. This week, and while it is still empty the last week that has lectures; the title says which ("השבוע", "השבוע הקודם", "השבוע של 29.11"). Below 720 px the days go one under the other and empty days are left out.
+- **My courses, the ledger:** the course's name at the right, its lectures as rows: date, name, band, actions. All the row's buttons are ghost; the solid green is "לדף הקורס" when one course is chosen.
+- **A saved lecture:** the axis, the tabs, and in "ההרצאה" the transcript beside a 340 px column with the question, the summary and the line about the AI app. Below 1000 px it is one column and the transcript is folded, as before.
 
 ## Overview
 
@@ -112,7 +168,7 @@ The student is listening to a lecture while using it, so the system is quiet. Su
 
 **Key Characteristics:**
 - One solid-green action per screen; everything else is a hairline outline or a quiet fill.
-- Flat by default: tonal layers and a 1px hairline, one soft shadow for the primary action only.
+- Flat: tonal layers and a 1px hairline, no shadow on any part of a screen.
 - Hebrew first and right-to-left: empty text boxes start at the right, shortcut keys stay left-to-right.
 - Hebrew grammar: Hevanti speaks of itself in the masculine ("הבנתי מתמלל", "הבנתי בודק"); the student is addressed in a form that fits everyone (plural "תפתחו", infinitive "לבחור", impersonal "בוחרים", or the written "שלך"), never "אתה" or "את". A message that asks for an action uses the plural ("בדקו את החיבור ונסו שוב"), not a bare infinitive ("לבדוק..."); a button names its action ("שמירה", "הורדה"). A slide is "שקף" everywhere the student reads; "שקופיות" stays only as the folder's name and in the markers that the code and the connected AI read.
 - Warm in both themes: cream paper by day, warm dark paper at night.
@@ -165,25 +221,24 @@ A cream-and-board-green palette with a highlighter yellow. Neutrals lean warm; t
 - **The floating window** is small: its body text is 16px, and the secondary line and the buttons of its cards ("עצרת מיד", "נשמרה") are Label.
 
 ### Named Rules
-**The Few Headings Rule.** Secular One appears only on page titles and the primary card. Never use it for body text or controls.
+**The Few Headings Rule.** Secular One appears only on page titles and on the name of the last lecture at home. Never use it for body text or controls.
 
 **The Isolated Keys Rule.** A shortcut such as Ctrl+Alt+Q is wrapped in a left-to-right isolated span, so the order never flips inside Hebrew text.
 
 ## Layout
 
-A single centered column, maximum 1240px wide, with 16px side gutters and about 22px above the first heading. The home page shows one of two states: "בואו נתחיל" (no key: the steps, beside the 40-second video and a privacy note) and a regular day. A lecture that runs or was just saved does not change it (30.11.2026); while one is recorded the heading row shows one ghost button, "למסך ההרצאה" with a red dot, that opens the lecture screen, in place of "התחלת הרצאה" and "הרצאה מוקלטת או ביוטיוב". The regular day has "מה לומדים היום?" with two ghost buttons, the green "continue" card, a grid of course cards, the last three lectures, the shortcut keys). At most one bar shows above the state. Main card 1.6fr, side column 1fr; below 760px the side column goes under the main card. The live-lecture and course pages use two columns (transcript 1.6fr, side panel 1fr) that become one column below 900px. Spacing rhythm is 6, 10, 14 and 22px; groups are tight and sections are separated by space rather than boxes. On the live-lecture page the side panel (the question box, the last screenshot, what is photographed) is closed by default and the transcript takes the whole width (12.12.2026); a button at the end of the transcript's search row opens and closes it (`aria-expanded`), and the choice is saved (`live_panel`). Closed, that button is the screen's one solid green; open, it is a ghost button and "תשובה כאן" is the solid one. Spacing rhythm is 6, 10, 14 and 22px; groups are tight and sections are separated by space rather than boxes. Nothing may scroll sideways at any width from 320px.
+A single centered column, maximum 1240px wide, with 16px side gutters and about 22px above the first heading. The home page shows one of two states: "בואו נתחיל" (no key: the steps, beside the 40-second video and a privacy note) and a regular day. A lecture that runs or was just saved does not change it (30.11.2026); while one is recorded the heading row shows one ghost button, "למסך ההרצאה" with a red dot, that opens the lecture screen, in place of "התחלת הרצאה" and "הרצאה מוקלטת או ביוטיוב". The regular day is described in "The Time Axis". At most one bar shows above the state. In the first state the main card is 1.6fr, side column 1fr; below 760px the side column goes under the main card. The live-lecture and course pages use two columns (transcript 1.6fr, side panel 1fr) that become one column below 900px. Spacing rhythm is 6, 10, 14 and 22px; groups are tight and sections are separated by space rather than boxes. On the live-lecture page the side panel (the question box, the last screenshot, what is photographed) is closed by default and the transcript takes the whole width (12.12.2026); a button at the end of the transcript's search row opens and closes it (`aria-expanded`), and the choice is saved (`live_panel`). Closed, that button is the screen's one solid green; open, it is a ghost button and "תשובה כאן" is the solid one. Spacing rhythm is 6, 10, 14 and 22px; groups are tight and sections are separated by space rather than boxes. Nothing may scroll sideways at any width from 320px.
 
 ## Elevation & Depth
 
-Flat by default. Depth comes from tone (paper, sheet, sunk paper) and a 1px hairline, not from shadows. The one exception is the primary action card, which carries a single soft green shadow so it reads as the thing to press. Modals and toasts sit on a scrim with one large soft shadow.
+Flat by default. Depth comes from tone (paper, sheet, sunk paper) and a 1px hairline, not from shadows. Modals and toasts sit on a scrim with one large soft shadow.
 
 ### Shadow Vocabulary
-- **Primary action** (`box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent)`): the green "continue" card of a regular day on the home page.
 - **Dialog** (`box-shadow: 0 18px 48px rgba(0,0,0,.25)`): modals only.
 - **Floating button** (native, two black layers per 56 px: 1 px down, blur 1.2, 22% and 4 px down, blur 4, 30%, alpha-over): the round button at the screen edge only, in its own click-through window.
 
 ### Named Rules
-**The One Lifted Thing Rule.** At most one element per screen is lifted by a shadow, and it is the primary action. The exception is the floating button: it floats over other programs (a lecture, a slide deck), not on a screen of Hevanti, and its shadow keeps it apart from whatever is under it.
+**The Nothing Lifted Rule.** No part of a screen is lifted by a shadow; only what floats over it is (a dialog, a menu, the axis card). The floating button has one too: it floats over other programs (a lecture, a slide deck), not on a screen of Hevanti, and its shadow keeps it apart from whatever is under it.
 
 ## Shapes
 
@@ -198,9 +253,6 @@ Soft, notebook-like corners: 14px on cards and containers, 12px on buttons and i
 - **Quiet:** Sunk Paper fill with ink text, for low-priority actions (report a problem, close the app).
 - **Hover / Focus:** (17.12.2026) hover colours a button and never moves it: no rise, no shadow. An outline or quiet button (ghost, chips, the quick-start kinds, course cards, the floating window's pills) fills with Soft Green `--accent-soft`, like the home "התחלת הרצאה"; a red outline button fills with the surface and its border goes red; a solid green button brightens slightly. The change is instant, the same with motion on or off. Focus shows a 2px green outline with a 2px offset.
 - **How Hevanti answers (settings, key tab, top box):** four radio rows (the Gemini key; my Claude / ChatGPT / Gemini subscription), each with a muted note of whether its program is on this computer; the chosen subscription shows its instructions and a ghost "בדיקת חיבור" with a status line. On the first home screen "יש לי מנוי" is a ghost button next to the solid "יצירת מפתח והדבקה", and opens three small ghost buttons (Claude, ChatGPT, Gemini).
-
-### Primary Action Card (home)
-The home page's "להמשיך מאיפה שעצרת" (a regular day): solid Board Green, a small bold label, a Secular One 26px title (the course and the lecture), white text (near black at night), and the single soft shadow. When the lecture has marks, a Sheet-coloured pill "לעבור על הסימונים ←" (green text, its own width) sits at the left of the card, centred; with no marks there is no pill and the card itself opens the lecture. It is the only lifted thing on any home state; in the other states the one green is a button. Nothing on the home page starts a lecture: "התחלת הרצאה" is a ghost button that opens the quick-start window. The ★ on the home page is drawn in Highlighter with a 1.2px Caution Ink outline (the yellow alone is too light on a sheet). The recording pill is Recording Red text and dot on a Sheet with a red 1px edge (red on Sunk Paper is 4.16:1 by day).
 
 ### Cards / Containers
 - **Corner Style:** 14px.
@@ -220,7 +272,7 @@ Sunk Paper pills with muted text. The recording pill is tinted red with a pulsin
 A pill-shaped top bar on a Sheet: logo and name on the right, tabs (בית, הקורסים שלי, איך משתמשים, הגדרות) in the middle, theme switch and status pills on the left. The current tab is a Sunk Paper pill with 800 weight. Below 700px the tabs wrap onto their own row.
 
 
-**Selected states have two shapes (design round 3).** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
+**Selected states have two shapes (design round 3; on the time-axis screens see there).** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
 
 ### The Saved Lecture
 Its tabs: "ההרצאה" (a free question on the lecture and the whole transcript, plus a summary saved before 2.29), "הסימונים שלי" and, when there are questions, "שאלות ותשובות". There are no study cards since 6.12.2026: one muted line above the folds says that a summary, a mock exam or a formula sheet is made in the student's own AI app through the connection, with a "איך מחברים" link. The student's marks are in one place only, the "הסימונים שלי" tab: a row per mark with "בתמלול" and "הסבר" ghost buttons and one "הסבר לכל הרגעים" on top (a long lecture inside Hevanti asks once more before it spends the free quota: the first press shows the warning under the button, the second press goes). The first-time settings tip shows on the home page only.
@@ -264,7 +316,7 @@ One mark, everywhere: a green bubble with a short tail at its lower right and th
 ### Do:
 - **Do** keep one solid-green action per screen and make every other action a ghost button or a text link.
 - **Do** design right-to-left first: empty boxes start at the right and shortcut keys are isolated left-to-right.
-- **Do** use Hairline `#DDD7C4` (night `#3E3A2E`) for every card edge and divider.
+- **Do** use Hairline `#DDD7C4` (night `#3E3A2E`) for every card edge and divider of the notebook, and Axis Line on the time-axis screens.
 - **Do** keep muted text at 4.5:1 or better on every surface, in both themes.
 - **Do** draw icons as 2px-stroke line icons and keep the logo identical at every size.
 - **Do** show a missing state with its fix: no key is the home page's "בואו נתחיל" state with "יצירת מפתח והדבקה" (and "חסר מפתח" in the top bar), "יש כרטיס NVIDIA" is a bar with an install button.
@@ -274,5 +326,5 @@ One mark, everywhere: a green bubble with a short tail at its lower right and th
 - **Don't** nest cards, and don't mark a state with a thick side border; use a dot, a tint or an icon.
 - **Don't** use emoji as icons or Secular One for body text or controls.
 - **Don't** add a second logo variant or a decorative gradient.
-- **Don't** use cold green-black for the dark theme; the night palette is warm (`#1C1B16`).
+- **Don't** use cold green-black for the dark theme: the notebook's night is warm (`#1C1B16`), the time axis's night is a neutral blue-grey (`#14181C`).
 - **Don't** let anything compete with the transcript and the question box during a live lecture.

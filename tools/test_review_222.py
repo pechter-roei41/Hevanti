@@ -160,6 +160,7 @@ with sync_playwright() as p:
     check("top bar: the same height on every tab at 390 px (no jump to two rows)", len(set(heights.values())) == 1, heights)
     pg.click('[data-nav="courses"]')
     pg.wait_for_timeout(500)
+    pg.evaluate("libItems[0].length = '01:20:00'; libItems[0].shots = 4; drawLib()")   # (the date has its own column: these are the details beside it)
     mp = pg.evaluate("(() => { const e = document.querySelector('#lib .m .mp'); return e ? getComputedStyle(e).whiteSpace : null })()")
     check("lecture list: each detail keeps its dot and never breaks inside (nowrap)", mp == "nowrap", mp)
     pg.context.close()

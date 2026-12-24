@@ -1,7 +1,7 @@
 """The home page shows one of two states: "first" (no Gemini key, or the first-run steps) and "day".
 Since 30.11.2026 a lecture that runs or was just saved does not change it: a running one (live or YouTube) only adds
 the button "למסך ההרצאה". Checks: the state is picked right, the state changes by
-itself without a reload, one solid-green control and at most one shadow in each state, nothing scrolls sideways at
+itself without a reload, one solid-green control and no shadow in each state, nothing scrolls sideways at
 320 px, the side column goes under the main card below 760 px, and "התחלת הרצאה" only asks for the quick-start window.
 The server is real (a made-up library); /api/app and /api/live are changed on the way to the page to play each state.
 Needs Playwright and Edge or Chrome; skips when missing. HOME_SHOTS=<folder> also saves a picture of every state
@@ -120,7 +120,7 @@ COUNT_JS = """() => {
   const home = document.querySelector("#vHome");
   const all = [...home.querySelectorAll("*")].filter(vis);
   const greens = all.filter(e => getComputedStyle(e).backgroundColor === green && (e.matches("button,a,[role=button],.hresume")));
-  const shadows = all.filter(e => getComputedStyle(e).boxShadow !== "none");
+  const shadows = all.filter(e => !["", "none"].includes(getComputedStyle(e).boxShadow.split(/,(?![^(]*\))/).filter(x => !x.includes("inset")).join()));   // (an inset ring marks a choice; it lifts nothing)
   return {mode: home.dataset.mode, greens: greens.map(e => e.id || e.textContent.trim().slice(0, 30)), shadows: shadows.map(e => e.id || e.className),
           wide: document.documentElement.scrollWidth - document.documentElement.clientWidth};
 }"""
@@ -205,7 +205,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(300)
         c = pg.evaluate(COUNT_JS)
         check(name + ": one solid green", len(c["greens"]) == 1, c["greens"])
-        check(name + ": at most one shadow", len(c["shadows"]) <= 1, c["shadows"])
+        check(name + ": no shadow", not c["shadows"], c["shadows"])
         return c
 
     def shot(pg, name):
@@ -286,20 +286,20 @@ with sync_playwright() as p:
     pg.wait_for_function("!document.querySelector('#statePill').textContent.startsWith('משלים')", timeout=6000)
     check("...and when it is done the bar is back, with no hint left on it", not pg.get_attribute("#statePill", "title"), pg.get_attribute("#statePill", "title"))
     one_green(pg, "day")
-    check("day: the lecture has marks - the white button 'לעבור על הסימונים' is on the green card",
+    check("day: the lecture has marks - the green button is 'לעבור על הסימונים'",
           pg.is_visible("#resGo") and pg.inner_text("#resGo").startswith("לעבור על הסימונים"), pg.evaluate("document.querySelector('#resGo').outerHTML"))
     pg.evaluate("libItems.forEach(x => { x.marks = 0; }); drawHomeDay()")
-    check("day: a lecture with no marks - no white button (the card itself opens the lecture)", pg.is_hidden("#resGo") and pg.is_visible("#homeResume"))
+    check("day: a lecture with no marks - the green button is 'פתיחה'", pg.is_hidden("#resGo") and pg.is_visible("#resOpen") and pg.inner_text("#resOpen") == "פתיחה")
+    one_green(pg, "day, a lecture with no marks")
     pg.evaluate("loadLib(true)")
     pg.wait_for_function("document.querySelector('#resGo') && !document.querySelector('#resGo').hidden", timeout=6000)
-    check("day: the green card is the newest lecture with its marks",
+    check("day: 'continue' is the newest lecture with its marks",
           "חדוא 1" in pg.inner_text("#resTitle") and "2 סימונים" in pg.inner_text("#resSub"), pg.inner_text("#homeResume"))
     check("day: lecture number counted in the course", "הרצאה 2" in pg.inner_text("#resTitle"), pg.inner_text("#resTitle"))
-    check("day: two course cards", pg.locator("#hCourses li").count() == 2)
-    check("day: three recent lectures, each with 'פתיחה'", pg.locator("#hRecent li").count() == 3 and pg.locator("#hRecent button").count() == 3)
-    check("day: the newest lecture (in the green card) is in the recent list too, first",
-          pg.evaluate("document.querySelector('#hRecent li b').textContent") in pg.evaluate("document.querySelector('#resTitle').textContent"),
-          pg.evaluate("[document.querySelector('#hRecent li b').textContent, document.querySelector('#resTitle').textContent]"))
+    check("day: two courses", pg.locator("#hCourses li").count() == 2)
+    check("day: the last week that has lectures, each with 'פתיחה'", pg.locator("#hRecent button").count() == 4 and all("פתיחה" in x for x in pg.locator("#hRecent button").all_inner_texts()), pg.inner_text("#hRecent"))
+    check("day: the lecture to continue is in the week too (its last one)",
+          pg.locator("#hRecent button b").last.inner_text() in pg.inner_text("#resTitle"), (pg.inner_text("#hRecent"), pg.inner_text("#resTitle")))
     # 24.12.2026: a course just made was not shown, and while the first lecture ran home said "one lecture" and "no lectures yet" together
     pg.evaluate("""window.__keep = [libItems, courses]; courses = courses.concat({name: 'ביולוגיה של התא', lectures: 0, terms: 0, last: 0}); drawHomeDay()""")
     last = pg.locator("#hCourses li").last.inner_text()
@@ -316,13 +316,13 @@ with sync_playwright() as p:
     pg.click("#resMain")
     pg.wait_for_function("location.hash.startsWith('#t=')", timeout=4000)
     at = pg.evaluate("decodeURIComponent(location.hash)")
-    check("day: the green card opens the lecture at its first mark", at.endswith(NEWEST + "&at=142"), at)
+    check("day: the name of the lecture opens it at its first mark", at.endswith(NEWEST + "&at=142"), at)
     pg.evaluate("location.hash = ''")
     pg.wait_for_function("!location.hash", timeout=4000)
     pg.click("#resGo")
     pg.wait_for_function("location.hash.startsWith('#t=')", timeout=4000)
     at = pg.evaluate("decodeURIComponent(location.hash)")
-    check("day: the white button is its own button: it opens the lecture's marks tab, not the first mark", at.endswith(NEWEST) and "&at=" not in at
+    check("day: the green button opens the lecture's marks tab, not the first mark", at.endswith(NEWEST) and "&at=" not in at
           , at)
     try:
         pg.wait_for_function("document.querySelector('#pastTabs [data-pt=marks][aria-selected=true]')", timeout=5000); tab_ok = True
@@ -337,12 +337,12 @@ with sync_playwright() as p:
     n0 = len(cmds)
     pg.click("#resMain")
     pg.wait_for_timeout(500)
-    check("day: a recording's green card opens it in the player (open_recording), not the lecture page",
+    check("day: a recording opens in the player (open_recording), not the lecture page",
           "open_recording" in cmds[n0:] and not pg.evaluate("location.hash.startsWith('#t=')"), cmds[n0:])
     pg.evaluate("loadLib(true)")
     pg.wait_for_function("document.querySelector('#resGo') && !document.querySelector('#resGo').hidden", timeout=6000)
     pg.click("#recTile")
-    check("day: the recording box opens and the green card steps aside", pg.is_visible("#recBox") and not pg.is_visible("#homeResume"))
+    check("day: the recording box opens and 'continue' steps aside", pg.is_visible("#recBox") and not pg.is_visible("#homeResume"))
     one_green(pg, "day with the recording box")
     ctx.close()
 

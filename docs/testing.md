@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-54 tests in CI:
+55 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -33,6 +33,7 @@ python tools/test_course_ai.py
 | `test_motion` | The quiet motion - the sliding tabs, a mark drawn like a highlighter, the check of the saved card; all off with motion off (browser) | Windows |
 | `test_review_222` | The review of 2.22 - the saved course at home whichever answer is late, the top bar, the settings, the star (browser) | Windows |
 | `test_home_modes` | The home page by state - first time, a lecture running, a lecture just saved, a regular day; one green each (browser) | Windows |
+| `test_time_axis` | The time axis - the week at home, the axis with the mouse and the keyboard, the ledger, the look on its three screens only (browser) | Windows |
 | `test_youtube_page` | The YouTube screen - another video after a blocked one, no slides while the player is not in view (browser, made-up YouTube) | Windows |
 | `test_readiness` | The readiness fixes - no cards on an empty lecture, no doubled title, the key box, Enter cancels a link offer, no microphone icon (browser) | Windows |
 | `test_ai_flow` | The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini) | Windows, Linux |
