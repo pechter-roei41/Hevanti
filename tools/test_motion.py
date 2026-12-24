@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -601,6 +602,100 @@ with sync_playwright() as p:
     check("a saved answer and a saved summary show with no motion", n[0] == 0 and "שמורה" in n[1] and "שמור" in n[2], n)
     check("answer, the app: no script errors", pg.errs == [], pg.errs)
     pg.context.close()
+
+    # ---- 3. the axis draws itself when a saved lecture opens ----
+    def hms(t):
+        return "%d:%02d:%02d" % (t // 3600, t % 3600 // 60, t % 60)
+
+    def lecture_data(f, slides, marks, qa, length=3600):
+        ls = [{"t": t, "c": hms(t), "x": "שורה %d" % t} for t in range(0, length, 30)] + [{"t": t, "c": hms(t), "img": "x/%d.jpg" % t} for t in slides] + [{"t": t, "c": hms(t), "x": "[סימון: חשוב]"} for t in marks]
+        return {"entry": {"f": f, "title": f, "course": "", "kind": "rec", "lang": "he", "lines": len(ls), "length": hms(length), "when": "2026-12-20 10:00", "marks": len(marks), "shots": len(slides), "slides_at": slides, "marks_at": marks},
+                "lines": sorted(ls, key=lambda x: x["t"]), "qa": [{"q": "שאלה %d" % t, "a": "תשובה", "at": hms(t), "when": ""} for t in qa], "summary": ""}
+
+    LECS = {"small": lecture_data("small", [300, 900, 2400], [600, 1500, 3000], [1200, 2000]),
+            "big": lecture_data("big", list(range(30, 3530, 35)), list(range(100, 3300, 80)), [1200]),
+            "bare": lecture_data("bare", [300], [], [500])}
+
+    def app_page(motion="no-preference", scheme="light", still=False):
+        pg = page(motion=motion, scheme=scheme)
+        pg.route("**/api/transcript*", lambda route: route.fulfill(status=200, content_type="application/json",
+                 body=json.dumps(LECS[urllib.parse.unquote(route.request.url.split("f=")[1].split("&")[0])])))
+        pg.route("**/shot*", lambda route: route.fulfill(status=404, body=""))
+        if still:
+            pg.evaluate("document.documentElement.classList.add('a-still')")
+        return pg
+
+    AX = """() => { const h = document.querySelector('#pastAxis'), bar = h.querySelector('.axbar'), end = e => { const a = e.getAnimations()[0], c = a && a.effect.getComputedTiming(); return c ? {name: a.animationName, wait: c.delay, dur: c.duration, end: c.endTime} : null; };
+      const op = e => { const s = getComputedStyle(e); return [s.opacity, s.transform]; };
+      return {draw: bar.classList.contains('draw'), veil: h.querySelectorAll('.axveil').length, strip: [...h.querySelectorAll('.axveil i')].map(end)[0] || null,
+        stars: [...h.querySelectorAll('.bm')].sort((a, b) => parseFloat(a.style.getPropertyValue('--x')) - parseFloat(b.style.getPropertyValue('--x'))).map(end), starsNow: [...h.querySelectorAll('.bm')].map(op),
+        qs: [...h.querySelectorAll('.bq')].map(end), qsNow: [...h.querySelectorAll('.bq')].map(op), scale: h.querySelector('.axscale').getAnimations({subtree: true}).length, times: h.querySelector('.axscale').textContent,
+        moving: h.getAnimations({subtree: true}).length}; }"""
+    OPEN = "async a => { await openPast(...a); return (" + AX + ")(); }"
+
+    def finished(r):
+        return not r["draw"] and r["veil"] == 0 and r["moving"] == 0 and all(x == ["1", "none"] for x in r["starsNow"] + r["qsNow"])
+
+    for scheme in ("light", "dark"):
+        pg = app_page(scheme=scheme)
+        r = pg.evaluate(OPEN, ["small"])
+        check(f"axis, {scheme}: the strip opens in 0.6 s, the stars pop after it by their time (0.3 s each), and then the questions (0.2 s)",
+              r["draw"] and r["strip"] and r["strip"]["dur"] == 600 and [x["wait"] for x in r["stars"]] == [600, 700, 800] and {x["dur"] for x in r["stars"]} == {300}
+              and all(x["wait"] == 1100 and x["dur"] == 200 for x in r["qs"]), r)
+        check(f"axis, {scheme}: before their turn the stars and the questions are not seen; the times under it are there and still", all(x[0] == "0" for x in r["starsNow"] + r["qsNow"]) and r["scale"] == 0 and "0:15" in r["times"], r)
+        cover = pg.evaluate("() => { const v = document.querySelector('.axveil'), i = v.firstChild; return [getComputedStyle(v).overflow, getComputedStyle(i).backgroundColor, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('#pastAxis .ticks')).transform]; }")
+        check(f"axis, {scheme}: a cover in the page's colour, cut to the strip; the slide lines are not stretched", cover[0] == "hidden" and cover[1] == cover[2] and cover[3] == "none", cover)
+        pg.wait_for_timeout(250)
+        x = pg.evaluate("() => { const v = document.querySelector('.axveil'); if (!v) return null; const a = v.getBoundingClientRect(), i = v.firstChild.getBoundingClientRect(); return [a.right - i.right, a.width]; }")
+        check(f"axis, {scheme}: it opens from the right to the left", x and x[0] > 20, x)
+        pg.evaluate("drawPastQa(pastQa)")
+        r = pg.evaluate(AX)
+        check(f"axis, {scheme}: drawn again in the middle: the finished axis, and it does not start over", finished(r), r)
+        pg.evaluate("location.hash = ''")
+        pg.wait_for_timeout(200)
+        r = pg.evaluate(OPEN, ["big"])
+        check(f"axis, {scheme}: 100 slides and 40 marks: everything within 1.3 s, the stars within half a second", len(r["stars"]) == 40 and max(x["end"] for x in r["stars"] + r["qs"]) <= 1301 and r["stars"][-1]["end"] - 600 <= 501, (r["stars"][-1], r["qs"]))
+        pg.wait_for_timeout(1500)
+        r = pg.evaluate(AX)
+        check(f"axis, {scheme}: at the end it is the plain axis", finished(r), r)
+        pg.wait_for_timeout(1500)
+        pg.evaluate("drawPastAxis()")
+        check(f"axis, {scheme}: a later drawing of the same lecture does not move", finished(pg.evaluate(AX)))
+        check(f"axis, {scheme}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+    pg = app_page()
+    r = pg.evaluate(OPEN, ["bare"])
+    check("axis, a lecture with no marks: the questions come right after the strip", r["qs"][0]["wait"] == 600, r["qs"])
+    r = pg.evaluate(OPEN, ["small", 1500])
+    check("axis, who came to a moment: ready, no motion", finished(r), r)
+    r = pg.evaluate("async () => { pendingQa = 0; await openPast('small'); return (" + AX + ")(); }")
+    check("axis, who came to a question: ready, no motion", finished(r), r)
+    r = pg.evaluate(OPEN, ["small", None, True])
+    check("axis, the same lecture read again after a change: no motion", finished(r), r)
+    # a press in the middle opens the right moment; so does the keyboard
+    pg.evaluate("openPast('big')")
+    pg.wait_for_selector(".axbar.draw")
+    bx = pg.evaluate("() => { const r = document.querySelector('#pastAxis .axstrip').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+    pg.mouse.click(bx[0] + bx[2] * (1 - 1815 / 3600), bx[1] + bx[3] / 2)
+    r = pg.evaluate(AX)
+    hit = pg.evaluate("(document.querySelector('#pastLines .hit') || {_x: {}})._x.t")
+    check("axis, a press in the middle: the finished axis, and the right moment opens", finished(r) and hit is not None and 1770 <= hit <= 1815, (r["draw"], hit))
+    pg.evaluate("openPast('small')")
+    pg.wait_for_selector(".axbar.draw")
+    pg.evaluate("document.querySelector('#pastAxis .axbar').focus()")
+    pg.keyboard.press("ArrowLeft")
+    r = pg.evaluate(AX)
+    check("axis, the keyboard in the middle: the finished axis, on its first stop", finished(r) and pg.evaluate("document.querySelector('#pastAxis .axbar').getAttribute('aria-valuenow')") == "300", r)
+    check("axis, touched in the middle: no script errors", pg.errs == [], pg.errs)
+    # home: its axis and the small bands never move
+    r = pg.evaluate("() => { const h = document.querySelector('#resAxis'), a = timeAxis(h); a.set({len: 100, slides: [{t: 5}], marks: [50], go() {}}); return h.querySelectorAll('.draw, .axveil').length; }")
+    check("axis, home: no motion", r == 0)
+    pg.context.close()
+    for why, kw in OFF:
+        pg = app_page(**kw)
+        r = pg.evaluate(OPEN, ["small"])
+        check(f"axis, {why}: the finished axis at once", finished(r), r)
+        pg.context.close()
 
     b.close()
 
