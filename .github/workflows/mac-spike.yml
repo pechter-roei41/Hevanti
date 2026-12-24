@@ -1,0 +1,49 @@
+# An experiment (see mac/spike/README.md): what a free Mac app can do. A green job means the checks ran; the table on the run's
+# summary page says which passed.
+name: mac-spike
+on:
+  push:
+    branches: [claude/mac-spike]
+permissions:
+  contents: read
+concurrency:
+  group: mac-spike
+  cancel-in-progress: true
+jobs:
+  spike:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      WORK: ${{ github.workspace }}/../spike-work
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python for inside the app, and the packages
+        run: |
+          mkdir -p "$WORK/apps" && cd "$WORK"
+          curl -fsSL --retry 3 -o python.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz"
+          echo "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255  python.tar.gz" | shasum -a 256 -c
+          tar xzf python.tar.gz
+          python/bin/python3.12 -m pip install --quiet --only-binary=:all: -r "$GITHUB_WORKSPACE/mac/spike/requirements.txt"
+          python/bin/python3.12 -m pip install --quiet --only-binary=:all: --target tools pillow
+          python/bin/python3.12 -m compileall -q --invalidation-mode unchecked-hash python/lib/python3.12 || true
+      - name: The Hebrew model
+        run: |
+          cd "$WORK"
+          curl -fsSL --retry 3 -o ggml-model.part "https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/2130c78e4a9cb4914cc4df91a1c3031407789705/ggml-model.bin"
+          echo "c8090411113357097bfafc2b8e228ec1639fa7f5fe4ecb5d054ac0ccef8641b1  ggml-model.part" | shasum -a 256 -c
+          mv ggml-model.part ggml-model.bin
+        continue-on-error: true
+      - name: The nine checks
+        run: PYTHONPATH="$WORK/tools" "$WORK/python/bin/python3.12" -B mac/spike/run_checks.py "$WORK" "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-${{ matrix.os }}
+          path: ${{ runner.temp }}/results
+          retention-days: 30

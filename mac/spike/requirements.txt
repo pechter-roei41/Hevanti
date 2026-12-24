@@ -1,0 +1,13 @@
+# Only for the spike. The real app will pin its packages with SHA-256, as on Windows.
+catap==0.7.0
+pywhispercpp==1.5.1
+numpy==2.3.5
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-WebKit==13.1
+pyobjc-framework-Security==13.1
+pyobjc-framework-CoreAudio==13.1
+pyobjc-framework-CoreMedia==13.1
+pyobjc-framework-ScreenCaptureKit==13.1
+pyobjc-framework-libdispatch==13.1
