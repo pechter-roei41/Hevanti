@@ -92,7 +92,7 @@ jobs:
       - name: The home page by state - first time, a lecture running, a lecture just saved, a regular day; one green each (browser)
         if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_home_modes.py
-      - name: The time axis - the week at home, the axis with the mouse and the keyboard, the ledger, the look on its three screens only (browser)
+      - name: The time axis - the week at home, the axis with the mouse and the keyboard, the ledger, one look on every screen (browser)
         if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-b' }}
         run: python tools/ci_step.py tools/test_time_axis.py
       - name: The YouTube screen - another video after a blocked one, no slides while the player is not in view (browser, made-up YouTube)

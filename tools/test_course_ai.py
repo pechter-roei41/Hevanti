@@ -123,6 +123,191 @@ check("cloud: slide text instead of a picture", os.path.isfile(now_cloud) and "F
       and ".jpg" not in read(now_cloud), read(now_cloud) if os.path.isfile(now_cloud) else "")
 check("cloud: all lectures", os.path.isfile(all_cloud) and "מומנט סביב A" in read(all_cloud))
 check("cloud: instructions file", os.path.isfile(os.path.join(drive, "הבנתי", C, "קרא אותי - הוראות ל-AI.txt")))
+# the cloud app holds both files while the last texts are written: they stay queued, and are written once it lets go (24.12.2026)
+L.MIRROR.MIN_S = 2
+cloud_dir = os.path.dirname(now_cloud)
+held, real_replace = {"on": True, "tries": {}}, os.replace
+
+
+def held_replace(src, dst, *a, **k):
+    """Windows really refuses to replace the open file; elsewhere the refusal is made up."""
+    if not held["on"] or str(dst) not in (now_cloud, all_cloud):
+        return real_replace(src, dst, *a, **k)
+    held["tries"].setdefault(str(dst), []).append(time.time())
+    if os.name == "nt":
+        return real_replace(src, dst, *a, **k)
+    raise PermissionError(13, "held by the cloud app", dst)
+
+
+def wait_for(ok, seconds):
+    end = time.time() + seconds
+    while time.time() < end and not ok():
+        time.sleep(0.1)
+    return ok()
+
+
+def tmp_left():
+    return [n for n in os.listdir(cloud_dir) if n.endswith(".tmp")]
+
+
+handles = [open(p, encoding="utf-8") for p in (now_cloud, all_cloud)]
+os.replace = held_replace
+try:
+    with open(os.path.join(L.LIB_DIR, *lec.split("/"), "2026-10-15 10-00 הרצאה.txt"), "a", encoding="utf-8") as f:
+        f.write("[10:02:00 | +0:02:00] המשפט האחרון\n")
+    L.MIRROR.scan()   # (the change is already seen: the scan of every minute does not write the file a second time by itself)
+    L.write_now_file("מצב: אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n")
+    L.MIRROR.lectures_changed(C)
+    tried = wait_for(lambda: all(len(held["tries"].get(p, [])) >= 2 for p in (now_cloud, all_cloud)), 25)
+    check("cloud: a held file is tried again by itself (now, all lectures)", tried, held["tries"])
+    check("cloud: tries on a held file are at least MIN_S apart",
+          all(b - a >= L.MIRROR.MIN_S - 0.2 for t in held["tries"].values() for a, b in zip(t, t[1:])), held["tries"])
+    check("cloud: no .tmp stays while the file is held", wait_for(lambda: not tmp_left(), 1), tmp_left())
+finally:
+    for h in handles:
+        h.close()
+    held["on"] = False
+check("cloud: the last now text is written after the file is released", wait_for(lambda: "אין כרגע" in read(now_cloud), 15), read(now_cloud)[:200])
+check("cloud: all lectures are written after the file is released", wait_for(lambda: "המשפט האחרון" in read(all_cloud), 15), read(all_cloud)[-200:])
+check("cloud: no .tmp stays after the release", wait_for(lambda: not tmp_left(), 1), tmp_left())
+os.replace = real_replace
+check("cloud: a course that is gone is not a failure to try again",
+      L.MIRROR.write_now(L.mirror_root(), "אין כזה") is True and L.MIRROR.write_course(L.mirror_root(), "אין כזה") is True)
+# an existing cloud file that is not valid UTF-8 (cut by the cloud app, saved by another program) is replaced, and the thread lives on (24.12.2026)
+bad = os.path.join(cloud_dir, "לא תקין.txt")
+with open(bad, "wb") as f:
+    f.write("שלום".encode("cp1255") + b"\xff\xfe")
+try:
+    put = L.Mirror._put(bad, "טקסט חדש\n")
+except Exception as e:
+    put = repr(e)
+check("cloud: a file that is not valid UTF-8 is replaced", put is True and open(bad, "rb").read().decode("utf-8", "replace").strip() == "טקסט חדש", put)
+if os.path.exists(bad):
+    os.remove(bad)
+
+# Hevanti closes (24.12.2026): the real main() in a process of its own, with the windows, the server and the shortcuts replaced. The lecture's
+# text is in the cloud, the "no lecture now" text waits for MIN_S - and the process ends with os._exit, like the app.
+CLOSER = r"""
+import os, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+import live_transcribe as L
+mode, drive, course, live = sys.argv[2:6]
+with open(live, encoding="utf-8") as f:
+    live = f.read()
+L.find_cloud_folders = lambda: [("Google Drive", drive)]
+class Server:
+    url, token = "http://127.0.0.1:1/", "t"
+    class httpd:
+        server_address = ("127.0.0.1", 1)
+    def start(self): return True
+    def stop(self): pass
+L.AppServer = Server
+L.another_window_open = lambda: False
+L.close_our_windows = L.start_close_watch = L.set_window_icon = L.probe_gpu = L.model_check_async = lambda *a, **k: None
+L.on_window_close = L.refresh_ai_apps = L.kick_catchup = L.key_nag_wanted = L.open_start_window = lambda *a, **k: None
+L.kept_jobs = lambda: []
+class NoKeys(threading.Thread):
+    def run(self): pass
+L.MiniHotkey = NoKeys
+L._after_first_window = lambda quick: (L.MIRROR.start(), student())   # (a lecture starts only once Hevanti is up)
+cloud = os.path.join(drive, "הבנתי", course, "עכשיו.txt")
+def cloud_text():
+    try:
+        with open(cloud, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+def student():   # a lecture runs, its text reaches the cloud, and Hevanti is closed (or killed, or left open for a while)
+    if mode != "restart":
+        L.write_now_file(live)
+        end = time.time() + 30
+        while "מומנט סביב A" not in cloud_text() and time.time() < end:
+            time.sleep(0.05)
+        print("LIVE_IN_CLOUD", "מומנט סביב A" in cloud_text(), flush=True)
+        time.sleep(0.3)
+    if mode == "crash":
+        os._exit(0)
+    if mode == "restart":
+        end = time.time() + 15
+        while "אין כרגע" not in cloud_text() and time.time() < end:
+            time.sleep(0.1)
+        os._exit(0)
+    if mode == "slow":   # the cloud drive hangs
+        real = os.replace
+        def replace(a, b, *x, **k):
+            if str(b).startswith(drive):
+                print("HANGS", flush=True)
+                time.sleep(60)
+            return real(a, b, *x, **k)
+        os.replace = replace
+    print("QUIT", time.time(), flush=True)
+    L.APP.quit_evt.set()
+sys.argv = ["live_transcribe.py", "--app"]
+r = L.main()
+print("CLOSED", time.time(), flush=True)
+L.hard_exit(0)
+"""
+closer = os.path.join(tmp, "closer.py")
+with open(closer, "w", encoding="utf-8") as f:
+    f.write(CLOSER)
+live_txt = os.path.join(tmp, "live.txt")
+with open(live_txt, "w", encoding="utf-8") as f:
+    f.write(body)
+
+
+def run_hevanti(mode):
+    p = subprocess.run([sys.executable, closer, os.path.join(HERE, "System", "Program"), mode, drive, C, live_txt],
+                       capture_output=True, timeout=120, env=dict(os.environ, PYTHONUTF8="1", BZM_NO_BROWSER="1"))
+    return p.stdout.decode("utf-8", "replace") + p.stderr.decode("utf-8", "replace")
+
+
+def quit_seconds(out):
+    t = {x.split()[0]: float(x.split()[1]) for x in out.splitlines() if x.startswith(("QUIT ", "CLOSED "))}
+    return t.get("CLOSED", 1e9) - t.get("QUIT", 0)
+
+
+# (this process's own copy must not write into the same folder: its queue is empty and it writes nothing more until "cloud off")
+wait_for(lambda: not L.MIRROR.due and not L.MIRROR.full_due and not L.MIRROR.full_retry, 15)
+time.sleep(0.5)
+out = run_hevanti("quit")
+check("closing: the test really had the live text in the cloud", "LIVE_IN_CLOUD True" in out, out[-500:])
+check("closing: the cloud says that no lecture runs", "אין כרגע" in read(now_cloud) and "מומנט סביב A" not in read(now_cloud), read(now_cloud)[:200] + out[-300:])
+check("closing: no .tmp stays", not tmp_left(), tmp_left())
+out = run_hevanti("slow")
+check("closing: a cloud drive that hangs holds it for a few seconds at most", "HANGS" in out and quit_seconds(out) < 9, (quit_seconds(out), out[-500:]))
+run_hevanti("crash")
+check("crash: the cloud still says a lecture runs (what the next start has to fix)", "מומנט סביב A" in read(now_cloud))
+run_hevanti("restart")
+check("the start after a crash: the cloud, the course and the library say that no lecture runs",
+      all("אין כרגע" in read(p) and "מומנט סביב A" not in read(p) for p in (now_cloud, cnow, L.NOW_FILE)),
+      [read(p)[:120] for p in (now_cloud, cnow, L.NOW_FILE)])
+stamp = read(now_cloud)
+out = run_hevanti("restart")
+check("a start with nothing out of date does not write the cloud file again", read(now_cloud) == stamp, read(now_cloud)[:200])
+
+# closing while the thread is in the middle of a slow write: the last text waits for it, two writers never work at once
+m2, log2 = L.Mirror(), []
+inside = {"n": 0, "most": 0}
+
+
+def slow_write(root, course):
+    inside["n"] += 1
+    inside["most"] = max(inside["most"], inside["n"])
+    time.sleep(1)
+    log2.append(course)
+    inside["n"] -= 1
+    return True
+
+
+m2.write_now, m2.write_course = slow_write, lambda root, course: True
+m2.start()
+m2.now_changed(C)
+wait_for(lambda: inside["n"] == 1, 10)
+m2.now_changed(C)
+done = m2.close(10) if hasattr(m2, "close") else None
+check("closing during a write: the last text is written after it, never two writers at once",
+      done is True and len(log2) == 2 and inside["most"] == 1, (done, log2, inside))
+L.write_now_file(body)
 check("cloud off", L.set_mirror("").get("ok") and L.mirror_root() is None)
 check("cloud: a missing folder is refused", not L.set_mirror(os.path.join(tmp, "nope")).get("ok"))
 

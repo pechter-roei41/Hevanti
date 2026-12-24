@@ -7606,8 +7606,11 @@ def course_now_write(text):
         _NOW_COURSE["name"] = course
     elif _NOW_COURSE["name"]:
         course = _NOW_COURSE["name"]
-    if not course or not os.path.isdir(course_dir(course)):
-        return
+    if course and os.path.isdir(course_dir(course)):
+        _course_now_put(course, text)
+
+
+def _course_now_put(course, text):
     p = os.path.join(course_dir(course), COURSE_NOW_NAME)
     try:
         if os.name == "nt" and os.path.exists(p):
@@ -7621,6 +7624,26 @@ def course_now_write(text):
     except (OSError, AttributeError):
         pass
     MIRROR.now_changed(course)
+
+
+NOW_RUNNING = ("מצב: הרצאה חיה", "מצב: סרטון יוטיוב", "מצב: צפייה בהקלטה")   # how a "now" file starts while something runs
+
+
+def forget_old_now():
+    """At start, before anything runs: a "now" file that still says a lecture, a video or a recording is on was left by a run that ended in
+    the middle (a crash, the power). It says "nothing now" again: the library's file and each course's (the cloud copy follows, Mirror.stale)."""
+    def says_running(p):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                return f.read(200).startswith(NOW_RUNNING)
+        except OSError:
+            return False
+    text = "מצב: אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n"
+    if says_running(NOW_FILE):
+        write_now_file(text)
+    for c in course_names():
+        if says_running(os.path.join(course_dir(c), COURSE_NOW_NAME)):
+            _course_now_put(c, text)
 
 
 def find_cloud_folders():
@@ -7658,24 +7681,48 @@ def mirror_root():
 
 
 class Mirror:
-    """Copies each course's "now" file (at most every MIN_S) and all its lectures into the cloud folder."""
+    """Copies each course's "now" file (at most every MIN_S) and all its lectures into the cloud folder.
+    A write that fails (the cloud app holds the file) stays queued and is tried again after MIN_S. What is still queued when Hevanti
+    closes is written once by close(); a "now" file that is out of date in the cloud anyway is written again at the next start."""
     MIN_S = 12
+    CLOSE_S = 4   # closing Hevanti waits at most this long for the cloud folder
 
     def __init__(self):
         self.lock = threading.Lock()
         self.due = {}          # course -> time it should be written
         self.full_due = set()  # courses whose "כל ההרצאות.txt" should be rewritten
+        self.full_retry = {}   # course -> time to try its "כל ההרצאות.txt" again, after a write that failed
         self.last = {}
         self.evt = threading.Event()
         self.started = False
+        self.writing = threading.Lock()    # held for a whole round of writing: never two writers
+        self.closing = threading.Event()
 
     def start(self):
         if not self.started:
             self.started = True
             threading.Thread(target=self.run, daemon=True).start()
 
+    def close(self, limit=CLOSE_S):
+        """Hevanti closes: what is queued is written now, once, without waiting for MIN_S, for `limit` seconds at most (a cloud drive can
+        hang; the process then ends in the middle, and the next start writes it). True when it ended in time."""
+        self.closing.set()
+        self.evt.set()
+
+        def last_round():
+            try:
+                root = mirror_root()
+                if root is not None:
+                    self.write_round(root, last=True)
+            except Exception:
+                save_error("mirror close")
+        t = threading.Thread(target=last_round, daemon=True)
+        t.start()
+        t.join(limit)
+        return not t.is_alive()
+
     def now_changed(self, course):
-        if mirror_root() is None:
+        if not load_settings().get("mirror"):   # (only the setting: a cloud drive that is slow or not up yet must not hold the caller, or lose the change)
             return
         with self.lock:
             self.due.setdefault(course, max(time.time(), self.last.get(course, 0) + self.MIN_S))
@@ -7707,13 +7754,18 @@ class Mirror:
         return {c for c in sig if old.get(c) != sig[c]}
 
     def run(self):
-        last_scan = 0.0
-        while True:
+        last_scan, checked = 0.0, False
+        while not self.closing.is_set():
             self.evt.wait(5)
             self.evt.clear()
             root = mirror_root()
             if root is None:
                 continue
+            if not checked:   # once in a run, when the cloud folder is there (Google Drive may start after Hevanti)
+                checked = True
+                for c in course_names():
+                    if self.stale(root, c):
+                        self.now_changed(c)
             if time.time() - last_scan > 60:
                 last_scan = time.time()
                 try:
@@ -7721,41 +7773,88 @@ class Mirror:
                         self.full_due |= self.scan()
                 except Exception:
                     save_error("mirror scan")
+            self.write_round(root)
+
+    def write_round(self, root, last=False):
+        """Write what is due (last: everything queued). When Hevanti starts closing, a regular round leaves the rest to the last one."""
+        with self.writing:
             now = time.time()
             with self.lock:
-                ready = [c for c, t in self.due.items() if t <= now]
+                ready = [c for c, t in self.due.items() if last or t <= now]
                 for c in ready:
                     del self.due[c]
                     self.last[c] = now
-                full, self.full_due = self.full_due, set()
+                full = self.full_due | {c for c, t in self.full_retry.items() if last or t <= now}
+                self.full_due = set()
+                for c in full:
+                    self.full_retry.pop(c, None)
             for c in ready:
-                self.write_now(root, c)
+                if (self.closing.is_set() and not last) or not self.write_now(root, c):
+                    with self.lock:
+                        self.due.setdefault(c, time.time() + self.MIN_S)   # (the wait of 5 seconds in run picks it up)
             for c in full:
-                self.write_course(root, c)
+                if (self.closing.is_set() and not last) or not self.write_course(root, c):
+                    with self.lock:
+                        self.full_retry[c] = time.time() + self.MIN_S
 
     @staticmethod
     def _put(path, text):
+        """True when the file holds the text; False when it could not be written (the caller tries again later)."""
+        tmp = path + ".tmp"
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             try:
                 with open(path, encoding="utf-8") as f:
                     if f.read() == text:
-                        return
-            except OSError:
+                        return True
+            except (OSError, UnicodeDecodeError):   # (not valid UTF-8: not our text, it is replaced)
                 pass
-            tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(text)
             os.replace(tmp, path)
-        except OSError:
-            pass   # the cloud app may hold the file for a moment - the next change writes it
+            return True
+        except OSError:   # the cloud app may hold the file for a moment
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return False
+
+    @staticmethod
+    def now_path(root, course):
+        return os.path.join(root, clean_name(course), "עכשיו.txt")
+
+    def stale(self, root, course):
+        """True when the cloud's "now" file does not say what the course's does (a run that ended before it was written)."""
+        try:
+            body = self.now_body(course)
+            if body is None:
+                return False
+            with open(self.now_path(root, course), encoding="utf-8") as f:
+                return f.read().partition("\n\n")[2] != body   # (without the first line, the time it was written)
+        except (OSError, UnicodeDecodeError):
+            return True
 
     def write_now(self, root, course):
+        """False when it has to be tried again. A course or a "now" file that is gone has nothing to write: True."""
         try:
-            with open(os.path.join(course_dir(course), COURSE_NOW_NAME), encoding="utf-8") as f:
-                body = f.read()
+            body = self.now_body(course)
         except OSError:
-            return
+            return False   # (the file is being replaced or is held right now)
+        if body is None:
+            return True
+        stamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+        return self._put(self.now_path(root, course), f"הבנתי · הקורס: {course} · עודכן: {stamp}\n\n{body}")
+
+    @staticmethod
+    def now_body(course):
+        """The course's "now" file as it goes to the cloud; None when there is none."""
+        try:
+            with open(os.path.join(course_dir(course), COURSE_NOW_NAME), encoding="utf-8", errors="replace") as f:
+                body = f.read()
+        except FileNotFoundError:
+            return None
+
         # the cloud copy has no pictures: the slide's text goes in instead of its file name
         def slide_text(m):
             rel = m.group(2).replace("\\", "/")
@@ -7768,21 +7867,21 @@ class Mirror:
             return m.group(1) + (("הטקסט שעליה:\n" + words.strip()) if words.strip() else "(תמונה, בלי טקסט שנקרא)")
         body = re.sub(r"^((?:צילום המסך האחרון|השקופית שעל המסך עכשיו): )(\S.+?\.(?:jpg|png))(?: \(.*\))?$",
                       slide_text, body, flags=re.M)
-        stamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-        self._put(os.path.join(root, clean_name(course), "עכשיו.txt"),
-                  f"הבנתי · הקורס: {course} · עודכן: {stamp}\n\n{body.rstrip()}\n")
+        return body.rstrip() + "\n"
 
     def write_course(self, root, course):
+        """False when one of the files has to be tried again (a course that is gone has nothing to write: True)."""
         if not os.path.isdir(course_dir(course)):
-            return
+            return True
         try:
             text, n = course_text(course)
         except Exception:
             save_error("mirror course")
-            return
+            return True   # (not a file that is held: trying again would only fill the error log)
         d = os.path.join(root, clean_name(course))
-        self._put(os.path.join(d, "כל ההרצאות.txt"), text + "\n")
-        self._put(os.path.join(d, "קרא אותי - הוראות ל-AI.txt"), project_instructions(course, "chatgpt") + "\n")
+        lectures = self._put(os.path.join(d, "כל ההרצאות.txt"), text + "\n")
+        readme = self._put(os.path.join(d, "קרא אותי - הוראות ל-AI.txt"), project_instructions(course, "chatgpt") + "\n")
+        return lectures and readme
 
 
 MIRROR = Mirror()
@@ -11770,6 +11869,7 @@ class App:
                 except Exception:
                     pass
         _remove_quietly(APP_FILE)
+        MIRROR.close(2)   # (Windows gives a closing black window about 5 seconds for all of this)
 
 
 RUN_ID = str(int(time.time() * 1000))   # this run of Hevanti: a small window that stayed open from an earlier run reloads itself
@@ -13813,7 +13913,8 @@ def main():
         save_error("move the models")
     log(f"{PRODUCT} - גרסה {VERSION} ({VERSION_DATE})")
     act = initial_action(sys.argv[1:], os.environ)
-    if another_window_open():
+    other = another_window_open()
+    if other:
         found = running_url()
         if found:
             url, token = found
@@ -13852,6 +13953,11 @@ def main():
         APP.migrated = migrate_old_layout()
     except Exception:
         save_error("migrate")
+    if not other:   # (another copy may be in the middle of a lecture)
+        try:
+            forget_old_now()
+        except Exception:
+            save_error("old now file")
     if APP.migrated:
         log(f"{APP.migrated} הרצאות מגרסה קודמת הועברו לתיקייה \"{LIB_NAME}\\{NO_COURSE}\". אפשר להעביר אותן לקורסים.")
     threading.Thread(target=check_update, daemon=True).start()
@@ -13911,6 +14017,7 @@ def main():
                 write_now_file(f"מצב: {PRODUCT} סגור - אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n")
         except OSError:
             pass
+    MIRROR.close()   # the cloud must not go on saying that a lecture runs (its thread ends with the process)
     return "closed"
 
 

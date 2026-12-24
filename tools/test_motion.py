@@ -150,9 +150,9 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('.seg [data-lang=en]').click()")
     check("choice group: choosing the other one ends the glide under it, and only one button is chosen",
           at(settle(pg, LANG)) and pg.evaluate("document.querySelectorAll('.seg [data-lang][aria-pressed=true]').length") == 1)
-    hidden = pg.evaluate("""() => { const z = document.querySelector('#a11yZoom'); return {glide: !!z.querySelector(':scope > .glide'), on: z.classList.contains('glide-on'),
-        bg: getComputedStyle(z.querySelector('[aria-pressed=true]') || z.querySelector('button')).backgroundColor, w: z.offsetWidth}; }""")
-    check("a group that is not on screen cannot be measured: it does nothing, the button keeps its own soft green", hidden["w"] == 0 and not hidden["on"] and hidden["bg"] != "rgba(0, 0, 0, 0)", hidden)
+    hidden = pg.evaluate("""() => { const z = document.querySelector('#a11yZoom'), b = z.querySelector('button'); b.setAttribute('aria-pressed', 'true'); return {glide: !!z.querySelector(':scope > .glide'), on: z.classList.contains('glide-on'),
+        bg: getComputedStyle(b).backgroundColor, w: z.offsetWidth}; }""")
+    check("a group that is not on screen cannot be measured: it does nothing, the button keeps its own soft green", hidden["w"] == 0 and not hidden["on"] and hidden["bg"] == "rgb(220, 235, 223)", hidden)
     pg.evaluate("document.querySelector('[data-nav=settings]').click()")
     pg.wait_for_timeout(300)
     pg.evaluate("document.querySelectorAll('#setTabs > *').forEach(x => { if (/נגישות/.test(x.textContent)) x.click() })")

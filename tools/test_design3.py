@@ -81,7 +81,7 @@ with sync_playwright() as p:
 
         pc = page(hash_=COURSE_HASH)
         cs = pc.evaluate("getComputedStyle(document.querySelector('.ctabs button[aria-selected=true]')).backgroundColor")
-        check(f"course page tabs, {theme}: the selected tab is sunk paper like the top bar", cs == tok(pc, "--sunk"), cs)
+        check(f"course page tabs, {theme}: the selected tab is soft green, as in a saved lecture", cs == tok(pc, "--accent-soft"), cs)
         pc.context.close()
 
         pl = page(hash_="#courses")
