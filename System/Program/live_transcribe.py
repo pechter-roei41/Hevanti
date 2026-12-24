@@ -3537,10 +3537,12 @@ def gemini_candidates(names):
             [b for b in ("gemini-flash-lite-latest",) if b in short] + lite)
 
 
-def task_model_order(models):
+def task_model_order(models, full_only=False):
     """A whole-lecture task (the marks explained...) is rare and long: the full flash models first, the light ones only
-    after them (when the quota stopped the others). A live question keeps today's order: the fastest first."""
-    return [m for m in models if "lite" not in m] + [m for m in models if "lite" in m]
+    after them (when the quota stopped the others). A live question keeps today's order: the fastest first.
+    full_only (a lecture's summary, 24.12.2026): never the light one, which made mistakes in it - unless there is no other model at all."""
+    full, lite = [m for m in models if "lite" not in m], [m for m in models if "lite" in m]
+    return full if full and full_only else full + lite
 
 
 class MathError(Exception):
@@ -4907,6 +4909,8 @@ def _ask_again(reader, key, body, failed_model, task, what=None):
         return None
     if task:   # (a whole-lecture task: a full flash model first, as at its start - today's order often puts the light one first, 6.12.2026)
         others = task_model_order(others)
+        if what == "task:summary":   # (a summary is never the light model's)
+            others = [m for m in others if "lite" not in m]
     if not others:
         return None
     model, usage, info, started = others[0], {}, {}, time.monotonic()
@@ -5138,7 +5142,7 @@ def tutor_save(d, answer, ld=None):
         if d.get("task") == "summary":
             tmp = os.path.join(ld, SUMMARY_NAME + ".tmp")
             with open(tmp, "w", encoding="utf-8") as f:   # (whole or not at all: the old summary stays until the new one is complete)
-                f.write(f"# סיכום (Gemini, {now:%d.%m.%Y %H:%M})\n\n{answer}\n")
+                f.write(f"# סיכום ({now:%d.%m.%Y %H:%M})\n\n{answer}\n")
             os.replace(tmp, os.path.join(ld, SUMMARY_NAME))
         else:
             q = str(d.get("question") or "").strip() or "(בלי שאלה: הסבר למה שנאמר עכשיו)"
@@ -12983,7 +12987,7 @@ def _app_handler():
                     spare = [m for m in models[GEMINI_LIVE_MODELS:] if "lite" in m][:1]
                     models = models[:GEMINI_LIVE_MODELS]   # a live question: two models at most - each try costs quota and time
                 else:   # a whole-lecture task: the full flash models first, even when today's check found the light one faster - it made
-                    models = task_model_order(models)   # spelling mistakes and Cyrillic/Arabic letters in 2 of 3 tasks; it answers when the others hit the quota (6.12.2026)
+                    models = task_model_order(models, d.get("task") == "summary")   # spelling mistakes and Cyrillic/Arabic letters in 2 of 3 tasks; it answers when the others hit the quota (6.12.2026)
                 deadline = started + (GEMINI_TASK_DEADLINE_S if task else GEMINI_LIVE_DEADLINE_S)   # ...and this long all together
                 for model in models:   # busy / retired / slow today: the next model
                     left = deadline - time.monotonic()

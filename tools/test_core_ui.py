@@ -757,16 +757,16 @@ with sync_playwright() as p:
     mini.wait_for_selector("#sug", state="visible", timeout=5000)
     check("floating window: a course read from the first slide is offered, with the name", "אלגוריתמים" in mini.inner_text("#sugText") and "השקף הראשון" in mini.inner_text("#sugText"), mini.inner_text("#sugText"))
     marked.clear()
-    mini_state["suggest"] = False   # (Hevanti stops offering it once it is taken: the mock says so, or a look 4 seconds later brings it back)
     mini.click("#sugYes")
+    mini_state["suggest"] = False   # (Hevanti stops offering it once it is taken: the mock says so, or a look 4 seconds later brings it back)
     mini.wait_for_timeout(500)
     check("floating window: 'move' sends the course (the lecture moves when it is saved) and tells when", any(m.get("action") == "set_lecture_course" and m.get("course") == "אלגוריתמים" for m in marked) and mini.is_hidden("#sug"), marked)
     mini_state["suggest"] = True
     mini.evaluate("pollApp()")
     mini.wait_for_selector("#sug", state="visible", timeout=5000)
     marked.clear()
-    mini_state["suggest"] = False
     mini.click("#sugNo")
+    mini_state["suggest"] = False   # (after the click: a look of the page in between would hide the offer before it is pressed, seen on a busy computer)
     for _ in range(30):   # (the answer of the page arrives a moment later: wait for it, not a fixed 400 ms: the test failed one run in two)
         if any(m.get("action") == "suggest_dismiss" for m in marked) and mini.is_hidden("#sug"):
             break
@@ -778,8 +778,8 @@ with sync_playwright() as p:
     mini.wait_for_selector("#sug", state="visible", timeout=5000)
     rec_offer = mini.inner_text("#sugText")
     marked.clear()
-    mini_state["suggest"] = False
     mini.click("#sugYes")
+    mini_state["suggest"] = False   # (after the click: a look of the page in between would hide the offer before it is pressed, seen on a busy computer)
     mini.wait_for_timeout(500)
     rec_toast = mini.inner_text("#toast")
     check("floating window: a recording is offered the course from its first slide too", "אלגוריתמים" in rec_offer, rec_offer)

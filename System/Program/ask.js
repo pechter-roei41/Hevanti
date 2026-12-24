@@ -131,11 +131,11 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 @media (prefers-reduced-motion: no-preference){html:not(.a-still) .askp .sk{background:linear-gradient(90deg,var(--sk) 30%,var(--sk-shine) 50%,var(--sk) 70%) 100% 0/300% 100%;animation:hv-skshine 1.6s linear infinite}}   /* the one loop besides the recording dot: short, quiet, gone with the first text */
 @keyframes hv-skshine{from{background-position:100% 0}to{background-position:0 0}}
 .askp .qa.err .a{border-color:var(--rec)}
-.askp .src,.qalist .src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:none;padding:0 7px;margin-inline:2px;border-radius:999px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.78em;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap;vertical-align:baseline}
-.askp .src::before,.qalist .src::before,.askp .basis .btime::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
-.askp button.src,.qalist button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
-.askp button.src:hover,.qalist button.src:hover{background:var(--accent);color:var(--accent-ink)}
-.askp button.src:focus-visible,.qalist button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.askp .src,.qalist .src,.sumtext .src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:none;padding:0 7px;margin-inline:2px;border-radius:999px;font-family:var(--f-mono,Consolas,"Cascadia Mono",ui-monospace,monospace);font-size:.78em;line-height:1.6;color:var(--muted);direction:ltr;unicode-bidi:isolate;white-space:nowrap;vertical-align:baseline}
+.askp .src::before,.qalist .src::before,.sumtext .src::before,.askp .basis .btime::before{content:"";width:.95em;height:.95em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center/contain no-repeat;flex:none}   /* a drawn clock, not an emoji */
+.askp button.src,.qalist button.src,.sumtext button.src{cursor:pointer;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700}   /* a time that can be opened looks like a link; one that cannot is only text */
+.askp button.src:hover,.qalist button.src:hover,.sumtext button.src:hover{background:var(--accent);color:var(--accent-ink)}
+.askp button.src:focus-visible,.qalist button.src:focus-visible,.sumtext button.src:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .askp .mx{display:inline-block;direction:ltr;unicode-bidi:isolate;vertical-align:baseline}   /* a formula in a line sits on the text's baseline, at the text's size: "= 0" reads on with the sentence, not bigger or lower (10.12.2026) */
 .askp .nw,.qalist .nw{white-space:nowrap}   /* a formula and the sign right after it never part (16.12.2026) */
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto;overflow-y:hidden}   /* (10.12.2026: a fraction gave the box a few px of phantom height, so a vertical scrollbar showed beside it and a wheel scrolled the formula out of view) */
@@ -506,18 +506,19 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       // a question that got no answer is not kept: asked again, the same error stood twice in the small window, one above the other
       // (no-GPU laptop test, 17.12.2026). Its text is only "Gemini did not answer": nothing of the conversation is lost.
       for (const old of conv.querySelectorAll(".qa.err")) old.remove();
-      follow2.hidden = false;
+      if (!extra.into) follow2.hidden = false;
       const qa = mk("div", "qa"), ae = mk("div", "a wait"), qe = mk("p", "q", shown); qe.dir = "auto"; qa.append(qe, ae);   // dir=auto: a question in English keeps its "?" at the end
       for (let i = 0; i < 3; i++) { const l = mk("span", "sk"); l.setAttribute("aria-hidden", "true"); ae.appendChild(l); }   // the waiting look: three quiet lines (the screen reader gets the word "חושב" from the status line below)
       sayReady("חושב");
-      conv.appendChild(qa); if (opts.compact) conv.appendChild(follow2); updEmpty(); convbar.hidden = !!opts.compact;   // (the small window: "שיחה חדשה" is in its ⋯ menu, not under the box)
+      if (extra.into) extra.into.replaceChildren(qa);   // (the lecture's summary: written in its own card, not in the conversation)
+      else { conv.appendChild(qa); if (opts.compact) conv.appendChild(follow2); updEmpty(); convbar.hidden = !!opts.compact; }   // (the small window: "שיחה חדשה" is in its ⋯ menu, not under the box)
       // the small window shows the newest question at the top (read the answer from its start; scroll for the rest)
-      const follow = () => { if (opts.compact) conv.scrollTop = qa.offsetTop - conv.offsetTop - 4; else conv.scrollTop = conv.scrollHeight; };
+      const follow = () => { if (extra.into) return; if (opts.compact) conv.scrollTop = qa.offsetTop - conv.offsetTop - 4; else conv.scrollTop = conv.scrollHeight; };
       follow();
       const val = f => { try { return (f && f()) || ""; } catch (e) { return ""; } };
-      const body = {context, question: shown, history: hist.slice(-6), task: extra.task || "", minutes: extra.minutes || 0,
+      const body = {context, question: shown, history: extra.into ? [] : hist.slice(-6), task: extra.task || "", minutes: extra.minutes || 0,
         where: val(opts.where), f: val(opts.lecture), img: val(opts.image), n: val(opts.shotName), at: val(opts.at)};
-      setBusy(true); ctl = new AbortController();
+      setBusy(true); ctl = new AbortController(); if (extra.onBusy) extra.onBusy(true);
       let text = "", firstChunk = false;
       try {
         const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"},
@@ -536,18 +537,18 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         raw += dec.decode(); text = answerText(raw); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
         if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, src, citedOf(raw), text);
         if (opts.compact) follow();
-        if (text && !text.includes("\n\n⚠ ")) { hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
+        if (text && !text.includes("\n\n⚠ ")) { if (!extra.into) hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
         sayReady(text ? "התשובה מוכנה" : "לא התקבלה תשובה");
         if (!text || raw.includes("\x1c")) { offerAgain(qa, q, extra); if (opts.compact) follow(); }   // ("\x1c": the server says that asking again may help)
       } catch (e) {
         if (e.name === "AbortError") renderAnswer(doc, ae, (text ? text + "\n" : "") + "(נעצר)", src);
         else {
           qa.classList.add("err"); ae.classList.remove("wait"); ae.textContent = e.message || "לא הצלחתי לקבל תשובה."; sayReady(ae.textContent);
-          follow2.hidden = true;   // ("עוד פרטים" / "תן דוגמה" under a failure read as if they were about it: they are about the answer before it)
+          if (!extra.into) follow2.hidden = true;   // ("עוד פרטים" / "תן דוגמה" under a failure read as if they were about it: they are about the answer before it)
           if (e.quota) offerElsewhere(qa, q || DEF_Q, extra, e.wait);   // the free quota is used up
           else if (e.again !== false) offerAgain(qa, q, extra);   // (not after "no key" and the like; undefined: the connection to Hevanti broke)
         }
-      } finally { setBusy(false); ctl = null; if (opts.compact) { try { ta.focus(); } catch (e) {} } }
+      } finally { setBusy(false); ctl = null; if (extra.onBusy) extra.onBusy(false); if (opts.compact) { try { ta.focus(); } catch (e) {} } }
     }
     here.addEventListener("click", () => {
       if (busy) { if (ctl) ctl.abort(); return; }
@@ -687,7 +688,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     }
     // a question made ready (a button of the page): for the built-in answer straight away, otherwise written in the box
     function ask(q, extra) { if (hereDefault()) askHere(q, extra); else { ta.value = q; syncTa(); ta.focus(); } }
-    return {focus: () => ta.focus(), textarea: ta, refresh, askHere, ask, builtin: hereDefault, reset: resetChat, hasChat: () => conv.children.length > 0};   // (hasChat: a question was asked in this box and the conversation was not reset: the small window's menu offers "שיחה חדשה" then)
+    return {focus: () => ta.focus(), textarea: ta, refresh, askHere, ask, builtin: hereDefault, reset: resetChat, stop: () => { if (ctl) ctl.abort(); }, hasChat: () => conv.children.length > 0};   // (hasChat: a question was asked in this box and the conversation was not reset: the small window's menu offers "שיחה חדשה" then)
   }
   // open an AI for the course page's "פתיחה בשליש": the course's project link, the connected app, or the site
   async function openFor(id, link) {
