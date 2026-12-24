@@ -20,30 +20,35 @@
 <meta property="og:description" content="תמלול הרצאות זום והקלטות, חלון צף לשאלות, וסימון רגעים עם ★. קוד פתוח, ל-Windows.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox='0%200%20120%20120'%20xmlns='http://www.w3.org/2000/svg'%3E%3Cpath%20d='M30%208H90A24%2024%200%200%201%20114%2032V70A24%2024%200%200%201%2090%2094H92L100%20114L68%2094H30A24%2024%200%200%201%206%2070V32A24%2024%200%200%201%2030%208Z'%20fill='%23F6F3E9'%20stroke='%23F6F3E9'%20stroke-width='6'%20stroke-linejoin='round'/%3E%3Cpath%20d='M30%208H90A24%2024%200%200%201%20114%2032V70A24%2024%200%200%201%2090%2094H92L100%20114L68%2094H30A24%2024%200%200%201%206%2070V32A24%2024%200%200%201%2030%208Z'%20fill='%231B6E4B'/%3E%3Cpath%20d='M41.5%2026H78.5A7.5%207.5%200%200%201%2086%2033.5V66.5A7.5%207.5%200%200%201%2071%2066.5V41H41.5A7.5%207.5%200%200%201%2041.5%2026Z'%20fill='%23FFFFFF'/%3E%3Crect%20x='34'%20y='50'%20width='15'%20height='24'%20rx='7.5'%20fill='%23DCEBDF'/%3E%3C/svg%3E">
 <style>
-.step{display:inline-flex;align-items:center;gap:8px;border:1px solid #2F4A3C;border-radius:999px;padding:6px 14px 6px 10px;font-size:15px;line-height:1.4;color:#CFE0D6}
-.step b{width:24px;height:24px;border-radius:50%;background:#3DDC97;color:#06140E;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
-.try{position:absolute;top:-18px;inset-inline-start:18px;z-index:3;background:#FFD93D;color:#0D1B16;font-family:'Secular One',Assistant,sans-serif;font-size:18px;line-height:1.2;padding:7px 14px;border-radius:8px;transform:rotate(-2deg)}
+.try{position:absolute;top:-18px;inset-inline-start:18px;z-index:3;background:#3DDC97;color:#06140E;font-family:'Secular One',Assistant,sans-serif;font-size:18px;line-height:1.2;padding:7px 14px;border-radius:4px}
 @keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(255,217,61,0)}50%{box-shadow:0 0 0 7px rgba(255,217,61,.28)}}
 #markBtn[aria-pressed=false]{animation:nudge 2.4s ease-in-out 1.2s 4}
-#winToast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;background:#16291F;color:#F5F0E3;border:1px solid #33503F;box-shadow:0 2px 10px rgba(0,0,0,.4);padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.4;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4}
+#winToast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;background:#16291F;color:#F6F3E9;border:1px solid #33503F;box-shadow:0 2px 10px rgba(0,0,0,.4);padding:9px 16px;border-radius:12px;font-size:15px;line-height:1.4;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4}
 #winToast.on{opacity:1}
 #winToast .star{display:inline-block;background:#FFD93D;color:#0D1B16;border-radius:6px;padding:0 7px;margin-inline-end:8px}
 @keyframes pop{from{transform:scale(.6)}}
 #winToast.on .star{animation:pop .5s cubic-bezier(.2,.8,.2,1) .05s backwards}
 @media (prefers-reduced-motion: reduce){#winToast{transition:none}#winToast.on .star{animation:none}}
-.sticky{display:none}
+.sticky,.phone{display:none}
+/* a phone or a tablet cannot run the Windows file: its main button sends the link to the computer */
+@media (hover:none) and (pointer:coarse){
+ .phone{display:inline-flex}
+ .desk{display:none!important}
+ .sticky{display:block}
+ .sticky button{width:100%;min-height:48px;border-radius:6px;border:0;background:#3DDC97;color:#06140E;font-family:Assistant,Arial,sans-serif;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+}
+@media (min-width:1000px){.vid{grid-template-columns:minmax(0,820px) minmax(0,1fr)!important;align-items:start}}
+.axs{position:absolute;top:8px;width:28px;height:28px;margin-right:-14px;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.axs.off{opacity:0;transform:scale(.5)}
+@media (prefers-reduced-motion: reduce){.axs{transition:none}}
 @media (max-width:640px){
- .sticky{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:20;gap:10px;align-items:center;justify-content:space-between;box-sizing:border-box;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0D1B16;border-top:1px solid #2F4A3C}
- .sticky a,.sticky button{min-height:44px;border-radius:12px;font-family:inherit;font-weight:800;font-size:16px;padding:0 16px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
- .stk-cp{background:#3DDC97;color:#06140E;border:0;flex:1;justify-content:center}
- .stk-dl{background:transparent;color:#F5F0E3;border:1.5px solid #4C6B5B}
- body{padding-bottom:72px}
+ .sticky{position:fixed;inset-inline:0;bottom:0;z-index:20;box-sizing:border-box;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0D1B16;border-top:1px solid #2F4A3C}
  .pl{flex-basis:100%}
  .hero{padding:12px 20px 64px!important;gap:28px!important}
  .hero-col{gap:18px!important}
- .hero-h1{font-size:38px!important}
+ .hero-h1{font-size:min(8.3vw,38px)!important}
  .hero-sub{font-size:18px!important;line-height:1.55!important}
- .hero-steps,.hero-warn,.bg{display:none!important}
+ .bg{display:none!important}
  .hwin{margin-top:0!important;margin-inline:0!important;width:100%!important;transform:none!important}
  .flinks{gap:0 22px!important}
  .flinks a{display:inline-flex;align-items:center;min-height:44px}
@@ -59,28 +64,28 @@
 @font-face{font-family:"Assistant";src:url(assets/Assistant-Variable.ttf) format("truetype");font-weight:200 800;font-display:swap}
 body{margin:0}
 a.fl{text-decoration:none}
-a:focus-visible,button:focus-visible,summary:focus-visible,video:focus-visible{outline:3px solid #FFD93D;outline-offset:3px}
+a:focus-visible,button:focus-visible,summary:focus-visible,video:focus-visible{outline:3px solid #1B6E4B;outline-offset:3px;box-shadow:0 0 0 3px #F6F3E9}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 details[open] summary .plus{transform:rotate(45deg)}
 .plus{transition:transform .2s cubic-bezier(0.2,0.8,0.2,1)}
-::selection{background:#FFD93D;color:#0D1B16}
+::selection{background:#BFD9C9;color:#0D1B16}
 html{scrollbar-color:#4C6B5B #0D1B16;accent-color:#1B6E4B}
 a{text-underline-offset:.2em}
 .hwin{animation:hwin .7s cubic-bezier(0.2,0.8,0.2,1) .15s both}
-@keyframes hwin{from{opacity:0;transform:translateY(26px) rotate(-0.8deg)}}
-.navlink:hover{color:#FFD93D}
-@media (max-width:640px){.annot{display:none!important}.topnav{display:none!important}}
+@keyframes hwin{from{opacity:0;transform:translateY(26px)}}
+.navlink:hover{color:#3DDC97}
+@media (max-width:640px){.topnav{display:none!important}}
 @media (prefers-reduced-motion: reduce){.plus{transition:none}.hwin{animation:none}}
 
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}</style>
 </head>
 <body>
-<div dir="rtl" style="background:#F5F0E3;color:#1A2A23;font-family:Assistant,'Segoe UI','Arial Hebrew',Arial,sans-serif;font-size:17px;line-height:1.6;min-width:0;overflow:hidden">
+<div dir="rtl" style="background:#F6F3E9;color:#17261F;font-family:Assistant,'Segoe UI','Arial Hebrew',Arial,sans-serif;font-size:17px;line-height:1.6;min-width:0;overflow:hidden">
 
 <!-- ================= HERO (dark) ================= -->
-<div style="background:radial-gradient(900px 520px at 85% 0%,rgba(61,220,151,0.17),transparent 62%),radial-gradient(700px 480px at 0% 100%,rgba(255,217,61,0.07),transparent 60%),#0D1B16;color:#F5F0E3">
+<div style="background:radial-gradient(900px 520px at 85% 0%,rgba(61,220,151,0.17),transparent 62%),radial-gradient(700px 480px at 0% 100%,rgba(255,217,61,0.07),transparent 60%),#0D1B16;color:#F6F3E9">
 
 <header style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
 <div style="display:flex;align-items:center;gap:10px">
@@ -96,49 +101,40 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </nav>
 </header>
 
-<section class="hero" aria-labelledby="h1" style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:36px 24px 120px;display:flex;flex-wrap:wrap;gap:56px 56px;align-items:center">
-<div class="hero-col" style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:26px">
-<h1 id="h1" class="hero-h1" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(44px,7.2vw,88px);line-height:1.06;letter-spacing:-0.015em;text-wrap:balance">חלון צף מעל ההרצאה
-<span style="display:inline-block;margin-top:10px;background:#FFD93D;color:#0D1B16;padding:0 16px 4px;border-radius:8px;transform:rotate(-1.2deg)">שעונה על מה שפספסת.</span></h1>
-<p class="hero-sub" style="margin:0;font-size:20px;line-height:1.65;max-width:540px;color:#C9D8CF;text-wrap:pretty">הבנתי מתמלל את הרצאת הזום או ההקלטה שלך, ופותח חלון צף שנשאר מעל ההרצאה, גם במסך מלא. כותבים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף שעל המסך, בלי להחליף חלון ובלי לאבד את החוט.</p>
-<p style="margin:0;max-width:540px;font-size:17px;line-height:1.6;color:#CFE0D6;border:1px solid #2F4A3C;border-radius:14px;padding:12px 16px;text-wrap:pretty"><b style="color:#F5F0E3">רק להרצאות מקוונות והקלטות, במחשב עם Windows:</b> זום חי, הקלטה או יוטיוב. הבנתי שומע את המחשב ולא את המיקרופון, ולכן הוא לא מתאים לכיתה פיזית, ואין לו גרסה לטלפון או ל-Mac.</p>
+<section class="hero" aria-labelledby="h1" style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:20px 24px 64px;display:flex;flex-wrap:wrap;gap:44px 56px;align-items:flex-start">
+<div class="hero-col" style="flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:20px">
+<h1 id="h1" class="hero-h1" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(28px,3.8vw,50px);line-height:1.12;letter-spacing:-0.01em;text-wrap:balance">חלון צף מעל ההרצאה
+<span style="display:inline-block;margin-top:6px;background:#FFD93D;color:#0D1B16;padding:0 12px 4px;border-radius:4px">שעונה על מה שפספסת.</span></h1>
+<p class="hero-sub" style="margin:0;font-size:19px;line-height:1.6;max-width:540px;color:#C9D8CF;text-wrap:pretty">הבנתי מתמלל את הרצאת הזום או ההקלטה שלך, ופותח חלון צף שנשאר מעל ההרצאה, גם במסך מלא. כותבים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף שעל המסך, בלי להחליף חלון ובלי לאבד את החוט.</p>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px">
-<a href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#3DDC97;color:#06140E;text-decoration:none;font-weight:800;font-size:20px;padding:15px 28px;border-radius:14px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;box-shadow:0 12px 26px -12px rgba(0,0,0,0.6)">
+<button type="button" class="send phone" style="background:#3DDC97;color:#06140E;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:6px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
+שליחת הקישור למחשב</button>
+<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#3DDC97;color:#06140E;text-decoration:none;font-weight:800;font-size:20px;padding:15px 28px;border-radius:6px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;box-shadow:0 12px 26px -12px rgba(0,0,0,0.6)">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06140E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
 הורדה ל-Windows</a>
-<a href="#video" style="color:#F5F0E3;text-decoration:none;font-weight:700;font-size:17px;padding:12px 20px;border-radius:14px;border:1.5px solid #4C6B5B;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5F0E3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
+<a href="#video" style="color:#F6F3E9;text-decoration:none;font-weight:700;font-size:17px;padding:12px 20px;border-radius:6px;border:1.5px solid #4C6B5B;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6F3E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
 צפו בסרטון</a>
 </div>
-<div style="color:#93AB9E;font-size:15px;line-height:1.6">Hevanti-Setup.exe, <bdi>כ-100MB</bdi>, ובהתקנה יורד גם מודל התמלול (<bdi>כ-1.6GB</bdi>). קוד פתוח, רישיון MIT</div>
-<ol class="hero-steps" style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 10px;counter-reset:st">
-<li class="step"><b>1</b> מתקינים</li>
-<li class="step"><b>2</b> בוחרים איך הבנתי עונה: מנוי ל-Claude או ל-ChatGPT שכבר יש לך, או מפתח Gemini. האפליקציה מובילה אותך (כ-2 דקות)</li>
-<li class="step"><b>3</b> לוחצים &quot;התחלת הרצאה&quot;</li>
-</ol>
-<p class="hero-warn" style="margin:0;color:#93AB9E;font-size:14px;line-height:1.55;max-width:540px">Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>), כי הקובץ עוד לא חתום. בוחרים &quot;מידע נוסף&quot; (<span dir="ltr">More info</span>) ואז &quot;הפעל בכל זאת&quot; (<span dir="ltr">Run anyway</span>).</p>
+<div style="color:#93AB9E;font-size:15px;line-height:1.6">Hevanti-Setup.exe, <bdi>כ-100MB</bdi>, ובהתקנה יורד גם מודל התמלול (<bdi>כ-1.6GB</bdi>). קוד פתוח, רישיון MIT.<a class="phone" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="color:#CFE0D6;min-height:44px;align-items:center;text-decoration:underline">הורדה ל-Windows מהמכשיר הזה</a></div>
+<p style="margin:0;max-width:540px;font-size:16px;line-height:1.55;color:#CFE0D6;border-top:1px solid #2F4A3C;padding-top:14px;text-wrap:pretty"><b style="color:#F6F3E9">רק להרצאות מקוונות והקלטות, במחשב עם Windows:</b> זום חי, הקלטה או יוטיוב. הבנתי שומע את המחשב ולא את המיקרופון, ולכן הוא לא מתאים לכיתה פיזית, ואין לו גרסה לטלפון או ל-Mac.</p>
 </div>
 
 <div style="flex:1.2 1 520px;min-width:0;position:relative;display:flex;flex-direction:column">
 
-<div class="annot" aria-hidden="true" style="position:absolute;left:6px;top:-26px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:0;transform:rotate(-4deg)">
-<div style="background:#FFD93D;color:#0D1B16;font-family:'Secular One',Assistant,sans-serif;font-size:20px;line-height:1.2;padding:8px 14px;border-radius:6px">זה החלון הצף</div>
-<svg width="80" height="236" viewBox="0 0 80 236" fill="none" stroke="#FFD93D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="margin-inline-start:8px;margin-top:2px"><path d="M12 4C-2 70 6 150 54 214"/><path d="M36 218L56 218L52 196"/></svg>
-</div>
-
-<div class="bg" aria-hidden="true" style="background:#FFFFFF;color:#0D1B16;border-radius:20px;padding:22px 26px 210px;box-sizing:border-box;min-height:140px;border:1px solid #DCE5DF">
+<div class="bg" aria-hidden="true" style="background:#FFFFFF;color:#0D1B16;border-radius:6px;padding:16px 22px 226px;box-sizing:border-box;min-height:140px;border:1px solid #DCE5DF">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
 <div style="display:inline-block;background:#E9EEEA;color:#4E5C54;font-size:13px;font-weight:700;line-height:1.4;padding:3px 12px;border-radius:999px">הרצאה בזום · מסך מלא</div>
 <div style="display:flex;gap:6px"><span style="width:26px;height:20px;border-radius:4px;background:#D9E2DC;display:block"></span><span style="width:26px;height:20px;border-radius:4px;background:#C8D5CD;display:block"></span><span style="width:26px;height:20px;border-radius:4px;background:#D9E2DC;display:block"></span></div>
 </div>
-<div style="font-family:'Secular One',Assistant,sans-serif;font-size:32px;line-height:1.15;margin-top:20px">הגדרת הגבול</div>
+<div style="font-family:'Secular One',Assistant,sans-serif;font-size:27px;line-height:1.15;margin-top:12px">הגדרת הגבול</div>
 <div dir="ltr" style="font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:18px;line-height:1.5;margin-top:8px;color:#2A3B33;text-align:right">lim f(x) = L,  x → a</div>
-<div style="margin-top:16px;display:flex;flex-direction:column;gap:8px"><span style="height:9px;width:68%;border-radius:5px;background:#E3E9E5;display:block"></span><span style="height:9px;width:52%;border-radius:5px;background:#E3E9E5;display:block"></span></div>
-<div style="margin-top:18px;background:#0D1B16;color:#F5F0E3;border-radius:10px;padding:9px 14px;font-size:15px;line-height:1.5;display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:#3DDC97;display:block;flex:none"></span><span>תמלול חי: ״...לכל אפסילון חיובי יש דלתא מתאימה.״</span></div>
+<div style="margin-top:12px;display:none"><span style="height:9px;width:68%;border-radius:5px;background:#E3E9E5;display:block"></span><span style="height:9px;width:52%;border-radius:5px;background:#E3E9E5;display:block"></span></div>
+<div style="margin-top:12px;background:#0D1B16;color:#F6F3E9;border-radius:4px;padding:8px 14px;font-size:15px;line-height:1.5;display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:#3DDC97;display:block;flex:none"></span><span>תמלול חי: ״...לכל אפסילון חיובי יש דלתא מתאימה.״</span></div>
 </div>
 
-<div class="hwin" role="region" aria-label="החלון הצף של הבנתי" style="width:min(450px,94%);margin-top:-196px;margin-inline-start:auto;margin-inline-end:18px;box-sizing:border-box;background:#0D1B16;color:#F5F0E3;border:1px solid #33503F;border-radius:18px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:13px;box-shadow:0 34px 70px -18px rgba(0,0,0,0.75);transform:rotate(-0.8deg)">
-<div class="try" aria-hidden="true">נסו ללחוץ: כך זה נראה בהרצאה</div>
+<div class="hwin" role="region" aria-label="החלון הצף של הבנתי" style="position:relative;width:min(450px,94%);margin-top:-204px;margin-inline-start:auto;margin-inline-end:18px;box-sizing:border-box;background:#0D1B16;color:#F6F3E9;border:1px solid #33503F;border-radius:18px;padding:16px 18px 18px;display:flex;flex-direction:column;gap:13px;box-shadow:0 34px 70px -18px rgba(0,0,0,0.75)">
+<div class="try" aria-hidden="true">זה החלון הצף. נסו ללחוץ</div>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
 <div style="display:flex;align-items:center;gap:9px">
 <span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#FF7A5C;display:block"></span>
@@ -149,13 +145,13 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z" fill="#FFD93D" stroke="#FFD93D" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </button>
 <button type="button" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="winMenu" aria-label="עוד פעולות" style="width:44px;height:44px;border:1.5px solid #33503F;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
-<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="#F5F0E3"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="#F6F3E9"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
 </button>
 <div id="winMenu" role="menu" aria-label="עוד פעולות" hidden style="position:absolute;top:50px;inset-inline-end:0;z-index:3;min-width:190px;background:#16291F;border:1px solid #33503F;border-radius:12px;padding:6px;display:flex;flex-direction:column;box-shadow:0 18px 40px -12px rgba(0,0,0,0.7)">
-<button type="button" role="menuitem" id="miNew" hidden style="min-height:44px;text-align:start;background:transparent;border:0;color:#F5F0E3;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">שיחה חדשה</button>
+<button type="button" role="menuitem" id="miNew" hidden style="min-height:44px;text-align:start;background:transparent;border:0;color:#F6F3E9;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">שיחה חדשה</button>
 <div id="sepNew" role="separator" hidden style="height:1px;background:#33503F;margin:4px 6px"></div>
-<button type="button" role="menuitem" style="min-height:44px;text-align:start;background:transparent;border:0;color:#F5F0E3;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">מעבר לאפליקציה</button>
-<button type="button" role="menuitem" style="min-height:44px;text-align:start;background:transparent;border:0;color:#F5F0E3;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">עצירת הקלטה</button>
+<button type="button" role="menuitem" style="min-height:44px;text-align:start;background:transparent;border:0;color:#F6F3E9;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">מעבר לאפליקציה</button>
+<button type="button" role="menuitem" style="min-height:44px;text-align:start;background:transparent;border:0;color:#F6F3E9;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">עצירת הקלטה</button>
 <div role="separator" style="height:1px;background:#33503F;margin:4px 6px"></div>
 <button type="button" role="menuitem" style="min-height:44px;text-align:start;background:transparent;border:0;color:#FF9B85;font-family:inherit;font-size:15px;font-weight:700;padding:0 12px;border-radius:8px;cursor:pointer">סגירת הבנתי</button>
 </div>
@@ -168,10 +164,10 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="display:flex;flex-direction:column;gap:10px">
 <div style="background:#16291F;border:1px solid #2C4337;border-radius:12px;padding:6px 14px 6px 6px;font-size:16px;line-height:1.5;min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:8px;color:#E4EDE7"><span style="flex:1">מה זה דלתא ואפסילון?</span><button type="button" id="askBtn" aria-label="שליחה" title="שליחה (Enter)" style="flex:none;width:36px;height:36px;border-radius:50%;background:#3DDC97;color:#06140E;border:0;display:grid;place-items:center;cursor:pointer;padding:0"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div>
 </div>
-<div id="ansBox" hidden role="status" style="background:#1B3B2D;border:1px solid #2F6B50;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.55;color:#F5F0E3">
+<div id="ansBox" hidden role="status" style="background:#1B3B2D;border:1px solid #2F6B50;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.55;color:#F6F3E9">
 <div id="ansText"></div>
 <div id="ansSrc" style="margin-top:6px;font-size:14px;color:#8EF0C3;font-weight:700"></div>
-<div id="fuMount" role="group" aria-label="המשך" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button type="button" data-f="more" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F5F0E3;background:transparent;border:1.5px solid #5A9C7C">עוד פרטים</button><button type="button" data-f="ex" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F5F0E3;background:transparent;border:1.5px solid #5A9C7C">תן דוגמה</button></div>
+<div id="fuMount" role="group" aria-label="המשך" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button type="button" data-f="more" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F6F3E9;background:transparent;border:1.5px solid #5A9C7C">עוד פרטים</button><button type="button" data-f="ex" style="min-height:44px;padding:0 14px;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#F6F3E9;background:transparent;border:1.5px solid #5A9C7C">תן דוגמה</button></div>
 </div>
 <div id="hintBox" style="background:#16291F;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55;color:#A9BDB2">לחצו על החץ העגול בתיבה, על אחד מכפתורי הדקות, על ★ כדי לסמן רגע, או על ⋯ לתפריט.</div>
 <div style="position:relative;height:0;margin-top:-13px"><div id="winToast" role="status" aria-live="polite"><span class="star" aria-hidden="true">★</span><span id="winToastTxt"></span></div></div>
@@ -181,28 +177,27 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 </div>
 
-<!-- ================= MARKER TAPE ================= -->
-<div aria-hidden="true" style="margin-top:-34px;position:relative;z-index:2">
-<div style="background:#FFD93D;color:#0D1B16;transform:rotate(-1.4deg);margin:0 -24px;padding:16px 24px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 30px;font-family:'Secular One',Assistant,sans-serif;font-size:22px;line-height:1.3;box-shadow:0 10px 30px -14px rgba(0,0,0,0.5)">
-<span>זום</span><span>★</span><span>הקלטות</span><span>★</span><span>פנופטו</span><span>★</span><span>יוטיוב</span><span>★</span><span>עברית</span><span>★</span><span>אנגלית</span>
-</div>
+<!-- ================= SOURCES STRIP ================= -->
+<div aria-hidden="true" style="background:#DCEBDF;color:#17261F;padding:12px 24px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px clamp(7px,1.6vw,14px);font-weight:800;font-size:clamp(14px,3.9vw,17px);line-height:1.5">
+<span>זום</span><span>·</span><span>הקלטות</span><span>·</span><span>פנופטו</span><span>·</span><span>יוטיוב</span><span>·</span><span>עברית</span><span>·</span><span>אנגלית</span>
 </div>
 
 <main>
 
 <!-- ================= VIDEO ================= -->
-<section id="video" aria-labelledby="h-video" style="background-color:#F5F0E3;background-image:radial-gradient(#D9D1B8 1.2px,transparent 1.2px);background-size:24px 24px">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:80px 24px 48px;display:flex;flex-direction:column;gap:36px">
+<section id="video" aria-labelledby="h-video" style="background:#F6F3E9">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:64px 24px 24px;display:flex;flex-direction:column;gap:36px">
 <div style="display:flex;flex-direction:column;gap:12px;max-width:680px">
-<h2 id="h-video" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">רואים את זה <span style="background:linear-gradient(transparent 56%,#FFD93D 56%,#FFD93D 92%,transparent 92%)">בפעולה</span></h2>
+<h2 id="h-video" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.1;text-wrap:balance">רואים את זה בפעולה</h2>
 <p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">40 שניות, בלי קול, עם כתוביות על המסך.</p>
 </div>
-<div style="display:grid;grid-template-columns:minmax(0,880px);gap:36px">
-<div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-<div style="background:#0D1B16;border-radius:24px;padding:14px;box-shadow:0 40px 70px -30px rgba(13,27,22,0.75)">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px 40px" class="vid">
+<div style="min-width:0">
+<div style="background:#0D1B16;border-radius:6px;padding:8px">
 <video controls preload="none" poster="assets/teaser-poster.jpg" src="assets/teaser.mp4" aria-label="סרטון קצר של הבנתי, 40 שניות, בלי קול" style="display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#000000"></video>
 </div>
-<h3 style="margin:0;font-size:22px;font-weight:800;line-height:1.3">40 שניות: הסחת דעת בהרצאה, ומה הבנתי עושה</h3>
+</div>
+<div style="min-width:0;display:flex;flex-direction:column;gap:12px;border-top:1px solid #DDD7C4;padding-top:16px">
 <p style="margin:0;font-size:17px;color:#33433B;text-wrap:pretty">הרצאה במסך מלא, העיגול הירוק בקצה המסך, שאלה, "מה פספסתי" של 7 דקות, וסימון ★ שנפתח אחרי ההרצאה רגע לפני.</p>
 <p style="margin:0;font-size:14px;line-height:1.5;color:#55635A">ההרצאה בסרטון: דביר רוס, רישיון CC BY.</p>
 </div>
@@ -211,15 +206,15 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 
 <!-- ================= FLOATING WINDOW ================= -->
-<section id="window" aria-labelledby="h-win" style="background-color:#F5F0E3;background-image:radial-gradient(#D9D1B8 1.2px,transparent 1.2px);background-size:24px 24px">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:80px 24px 80px;display:flex;flex-direction:column;gap:52px">
+<section id="window" aria-labelledby="h-win" style="background:#F6F3E9">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:56px 24px;display:flex;flex-direction:column;gap:32px">
 <div style="display:flex;flex-direction:column;gap:14px;max-width:760px">
-<h2 id="h-win" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(34px,5.4vw,60px);line-height:1.08;letter-spacing:-0.01em;text-wrap:balance">שואלים בלי <span style="background:linear-gradient(transparent 56%,#FFD93D 56%,#FFD93D 92%,transparent 92%)">לעזוב את ההרצאה</span></h2>
+<h2 id="h-win" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;letter-spacing:-0.01em;text-wrap:balance">שואלים בלי לעזוב את ההרצאה</h2>
 <p style="margin:0;font-size:20px;line-height:1.65;color:#33433B;text-wrap:pretty">כדי לשאול אפליקציית AI באמצע שיעור צריך לצאת מהזום, להעתיק, להדביק, ואז לחזור ולנחש איפה המרצה נמצא. החלון של הבנתי כבר פתוח מעל ההרצאה: כותבים, מקבלים תשובה וממשיכים להקשיב.</p>
 </div>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:22px;align-items:stretch">
-<div style="background:#EBE4D2;border:2px dashed #BDB394;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:16px">
+<div style="border-top:1px solid #857F6B;padding:22px 0;display:flex;flex-direction:column;gap:16px">
 <div style="font-family:'Secular One',Assistant,sans-serif;font-size:26px;line-height:1.2;color:#4A5A51">בלי חלון צף</div>
 <ol style="margin:0;padding:0 24px 0 0;display:flex;flex-direction:column;gap:10px;color:#44534B;font-size:18px">
 <li>יוצאים מחלון הזום</li>
@@ -228,7 +223,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <li>חוזרים להרצאה ומחפשים איפה היא עומדת</li>
 </ol>
 </div>
-<div style="background:#0D1B16;color:#F5F0E3;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:16px;box-shadow:0 26px 50px -22px rgba(13,27,22,0.7)">
+<div style="background:#0D1B16;color:#F6F3E9;border-radius:6px;padding:22px 26px;display:flex;flex-direction:column;gap:16px">
 <div style="font-family:'Secular One',Assistant,sans-serif;font-size:26px;line-height:1.2;color:#3DDC97">עם הבנתי</div>
 <ol style="margin:0;padding:0 24px 0 0;display:flex;flex-direction:column;gap:10px;font-size:18px">
 <li><span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#1F3A2E;color:#8EF0C3;padding:2px 8px;border-radius:5px">Ctrl+Alt+Q</span> והחלון נפתח מעל ההרצאה</li>
@@ -240,23 +235,18 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </div>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:0 32px">
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#FFD93D;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><rect x="11" y="11" width="8" height="5" rx="1" fill="#0D1B16"/><path d="M8 21h8"/></svg></div>
-<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">מעל הכול, גם במסך מלא</h3>
-<p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">החלון תמיד מעל, כך שהרצאה במסך מלא לא מסתירה אותו.</p></div>
-</div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#3DDC97;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">עונה ממה שנאמר עכשיו</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">התשובה מבוססת על הדקות האחרונות ועל השקף שעל המסך. שלושה כפתורים מוכנים: 3, 7 או 15 דקות אחורה.</p></div>
 </div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<svg width="48" height="48" style="flex:none" viewBox="0 0 56 56" role="img" aria-label="העיגול הירוק בקצה המסך"><circle cx="28" cy="28" r="28" fill="#0F7A52"/><g transform="translate(14 14) scale(0.233)"><path d="M30 8H90A24 24 0 0 1 114 32V70A24 24 0 0 1 90 94H92L100 114L68 94H30A24 24 0 0 1 6 70V32A24 24 0 0 1 30 8Z" fill="none" stroke="#F5F0E3" stroke-width="9"/><path d="M41.5 26H78.5A7.5 7.5 0 0 1 86 33.5V66.5A7.5 7.5 0 0 1 71 66.5V41H41.5A7.5 7.5 0 0 1 41.5 26Z" fill="#F5F0E3"/><rect x="34" y="50" width="15" height="24" rx="7.5" fill="#DCEBDF"/></g><circle cx="47" cy="9" r="6" fill="#E5533A" stroke="#F5F0E3" stroke-width="2"/></svg>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<svg width="48" height="48" style="flex:none" viewBox="0 0 56 56" role="img" aria-label="העיגול הירוק בקצה המסך"><circle cx="28" cy="28" r="28" fill="#0F7A52"/><g transform="translate(14 14) scale(0.233)"><path d="M30 8H90A24 24 0 0 1 114 32V70A24 24 0 0 1 90 94H92L100 114L68 94H30A24 24 0 0 1 6 70V32A24 24 0 0 1 30 8Z" fill="none" stroke="#F6F3E9" stroke-width="9"/><path d="M41.5 26H78.5A7.5 7.5 0 0 1 86 33.5V66.5A7.5 7.5 0 0 1 71 66.5V41H41.5A7.5 7.5 0 0 1 41.5 26Z" fill="#F6F3E9"/><rect x="34" y="50" width="15" height="24" rx="7.5" fill="#DCEBDF"/></g><circle cx="47" cy="9" r="6" fill="#E5533A" stroke="#F6F3E9" stroke-width="2"/></svg>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3">עיגול בקצה המסך</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">לחיצה עליו פותחת את החלון, ועוד לחיצה סוגרת. הנקודה האדומה מראה שהרצאה מוקלטת.</p></div>
 </div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#FF8A6B;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3">עם המנוי שלך, או בלי</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">יש לך מנוי ל-Claude או ל-ChatGPT? הבנתי עונה דרכו, ומוביל אותך בהתקנה ובהתחברות. אין מנוי? מפתח Gemini חינמי של גוגל. בשתי הדרכים התשובה מופיעה בחלון הצף של הבנתי.</p></div>
 </div>
@@ -265,30 +255,30 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 
 <!-- ================= SOURCES ================= -->
-<section id="sources" aria-labelledby="h-src" style="background:#EBE4D2;border-top:1px solid #D8D0B8;border-bottom:1px solid #D8D0B8">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:80px 24px;display:flex;flex-direction:column;gap:36px">
+<section id="sources" aria-labelledby="h-src" style="background:#ECE7D8;border-top:1px solid #DDD7C4;border-bottom:1px solid #DDD7C4">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:64px 24px;display:flex;flex-direction:column;gap:36px">
 <div style="display:flex;flex-direction:column;gap:12px;max-width:700px">
-<h2 id="h-src" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">עובד עם כל הרצאה שמתנגנת אצלך</h2>
+<h2 id="h-src" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.1;text-wrap:balance">עובד עם כל הרצאה שמתנגנת אצלך</h2>
 <p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">זום, הקלטה מהמודל או סרטון ביוטיוב: אם זה מתנגן במחשב, הבנתי שומע את זה.</p>
 </div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 56px">
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#3DDC97;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">הרצאת זום חיה</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">מפעילים תמלול לפני ההרצאה. כל שקף חדש שעולה על המסך נשמר כתמונה.</p></div>
 </div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#FFD93D;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg></div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">הקלטת הרצאה</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">קובץ, גרירה לחלון או קישור (פנופטו ועוד). ההקלטה מתנגנת בנגן שמסונכרן לתמלול.</p></div>
 </div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#FF8A6B;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg></div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0D1B16" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">יוטיוב</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">מתנגן בנגן הרשמי של יוטיוב בתוך הבנתי, ואף פעם לא מורד.</p></div>
 </div>
-<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #D8D0B8">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#BFE6D2;font-family:'Secular One',Assistant,sans-serif;font-size:21px;line-height:1;color:#0D1B16;display:flex;align-items:center;justify-content:center">א/A</div>
+<div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #DDD7C4">
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#DCEBDF;font-family:'Secular One',Assistant,sans-serif;font-size:21px;line-height:1;color:#0D1B16;display:flex;align-items:center;justify-content:center">א/A</div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#0D1B16">עברית ואנגלית</h3>
 <p style="margin:0;color:#33433B;font-size:17px;line-height:1.6;text-wrap:pretty">תמלול בשתי השפות, כולל מונחים של הקורס שאפשר להוסיף למילון.</p></div>
 </div>
@@ -297,57 +287,60 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 
 <!-- ================= HOW (dark) ================= -->
-<section id="how" aria-labelledby="h-how" style="background:#0D1B16;color:#F5F0E3">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:88px 24px;display:flex;flex-direction:column;gap:48px">
-<h2 id="h-how" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(34px,5.2vw,58px);line-height:1.08;text-wrap:balance">שלוש פעולות בהרצאה. <span style="color:#FFD93D">זה הכול.</span></h2>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px">
+<section id="how" aria-labelledby="h-how" style="background:#DCEBDF;color:#17261F">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:64px 24px;display:flex;flex-direction:column;gap:32px">
+<h2 id="h-how" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;text-wrap:balance">שלוש פעולות בהרצאה. <span style="color:#1B6E4B">זה הכול.</span></h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:28px 40px">
 
-<div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
-<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#3DDC97">1</div>
+<div style="border-top:1px solid #74907C;padding:20px 0 0;display:flex;flex-direction:column;gap:10px">
+<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:44px;line-height:1;color:#1B6E4B">1</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">לוחצים &quot;התחלת הרצאה&quot;</h3>
-<p style="margin:0;color:#C9D8CF">חלון קטן נפתח באמצע המסך: בוחרים קורס וסוג הרצאה (חיה בעברית, חיה באנגלית או מוקלטת), ולוחצים. הבנתי מתמלל ושומר תמונה של כל שקף חדש.</p>
+<p style="margin:0;color:#33433B">חלון קטן נפתח באמצע המסך: בוחרים קורס וסוג הרצאה (חיה בעברית, חיה באנגלית או מוקלטת), ולוחצים. הבנתי מתמלל ושומר תמונה של כל שקף חדש.</p>
 </div>
 
-<div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
-<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#FFD93D">2</div>
+<div style="border-top:1px solid #74907C;padding:20px 0 0;display:flex;flex-direction:column;gap:10px">
+<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:44px;line-height:1;color:#1B6E4B">2</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">שואלים בלי לצאת מהשיעור</h3>
-<p style="margin:0;color:#C9D8CF">החלון הצף נפתח מעל ההרצאה, גם במסך מלא, ב-<span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#0D1B16;color:#8EF0C3;padding:1px 8px;border-radius:5px">Ctrl+Alt+Q</span> או בעיגול הירוק שבקצה המסך. התשובה מציינת באיזו שורה בתמלול היא נשענת.</p>
+<p style="margin:0;color:#33433B">החלון הצף נפתח מעל ההרצאה, גם במסך מלא, ב-<span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#FFFFFF;color:#17261F;padding:1px 8px;border-radius:5px">Ctrl+Alt+Q</span> או בעיגול הירוק שבקצה המסך. התשובה מציינת באיזו שורה בתמלול היא נשענת.</p>
 </div>
 
-<div style="background:#16291F;border:1px solid #2A4437;border-radius:22px;padding:30px 28px;display:flex;flex-direction:column;gap:14px">
-<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:84px;line-height:0.9;color:#FF8A6B">3</div>
+<div style="border-top:1px solid #74907C;padding:20px 0 0;display:flex;flex-direction:column;gap:10px">
+<div aria-hidden="true" style="font-family:'Secular One',Assistant,sans-serif;font-size:44px;line-height:1;color:#1B6E4B">3</div>
 <h3 style="margin:0;font-size:23px;font-weight:800;line-height:1.3">מסמנים ★ וממשיכים להקשיב</h3>
-<p style="margin:0;color:#C9D8CF">לחיצה אחת, או <span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#0D1B16;color:#8EF0C3;padding:1px 8px;border-radius:5px">Ctrl+Alt+M</span>, ועוברים הלאה. אחרי ההרצאה מחכה רשימת סימונים עם מה שנאמר רגע לפני, וכל סימון נפתח 8 שניות לפניו, בתמלול או בהקלטה.</p>
+<p style="margin:0;color:#33433B">לחיצה אחת, או <span dir="ltr" style="unicode-bidi:isolate;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:15px;background:#FFFFFF;color:#17261F;padding:1px 8px;border-radius:5px">Ctrl+Alt+M</span>, ועוברים הלאה. אחרי ההרצאה מחכה רשימת סימונים עם מה שנאמר רגע לפני, וכל סימון נפתח 8 שניות לפניו, בתמלול או בהקלטה.</p>
 </div>
 
+</div>
+<div style="border-top:1px solid #74907C;padding-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px 40px">
+<div><h3 style="margin:0 0 4px;font-size:19px;font-weight:800;line-height:1.35">לפני הפעם הראשונה</h3>
+<p style="margin:0;color:#33433B;font-size:16px">מתקינים, ובוחרים איך הבנתי עונה: מנוי ל-Claude או ל-ChatGPT שכבר יש לך, או מפתח Gemini. האפליקציה מובילה אותך (כ-2 דקות).</p></div>
+<div><h3 style="margin:0 0 4px;font-size:19px;font-weight:800;line-height:1.35">אם Windows מזהיר</h3>
+<p style="margin:0;color:#33433B;font-size:16px">Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>), כי הקובץ עוד לא חתום. בוחרים &quot;מידע נוסף&quot; (<span dir="ltr">More info</span>) ואז &quot;הפעל בכל זאת&quot; (<span dir="ltr">Run anyway</span>).</p></div>
 </div>
 </div>
 </section>
 
 <!-- ================= AFTER ================= -->
-<section aria-labelledby="h-after" style="background:#EBE4D2;border-top:1px solid #D8D0B8;border-bottom:1px solid #D8D0B8">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:80px 24px;display:flex;flex-wrap:wrap;gap:44px 64px;align-items:center">
+<section aria-labelledby="h-after" style="background:#ECE7D8;border-top:1px solid #DDD7C4;border-bottom:1px solid #DDD7C4">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:64px 24px;display:flex;flex-wrap:wrap;gap:44px 64px;align-items:center">
 <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:18px">
-<h2 id="h-after" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">ואחרי ההרצאה, לפני המבחן</h2>
+<h2 id="h-after" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.1;text-wrap:balance">ואחרי ההרצאה, לפני המבחן</h2>
 <p style="margin:0;font-size:19px;color:#33433B;text-wrap:pretty">כל ההרצאות של קורס נשמרות יחד: התמלול, תמונות השקפים והרגעים שסימנתם ב-★, כל אחד עם מה שנאמר רגע לפניו. נסו בדוגמה: לחצו על כוכב ליד שורה.</p>
 <ul style="margin:0;padding:0 22px 0 0;display:flex;flex-direction:column;gap:10px;color:#33433B;font-size:18px">
+<li>ציר הזמן של ההרצאה: השקפים והסימונים במבט אחד, ולחיצה פותחת את הרגע</li>
 <li>חיפוש בכל מה שנאמר בקורס, שפותח בדיוק את הרגע</li>
 <li>&quot;הסבר לכל הרגעים&quot;: מה היה חשוב בכל ★ שסימנתם</li>
-<li>סיכום, מבחן דמה ודף נוסחאות: באפליקציית ה-AI שלך. מחברים אותה להבנתי פעם אחת, והיא קוראת את ההרצאות בעצמה. עובד עם <span dir="ltr" style="unicode-bidi:isolate">Claude</span>, <span dir="ltr" style="unicode-bidi:isolate">ChatGPT</span> ו-<span dir="ltr" style="unicode-bidi:isolate">Gemini</span>.</li>
 </ul>
 </div>
 <div style="flex:1.1 1 460px;min-width:0">
-<div style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:20px;overflow:hidden;transform:rotate(0.8deg);box-shadow:0 30px 50px -28px rgba(13,27,22,0.45)">
-<div aria-hidden="true" style="display:flex;justify-content:space-around;padding:10px 24px 0;background:#0D1B16;height:28px;box-sizing:border-box">
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
-<span style="width:12px;height:12px;border-radius:50%;background:#EBE4D2;display:block"></span>
+<div style="border:1px solid #857F6B;border-radius:6px;overflow:hidden;background:#F6F3E9">
+<div style="padding:10px 18px;background:#DCEBDF;font-weight:800;font-size:18px;line-height:1.4">חשבון אינפיניטסימלי 2</div>
+<div aria-hidden="true" style="padding:20px 18px 4px">
+<div id="axMount" style="position:relative;height:44px;background:#BFD9C9"></div>
+<div id="axTimes" style="position:relative;height:24px;font-family:Consolas,'Cascadia Mono',ui-monospace,monospace;font-size:13px;color:#56625B"></div>
+<div style="font-size:14px;line-height:1.5;color:#56625B;margin-top:4px">קו הוא שקף חדש, ו-★ הוא רגע שסימנתם.</div>
 </div>
-<div style="padding:16px 22px 10px;font-family:'Secular One',Assistant,sans-serif;font-size:20px;line-height:1.3">חשבון אינפיניטסימלי 2 · תמלול</div>
-<div style="padding:4px 12px 18px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,#EFE9D8 55px,#EFE9D8 56px)">
+<div style="padding:8px 12px 12px">
 <span id="linesMount" style="display:contents"></span>
 </div>
 </div>
@@ -356,29 +349,29 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 
 <!-- ================= PRIVACY (dark) ================= -->
-<section id="privacy" aria-labelledby="h-priv" style="background:#0D1B16;color:#F5F0E3">
-<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:88px 24px;display:flex;flex-direction:column;gap:40px">
+<section id="privacy" aria-labelledby="h-priv" style="background:#0D1B16;color:#F6F3E9">
+<div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:64px 24px;display:flex;flex-direction:column;gap:40px">
 <div style="display:flex;flex-direction:column;gap:12px;max-width:700px">
-<h2 id="h-priv" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(34px,5.2vw,58px);line-height:1.08;text-wrap:balance">נשאר <span style="color:#FFD93D">אצלך</span></h2>
+<h2 id="h-priv" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;text-wrap:balance">נשאר <span style="color:#3DDC97">אצלך</span></h2>
 <p style="margin:0;font-size:19px;color:#C9D8CF;text-wrap:pretty">אין שרת של הבנתי ואין מודל משלו. התמלולים והתמונות נשמרים במחשב שלך. החוצה יוצא רק מה שמפורט כאן ובמדיניות הפרטיות.</p>
 </div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 56px">
 <div>
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #2A4437">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F5F0E3">נשלח רק לשירות שבחרת</h3>
-<p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">כששואלים, השאלה והדקות האחרונות נשלחות לשירות שבחרת. עם מפתח הן נשלחות ל-Gemini של גוגל יחד עם השקף, והמפתח נשמר מוצפן במחשב. עם מנוי, התוכנה של Claude או ChatGPT במחשב שולחת אותן לחברה שלה, עם החשבון שלך. היא רק כותבת תשובה: בלי כלים ובלי גישה לקבצים. אחרי שמזינים מפתח או מחברים מנוי, שקפים שאינם טקסט מודפס ברור (נוסחאות, כתב יד) נשלחים לקריאה גם בלי לחיצה, ואפשר לכבות את זה בהגדרות.</p></div>
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">נשלח רק לשירות שבחרת</h3>
+<p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">כששואלים, השאלה והדקות האחרונות נשלחות לשירות שבחרת, ועם מפתח Gemini גם השקף. שקפים עם נוסחאות או כתב יד נשלחים לקריאה גם בלי לחיצה, ואפשר לכבות את זה בהגדרות. <a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" style="color:#8EF0C3;font-weight:700">כל הפירוט במדיניות הפרטיות</a></p></div>
 </div>
 </div>
 <div>
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #2A4437">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg></div>
-<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F5F0E3">שמע המחשב, לא המיקרופון</h3>
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg></div>
+<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">שמע המחשב, לא המיקרופון</h3>
 <p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">הבנתי קולט את מה שהמחשב משמיע, כמו זום או קובץ מוקלט. המיקרופון לא נפתח אף פעם.</p></div>
 </div>
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #2A4437">
-<div style="width:48px;height:48px;flex:none;border-radius:14px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></div>
-<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F5F0E3">קוד פתוח, ברישיון MIT</h3>
+<div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></div>
+<div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">קוד פתוח, ברישיון MIT</h3>
 <p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">כל הקוד ב-GitHub. אפשר לקרוא אותו, לבדוק מה הוא עושה, ולהציע תיקון.</p></div>
 </div>
 </div>
@@ -387,56 +380,56 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </section>
 
 <!-- ================= FAQ ================= -->
-<section id="faq" aria-labelledby="h-faq" style="background-color:#F5F0E3;background-image:radial-gradient(#D9D1B8 1.2px,transparent 1.2px);background-size:24px 24px">
-<div style="max-width:880px;margin:0 auto;box-sizing:border-box;padding:88px 24px 80px;display:flex;flex-direction:column;gap:32px">
-<h2 id="h-faq" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(32px,4.8vw,52px);line-height:1.1;text-wrap:balance">שאלות שכדאי לשאול לפני שמורידים</h2>
-<div style="display:flex;flex-direction:column;gap:12px">
+<section id="faq" aria-labelledby="h-faq" style="background:#F6F3E9">
+<div style="max-width:880px;margin:0 auto;box-sizing:border-box;padding:64px 24px;display:flex;flex-direction:column;gap:32px">
+<h2 id="h-faq" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.1;text-wrap:balance">שאלות שכדאי לשאול לפני שמורידים</h2>
+<div style="border-top:1px solid #857F6B">
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>זה עובד עם הרצאות זום?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כן. הבנתי קולט את מה שהמחשב משמיע, ולכן הוא עובד עם הרצאת זום חיה ועם הקלטות. מתחילים תמלול לפני ההרצאה, והחלון הצף נשאר מעל הזום גם במסך מלא. הכללים של המרצה והמוסד חלים גם כאן: בדקו אותם לפני שמקליטים.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>אפשר להשתמש בו בכיתה פיזית?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">לא בזמן אמת. הבנתי קולט רק את מה שהמחשב משמיע, לא את המיקרופון. אפשר להקליט את השיעור בטלפון, להעלות את הקובץ אחרי כן ולשאול עליו כמו על כל הקלטה. הכללים של המוסד ושל המרצה חלים גם כאן: בדקו אותם לפני שמקליטים.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>צריך מפתח Gemini, או שאפשר להשתמש במנוי שלי?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">צריך אחד מהשניים, ובוחרים בפעם הראשונה. מנוי ל-Claude או ל-ChatGPT: לוחצים &quot;יש לי מנוי&quot;, והבנתי מוביל צעד אחר צעד: התקנת התוכנה של המנוי אם צריך, התחברות בדפדפן, ובדיקה שהיא עונה. מפתח Gemini: לוחצים &quot;יצירת מפתח והדבקה&quot;, והבנתי פותח את הדף הנכון אצל גוגל ומסביר מה ללחוץ. המפתח אישי וחינמי, והמכסה היא של גוגל. בשתי הדרכים התשובות מגיעות לחלון הצף של הבנתי, ואפשר להחליף דרך בהגדרות בכל רגע.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>מה קורה בהפעלה הראשונה?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">מודל התמלול בעברית (<span dir="ltr" style="unicode-bidi:isolate">1.6 GB</span> בערך, צריך אינטרנט) יורד כבר בהתקנה. אם ביטלת שם את הסימון, הבנתי יציע להוריד אותו כשייפתח. מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית. בהתקנה Windows מבקש אישור פעם אחת להתקין את Tesseract, שקורא טקסט משקפים. בהפעלה הראשונה בוחרים איך הבנתי עונה. תמיכה בכרטיס מסך היא התקנה אופציונלית, חד-פעמית. אם האינטרנט נקטע באמצע ההורדה, היא ממשיכה מאותה נקודה כשהוא חוזר. בכל הפעלה הוא גם בודק ב-GitHub מהי הגרסה האחרונה, בלי לשלוח מידע עליך (אפשר לכבות את זה בהגדרות).</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>יש לי מחשב נייד רגיל. זה יעבוד?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הבנתי נבנה למחשב נייד רגיל, בלי כרטיס מסך. התמלול רץ על המעבד. בהרצאה חיה בעברית, טיוטה מהירה מראה מה נאמר עכשיו עד שהתמלול המלא מגיע. עם כרטיס NVIDIA התמלול מהיר יותר ומדביק קצב גם בהרצאות ארוכות, והבנתי יציע התקנה בלחיצה אחת.</p>
 </details>
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>מה קורה כשהאינטרנט נופל באמצע הרצאה?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">התמלול ממשיך: הוא רץ על המחשב שלך ולא צריך אינטרנט, וגם השקפים ממשיכים להישמר. רק שאלות צריכות חיבור, והחלון אומר שאין אינטרנט ושאפשר לשאול שוב כשהוא חוזר. שקף עם נוסחאות שלא נקרא בינתיים נקרא לבד כשהחיבור חוזר.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>אפשר לתמלל הקלטה או סרטון יוטיוב?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">כן. הרצאה חיה, קובץ מוקלט, קישור או יוטיוב. הקלטות מתנגנות בנגן שמסונכרן לתמלול, ויוטיוב מתנגן בנגן הרשמי שלו ואף פעם לא מורד.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>מותר להקליט את ההרצאה?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">זו אחריות שלך: לכל מוסד ולכל מרצה יש כללים משלהם, ואנחנו לא מחזיקים רשימה של מה מותר איפה. הבנתי ניתן כמו שהוא, ללא אחריות.</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>Windows מזהיר אותי בהתקנה</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">הקובץ עדיין לא חתום דיגיטלית, ולכן Windows עשוי להציג פעם אחת &quot;Windows הגן על המחשב שלך&quot; (<span dir="ltr">Windows protected your PC</span>). בוחרים &quot;מידע נוסף&quot; (<span dir="ltr">More info</span>) ואז &quot;הפעל בכל זאת&quot; (<span dir="ltr">Run anyway</span>). הקוד פתוח, ואפשר לבדוק מה בדיוק מותקן. את הקובץ סרקנו ב-<a href="https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection" style="color:inherit;font-weight:700">VirusTotal</a>: אף אחד מ-64 המנועים לא סימן אותו (גרסה 2.34).</p>
 </details>
 
-<details style="background:#FFFFFF;border:1px solid #D8D0B8;border-radius:16px;padding:0 22px">
+<details style="border-bottom:1px solid #DDD7C4">
 <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px;font-weight:800;font-size:19px;line-height:1.4"><span>יש גרסה ל-Mac או לטלפון?</span><svg class="plus" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F7A52" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
 <p style="margin:0 0 20px;color:#33433B;text-wrap:pretty">לא. הבנתי עובד רק במחשב עם Windows.</p>
 </details>
@@ -447,12 +440,14 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 
 <!-- ================= FINAL CTA ================= -->
 <section aria-labelledby="h-cta" style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:0 24px 80px">
-<div style="background:#3DDC97;color:#06140E;border-radius:32px;padding:72px 28px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;position:relative;overflow:hidden">
+<div style="background:#3DDC97;color:#06140E;border-radius:6px;padding:56px 28px;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;position:relative;overflow:hidden">
 <svg width="64" height="64" viewBox="0 0 120 120" aria-hidden="true"><path d="M30 8H90A24 24 0 0 1 114 32V70A24 24 0 0 1 90 94H92L100 114L68 94H30A24 24 0 0 1 6 70V32A24 24 0 0 1 30 8Z" fill="#1B6E4B"/><path d="M41.5 26H78.5A7.5 7.5 0 0 1 86 33.5V66.5A7.5 7.5 0 0 1 71 66.5V41H41.5A7.5 7.5 0 0 1 41.5 26Z" fill="#FFFFFF"/><rect x="34" y="50" width="15" height="24" rx="7.5" fill="#DCEBDF"/></svg>
-<h2 id="h-cta" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(34px,5.6vw,64px);line-height:1.08;text-wrap:balance">מוכנים להרצאה הבאה?</h2>
+<h2 id="h-cta" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;text-wrap:balance">מוכנים להרצאה הבאה?</h2>
 <p style="margin:0;max-width:540px;font-size:19px;color:#0F3326;text-wrap:pretty">מתקינים, בוחרים קורס ולוחצים &quot;התחלת הרצאה&quot;. בפעם הבאה שמשהו לא ברור, שואלים בחלון ולא מחכים לסוף השיעור.</p>
-<a href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#0D1B16;color:#F5F0E3;text-decoration:none;font-weight:800;font-size:20px;padding:16px 32px;border-radius:14px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px">
-<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFD93D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+<button type="button" class="send phone" style="background:#0D1B16;color:#F6F3E9;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:6px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
+שליחת הקישור למחשב</button>
+<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#0D1B16;color:#F6F3E9;text-decoration:none;font-weight:800;font-size:20px;padding:16px 32px;border-radius:6px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
 הורדה ל-Windows</a>
 <div style="color:#0F3326;font-size:15px;font-weight:700">Hevanti-Setup.exe, <bdi>כ-100MB</bdi>, ובהתקנה יורד גם מודל התמלול (<bdi>כ-1.6GB</bdi>)</div>
 </div>
@@ -463,12 +458,12 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <footer style="background:#0D1B16;color:#A9BDB2">
 <div style="max-width:1200px;margin:0 auto;box-sizing:border-box;padding:32px 24px 44px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.7">
 <div class="flinks" style="display:flex;flex-wrap:wrap;gap:6px 22px">
-<a href="https://github.com/pechter-roei41/hevanti"style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">קוד המקור ב-GitHub</a>
-<a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">מדיניות פרטיות</a>
-<a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">תנאי שימוש</a>
-<a href="https://github.com/pechter-roei41/hevanti/issues" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">דיווח על תקלה</a>
-<a href="mailto:hevanti.support@gmail.com" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B"><span dir="ltr" style="unicode-bidi:isolate">hevanti.support@gmail.com</span></a>
-<a href="https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection" style="color:#F5F0E3;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">בדיקת וירוסים (נסרקה גרסה 2.34)</a>
+<a href="https://github.com/pechter-roei41/hevanti"style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">קוד המקור ב-GitHub</a>
+<a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">מדיניות פרטיות</a>
+<a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">תנאי שימוש</a>
+<a href="https://github.com/pechter-roei41/hevanti/issues" style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">דיווח על תקלה</a>
+<a href="mailto:hevanti.support@gmail.com" style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B"><span dir="ltr" style="unicode-bidi:isolate">hevanti.support@gmail.com</span></a>
+<a href="https://www.virustotal.com/gui/file/d8e6ca198a043497882915a0819dde755d8c901c797a9e71cccf56f38baa654f/detection" style="color:#F6F3E9;font-weight:700;text-decoration:none;border-bottom:1px solid #4C6B5B">בדיקת וירוסים (נסרקה גרסה 2.34)</a>
 </div>
 <div>האחריות לעמוד בכללי ההקלטה של המוסד ושל המרצה היא של המשתמש. התוכנה ניתנת כמו שהיא, ללא אחריות, ברישיון MIT.</div>
 </div>
@@ -501,19 +496,25 @@ ex:{t:'דוגמה: f(x)=2x ו-a=1, אז L=2. רוצים ש-f תהיה במרחק
     raw.forEach(function(l){
       var m=!!marks[l.id];
       var label=m?('מסומנת, '+l.time+'. לחצו כדי להסיר את הסימון'):('סימון הרגע '+l.time);
-      h+='<div style="display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:6px;margin-bottom:2px;background:'+(m?'#FFE680':'transparent')+'">'
+      h+='<div style="display:flex;align-items:center;gap:10px;padding:4px 8px;border-bottom:1px solid #DDD7C4;background:'+(m?'#F7DD7B':'transparent')+'">'
        +'<span dir="ltr" style="font-family:Consolas,\'Cascadia Mono\',ui-monospace,monospace;font-size:13px;line-height:1.4;color:#55635A;min-width:40px;text-align:left">'+l.time+'</span>'
        +'<span style="flex:1;min-width:0;font-size:16px;line-height:1.5">'+esc(l.text)+'</span>'
        +'<button type="button" data-id="'+l.id+'" aria-pressed="'+m+'" aria-label="'+esc(label)+'" style="width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0">'
-       +'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR+'" fill="'+(m?'#FFD93D':'none')+'" stroke="'+(m?'#0D1B16':'#55635A')+'" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>';
+       +'<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR+'" fill="'+(m?'#F7D44C':'none')+'" stroke="'+(m?'#4A3B00':'#55635A')+'" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>';
     });
     document.getElementById('linesMount').innerHTML=h;
+    raw.forEach(function(l){document.querySelector('#axMount [data-ax="'+l.id+'"]').classList.toggle('off',!marks[l.id]);});
   }
+  // the time axis: it runs from right to left, 12:30 to 12:50
+  function at(t){var p=t.split(':');return ((+p[0]*60+ +p[1])-750)*5+'%';}
+  document.getElementById('axMount').innerHTML=['12:31','12:36','12:39','12:44','12:48'].map(function(t){return '<span style="position:absolute;top:0;bottom:0;width:2px;background:#1B6E4B;right:'+at(t)+'"></span>';}).join('')
+    +raw.map(function(l){return '<svg class="axs off" data-ax="'+l.id+'" style="right:'+at(l.time)+'" viewBox="0 0 24 24"><path d="'+STAR+'" fill="#F7D44C" stroke="#4A3B00" stroke-width="1.4" stroke-linejoin="round"/></svg>';}).join('');
+  document.getElementById('axTimes').innerHTML=['12:30','12:35','12:40','12:45','12:50'].map(function(t,i){return '<span dir="ltr" style="position:absolute;top:2px;right:'+at(t)+';transform:translateX('+(i===0?0:i===4?100:50)+'%)">'+t+'</span>';}).join('');
   function renderPills(){
     var h='';
     pillDefs.forEach(function(p){
       var on=ans===p.k;
-      h+='<button type="button" data-k="'+p.k+'" aria-pressed="'+on+'" style="min-height:44px;padding:0 16px;border-radius:999px;font-family:inherit;font-size:15px;cursor:pointer;color:#F5F0E3;background:'+(on?'#1F4A38':'transparent')+';border:1.5px solid '+(on?'#3DDC97':'#33503F')+';font-weight:'+(on?800:600)+'">'+p.label+'</button>';
+      h+='<button type="button" data-k="'+p.k+'" aria-pressed="'+on+'" style="min-height:44px;padding:0 16px;border-radius:999px;font-family:inherit;font-size:15px;cursor:pointer;color:#F6F3E9;background:'+(on?'#1F4A38':'transparent')+';border:1.5px solid '+(on?'#3DDC97':'#33503F')+';font-weight:'+(on?800:600)+'">'+p.label+'</button>';
     });
     document.getElementById('pillsMount').innerHTML=h;
   }
@@ -573,12 +574,27 @@ document.getElementById('fuMount').addEventListener('click',function(e){var b=e.
   renderLines();renderPills();renderAns();renderNow();
 })();
 </script>
-<div class="sticky" role="region" aria-label="הורדה">
-<a class="stk-dl" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe">הורדה ל-Windows</a>
-<button type="button" class="stk-cp" id="cpLink">העתקת קישור למחשב</button>
+<div class="sticky" role="region" aria-label="שליחת הקישור למחשב" hidden>
+<button type="button" class="send"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
+שליחת הקישור למחשב</button>
 </div>
 <script>
-(function(){var b=document.getElementById('cpLink');if(!b)return;b.addEventListener('click',function(){var u='https://hevanti-app.netlify.app/';var done=function(){b.textContent='הקישור הועתק';setTimeout(function(){b.textContent='העתקת קישור למחשב';},2200);};try{navigator.clipboard.writeText(u).then(done,done);}catch(e){done();}});})();
+(function(){
+  var u='https://hevanti-app.netlify.app/';
+  function say(b,t){var h=b.dataset.h||(b.dataset.h=b.innerHTML);b.textContent=t;clearTimeout(b._t);b._t=setTimeout(function(){b.innerHTML=h;},3500);}
+  function copy(b){
+    if(!navigator.clipboard){say(b,'hevanti-app.netlify.app');return;}
+    navigator.clipboard.writeText(u).then(function(){say(b,'הקישור הועתק');},function(){say(b,'hevanti-app.netlify.app');});
+  }
+  document.querySelectorAll('.send').forEach(function(b){b.addEventListener('click',function(){
+    if(!navigator.share){copy(b);return;}
+    navigator.share({title:'הבנתי',url:u}).catch(function(e){if(e.name!=='AbortError')copy(b);});
+  });});
+  var bar=document.querySelector('.sticky'), seen=new Set();
+  if(!('IntersectionObserver' in window)){bar.hidden=false;return;}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){e.isIntersecting?seen.add(e.target):seen.delete(e.target);});bar.hidden=seen.size>0;});
+  document.querySelectorAll('main .send,.hero .send').forEach(function(b){io.observe(b);});
+})();
 </script>
 </body>
 </html>
