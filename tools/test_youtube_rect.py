@@ -40,5 +40,39 @@ else:
     check("not Windows: the page's own report is used", L.screen_rect(v, wins=[]) is not None)
 check("not the page's shape -> not that window", L.pick_page_window(v, [(0, 0, 800, 1000)]) is None)
 
+# 24.12.2026: scrolled down to the question box, the hidden top of the player is, on the screen, the browser's tabs and bookmarks
+check("scrolled: the top of the player is above the page -> no picture", L.screen_rect(dict(v, y=-150), wins=[win]) is None)
+check("the page's own bar covers the top of the player -> no picture", L.screen_rect(dict(v, y=30, top=60), wins=[win]) is None)
+check("the bottom of the player is under the window -> no picture", L.screen_rect(dict(v, y=400), wins=[win]) is None)
+check("just under the page's bar: a picture", L.screen_rect(dict(v, y=60, top=60), wins=[win]) is not None)
+
+
+class Clock:
+    def __init__(self):
+        self.pos, self.rect = 0.0, None
+
+    def now(self):
+        return self.pos, True, True
+
+    def capture_rect(self):
+        return self.rect
+
+
+def play(clock, seen, start, end):
+    """The looks at the video while it plays from start to end, one every 3 seconds."""
+    last, out = [None], []
+    for clock.pos in range(start, end, 3):
+        out.append(L.yt_look(clock, seen, L.Coverage(), lambda pos, within: False, last))
+    return out
+
+
+ck, seen = Clock(), L.Coverage()
+play(ck, seen, 0, 30)
+check("a part played while the player was not in view is not marked as watched for slides", not seen.covered(5, 20), seen.spans)
+ck.rect = {"left": 0, "top": 0, "width": 640, "height": 360}
+got = play(ck, seen, 0, 30)
+check("...so played again in view it is photographed", all(got) and seen.covered(5, 20) > 0.9, (got, seen.spans))
+check("...and a part already watched is not photographed again", not any(play(ck, seen, 5, 20)))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

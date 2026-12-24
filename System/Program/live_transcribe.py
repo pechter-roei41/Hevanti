@@ -4070,6 +4070,9 @@ QA_NAME = "שאלות ותשובות.md"
 # An answer from general knowledge starts with these words (a question on the course or the subject that the lecture
 # did not cover): the page then shows no "על מה זה מבוסס?" under it (ask.js, GENERAL_MARK). 10.12.2026.
 GENERAL_MARK = "מהידע הכללי (לא מההרצאה):"
+# ...and with these when the last seconds were not transcribed yet (LiveNow.missing_note): the lecturer may have just said it, so "not
+# from the lecture" would be wrong (new-user test, 24.12.2026: a question on what was said 15 seconds before).
+GENERAL_MARK_LATE = "מהידע הכללי (השניות האחרונות של ההרצאה עוד לא תומללו):"
 TUTOR_SYSTEM = (
     "אתה עוזר לימוד אישי של סטודנט באוניברסיטה, בתוך האפליקציה \"הבנתי\". אתה פועל על Gemini של Google, דרך המפתח "
     "של הסטודנט. הסטודנט נמצא עכשיו בהרצאה (חיה, מוקלטת "
@@ -4078,7 +4081,8 @@ TUTOR_SYSTEM = (
     "לפני שאתה עונה, החלט איזו שאלה זו: "
     "(א) שאלה על מה שנאמר או הוצג בחומר שנשלח אליך - ענה לפי הכללים שבהמשך. "
     "(ב) שאלה על הקורס או על הנושא, שהתשובה עליה לא נמצאת בתמלול או בשקופית שנשלחו - ענה מהידע הכללי, ופתח את "
-    "התשובה בדיוק במילים \"" + GENERAL_MARK + "\". בתשובה כזו אל תכתוב \"המרצה הסביר\" ואל תוסיף שעות, "
+    "התשובה בדיוק במילים \"" + GENERAL_MARK + "\". אבל אם כתוב בהודעה שמה שנאמר בשניות האחרונות עוד לא תומלל, ייתכן שהמרצה "
+    "אמר את זה הרגע: אז פתח במקום זה בדיוק במילים \"" + GENERAL_MARK_LATE + "\". בתשובה כזו אל תכתוב \"המרצה הסביר\" ואל תוסיף שעות, "
     "ואל תמתח את מה שנאמר בהרצאה כדי שיתאים לשאלה. "
     "(ג) שאלה שלא קשורה ללימודים (למשל מה השעה, מי אתה, על איזה מודל אתה עובד, שיחת חולין) - ענה ישר ובקצרה, בלי להזכיר את ההרצאה ובלי שעות. "
     "התמלול מצורף לכל הודעה גם כשהשאלה לא עליו, ושאלה קודמת על ההרצאה לא הופכת את השאלה הזו לשאלה על ההרצאה: שאלה מסוג (ג) מקבלת "
@@ -4254,6 +4258,7 @@ GEMINI_LIVE_RETRY_S = 8       # a live answer cut by a busy Google: the next mod
 # another model, and the page replaces the cut answer with the new one (6.12.2026). Markers in the answer's text stream:
 ASK_RETRYING = "\x1d"         # "the answer was cut, trying another model" (the page shows a short line under the cut answer)
 ASK_RESTART = "\x1e"          # "the answer starts again here": the page drops everything before it
+ASK_AGAIN = "\x1c"           # after the ⚠ line of an answer that stopped in the middle: asking again may help (the page shows "נסו שוב")
 ASK_CITED = "\x1f"            # the end of the answer: after it, JSON of the lines the answer cited (cited_sources), not text to show
 
 _FINISH_WHY = {   # why Gemini stopped, in words (finishReason / promptFeedback.blockReason)
@@ -4996,6 +5001,7 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
     warn = _stream_warning(text_seen, block, finish)
     if warn and info is not None:
         info["warn"] = warn
+        info["again"] = not block and finish in ("", "STOP", "FINISH_REASON_UNSPECIFIED")   # (stopped with no reason: asking again may help; a filter or "too long" would only say it again)
 
 
 def tutor_image(d):
@@ -5533,8 +5539,6 @@ class LiveNow(threading.Thread):
         unless a draft covers them. The answer comes at once (transcribing them would make the student wait 8-20 s on a CPU, measured
         5.11.2026), and Gemini is told what may be missing. With a draft (the quick draft, or a GPU's) only the queue is missing, because the
         draft holds what the loop has read; with none, the whole piece too. "" when less than 3 seconds."""
-        if getattr(self, "yt", False):
-            return ""
         missing = self.queued_s() if (self.draft or self.quick_on) else self.waiting_s()
         if missing < 3:
             return ""
@@ -5874,6 +5878,14 @@ def screen_rect(v, wins=None):
         return None
     if w < 160 or h < 90:
         return None
+    # The whole player must be in view. Scrolled down to the question box, the hidden top of the player is, on the screen, the browser's own
+    # bar with its tabs and bookmarks, and it was saved as a slide (new-user test, 24.12.2026). `top`: the page's own bar, which stays on top.
+    try:
+        top = max(0.0, float(v.get("top") or 0))
+    except (TypeError, ValueError):
+        top = 0.0
+    if x < -2 or y < top - 2 or x + w > iw + 2 or y + h > ih + 2:
+        return None
     if wins is None and os.name == "nt":
         try:
             wins = _page_windows()
@@ -5890,6 +5902,30 @@ def screen_rect(v, wins=None):
     top_bar = max(0.0, oh - ih - border)
     left, top = (sx + border + x) * dpr, (sy + top_bar + y) * dpr
     return {"left": int(round(left)), "top": int(round(top)), "width": int(round(w * dpr)), "height": int(round(h * dpr))}
+
+
+def yt_look(clock, seen, cover, shot_near, last_look):
+    """Where to photograph the video - nothing while it is paused (the player's controls appear when the
+    mouse is over it - not a new slide), nor in a part already watched for slides. Watching marks the part
+    since the last look as watched: a slide that changed in it was seen (and saved) then. A part played while the player could
+    not be photographed (scrolled away, another tab) is not marked: its slides are saved when it is played again.
+    `last_look`: [the video's time at the last look, or None]."""
+    pos, playing, _alive = clock.now()
+    if not playing:
+        last_look[0] = None
+        return None
+    already = seen.covered(pos - 2, pos + 2) > 0.9 or \
+        (cover.covered(pos - 2, pos + 2) > 0.9 and shot_near(pos, 20))
+    where = None if already else clock.capture_rect()
+    if where is None and not already:
+        last_look[0] = None
+        return None
+    before, last_look[0] = last_look[0], pos
+    if before is not None and 0 <= pos - before <= 8:
+        seen.add(before, pos)
+    else:
+        seen.add(pos - 0.5, pos + 0.5)
+    return where
 
 
 class YtNow(LiveNow):
@@ -8674,7 +8710,7 @@ def mini_context(q, minutes=ASK_MINUTES):
             out += f"[{c}] {x}\n"
     if draft:
         out += f"(ממש עכשיו, עוד לא סופי: {draft})\n"
-    elif not yt:
+    else:
         out += live.missing_note()
     if not items and not draft:
         out += "(עוד אין תמלול)\n"
@@ -12883,7 +12919,8 @@ def _app_handler():
                 if p == "/api/place":
                     rec, live = APP.rec, APP.live
                     if d.get("yt") and live is not None and getattr(live, "clock", None) is not None:
-                        live.clock.set(d)
+                        if not d.get("id") or d["id"] == getattr(live, "vid", d["id"]):   # (a late report of the player before it: its name and time are not this video's)
+                            live.clock.set(d)
                     elif rec is not None and not d.get("yt"):
                         rec.set_place(d)
                         if d.get("closed"):   # the player was left: the home page lists the recording again at once (library: "running")
@@ -12920,7 +12957,7 @@ def _app_handler():
                     else:
                         d = dict(d, context=mini_context(question, minutes or ASK_MINUTES), question=question,
                                  where="yt" if getattr(APP.live, "yt", False) else "live")
-                elif d.get("where") == "live" and APP.live is not None:
+                elif d.get("where") in ("live", "yt") and APP.live is not None:
                     note = APP.live.missing_note()   # (the page built the context: say what it cannot have)
                     if note:
                         d = dict(d, context=str(d.get("context") or "") + "\n" + note)
@@ -12989,10 +13026,11 @@ def _app_handler():
                     # four failed tries in the no-GPU laptop test, 17.12.2026. What failed and how long, never the question.)
                     save_error_text("שאלה בלי תשובה", f"{e} · {what} · {time.monotonic() - started:.1f}s" +
                                     (f" · {used or via}" if via else " · " + ", ".join(tries)))
-                return self._json({"ok": False, "error": str(e), "quota": q, "wait": e.wait if q else 0}, 429 if q else 400)
+                return self._json({"ok": False, "error": str(e), "quota": q, "wait": e.wait if q else 0,
+                                   "again": not q and (e.other or e.kind in ("busy", "net"))}, 429 if q else 400)
             except Exception:
                 save_error("tutor")
-                return self._json({"ok": False, "error": "לא הצלחתי לשאול את Gemini. פרטים ב-error_log.txt."}, 500)
+                return self._json({"ok": False, "again": True, "error": "לא הצלחתי לשאול את Gemini. פרטים ב-error_log.txt."}, 500)
             ld_at_start = tutor_lecture_dir(d)   # (the lecture the question was asked in: a student who stops it and starts another while the answer streams must not get it filed there - audit #14)
             self.close_connection = True
             self.send_response(200)
@@ -13034,7 +13072,7 @@ def _app_handler():
             except MathError as e:
                 ok = False
                 try:
-                    self.wfile.write(("\n\n⚠ " + str(e)).encode("utf-8"))
+                    self.wfile.write(("\n\n⚠ " + str(e) + ASK_AGAIN).encode("utf-8"))
                 except OSError:
                     pass
             except (ConnectionError, OSError):
@@ -13042,7 +13080,7 @@ def _app_handler():
             answer = "".join(out).strip()
             if ok and info.get("warn"):   # blocked, or cut (too long...): the page shows why instead of "no answer"
                 try:
-                    self.wfile.write(("\n\n⚠ " + info["warn"]).encode("utf-8"))
+                    self.wfile.write(("\n\n⚠ " + info["warn"] + (ASK_AGAIN if info.get("again") else "")).encode("utf-8"))
                 except OSError:
                     pass
             if ok and answer and not d.get("task"):   # the lines the answer cited, after "\x1f" at the very end (the page shows them under the answer)
@@ -14168,7 +14206,7 @@ def run_live(sess, lang, course=""):
                 APP.lib_rev += 1
         clock.on_title = got_title
         now_file = YtNow(transcript_rel, start, clock, yt["url"], course=course, lines=old[0], shots=old[1])
-        now_file.cover = cover
+        now_file.cover, now_file.vid = cover, yt["id"]
         if old[4]:
             sess.title = old[4]
     else:
@@ -14188,21 +14226,7 @@ def run_live(sess, lang, course=""):
         last_look = [None]
 
         def yt_area():
-            """Where to photograph the video - nothing while it is paused (the player's controls appear when the
-            mouse is over it - not a new slide), nor in a part already watched for slides. Watching marks the part
-            since the last look as watched: a slide that changed in it was seen (and saved) then."""
-            pos, playing, _alive = clock.now()
-            if not playing:
-                last_look[0] = None
-                return None
-            already = seen.covered(pos - 2, pos + 2) > 0.9 or \
-                (cover.covered(pos - 2, pos + 2) > 0.9 and now_file.shot_near(pos, 20))
-            before, last_look[0] = last_look[0], pos
-            if before is not None and 0 <= pos - before <= 8:
-                seen.add(before, pos)
-            else:
-                seen.add(pos - 0.5, pos + 0.5)
-            return None if already else clock.capture_rect()
+            return yt_look(clock, seen, cover, now_file.shot_near, last_look)
         watcher = ScreenWatcher(ldir, lecture_rel, start.timestamp(), write_line, now_file.add_shot,
                                 region_fn=yt_area if yt else None)
         watcher.start()

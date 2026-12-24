@@ -1417,6 +1417,14 @@ _n.quick_on, _n.draft = False, "טיוטה"
 check("a draft is there: only the queue is missing", "15 השניות האחרונות" in _n.missing_note(), _n.missing_note())
 _n.draft, _n.queue_len, _n.pending_s = "", None, 2.0
 check("under 3 seconds: no note; a queue that cannot be counted does not break it", _n.missing_note() == "" and _n.waiting_s() == 2.0)
+_yn = L.YtNow("תמלול.txt", datetime.datetime.now(), L.YtClock(), "https://www.youtube.com/watch?v=x")
+_yn.pending_s = 24.0
+check("a YouTube video: the note says too that the last seconds are not transcribed yet (24.12.2026)", "24 השניות האחרונות עוד לא תומלל" in _yn.missing_note(), _yn.missing_note())
+_pl, L.APP.live = L.APP.live, _yn
+check("...and a question from the floating window carries it", "24 השניות האחרונות עוד לא תומלל" in L.mini_context("מה החיסרון של טופולוגיית כוכב?"))
+L.APP.live = _pl
+check("the instructions: an answer from general knowledge then does not say 'not from the lecture'",
+      "עוד לא תומלל" in L.TUTOR_SYSTEM and L.GENERAL_MARK_LATE in L.TUTOR_SYSTEM and L.GENERAL_MARK_LATE.startswith("מהידע הכללי") and "לא מההרצאה" not in L.GENERAL_MARK_LATE)
 _n.lag_show = 33
 _p = L.APP.live
 L.APP.live = _n

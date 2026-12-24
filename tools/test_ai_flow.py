@@ -289,6 +289,7 @@ BEHAVE[MODELS[0]] = "bad-mid"
 code, body = ask("שאלה שנקטעת")
 check("another error in the middle (400): no retry (another model would not help), the ⚠ line as before",
       code == 200 and [x["model"] for x in asked()] == MODELS[:1] and L.ASK_RETRYING not in body and "⚠ " in body, (code, repr(body)))
+check("a cut answer ends with the sign that asking again may help (the page's button 'נסו שוב')", body.endswith(L.ASK_AGAIN), repr(body))
 
 reset()
 for m in MODELS:
@@ -297,6 +298,7 @@ code, body = ask()
 d = as_json(body)
 check("every model busy: said so, and it is not the quota (no other AI is offered for it)",
       code == 400 and d.get("ok") is False and not d.get("quota") and "עמוס" in d.get("error", ""), (code, body))
+check("...and that asking again may help", d.get("again") is True, d)
 check("...a live question tried two models, not all three: the first, then the light one (16.12.2026: the strong ones were busy for minutes)",
       [x["model"] for x in asked()] == [MODELS[0], MODELS[2]], [x["model"] for x in asked()])
 reset()
