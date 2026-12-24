@@ -24,15 +24,15 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 </style>
 <style>
 :root{
-  --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4;
+  --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B; --head:#DCEBDF;
   --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --rec:#C2412D; --warn-bg:#FBF0DA; --warn-fg:#6B5020; --mark-line:#F7DD7B;
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif; --f-head:"Secular One","Assistant",Arial,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E;
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87; --head:#1D3228;
   --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --rec:#FF7A63; --warn-bg:#3A3122; --warn-fg:#EBD08E; --mark-line:#594E25; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#1C1B16; --surface:#26241D; --sunk:#2F2C23; --fg:#F1ECDF; --muted:#B5AFA0; --line:#3E3A2E;
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87; --head:#1D3228;
   --accent:#5BC79A; --accent-ink:#0E1A14; --accent-soft:#25382B; --rec:#FF7A63; --warn-bg:#3A3122; --warn-fg:#EBD08E; --mark-line:#594E25; color-scheme:dark}
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
@@ -45,35 +45,38 @@ button,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html.a-read body{line-height:1.9;letter-spacing:.015em;word-spacing:.14em}
-html.a-contrast{--muted:var(--fg);--line:#7d7d7d}
+html.a-contrast.a-contrast{--muted:var(--fg);--line:#7d7d7d;--edge:var(--fg)}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
-.top{margin:0;font-family:var(--f-body);font-size:27px;font-weight:800;line-height:1.3;letter-spacing:0;font-synthesis:none}   /* one even weight: Secular One drew these Hebrew letters in uneven heights */
+.top{margin:-14px -18px 0;padding:11px 18px;background:var(--head);font-family:var(--f-body);font-size:24px;font-weight:800;line-height:1.3;letter-spacing:0;font-synthesis:none}   /* one even weight: Secular One drew these Hebrew letters in uneven heights */
 .field{display:flex;flex-direction:column;gap:6px}
 .field>label,.field>.lab{font-size:16px;font-weight:700}
-select{width:100%;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:18px;min-height:50px}
+select{width:100%;padding:8px 12px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);font-size:18px;min-height:50px}
 select:hover{border-color:var(--accent)}
 .note{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:15px;min-height:21px}
 .note svg{flex:none;color:var(--muted)}
-.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kinds button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 2px;font-size:16px;font-weight:600;cursor:pointer;min-height:50px;line-height:1.25}   /* one line in every state: "חיה באנגלית" in bold wrapped into two lines and pushed the window into a scroll (29.11.2026) */
-.kinds button:hover{border-color:var(--accent);background:var(--accent-soft)}
-.kinds button[aria-checked="true"]{background:var(--accent-soft);color:var(--fg);border-color:var(--accent);font-weight:700}   /* the chosen one is the soft green with ink, never a second solid green */
-.go{width:100%;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:12px;padding:0 14px;height:56px;font-size:20px;font-weight:800;cursor:pointer}
+.kinds{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-radius:4px}   /* one row of three choices, divided by lines */
+.kinds button{border:0;background:none;border-radius:3px;padding:8px 2px;font-size:16px;font-weight:600;cursor:pointer;min-height:50px;line-height:1.25}   /* one line in every state: "חיה באנגלית" in bold wrapped into two lines and pushed the window into a scroll (29.11.2026) */
+.kinds button + button{border-inline-start:1px solid var(--edge);border-start-start-radius:0;border-end-start-radius:0}
+.kinds button:not(:last-child){border-start-end-radius:0;border-end-end-radius:0}
+.kinds button:hover{background:var(--accent-soft)}
+.kinds button:focus-visible{position:relative;z-index:1}
+.kinds button[aria-checked="true"]{background:var(--accent-soft);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--accent);font-weight:700}   /* the chosen one is the soft green with ink, never a second solid green */
+.go{width:100%;border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 14px;height:56px;font-size:20px;font-weight:800;cursor:pointer}
 .go[data-dl="1"]{font-size:17px}   /* (the long "download the model" label stays on one line) */
 .go:hover{filter:brightness(1.06)}
 .go:disabled{opacity:.6;cursor:default}
 .go.calm:focus-visible{outline:none}   /* the start button has the keyboard when the window opens, without the ring around it (9.12.2026, Roei: it looked like a double border); the first key brings the ring back */
-.app{width:100%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:0 14px;height:56px;font-size:18px;font-weight:600;cursor:pointer}   /* the same height as the start button: the two sit as a pair */
+.app{width:100%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:4px;padding:0 14px;height:56px;font-size:18px;font-weight:600;cursor:pointer}   /* the same height as the start button: the two sit as a pair */
 .app:hover{background:var(--accent-soft)}
 .newc{display:flex;gap:8px;align-items:center}
-.newc input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);font:inherit;font-size:18px;min-height:50px;color:var(--fg)}
+.newc input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--edge);border-radius:4px;background:var(--bg);font:inherit;font-size:18px;min-height:50px;color:var(--fg)}
 .newc input::placeholder{color:var(--muted);opacity:1}
-.newc button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:12px;padding:8px 12px;font-weight:600;cursor:pointer;min-height:50px}
-.newc button.x{border-color:var(--line);color:var(--muted)}
+.newc button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:4px;padding:8px 12px;font-weight:600;cursor:pointer;min-height:50px}
+.newc button.x{border-color:var(--edge);color:var(--muted)}
 .newc button:hover{background:var(--accent-soft)}
 .newc button.x:hover{background:var(--sunk);color:var(--fg)}
 .rule{margin:0;color:var(--muted);font-size:15px;line-height:1.4}   /* the reminder before every lecture: short, no step that blocks */
-.msg{padding:8px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn-fg);font-size:15px;line-height:1.45}
+.msg{padding:8px 12px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:15px;line-height:1.45}
 .acts{gap:12px}   /* the pair of buttons (at the bottom: the body spreads its parts over the window) */
 /* hover (17.12.2026): a button never moves or casts a shadow under the mouse; it is coloured instead. An outline button fills
    with the soft green (as the home "התחלת הרצאה"), a solid one gets a little brighter. Same with motion on or off. */

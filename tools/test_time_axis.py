@@ -171,10 +171,10 @@ with sync_playwright() as p:
         const i = document.createElement('iframe'); document.body.append(i);
         Object.defineProperty(window, 'documentPictureInPicture', {value: {requestWindow: async () => i.contentWindow}, configurable: true});
         await openFloat();
-        const d = i.contentDocument, cs = e => d.defaultView.getComputedStyle(e), look = () => [cs(d.body).backgroundColor, cs(d.body).color, cs(d.querySelector('.card')).borderRadius];
+        const d = i.contentDocument, cs = e => d.defaultView.getComputedStyle(e), look = () => [cs(d.body).backgroundColor, cs(d.body).color, cs(d.querySelector('.card')).borderRadius, cs(d.querySelector('textarea')).borderRadius, cs(d.querySelector('.pbtn')).borderRadius];
         const day = look(); d.documentElement.dataset.theme = 'dark'; const night = look(); i.remove(); return [day, night]; }""")
-    check("the floating window that the browser opens keeps the notebook colours and corners, by day and at night",
-          pip == [["rgb(246, 243, 233)", "rgb(23, 38, 31)", "14px"], ["rgb(28, 27, 22)", "rgb(241, 236, 223)", "14px"]], pip)
+    check("the floating window that the browser opens has the colours of the app, by day and at night, and its buttons are round",
+          pip == [["rgb(246, 243, 233)", "rgb(23, 38, 31)", "4px", "4px", "8px"], ["rgb(20, 24, 28)", "rgb(234, 239, 243)", "4px", "4px", "8px"]], pip)
     pg.evaluate("location.hash = 'c=אלגברה'")
     pg.wait_for_function("document.querySelectorAll('#cLib .band').length === 2", timeout=5000)
     check("course page: its lectures are rows with their time band, the date beside them", pg.evaluate("[...document.querySelectorAll('#cLib .ld')].map(x => x.textContent)") == ["16.12", "13.12"])

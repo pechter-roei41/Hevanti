@@ -821,7 +821,7 @@ check("closing Hevanti also force-stops the browsers of the quick-start and floa
 _q = open(os.path.join(L.SCRIPT_DIR, "quick.html"), encoding="utf-8").read()
 check("quick window: a new course's name box takes the place of the list (no growing, no scroll bar)",
       '$("#course").hidden = true; $("#newc").hidden = false' in _q and '$("#newc").hidden = true; $("#course").hidden = false' in _q)
-check("quick window: the title is one even weight of the body font", ".top{margin:0;font-family:var(--f-body)" in _q)
+check("quick window: the title is one even weight of the body font", __import__("re").search(r"\.top\{[^}]*font-family:var\(--f-body\);[^}]*font-weight:800", _q))
 _m = open(os.path.join(L.SCRIPT_DIR, "mini.html"), encoding="utf-8").read()
 check("small window: after stop and delete no saved card is drawn", "!discardedHere ? s.saved : null" in _m)
 check("a lecture starting prepares the small window in the background", "prewarm_mini" in _src[_src.index("    def start(self, kind, lang, fn"):_src.index("    def _run(self, sess, fn")])

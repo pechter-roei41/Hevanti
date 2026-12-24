@@ -253,6 +253,48 @@ if sync_playwright:
             check("...the notice is gone after the click", pg.evaluate("document.querySelector('#tip').hidden"))
             pg.reload(); pg.wait_for_selector("#tip")
             check("...and it comes back when the recording is opened again", pg.evaluate("!document.querySelector('#tip').hidden"))
+            # the time axis (24.12.2026): three slides and a star, by mouse and by keyboard; it runs from left to right, as the video does
+            half = round(DURATION / 2)
+
+            def axis_state(route):
+                q = route.fetch()
+                d = q.json()
+                if d.get("lines") is not None:
+                    d["lines"] = sorted([x for x in d["lines"] if not x.get("img")] + [{"t": t, "img": f"{t}.jpg"} for t in (2, half, half + 12)], key=lambda x: x["t"])
+                d["marks"] = [{"t": half + 6, "kind": "חשוב"}]
+                route.fulfill(response=q, json=d)
+            pg.route("**/api/state*", axis_state)
+            pg.route("**/shots/*", lambda x: x.fulfill(status=200, content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>'))
+            pg.reload()
+            pg.wait_for_function("document.querySelectorAll('#bar .star').length === 1 && v.readyState > 0", timeout=15000)
+            pg.evaluate("(window.went = [], seek = t => { went.push(Math.round(t)); }, 0)")
+            ax = pg.evaluate("""[document.querySelector('#bar .ticks path').getAttribute('d').split('M').length - 1, bar.getBoundingClientRect().height,
+              [...document.querySelectorAll('#barScale span')].map(x => x.textContent)[0], bar.getAttribute('role'), document.querySelector('.legend #k1').hidden]""")
+            check("the axis: a line for each slide and the star, on a transcribed recording too", ax == [3, 44, "00:00:00", "slider", True], ax)
+            r = pg.evaluate("(r => [r.x, r.y, r.width])(bar.getBoundingClientRect())")
+
+            def spot(t):
+                return r[0] + r[2] * t / DURATION, r[1] + 20
+            pg.mouse.move(*spot(half + 2))
+            tip = pg.evaluate("[document.querySelector('#barTip').hidden, document.querySelector('#barTip').textContent, !!document.querySelector('#barTip img')]")
+            check("...pointing shows the time and the slide of that moment", tip[0] is False and "שקף 2 מתוך 3" in tip[1] and tip[2], tip)
+            pg.mouse.click(*spot(half + 6))
+            pg.mouse.click(*spot(4))
+            check("...a press on the star plays from 8 seconds before it, a press elsewhere from there", pg.evaluate("went[0]") == half - 2 and abs(pg.evaluate("went[1]") - 4) <= 1, pg.evaluate("went"))
+            pg.mouse.move(5, 5)
+            pg.focus("#bar")
+            pg.keyboard.press("Home")
+            seen = []
+            for k in ("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"):
+                pg.keyboard.press(k)
+                seen.append(pg.get_attribute("#bar", "aria-valuetext").split(", ")[1])
+            check("...keyboard: the right arrow goes on in time (slide, slide, star, slide, stays), the left arrow back",
+                  seen == ["שקף 1 מתוך 3", "שקף 2 מתוך 3", "★ רגע שסימנת", "שקף 3 מתוך 3", "שקף 3 מתוך 3", "★ רגע שסימנת"], seen)
+            pg.keyboard.press("Enter")
+            pg.keyboard.press("ArrowLeft")
+            pg.keyboard.press("Escape")
+            check("...Enter plays from there, Escape hides the card, and the page's own 5-second arrows stay out of it",
+                  pg.evaluate("[went.length, went[2], document.querySelector('#barTip').hidden]") == [3, half - 2, True], pg.evaluate("went"))
             check("...no script errors", errs == [], errs)
             b.close()
 

@@ -77,6 +77,10 @@ with sync_playwright() as p:
     check("it is inside the writing box, at its LEFT (the end of a Hebrew line), and round", pg.evaluate("""() => { const i = document.querySelector('.inbox').getBoundingClientRect(), t = document.querySelector('.inbox textarea').getBoundingClientRect(),
         b = document.querySelector('.inbox button.send'), r = b.getBoundingClientRect(); return b.getBoundingClientRect().right <= i.right && r.left < t.left + 5 && r.left >= i.left && getComputedStyle(b).borderRadius === '50%' && Math.abs(r.width - r.height) < 1; }"""))
     check("empty box: the button is dimmed and cannot be pressed (and not reached by Tab)", pg.is_disabled(BTN))
+    round_ = pg.evaluate("""() => { const px = s => [...document.querySelectorAll(s)].map(e => parseFloat(getComputedStyle(e).borderRadius));
+        return {pills: px('.miss button'), title: px('.hb'), examples: px('.empty .ex button'), menu: px('#menu .mi'), box: px('.inbox')}; }""")
+    check("every button of the floating window has round corners, only the writing box is 4 px (Roei, 24.12.2026)",
+          round_["pills"] and round_["title"] and round_["examples"] and round_["menu"] and all(x >= 8 for k in ("pills", "title", "examples", "menu") for x in round_[k]) and round_["box"] == [4], round_)
     check("no resize handle on the box", pg.evaluate("getComputedStyle(document.querySelector('.inbox textarea')).resize") == "none")
     # the mouse on the arrow (14.12.2026): a soft green halo, only when it can be pressed
     SHADOW = "getComputedStyle(document.querySelector('.inbox button.send')).boxShadow"

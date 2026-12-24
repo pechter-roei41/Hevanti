@@ -8756,7 +8756,7 @@ def mini_button_why():
 
 # --- the floating button: a solid green circle with the Hevanti logo as a thin line (an X while the small window is open) and a red recording dot ---
 BTN_GREEN, BTN_CREAM, BTN_SOFT, BTN_WHITE, BTN_REC = (27, 110, 75), (246, 243, 233), (220, 235, 223), (255, 255, 255), (194, 65, 45)   # 1B6E4B F6F3E9 DCEBDF FFFFFF C2412D
-BTN_RING = ((246, 243, 233), (28, 27, 22))   # the ring round the dot: the colour of the page (paper, night paper)
+BTN_RING = ((246, 243, 233), (20, 24, 28))   # the ring round the dot: the colour of the page (paper, night paper)
 BTN_PLAY_RING = (28, 27, 22)   # a recording watched in the player: a white disc with a green play triangle, in a black ring (Roei, 10.12.2026), day and night
 MINI_ANIM_S = 0.16   # the window grows from the circle (and the logo turns into an X) in this many seconds
 _BTN_CACHE = {}
@@ -9024,7 +9024,7 @@ def _toast_image(text="סומן", scale=1.0, dark=False, glyph="star"):
     small window - a yellow chip with the ★ (the highlighter of a mark, the only yellow) and the word, on a sheet with a hairline.
     Colours are the tokens of DESIGN.md (sheet, ink, hairline, mark-line; light and night). Returns (RGBA picture, width, height)."""
     from PIL import Image, ImageDraw, ImageFont
-    sheet, ink, line, band = ((38, 36, 29), (241, 236, 223), (62, 58, 46), (89, 78, 37)) if dark else \
+    sheet, ink, line, band = ((28, 34, 39), (234, 239, 243), (47, 56, 64), (89, 78, 37)) if dark else \
                              ((255, 255, 255), (23, 38, 31), (221, 215, 196), (247, 221, 123))
     if glyph == "check":   # a saved lecture: Green Soft chip with a green check (yellow is only for marks)
         band, ink_glyph = ((37, 56, 43), (91, 199, 154)) if dark else ((220, 235, 223), (27, 110, 75))
