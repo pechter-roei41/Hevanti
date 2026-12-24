@@ -4,6 +4,7 @@ installs the packages into that Python (on a Windows runner) and runs Inno Setup
 
   python tools/build_setup_dir.py <python-3.x-embed-amd64.zip> <get-pip.py> <out folder>"""
 import os
+import re
 import shutil
 import sys
 import zipfile
@@ -14,12 +15,133 @@ SKIP_EXT = (".sh",)
 
 
 def policy_text():
-    """What the installer shows before it installs: the privacy policy and the terms of use (PRIVACY.md and TERMS.md, the same files the repository and the website show)."""
+    """The privacy policy and the terms of use (PRIVACY.md and TERMS.md, the same files the repository and the website show), as Markdown."""
     parts = []
     for name in ("PRIVACY.md", "TERMS.md"):
         with open(os.path.join(ROOT, name), encoding="utf-8") as f:
             parts.append(f.read().strip())
-    return (chr(10) * 2 + "=" * 70 + chr(10) * 2).join(parts) + chr(10)
+    return (chr(10) * 2).join(parts) + chr(10)
+
+
+# a left-to-right piece inside a Hebrew line (English words, "1MB", "(c) 2026 ..."): the installer's text box puts the signs between the
+# words of such a piece in the wrong order unless it is marked
+LATIN = re.compile(r"\(?[A-Za-z0-9][A-Za-z0-9 .,:/\\@()_+-]*[A-Za-z0-9)]")
+
+
+def rtf_text(s):
+    """Plain text -> RTF (every character that is not plain ASCII as \\uN)."""
+    out = []
+    for ch in s:
+        if ch in "\\{}":
+            out.append("\\" + ch)
+        elif ord(ch) < 128:
+            out.append(ch)
+        else:
+            u = ch.encode("utf-16-le")
+            out += [f"\\u{int.from_bytes(u[i:i + 2], 'little', signed=True)}?" for i in range(0, len(u), 2)]
+    return "".join(out)
+
+
+def rtf_run(s, ltr, whole=False):
+    """Text of one line; in a Hebrew line the English pieces (or all of it: a path) are marked as left to right."""
+    if ltr:
+        return rtf_text(s)
+    if whole:
+        return "{\\ltrch " + rtf_text("\u202a" + s + "\u202c") + "}"
+    out, at = [], 0
+    for m in LATIN.finditer(s):
+        piece = m.group()
+        if not re.search("[A-Za-z]", piece):
+            continue
+        if piece.count("(") != piece.count(")"):   # a bracket whose pair is outside the piece belongs to the Hebrew line
+            piece = piece.strip("()")
+        start = s.index(piece, max(at, m.start()))
+        out += [rtf_text(s[at:start]), rtf_run(piece, False, True)]
+        at = start + len(piece)
+    return "".join(out) + rtf_text(s[at:])
+
+
+def rtf_inline(s, ltr):
+    """One line of Markdown -> RTF: **bold**, `code`, [text](address) and <address>, without the signs."""
+    s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (<\2>)", s)
+    out = []
+    for part in re.split(r"(\*\*.+?\*\*|`[^`]+`|<[^<> ]+>)", s):
+        if part.startswith("**") and part.endswith("**") and len(part) > 4:
+            out.append("{\\b " + rtf_inline(part[2:-2], ltr) + "}")
+        elif part[:1] in ("`", "<") and len(part) > 2 and part[-1] in "`>":
+            out.append(rtf_run(part[1:-1], ltr, not re.search("[\u0590-\u05ff]", part)))
+        else:
+            out.append(rtf_run(part, ltr))
+    return "".join(out)
+
+
+def rtf_par(s, ltr, kind=""):
+    """One paragraph. kind: "" (text), "h1", "h2", "li" (a list item), "row" (the first cell of a table row, bold)."""
+    look = {"h1": "\\sb120\\sa120\\b\\fs28 ", "h2": "\\sb200\\sa60\\b\\fs23 ", "row": "\\sb100\\sa0\\b\\fs19 ", "li": "\\sb0\\sa60\\fs19 "}.get(kind, "\\sb0\\sa80\\fs19 ")
+    if kind == "li":
+        s = "\u2022 " + s
+    return "\\pard" + ("\\ltrpar\\ql" if ltr else "\\rtlpar\\qr") + "\\plain\\f0" + look + rtf_inline(s, ltr) + "\\par\n"
+
+
+def rtf_doc(pars):
+    return "{\\rtf1\\ansi\\ansicpg1255\\uc1\\deff0{\\fonttbl{\\f0\\fnil\\fcharset177 Segoe UI;}}\n" + "".join(pars) + "}\n"
+
+
+def md_rtf(md):
+    """The Markdown of PRIVACY.md and TERMS.md -> RTF. A table becomes a short list (the installer's box is narrow): the first
+    cell in bold, the other cells under it. Everything after "In English" is left to right, until the next document."""
+    pars, ltr, head = [], False, None
+    for line in md.split("\n"):
+        line = line.strip()
+        if not line.startswith("|"):
+            head = None
+        if not line or line == "---":
+            continue
+        m = re.match(r"(#+) (.*)", line)
+        if m:
+            ltr = m.group(2) == "In English" if len(m.group(1)) > 1 else False
+            pars.append(rtf_par(m.group(2), ltr, "h1" if len(m.group(1)) == 1 else "h2"))
+        elif line.startswith("|"):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            if head is None:
+                head = cells
+            elif not re.fullmatch(r"[-:| ]+", line):
+                pars.append(rtf_par(cells[0].replace("**", ""), ltr, "row"))
+                for name, cell in zip(head[1:], cells[1:]):
+                    if cell:
+                        pars.append(rtf_par(cell if len(head) == 2 else name + ": " + cell, ltr))
+        elif line.startswith("- "):
+            pars.append(rtf_par(line[2:], ltr, "li"))
+        else:
+            pars.append(rtf_par(line, ltr))
+    return rtf_doc(pars)
+
+
+def license_rtf(txt):
+    """System/LICENSE.txt -> RTF for the installer: the short Hebrew part first, then the binding English text (left to right), then the rest."""
+    english, title, hebrew = re.split(r"\n=+\n", txt.replace("\r\n", "\n"))
+    short, rest = hebrew.split("\nרכיבים של צד שלישי\n", 1)
+
+    def pars(body, ltr):
+        out, cur, kind = [], "", ""
+
+        def flush():
+            if cur:
+                out.append(rtf_par(cur, ltr, kind))
+        for line in body.split("\n") + [""]:
+            s = line.strip()
+            if re.fullmatch(r"-{4,}", s):   # the line above it was a heading
+                kind = "h2"
+                flush()
+                cur, kind = "", ""
+            elif not s or s.startswith("- "):
+                flush()
+                cur, kind = (s[2:], "li") if s else ("", "")
+            else:
+                cur = (cur + " " + s).strip()
+        return out
+    return rtf_doc([rtf_par("הרישיון בעברית, בקצרה (הנוסח המחייב הוא האנגלי שאחריו)", False, "h1")] + pars(short, False)
+                   + pars(english, True) + pars("רכיבים של צד שלישי\n" + rest, False))
 
 
 # the letter ה of the logo (viewBox 120): the top bar and the right leg are one L (two round-ended bars 15 wide that meet at the
@@ -86,8 +208,11 @@ def main():
                 h.write(body.replace("#import site", "import site"))
     shutil.copy2(get_pip, os.path.join(py, "get-pip.py"))
     make_icon(os.path.join(out, "hevanti.ico"))
-    with open(os.path.join(out, "PRIVACY.txt"), "w", encoding="utf-8-sig") as f:   # shown by the installer
-        f.write(policy_text())
+    with open(os.path.join(ROOT, "System", "LICENSE.txt"), encoding="utf-8") as f:
+        lic = f.read()
+    for name, rtf in (("LICENSE.rtf", license_rtf(lic)), ("PRIVACY.rtf", md_rtf(policy_text()))):   # shown by the installer
+        with open(os.path.join(out, name), "w", encoding="ascii", newline="\r\n") as f:
+            f.write(rtf)
     print("ready:", out)
 
 

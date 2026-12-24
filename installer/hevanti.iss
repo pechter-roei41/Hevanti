@@ -40,8 +40,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-LicenseFile={#Src}\System\LICENSE.txt
-InfoBeforeFile={#Src}\PRIVACY.txt
+; made by tools/build_setup_dir.py from System/LICENSE.txt, PRIVACY.md and TERMS.md: headings and bold instead of Markdown signs, English from left to right
+LicenseFile={#Src}\LICENSE.rtf
+InfoBeforeFile={#Src}\PRIVACY.rtf
 CloseApplications=yes
 ; Hebrew is the default: do not pick the language from the Windows UI language (an English Windows would get English)
 LanguageDetectionMethod=none
@@ -50,6 +51,12 @@ UsePreviousLanguage=no
 [Languages]
 Name: "he"; MessagesFile: "compiler:Languages\Hebrew.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+he.LicenseLabel3=זה הרישיון של הבנתי: קוד פתוח, רישיון MIT. קודם הסבר קצר בעברית, ואחריו הנוסח המחייב באנגלית. כדי להמשיך צריך להסכים לו.
+; the model is downloaded after the files are copied, so Inno Setup does not count it
+he.DiskSpaceMBLabel=דרושים לפחות [mb] MB של שטח פנוי, ועוד כ-1.6GB למודל התמלול (במסך הבא אפשר לבחור להוריד אותו אחר כך).
+en.DiskSpaceMBLabel=At least [mb] MB of free disk space is required, and about 1.6GB more for the transcription model (on the next page you can choose to download it later).
 
 [CustomMessages]
 he.OcrTask=קריאת הטקסט שעל השקפים (Tesseract, חינם - Windows יבקש אישור פעם אחת)
@@ -77,6 +84,8 @@ Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ign
 [InstallDelete]
 ; an older version's program files (never the lectures: they are in Documents\הבנתי)
 Type: filesandordirs; Name: "{app}\System\Program\__pycache__"
+; until 2.34 the policy the installer shows was this file (now PRIVACY.rtf)
+Type: files; Name: "{app}\PRIVACY.txt"
 
 [Icons]
 Name: "{userprograms}\הבנתי"; Filename: "{app}\python\python.exe"; Parameters: """{app}\System\Program\live_transcribe.py"" --app"; WorkingDir: "{app}"; IconFilename: "{app}\hevanti.ico"; Flags: runminimized
