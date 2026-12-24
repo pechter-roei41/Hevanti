@@ -153,7 +153,6 @@ html.a-contrast .bar .strip{border-color:var(--fg)}
   .transcript{height:70vh;flex:none}
   video{max-height:45vh}
   #lines{padding-bottom:20vh}
-  .barscale span:nth-child(even):not(:last-child){display:none}
 }
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 /* hover (17.12.2026): a button never moves or casts a shadow under the mouse; it is coloured instead. An outline button fills
@@ -282,6 +281,18 @@ function svgPath(cls, box, d) {
   const s = document.createElementNS(SVGNS, "svg"), p = document.createElementNS(SVGNS, "path");
   s.setAttribute("class", cls); s.setAttribute("viewBox", box); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.appendChild(p); return s;
 }
+// the times under the axis: up to six, evenly spread, and fewer when they would touch (a narrow window, large text)
+let scaleOf = null;
+function drawScale() {
+  const D = dur(), box = $("#barScale"); if (!D || !box.offsetWidth) return;
+  const put = n => { scaleOf = n; box.replaceChildren(...Array.from({length: n + 1}, (_, k) => { const x = document.createElement("span"); x.textContent = hms(D * k / n); x.style.left = 100 * k / n + "%"; return x; })); };
+  if (!scaleOf) put(5);
+  const w = box.lastChild.offsetWidth;   // (the first and the last lie inside the axis, so beside them a label and a half has to fit)
+  let n = 5; while (n > 1 && box.offsetWidth / n < 1.5 * w + 12) n--;
+  if (n !== scaleOf) put(n);
+}
+new ResizeObserver(drawScale).observe($("#barScale"));
+document.fonts.ready.then(drawScale);
 function drawBar() {
   const D = dur(), slides = items.filter(x => x.img), marks = st.marks || [];
   bar.hidden = $("#barScale").hidden = !D; $("#k1").hidden = $("#k2").hidden = !!st.complete;
@@ -298,7 +309,7 @@ function drawBar() {
     ticks.setAttribute("preserveAspectRatio", "none"); strip.appendChild(ticks);
     bar.querySelectorAll(".star").forEach(x => x.remove());
     for (const m of marks) if (m.kind === "חשוב") { const s = svgPath("star", "0 0 24 24", STAR_D); s.style.left = pc(m.t) + "%"; bar.insertBefore(s, head); }
-    $("#barScale").replaceChildren(...[0, 1, 2, 3, 4, 5].map(n => { const x = document.createElement("span"); x.textContent = hms(D * n / 5); x.style.left = 20 * n + "%"; return x; }));
+    scaleOf = null; drawScale();
     stops = slides.map(x => ({kind: "slide", t: x.t})).concat(marks.map(m => ({kind: "mark", t: m.t, star: m.kind === "חשוב"}))).sort((a, b) => a.t - b.t);
     bar.setAttribute("aria-valuemax", String(Math.round(D)));
     if (barStop) barStop = stops.find(x => x.kind === barStop.kind && x.t === barStop.t) || null;   // (a new line came while one looks at a stop: it is kept)

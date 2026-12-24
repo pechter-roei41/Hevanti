@@ -297,6 +297,16 @@ if sync_playwright:
             pg.keyboard.press("Escape")
             check("...Enter plays from there, Escape hides the card, and the page's own 5-second arrows stay out of it",
                   pg.evaluate("[went.length, went[2], document.querySelector('#barTip').hidden]") == [3, half - 2, True], pg.evaluate("went"))
+            # the times under the axis never touch (24.12.2026: the last two lay one on the other in a narrow window)
+            sizes = {}
+            for w, zoom in ((1280, 1), (720, 1), (390, 1), (390, 1.5), (320, 1.5), (1280, 1)):
+                pg.set_viewport_size({"width": w, "height": 800})
+                pg.evaluate("z => { document.documentElement.style.zoom = z; }", zoom)
+                pg.wait_for_timeout(250)
+                r = pg.evaluate("[...document.querySelectorAll('#barScale span')].map(x => { const b = x.getBoundingClientRect(); return [b.left, b.right, x.textContent]; })")
+                sizes[(w, zoom)] = (len(r), min(b[0] - a[1] for a, b in zip(r, r[1:])), r[0][2])
+            check("the times under the axis never touch, by width and with large text, and all six are there on a wide window",
+                  all(gap >= 8 and n >= 2 and first == "00:00:00" for n, gap, first in sizes.values()) and sizes[(1280, 1)][0] == 6, sizes)
             check("...no script errors", errs == [], errs)
             b.close()
 
