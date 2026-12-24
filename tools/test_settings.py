@@ -196,7 +196,7 @@ try:
 finally:
     builtins.open = real_open2
 check("a save that cannot be done: the student is told in Hebrew, in the window", saved is False and any(L.SAVE_FAIL_MSG in x for x in said), (saved, said))
-check("...the message says 'could not save, try again'", "לא הצלחתי לשמור" in L.SAVE_FAIL_MSG and "לנסות שוב" in L.SAVE_FAIL_MSG, L.SAVE_FAIL_MSG)
+check("...the message says 'could not save, try again'", "לא הצלחתי לשמור" in L.SAVE_FAIL_MSG and "נסו שוב" in L.SAVE_FAIL_MSG, L.SAVE_FAIL_MSG)
 check("a command that saves (the instructions) answers with the same message, not 'ok'", r.get("ok") is False and r.get("error") == L.SAVE_FAIL_MSG, r)
 check("...and every page is told: save_failed in what the app polls (a count, so each failure is shown once)",
       L._SAVE_FAIL["n"] >= before_n + 2 and (L.save_failed_public() or {}).get("msg") == L.SAVE_FAIL_MSG, (L._SAVE_FAIL, L.save_failed_public()))

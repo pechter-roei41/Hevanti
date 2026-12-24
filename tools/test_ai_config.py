@@ -57,7 +57,7 @@ orig = {"mcpServers": {"other": {"command": "x"}}, "globalShortcut": "Ctrl+Space
 write(cfg, json.dumps(orig, ensure_ascii=False), bom=True)   # (a file saved with a BOM by another editor)
 r = L.connect_app("claude", True)
 d = json.loads(read(cfg))
-check("Claude: connected, and the next step is said", r.get("ok") and "לסגור את Claude" in r.get("next", "") and r["status"]["claude"], r)
+check("Claude: connected, and the next step is said", r.get("ok") and "סגרו את Claude" in r.get("next", "") and r["status"]["claude"], r)
 check("Claude: our entry runs the connector on this library", d["mcpServers"]["hevanti"] == L._mcp_entry()
       and d["mcpServers"]["hevanti"]["args"][-2:] == ["--lib", L.LIB_DIR] and d["mcpServers"]["hevanti"]["args"][0].endswith("hevanti_mcp.py"), d)
 check("Claude: everything else in the file is kept (other servers, other settings, Hebrew)",

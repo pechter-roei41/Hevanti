@@ -276,7 +276,7 @@ reset()
 BEHAVE[MODELS[0]] = BEHAVE[MODELS[1]] = BEHAVE[MODELS[2]] = "busy-mid"
 code, body = ask("שאלה שנקטעת")
 check("503 in the middle, and the second model too: one retry only, and the cut answer stays with its ⚠ line",
-      code == 200 and [x["model"] for x in asked()] == MODELS[:2] and body.count(L.ASK_RESTART) == 1 and body.rstrip().endswith("הפסיק באמצע התשובה. לנסות שוב.")
+      code == 200 and [x["model"] for x in asked()] == MODELS[:2] and body.count(L.ASK_RESTART) == 1 and body.rstrip().endswith("הפסיק באמצע התשובה. נסו שוב.")
       and body.count(L.ASK_RETRYING) == 1, (code, repr(body), [x["model"] for x in asked()]))
 reset()
 BEHAVE[MODELS[0]] = "busy-mid"

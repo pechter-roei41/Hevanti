@@ -221,6 +221,21 @@ if sync_playwright:
                 check("browser: a dialog opens for the zoom check", False, "no dialog could be opened")
             br.close()
 
+# --- the wording of the pages (24.12.2026): one word for a slide, a message asks in the plural, Hevanti is "he", one is not "1 things" ---
+pages = {n: re.sub(r"/\*.*?\*/|<!--.*?-->", "", open(os.path.join(HERE, "System", "Program", n), encoding="utf-8").read(), flags=re.S)
+         for n in ("app.html", "mini.html", "quick.html", "player.html", "ask.js")}
+MARKERS = r"\[על השקופית|כאן הופיעה שקופית|מה הופיע על השקופיות|const SLIDE_WORDS.*|const FROM_LECTURE.*|//.*"   # (read by the code and the connected AI; comments)
+for n, t in pages.items():
+    old = re.findall(r".{0,30}שקופי.{0,20}", re.sub(MARKERS, "", t))
+    check(f"wording, {n}: the student reads 'שקף', never 'שקופית'", not old, old[:3])
+    bare = re.findall(r"(?:[.!:] |\")לנסות שוב", t)
+    check(f"wording, {n}: a message says 'נסו שוב', not 'לנסות שוב'", not bare, bare[:3])
+    fem = re.findall(r"מצלמת |הבנתי[^.\"<]{0,40} בעצמה|\"שאל כל|\"או לחץ", t)
+    check(f"wording, {n}: Hevanti is masculine, the student is not 'אתה'", not fem, fem[:3])
+one = [x for x in ('r.deleted + " צילומים', 'r.queued + " שקופיות', 'terms.length + " מונחים', 'hs.length + " מקומות', 'n + " הרצאות', 'Math.round(secs)) +\n      " שניות')
+       if x in pages["app.html"]]
+check("wording: the counts go through heN (one thing is not '1 things')", not one, one)
+
 print()
 print("all passed" if not fails else "FAILED: " + ", ".join(fails))
 sys.exit(1 if fails else 0)

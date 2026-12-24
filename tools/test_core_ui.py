@@ -240,7 +240,7 @@ with sync_playwright() as p:
         "* $x$ is the independent variable.",
         "[09:13:56] $y(x_0) = y_0$ כדי למצוא את $C$.",
         "",
-        "⚠ Gemini הפסיק באמצע התשובה. לנסות שוב."].join("\n"));
+        "⚠ Gemini הפסיק באמצע התשובה. נסו שוב."].join("\n"));
       const rows = [...box.children];
       const r = {cls: rows.map(e => e.className), dir: rows.map(e => e.dir), text: rows.map(e => e.textContent)};
       const b = rows[4].querySelector('b');
@@ -252,10 +252,10 @@ with sync_playwright() as p:
     check("answer: Hevanti's '⚠ Gemini ...' line is right to left (its first word is English, the line is Hebrew), and the ⚠ is at the right edge",
           a["dir"][9] == "rtl" and a["cls"][9] == "warn" and 0 <= a["warnEdge"] < 4, a)
     t = pg.evaluate(r"""() => [BZMAsk.answerText("התשובה שנקטעה \x1d"), BZMAsk.answerText("התשובה שנקטעה \x1d\x1eשלום"),
-      BZMAsk.answerText("התשובה שנקטעה \x1d\n\n⚠ Gemini הפסיק באמצע התשובה. לנסות שוב."), BZMAsk.answerText("שלום")]""")
+      BZMAsk.answerText("התשובה שנקטעה \x1d\n\n⚠ Gemini הפסיק באמצע התשובה. נסו שוב."), BZMAsk.answerText("שלום")]""")
     check("answer cut by a busy Google: while another model is asked, the cut answer with a Hebrew line under it; then only the new answer",
           t[0].startswith("התשובה שנקטעה") and t[0].endswith("מנסה שוב בדגם אחר…") and t[0].split("\n")[-1].startswith("השרתים של Gemini")
-          and t[1] == "שלום" and t[2] == "התשובה שנקטעה \n\n⚠ Gemini הפסיק באמצע התשובה. לנסות שוב." and t[3] == "שלום", t)
+          and t[1] == "שלום" and t[2] == "התשובה שנקטעה \n\n⚠ Gemini הפסיק באמצע התשובה. נסו שוב." and t[3] == "שלום", t)
     check("answer: '---' is a thin divider line, not text", a["cls"][3] == "hr" and a["text"][3] == "" and a["hr"] == "1px solid", a)
     check("answer: **bold** that holds a formula is bold, with no stars shown", a["bold"] == [True, True, True] and "**" not in a["text"][4], a)
     check("answer: a single ** with no partner stays as text", "**" in a["text"][5], a)
@@ -864,7 +864,7 @@ with sync_playwright() as p:
     nk = mini.evaluate("""() => { const r = document.querySelector('.keyrow'), k = r && r.querySelector('button'); return {shown: !!r && !r.hidden, btn: k ? k.textContent : "", ph: document.querySelector('textarea').placeholder,
         hint: document.querySelector('.askp > .hint').textContent.length, h: k ? Math.round(k.getBoundingClientRect().height) : 0}; }""")
     check("floating window, no key: one line and one button get the key (not a paragraph), the placeholder is honest, the button is 36 px high",
-          nk["shown"] and "הדבקת מפתח" in nk["btn"] and "Enter לשליחה" not in nk["ph"] and nk["hint"] < 90 and nk["h"] >= 36, nk)
+          nk["shown"] and "חיבור לתשובות" in nk["btn"] and "Enter לשליחה" not in nk["ph"] and nk["hint"] < 90 and nk["h"] >= 36, nk)
     marked.clear()
     mini.click(".keyrow button")
     mini.wait_for_timeout(500)
@@ -922,7 +922,7 @@ with sync_playwright() as p:
 
     counts = pg.evaluate("[nLec(0), nLec(1), nLec(2), nLec(5), nTerm(1), nTerm(2), nTerm(30), nLine(1), nLine(2), nSlide(1), nSlide(7), nShot(1)]")
     check("Hebrew counts: one, two, many, none", counts == ["אין הרצאות", "הרצאה אחת", "שתי הרצאות", "5 הרצאות", "מונח אחד", "שני מונחים", "30 מונחים",
-                                                             "שורה אחת", "שתי שורות", "שקופית אחת", "7 שקופיות", "צילום אחד"], counts)
+                                                             "שורה אחת", "שתי שורות", "שקף אחד", "7 שקפים", "צילום אחד"], counts)
     course = "קורס ספירה"
     L.create_course(course)
     for nm, head in (("2026-11-02 10-00 הרצאה", "2026-11-02 10:00"), ("מבוא לגבולות", "2026-11-09 08:30")):
@@ -942,7 +942,7 @@ with sync_playwright() as p:
     check("a lecture whose title is its date and time: the line under it has only the length (not the date and time again, not the language, not the lines)",
           len(auto) == 1 and auto[0][1] == "אורך 00:00:05", meta)
     check("a lecture with a name of its own: the date in one format (09.11.2026), the length, the slides - and no time, language or lines",
-          len(named) == 1 and named[0][1] == "09.11.2026 · אורך 00:00:05 · שתי שקופיות", meta)
+          len(named) == 1 and named[0][1] == "09.11.2026 · אורך 00:00:05 · שני שקפים", meta)
     check("the line under a lecture has no ISO date and no 'lines'", all("2026-" not in m[1] and "שורה" not in m[1] and "עברית" not in m[1] for m in meta), meta)
     check("the course page: 'two lectures', not '2 lectures'", "שתי הרצאות" in pg.inner_text("#cSub") and "שתי הרצאות" in pg.inner_text("#ctLec"), (pg.inner_text("#cSub"), pg.inner_text("#ctLec")))
     check("the summary line is built from the same list as the lectures (and is not 'no lectures' above a list)",
@@ -955,7 +955,7 @@ with sync_playwright() as p:
     check("...the language and the number of lines are with the transcript, on the same page", pg.inner_text("#pastTrCount") == "עברית · שורה אחת", pg.inner_text("#pastTrCount"))
     pg.evaluate("openPast(%s)" % json.dumps(course + "/מבוא לגבולות"))
     pg.wait_for_timeout(1000)
-    check("a saved lecture with a name: the course, the date in one format, the length, the slides", pg.inner_text("#pastSub") == course + " · 09.11.2026 · אורך 00:00:05 · שתי שקופיות", pg.inner_text("#pastSub"))
+    check("a saved lecture with a name: the course, the date in one format, the length, the slides", pg.inner_text("#pastSub") == course + " · 09.11.2026 · אורך 00:00:05 · שני שקפים", pg.inner_text("#pastSub"))
     check("2.18 page: no script errors", pg.errs == [], pg.errs)
 
     # ---- 2.19 colours: a search match is soft green (yellow is only the student's ★), the ask box has one solid green, the AI used last is a ghost button ----
@@ -1029,7 +1029,7 @@ with sync_playwright() as p:
         sp.evaluate(f"document.documentElement.dataset.theme = '{theme}'; document.querySelectorAll('.modal').forEach(m => m.hidden = true); openSettings('key')")
         sp.wait_for_timeout(600)
         st = sp.inner_text("#mathStat")
-        check(f"settings, {theme}: the state line is short - the key is saved, and today: 8 questions, 58 slides read", st == "המפתח שמור. היום: 8 שאלות, 58 שקופיות נקראו.", st)
+        check(f"settings, {theme}: the state line is short - the key is saved, and today: 8 questions, 58 slides read", st == "המפתח שמור. היום: 8 שאלות, 58 שקפים נקראו.", st)
         check(f"settings, {theme}: the model's name is not on the Answers tab", "gemini-3" not in sp.inner_text("#set-key"), sp.inner_text("#set-key")[:300])
         r = sp.evaluate("""() => { const f = document.querySelector('#mathForget'), c = getComputedStyle(f), s = document.querySelector('#mathStat');
             const probe = document.createElement('i'); probe.style.color = 'var(--muted)'; document.body.appendChild(probe); const muted = getComputedStyle(probe).color; probe.remove();
@@ -1044,7 +1044,7 @@ with sync_playwright() as p:
         sp.evaluate("openSettings('ai')")
         sp.wait_for_timeout(500)
         tech = sp.inner_text("#mathTech")
-        check(f"settings, {theme}: the model and the slide reading of this run are in Advanced", "gemini-3-flash" in tech and "נקראו בהפעלה הזו 12 שקופיות" in tech and "עוד 3 לא נשלחו" in tech, tech)
+        check(f"settings, {theme}: the model and the slide reading of this run are in Advanced", "gemini-3-flash" in tech and "נקראו בהפעלה הזו 12 שקפים" in tech and "עוד 3 לא נשלחו" in tech, tech)
         acc = sp.evaluate("""() => { const probe = document.createElement('i'); probe.style.color = 'var(--accent)'; document.body.appendChild(probe); const g = getComputedStyle(probe).color; probe.remove();
             const r = document.createElement('input'); r.type = 'radio'; document.body.appendChild(r); const rr = getComputedStyle(r).accentColor; r.remove();
             return {green: g, all: [...document.querySelectorAll('input[type=checkbox]')].map(c => getComputedStyle(c).accentColor === g), radio: rr === g}; }""")
@@ -1139,7 +1139,7 @@ with sync_playwright() as p:
     gp.click("#gpuPillGo")
     gp.wait_for_timeout(500)
     check("the capsule's button installs (the same action as the home bar's)", any(c.get("action") == "install_gpu" for c in cmds), cmds)
-    for st, word in (("failed", "לנסות שוב"), ("done", "סגירה")):
+    for st, word in (("failed", "נסו שוב"), ("done", "סגירה")):
         gpu_state["gpu"] = {"cards": 1, "libs_ok": False, "state": st, "msg": ""}
         r = gpu_seen("how")
         check(f"capsule, state {st}: its button says '{word}'", r["pill"] and word in r["pillText"] and r["installs"] == 1, r)
@@ -1265,12 +1265,12 @@ with sync_playwright() as p:
         def patched(route):
             resp = route.fetch()
             d = resp.json()
-            d["save_failed"] = {"n": saves["n"], "msg": "לא הצלחתי לשמור את ההגדרות. לנסות שוב."}
+            d["save_failed"] = {"n": saves["n"], "msg": "לא הצלחתי לשמור את ההגדרות. נסו שוב."}
             route.fulfill(response=resp, body=json.dumps(d))
         sp.route("**/api/app*", patched)
         sp.goto(url + path)
         sp.wait_for_function("document.querySelector('#toast') && document.querySelector('#toast').textContent.includes('לא הצלחתי לשמור')", timeout=8000)
-        check(f"{page_name}: a save that failed is shown in words", "לנסות שוב" in sp.inner_text("#toast"), sp.inner_text("#toast"))
+        check(f"{page_name}: a save that failed is shown in words", "נסו שוב" in sp.inner_text("#toast"), sp.inner_text("#toast"))
         sp.evaluate("document.querySelector('#toast').textContent = ''; document.querySelector('#toast').classList.remove('on')")
         sp.wait_for_timeout(4500)
         check(f"{page_name}: the same failure is not shown again on every poll", sp.evaluate("document.querySelector('#toast').textContent") == "")

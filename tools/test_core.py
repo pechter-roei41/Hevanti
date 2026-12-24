@@ -935,7 +935,7 @@ _pv, _tm = _txt("PRIVACY.md"), _txt("TERMS.md")
 check("the privacy policy says what is kept, what leaves the computer (Gemini, the automatic formula reading, models, installs, update check, YouTube) and the local server",
       all(w in _pv for w in ("generativelanguage.googleapis.com", "huggingface.co", "pypi.org", "api.github.com", "YouTube", "DPAPI", "127.0.0.1", "בלי לחיצה", "In English", "hevanti.support@gmail.com")))
 check("the terms say that recording is the user's responsibility, give no price promise, and say 'as is'",
-      all(w in _tm for w in ("באחריותך", "AS IS", "In English", "לעצמך בלבד")) and "חינם" not in _pv and "חינם" not in _tm)
+      all(w in _tm for w in ("באחריותך", "AS IS", "In English", "לעצמכם בלבד")) and "חינם" not in _pv and "חינם" not in _tm)
 import importlib.util as _iu
 _spec = _iu.spec_from_file_location("build_setup_dir", os.path.join(_ROOT, "tools", "build_setup_dir.py"))
 _bsd = _iu.module_from_spec(_spec)

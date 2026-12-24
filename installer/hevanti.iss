@@ -52,7 +52,7 @@ Name: "he"; MessagesFile: "compiler:Languages\Hebrew.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-he.OcrTask=קריאת הטקסט שעל השקופיות (Tesseract, חינם - Windows יבקש אישור פעם אחת)
+he.OcrTask=קריאת הטקסט שעל השקפים (Tesseract, חינם - Windows יבקש אישור פעם אחת)
 en.OcrTask=Read the text on the slides (Tesseract, free - Windows asks for permission once)
 he.DesktopTask=קיצור דרך בשולחן העבודה
 en.DesktopTask=A shortcut on the desktop

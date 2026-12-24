@@ -121,7 +121,7 @@ app_html = open(os.path.join(HERE, "System", "Program", "app.html"), encoding="u
 # (the live card of the home page, with its long course name, was removed on 30.11.2026: home is the same during a lecture)
 readme_txt = open(os.path.join(HERE, "README.txt"), encoding="utf-8").read()
 check("README.txt: the 'running late' threshold names both the graphics card and the CPU case", "בלי כרטיס מסך" in readme_txt and "מאחר ביותר מ-10 שניות" not in readme_txt)
-check("first-run privacy summary names the text of earlier slides", "והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות" in app_html)
+check("first-run privacy summary names the text of earlier slides", "והטקסט של השקפים, ול‑Gemini גם תמונת השקף), ושקפים של נוסחאות" in app_html)
 check("display settings: the sentence says which settings reach the small windows (zoom does not)",
       'חל רק על האפליקציה' in app_html and "וחל גם על החלון הצף ועל חלון ההתחלה המהירה" not in app_html)
 
