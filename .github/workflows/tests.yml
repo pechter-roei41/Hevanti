@@ -22,7 +22,9 @@ jobs:
       - name: Syntax errors and names that do not exist
         run: ruff check --select E9,F63,F7,F82 System tools
       - name: Known vulnerabilities in the packages of the installer
-        run: pip-audit -r System/requirements.txt --no-deps --disable-pip --progress-spinner off
+        # One exception (24.12.2026): CVE-2026-137940, a crash in Pillow's ImageMath, which Hevanti does not use; there is no
+        # fixed Pillow yet (13.0.0 is the newest). Remove it, and update Pillow, when a fixed version is out.
+        run: pip-audit -r System/requirements.txt --no-deps --disable-pip --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: No real key in the files
         run: python tools/scan_secrets.py
   test:
