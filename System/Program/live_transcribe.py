@@ -12163,8 +12163,16 @@ def library_entry(d, course):
     name = os.path.basename(d)
     e = {"f": f"{course}/{name}", "course": course, "name": name, "kind": "other", "title": name, "lang": "he",
          "when": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"), "lines": 0, "shots": 0,
-         "length": "", "complete": False, "mtime": st.st_mtime, "has_media": False, "progress": None, "marks": 0}
+         "length": "", "complete": False, "mtime": st.st_mtime, "has_media": False, "progress": None, "marks": 0,
+         "slides_at": [], "marks_at": []}   # (seconds from the start: the time band of the lecture in the app)
     last_elapsed = None
+
+    def at(line):
+        m = LIVE_LINE.match(line)
+        if m:
+            return int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))
+        m = REC_LINE.match(line)
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)) if m else None
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for i, line in enumerate(f):
@@ -12204,9 +12212,13 @@ def library_entry(d, course):
                     continue
                 if "[צילום מסך:" in line:
                     e["shots"] += 1
+                    if at(line) is not None:
+                        e["slides_at"].append(at(line))
                     continue
                 if "] [סימון: " in line:   # a mark (★) made in a live lecture or a video: the home page counts them
                     e["marks"] += 1   # (no continue: its time still counts for the length)
+                    if at(line) is not None:
+                        e["marks_at"].append(at(line))
                 m = LIVE_LINE.match(line)
                 if m:
                     last_elapsed = int(m.group(2)) * 3600 + int(m.group(3)) * 60 + int(m.group(4))
@@ -12235,7 +12247,9 @@ def library():
         try:
             e = library_entry(d, c)
             if os.path.isfile(os.path.join(d, MARKS_NAME)):   # the marks of a recording live beside it (not in the cached transcript)
-                e["marks"] += len(read_marks(d))
+                own = read_marks(d)
+                e["marks"] += len(own)
+                e["marks_at"] = sorted(e["marks_at"] + [m["t"] for m in own])   # (a new list: the cached entry keeps its own)
             out.append(e)
         except OSError:
             pass

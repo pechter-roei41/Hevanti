@@ -8,7 +8,10 @@
 <script>/* light / dark (the ☀/☾ button in the top bar): set before the page draws, so it never flashes the other one */
 function bzmTheme(t) { if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   try { if (t) localStorage.setItem("bzm.theme", t); else localStorage.removeItem("bzm.theme"); } catch (e) {} }
-try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
+try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}
+/* the time-axis look (DESIGN.md): home, my courses and a saved lecture only. show() keeps it up to date; here it is set before the first paint */
+function bzmLook(axis) { if (axis) document.documentElement.dataset.look = "axis"; else delete document.documentElement.dataset.look; }
+bzmLook(!/^#(live|yt|how|settings|c=)/.test(location.hash));</script>
 <!-- Hevanti (הבנתי) - the app (the page the tool opens on this computer) - (c) 2026 Hevanti. MIT License, see LICENSE.txt -->
 <!-- one logo, as real PNG icons (a browser app window shows the largest as its taskbar icon; an SVG favicon came out blocky) -->
 <link rel="icon" type="image/png" sizes="16x16" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACuUlEQVR42nVSa2iOYRi+7vt53nff9jmsYYqMMFOYNpJymKxELXOYFaHw0w+RX/wS+UHJlEP8UI7ZlAhFGxMWxch5rDnskzRj3/a9+w7v+zy3H982n8xVd90/7q6u+7ouAoCwG8LVp7e23G17tzjpxzULkYgQMkBEIhCw0v7cgsKHK2YtOUlEgRYRp+bW2Qu7G2qrvv/6CcUMKxaCv0EAmBjGWtR/fLnuyecPFSKyVk1bNmfn8Wd3trVF2oMsVuL1esICISsCY/tGxASBxBNxcUhJZ7TLtCe7i4zXPVzfa329+tuPDpubHeZowuOqkjJsK18DBoGo/wuBCHDg9kVce/EAw0Nh7uz8aR+3ty7XiSDJRMQArB8EKBlXiKmjCzAYKmfOx+Xmxn5P2DeB0gQGABhrkJszBHtvnsHl5nsYlh1GSDvoisewfs4SVM9ejFgqnqEq7YvOcBnJwEdh/lgsKpqBM4/q8SMWRVdvD+ZNnA4mAg2iiv8shISfQlXpAuxauhFrShdCs0ZeeBhc7aSTEfk/Qb8oV2kIUtAqHWdgDRylwcQIOe4/JNqKFQisAHCY0fj+BaaNGY+mtrdwlIJiRkNLMxYVleDGq0dwtO7viFhrhfZcOXHo3Jum7b09XtJl5SQDf4Dd1RoAIRX4RExkrEXIcWGMSXG2666cMvsaSXf3qFXn99c///W1OOXFoZgHWjgg1wqUkFHMKmUNOMfFjLwxkSOVm8spfdiTv+ns4T2tHd/mB4HRJCBAABCBISQ04nsqNtLridn8obnR0gmTru5YWLm3eHxxG4kIEZEAQI6ThcysvGSC0nF7+VsvHN13P/J+C/s2+mnfpdxoohe1tbWqT4EQ1VUzqusM/gMN4NjduoorLU9O5TmhmslfcKDxnxT/FCxzICKEsjINAJHIy3EHr5/e0GcS/QYtXkbcr4j2hAAAAABJRU5ErkJggg==">
@@ -102,7 +105,7 @@ h2{font-size:21px;margin:0;text-wrap:balance}
 
 /* home */
 /* home: four states (17.11.2026): the first time, a lecture running, a lecture just saved, a regular day.
-   One solid green per state; only the "continue" card of a regular day carries the one shadow */
+   One solid green per state, and no shadow */
 .hmode{display:grid;gap:18px;margin-bottom:22px}
 .hhead{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap}
 .hhead .hero{margin:0;margin-inline-end:auto}
@@ -128,20 +131,6 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 @media (prefers-reduced-motion:no-preference){html:not(.a-still) .hrecdot{animation:pulse 1.4s ease-in-out infinite}}
 .btn.ghost.hstop{color:var(--rec);border-color:var(--rec)}
 .btn.ghost.hstop:hover{background:var(--surface)}
-.hstar{color:var(--mark);-webkit-text-stroke:1.2px var(--warn-fg);paint-order:stroke fill}
-.hresume{grid-template-columns:minmax(0,1fr) auto;column-gap:18px}
-.hresume > .hrmain{grid-column:1}
-.hrgo{grid-column:2;grid-row:1;align-self:center;justify-self:end;white-space:nowrap;background:var(--surface);color:var(--accent);border:0;font:inherit;cursor:pointer;border-radius:12px;padding:9px 18px;font-weight:700;position:relative;z-index:1}
-.hrgo:hover{background:var(--accent-soft)}
-.hrgo:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
-.hchip{display:inline-flex;align-items:center;gap:5px;background:var(--sunk);color:var(--fg);border-radius:999px;padding:2px 10px;font-size:14px;font-weight:700;justify-self:start}
-.hrecentcard{display:grid;gap:4px}
-.hrecentcard h2{margin:0 0 4px;font-size:18px;font-weight:800}
-.hkeys{border-top:1px solid var(--line);padding-top:14px}
-@media (max-width:520px){.hresume{grid-template-columns:minmax(0,1fr)}.hrgo{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}}
-.hsechead a{display:inline-flex;align-items:center;gap:6px;background:var(--surface);color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:6px 16px;min-height:36px;box-sizing:border-box;font-weight:700;font-size:15px;text-decoration:none}
-.hsechead a:hover{background:var(--accent-soft)}
-.hsechead a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hvideo{width:100%;border-radius:10px;background:var(--sunk);aspect-ratio:16/9}
 .hvideo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hsteps{list-style:none;margin:0;padding:0;display:grid;gap:18px}
@@ -167,34 +156,12 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 @media (max-width:420px){.hsteps li > .sub,.hsteps li > .row,.hsteps li > .hpaste,.hsteps li > .hprog,.hsteps li > .hdone,.hsteps li > .capstat{margin-inline-start:0}}
 .hpaste{display:grid;gap:8px}
 .hpaste .capstat{margin:0;color:var(--muted)}
-.hresume{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:4px;background:var(--accent);color:var(--accent-ink);border-radius:var(--r);padding:22px;box-shadow:0 6px 18px -8px color-mix(in srgb,var(--accent) 70%,transparent);min-width:0}
-.hresume{position:relative}
-.hresume:hover{filter:brightness(1.06)}
-.hresume:has(.hrmain:focus-visible){outline:2px solid var(--fg);outline-offset:3px}
-.hrmain{all:unset;box-sizing:border-box;display:grid;gap:4px;min-width:0;cursor:pointer}
-.hrmain::after{content:"";position:absolute;inset:0;border-radius:var(--r)}   /* the whole card opens the lecture; the marks button sits above it */
-.hrlab{font-size:14px;font-weight:700}
-.hrtitle{font-family:var(--f-display);font-weight:400;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
-.hrsub{font-size:16px;overflow-wrap:anywhere}
 .hsec{display:grid;gap:10px}
 .hsechead{display:flex;align-items:baseline;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .hsechead h2{margin:0;font-size:18px;font-weight:800}
-.hcourses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
-.hcourses li{display:grid}
-.hcourses button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;gap:4px;align-content:start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
-.hcourses button:hover{border-color:var(--accent);background:var(--accent-soft)}
-.hcourses button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hcourses b{font-size:18px;font-weight:800;overflow-wrap:anywhere}
-.hcourses small{color:var(--muted);font-size:14.5px}
-.hrecent{list-style:none;margin:0;padding:0}
-.hrecent li{display:flex;gap:10px;align-items:center;padding:10px 0;flex-wrap:wrap;border-top:1px solid var(--line)}
-.hrecent .t{flex:1 1 200px;min-width:0;display:grid}
-.hrecent .t b{overflow-wrap:anywhere}
-.hrecent .t small{color:var(--muted);font-size:14.5px}
 .hempty{margin:0}
 .hkeys{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--muted);font-size:14.5px;margin:0 2px 18px}
 #vHome > .cbar,#vHome > .connbar,#vHome > .hstat{margin-bottom:14px}
-html.a-contrast .hcourses button{border-width:2px}
 .hstat{display:flex;align-items:center;gap:8px}
 .hstat::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
 .hstat.warn{color:var(--warn-fg);background:var(--warn-bg);border-radius:10px;padding:4px 10px}
@@ -669,6 +636,215 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .ctabs button:not([aria-selected="true"]):hover{border-color:var(--accent);background:var(--accent-soft)}
 .linkish:not(:disabled):hover{background:var(--accent-soft);border-radius:6px}
 .pano summary:hover,.log summary:hover,.shotdelbox summary:hover,li.shot details.ocr summary:hover,.fold>summary:hover,.moremenu summary:hover{background:var(--sunk);border-radius:8px}
+/* ---------- the time-axis look (24.12.2026, DESIGN.md "The time axis"): home, my courses and a saved lecture. ----------
+   html[data-look="axis"] is set by show(); every other screen keeps the notebook look above until its own turn.
+   White ground and cool greys, a pale green band on top, straight lines instead of cards. */
+:root[data-look="axis"]{
+  --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#EEF1F4; --fg:#14202B; --muted:#4D5B68; --line:#DBE1E6; --edge:#7F8D9A;
+  --head:#DCEBDF; --track:#BFD9C9; --tick:#1B6E4B; --now:#DCEBDF; --now-ink:#14202B; --r:4px}
+@media (prefers-color-scheme: dark){:root[data-look="axis"]:not([data-theme="light"]){
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87;
+  --head:#1D3228; --track:#2F5241; --tick:#7FDDB4; --now:#25382B; --now-ink:#EAEFF3}}
+:root[data-look="axis"][data-theme="dark"]{
+  --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87;
+  --head:#1D3228; --track:#2F5241; --tick:#7FDDB4; --now:#25382B; --now-ink:#EAEFF3}
+html.a-contrast[data-look="axis"][data-look="axis"][data-look="axis"]{--muted:var(--fg);--line:#7d7d7d;--edge:var(--fg)}
+[data-look="axis"] body{font-size:16px;line-height:1.55}
+html.a-read[data-look="axis"] body{line-height:1.95}
+/* the top band */
+[data-look="axis"] header{padding:0;background:var(--head)}
+[data-look="axis"] .bar{max-width:1320px;min-height:58px;padding:6px 32px;gap:8px 20px;background:none;backdrop-filter:none;border:0;border-radius:0}
+[data-look="axis"] .brand{padding:0}
+[data-look="axis"] .brand:hover{background:none;text-decoration:underline;text-underline-offset:5px}
+[data-look="axis"] .brand small,[data-look="axis"] #statePill:not(.live,.warn){background:none;padding:0;color:var(--fg)}
+[data-look="axis"] .nav button{font-size:16px;padding:7px 14px;border-radius:4px;color:var(--fg)}
+[data-look="axis"] .nav button:hover{background:color-mix(in srgb,var(--bg) 55%,transparent)}
+[data-look="axis"] .nav button[aria-current="page"],[data-look="axis"] .nav .glide{background:var(--bg);border-radius:4px}
+[data-look="axis"] .nav.glide-on button[aria-current="page"]{background:transparent}
+[data-look="axis"] header .iconbtn{color:var(--fg)}
+[data-look="axis"] main{max-width:1320px;padding:26px 32px 80px}
+/* controls: small corners, one line weight */
+[data-look="axis"] .btn{border-radius:4px}
+[data-look="axis"] .iconbtn{border-radius:4px}
+[data-look="axis"] .btn.quiet:hover{background:var(--line)}
+[data-look="axis"] :is(.coursebar select,.row input,.libhead input,.tbox .tools input,.modal select,.modal input[type=text]){border-radius:4px;border:1px solid var(--edge);background:var(--bg)}
+[data-look="axis"] :is(.seg,.seg button,.seg .glide,.drop,.pill,.tip,.toast,.cbar,.connbar){border-radius:4px}
+[data-look="axis"] :is(.seg,.drop){border-color:var(--edge)}
+[data-look="axis"] .hero,[data-look="axis"] .libhead h1,[data-look="axis"] .livebar .what h1{font-size:28px;letter-spacing:0;margin:0}
+[data-look="axis"] .hhead .hero{margin-inline-end:auto}
+[data-look="axis"] .libhead h1{margin-inline-end:auto}
+.star{flex:none;width:20px;height:20px;fill:var(--mark);stroke:var(--warn-fg);stroke-width:1.6;stroke-linejoin:round;vertical-align:-4px}
+.stars{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stars.none{color:var(--muted);font-weight:400}
+.stars.none .star{fill:none;stroke:var(--muted)}
+/* the band and the axis */
+.band{position:relative;display:block;height:10px;background:var(--track);min-width:0}
+.ticks{position:absolute;inset:0;width:100%;height:100%}
+.ticks path{stroke:var(--tick);stroke-width:2px;vector-effect:non-scaling-stroke;fill:none}
+.band .ticks path{stroke-width:1.5px;opacity:.75}
+.bm,.bq{position:absolute;pointer-events:none;line-height:0}
+.band .bm{top:-3px;inset-inline-start:clamp(0px,calc(var(--x) - 8px),calc(100% - 16px))}
+.band .star{width:16px;height:16px}
+.axis{position:relative;min-width:0}
+.axbar{position:relative;cursor:pointer;touch-action:manipulation}
+.axbar.asked{padding-top:26px}
+.axbar:focus-visible{outline-offset:4px}
+.axstrip{position:relative;display:block;height:44px;background:var(--track)}
+.axstrip .bm{top:8px;inset-inline-start:clamp(0px,calc(var(--x) - 14px),calc(100% - 28px))}
+.axstrip .star{width:28px;height:28px}
+.bq{top:0;inset-inline-start:clamp(0px,calc(var(--x) - 11px),calc(100% - 22px));color:var(--accent)}
+.bq svg{width:22px;height:24px;fill:currentColor}
+.axlit{position:absolute;inset-block:0;inset-inline-start:var(--x);background:color-mix(in srgb,var(--tick) 32%,transparent)}
+.axcur{position:absolute;inset-block:-4px;width:2px;margin-inline-start:-1px;inset-inline-start:var(--x);background:var(--fg);pointer-events:none}
+.axscale{position:relative;height:22px;margin-top:4px}
+.axscale .ts{position:absolute;right:var(--x);transform:translateX(50%);font-size:13px;padding:0;font-variant-numeric:tabular-nums}
+.axscale .ts:first-child{transform:none}
+.axscale .ts:last-child{transform:translateX(100%)}
+.axtip{position:absolute;top:calc(100% - 20px);z-index:4;width:252px;padding:6px;background:var(--surface);color:var(--fg);border:1px solid var(--edge);border-radius:4px;box-shadow:0 10px 26px rgb(0 0 0/.2);pointer-events:none}
+.axtip img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--sunk);margin-bottom:6px}
+.axtip p{margin:0;display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.axtip .ts{color:var(--fg);font-weight:700;padding:0}
+.axtip small{color:var(--muted);font-size:14px}
+.axtip .axw{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:15px;overflow-wrap:anywhere}
+/* home, a regular day */
+#hDay{gap:30px}
+#hDay h2{font-size:18px;font-weight:800;margin:0}
+#hDay h2 small{font-weight:400;font-size:15px;color:var(--muted);margin-inline-start:6px}
+.hresume{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 24px;align-items:end;padding-bottom:26px;border-bottom:1px solid var(--line)}
+.hrmain{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:2px;min-width:0}
+.hrmain:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.hrlab{font-weight:700;color:var(--muted)}
+.hrtitle{font-family:var(--f-display);font-weight:400;font-size:26px;line-height:1.25;overflow-wrap:anywhere}
+.hrmain:hover .hrtitle{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.hrsub{overflow-wrap:anywhere}
+.hresume .axis{grid-column:1/-1}
+.week{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--days,5),minmax(0,1fr));border-top:1px solid var(--edge)}
+.week li{min-width:0;padding-bottom:12px;border-inline-start:1px solid var(--line)}
+.week li:first-child{border-inline-start:0}
+.week h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin:0 0 6px;padding:8px 12px;font-size:15px;font-weight:700}
+.week h3 span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.week .today h3{background:var(--sunk);font-weight:800}
+.slot{box-sizing:border-box;display:grid;gap:3px;width:calc(100% - 12px);margin:0 6px 6px;padding:9px 10px;border:0;border-radius:4px;background:var(--sunk);text-align:start;cursor:pointer;min-width:0}
+.slot:hover{background:var(--accent-soft)}
+.slot b{line-height:1.3;overflow-wrap:anywhere}
+.slot small{font-size:14px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.slot .band{margin:9px 0 4px}
+.sf{display:flex;justify-content:space-between;align-items:center}
+.sf .go{color:var(--accent);font-weight:700;font-size:15px}
+.hsechead a{font-weight:700;text-underline-offset:3px;padding-block:3px}
+.hcourses{list-style:none;margin:0;padding:0}
+.hcourses button{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 60px;gap:4px 16px;align-items:center;width:100%;padding:12px;border:0;border-top:1px solid var(--line);background:none;text-align:start;cursor:pointer}
+.hcourses button:hover{background:var(--accent-soft)}
+.hcourses b{font-size:17px;overflow-wrap:anywhere}
+.hcourses small{font-size:15px;color:var(--muted)}
+/* my courses: the ledger */
+#vCourses{display:grid;gap:18px}
+#vCourses>*{margin:0;min-width:0}
+[data-look="axis"] .tabs{gap:0;width:fit-content;max-width:100%;border:1px solid var(--edge);border-radius:4px;overflow:hidden}
+[data-look="axis"] .tabs button{border:0;border-inline-start:1px solid var(--edge);border-radius:0;background:none;padding:8px 15px;font-size:16px}
+[data-look="axis"] .tabs button:first-child{border-inline-start:0}
+[data-look="axis"] .tabs button:focus-visible{outline-offset:-3px}
+[data-look="axis"] .tabs button[aria-pressed="true"]{background:var(--accent-soft)}
+[data-look="axis"] #libCbar{background:none;padding:0}
+.lgroup{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 20px;border-top:1px solid var(--edge);padding:6px 0 20px}
+.lgroup h2{font-size:18px;font-weight:800;line-height:1.35;padding-top:12px;overflow-wrap:anywhere}
+.lgroup h2 .ctag{color:inherit;text-decoration:none}
+.lgroup h2 .ctag:hover{text-decoration:underline;text-underline-offset:4px}
+.lgroup h2 small{display:block;margin-top:2px;font-weight:400;font-size:15px;color:var(--muted)}
+.lgroup ol{list-style:none;margin:0;padding:0}
+.lgroup li{display:grid;grid-template-columns:62px 22px minmax(130px,1fr) minmax(140px,1.05fr) 300px;grid-template-areas:"d k t b a" "d k m b a";gap:0 12px;align-items:center;padding:11px 6px;border-top:1px solid var(--line)}
+.lgroup li:first-child{border-top:0}
+.lgroup li:hover{background:var(--sunk)}
+.ld{grid-area:d;font-weight:700;font-variant-numeric:tabular-nums}
+.lgroup .k{grid-area:k;color:var(--muted);display:grid;place-items:center}
+.lgroup .t{grid-area:t;align-self:end;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.lgroup .m{grid-area:m;align-self:start;font-size:14px;color:var(--muted)}
+.lgroup .lb{grid-area:b}
+.lgroup .acts{grid-area:a;display:flex;gap:6px;justify-content:flex-end}
+.lgroup li:hover .btn.quiet{background:var(--line)}
+.lgroup .tag{border-radius:4px}
+[data-look="axis"] .hits{gap:0}
+[data-look="axis"] .hits>li{border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0}
+[data-look="axis"] .hits ol button{border-radius:4px}
+[data-look="axis"] .hits ol button:is(:hover,:focus-visible){background:var(--accent-soft)}
+/* a saved lecture */
+#vPast{display:flex;flex-direction:column;gap:18px}   /* (not a grid: a sticky axis inside a grid sticks only within its own row) */
+#vPast>*{min-width:0}
+#vPast .ptabs{gap:0;width:fit-content;max-width:100%;border:1px solid var(--edge);border-radius:4px;overflow:hidden}
+#vPast .ptabs button{border:0;border-inline-start:1px solid var(--edge);border-radius:0;background:none;padding:8px 20px;font-weight:600}
+#vPast .ptabs button:first-child,#vPast .ptabs button[hidden]:first-child + button{border-inline-start:0}
+#vPast .ptabs button:hover{background:var(--sunk)}
+#vPast .ptabs button:focus-visible{outline-offset:-3px}
+#vPast .ptabs button[aria-selected="true"]{background:var(--accent-soft);font-weight:800}
+#vPast .card,#vPast .fold,#vPast .tbox{border:0;border-radius:0;background:none;padding:0;overflow:visible}
+#vPast .card h2{font-size:18px;font-weight:800}
+#vPast .fold>summary{padding:4px 0;font-size:18px;font-weight:800}
+#vPast .fold>summary small{font-size:15px}
+#vPast .fold>.card,#vPast .fold>.tbox{padding-top:10px}
+#vPast .tbox .tools{border:0;padding:0 0 10px}
+#vPast .tbox .tools input{max-width:300px}
+#vPast .lines{position:relative;padding:0;height:calc(100vh - 330px);min-height:320px;border-top:1px solid var(--edge);scrollbar-color:var(--edge) transparent;scrollbar-width:thin}
+#vPast .lines li{grid-template-columns:72px minmax(0,1fr);border-radius:0;padding:9px 8px;border-top:1px solid var(--line)}
+#vPast .lines li:first-child{border-top:0}
+#vPast .lines li>span:nth-child(2){max-width:68ch}
+#vPast .lines li.shot img{border-radius:0;max-width:min(100%,280px)}
+#vPast .lines li.shot>:nth-child(n+3){grid-column:2;justify-self:start}
+#vPast #pastSum{padding-top:18px;border-top:1px solid var(--line)}
+#vPast .msg{border-radius:4px}
+#vPast .studyline{margin:0}
+#vPast .askp :is(textarea,.qa,.conn){border-radius:4px}
+#vPast .askp textarea{font-size:16px;border-color:var(--edge)}
+#vPast .askp :is(.ais,.chips2,.keyrow) button{border-radius:4px}
+#vPast .askp .chips2 button{font-size:14px;padding:4px 11px;border-color:var(--edge)}
+#vPast .qalist{gap:0}
+#vPast .qalist .qa{gap:4px;padding:18px 0;border-top:1px solid var(--line);scroll-margin:160px}
+#vPast .qalist .qa:focus{outline:0;background:linear-gradient(var(--accent-soft),var(--accent-soft)) no-repeat 0 0/100% 100%;box-shadow:0 0 0 10px var(--accent-soft)}
+#vPast .qalist .q{padding:0;background:none;border-radius:0;font-size:18px;font-weight:700;max-width:68ch}
+#vPast .qalist .a{padding:0;background:none;border:0;border-radius:0;max-width:68ch}
+#vPast .mklist{gap:0}
+#vPast .mk{border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:16px 0}
+#vPast .mk .ic{grid-row:1;align-self:center}
+#vPast .mk .ic.imp{width:auto;height:auto;background:none;border-radius:0;font-size:26px;color:var(--mark);-webkit-text-stroke:1.2px var(--warn-fg);paint-order:stroke fill}
+#vPast .mk .sa{color:var(--fg);font-size:16px;max-width:68ch}
+@media (min-width:1001px){
+  #vPast #pastPanelStudy:not([hidden]){grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto auto 1fr;gap:18px 44px}
+  #pastPanelStudy>*{grid-column:2}
+  #pastPanelStudy>#pastTrFold{grid-column:1;grid-row:1/span 4}
+}
+@media (min-width:1001px) and (min-height:760px){
+  #vPast>.axis{position:sticky;top:58px;z-index:3;padding:10px 0 4px;background:var(--bg)}   /* the axis stays in sight while the transcript or the answers scroll */
+}
+#lib{container-type:inline-size}   /* (the ledger folds by its own width, so large text folds it too) */
+@container (max-width:1030px){
+  .lgroup{grid-template-columns:minmax(0,1fr)}
+  .lgroup li{grid-template-columns:62px 22px minmax(0,1fr) auto;grid-template-areas:"d k t a" "d k m a" "d . b b"}
+  .lgroup .lb:has(.band){padding:8px 0 4px}
+}
+@container (max-width:690px){
+  .lgroup li{grid-template-columns:52px 22px minmax(0,1fr);grid-template-areas:"d k t" "d k m" "b b b" "a a a";gap:0 8px}
+  .lgroup .acts{justify-content:flex-start;flex-wrap:wrap;padding-top:6px}
+}
+@media (max-width:720px){
+  [data-look="axis"] .bar{padding:7px 14px}   /* (as high as the bar of the other screens: no jump between tabs) */
+  [data-look="axis"] .nav button{padding:6px 9px;font-size:15px}
+  [data-look="axis"] main{padding:18px 14px 80px}
+  .week{grid-template-columns:minmax(0,1fr)}
+  .week li{border-inline-start:0}
+  .week li.free{display:none}
+  .hresume{grid-template-columns:minmax(0,1fr)}
+  .hresume .btn{justify-self:start}
+  .hcourses button{grid-template-columns:minmax(0,1fr) auto}
+  .hcourses b{grid-column:1/-1}
+  .hcourses small+small{grid-row:3}
+  .axscale .ts:nth-child(even):not(:last-child){display:none}
+  [data-look="axis"] .tabs{gap:6px;width:100%;border:0;border-radius:0;overflow:visible}   /* (wrapped rows: each course has its own edge) */
+  [data-look="axis"] .tabs button,[data-look="axis"] .tabs button:first-child{border:1px solid var(--edge);border-radius:4px;padding:6px 12px}
+  #vPast .ptabs{width:100%}
+  #vPast .ptabs button{flex:1 1 auto;padding:8px 10px}
+  #vPast .lines li{grid-template-columns:minmax(0,1fr);gap:0}
+  #vPast .lines li.shot>:nth-child(n+3){grid-column:1}
+}
+html.a-contrast[data-look="axis"] :is(.slot,.axstrip,.band){outline:1px solid var(--fg)}
 </style>
 </head>
 <body>
@@ -803,22 +979,24 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       </details>
     </div>
 
-      <div class="hresume" id="homeResume" hidden>
+      <section class="hresume" id="homeResume" aria-label="להמשיך מאיפה שעצרת" hidden>
         <button class="hrmain" id="resMain" type="button">
           <span class="hrlab">להמשיך מאיפה שעצרת</span>
           <b class="hrtitle" id="resTitle"></b>
           <span class="hrsub" id="resSub"></span>
         </button>
-        <button class="hrgo" id="resGo" type="button" hidden>לעבור על הסימונים ←</button>
-      </div>
+        <button class="btn" id="resGo" type="button" hidden>לעבור על הסימונים ←</button>
+        <button class="btn" id="resOpen" type="button" hidden>פתיחה</button>
+        <div class="axis" id="resAxis" hidden></div>
+      </section>
 
+      <section class="hsec" id="hRecentSec" aria-labelledby="hRecentT" hidden>
+        <h2 id="hRecentT">הרצאות אחרונות <small id="hWeekName"></small></h2>
+        <ol class="week" id="hRecent"></ol>
+      </section>
       <section class="hsec" id="hCoursesSec" aria-labelledby="hCoursesT" hidden>
         <div class="hsechead"><h2 id="hCoursesT">הקורסים שלי</h2><a href="#courses">כל הקורסים ←</a></div>
         <ul class="hcourses" id="hCourses"></ul>
-      </section>
-      <section class="hsec card hrecentcard" id="hRecentSec" aria-labelledby="hRecentT" hidden>
-        <h2 id="hRecentT">הרצאות אחרונות</h2>
-        <ul class="hrecent" id="hRecent"></ul>
       </section>
       <p class="sub hempty" id="hEmpty" hidden>עוד אין הרצאות. "התחלת הרצאה" פותח את חלון ההתחלה המהירה: בוחרים קורס וסוג הרצאה, ומתחילים.</p>
     </div>
@@ -907,7 +1085,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <button class="btn quiet small" type="button" id="libBackup" title="שומר עותק של כל ההרצאות, השקפים והשאלות בקובץ ZIP אחד בתיקיית המסמכים">שמירת עותק של הספרייה</button></div>
     <div class="tabs" id="libTabs" role="group" aria-label="קורסים"></div>
     <div class="cbar" id="libCbar" hidden><span id="libCbarText"></span><button class="btn small" id="libCbarGo" type="button">לדף הקורס</button></div>
-    <ol class="lib" id="lib"><li class="empty">טוען...</li></ol>
+    <div class="ledger" id="lib"><p class="empty">טוען...</p></div>
     <ol class="hits" id="hits" hidden></ol>
   </section>
 
@@ -1009,6 +1187,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         </div>
       </details>
     </div>
+    <div class="axis" id="pastAxis" hidden></div>
     <div class="ptabs" id="pastTabs" role="tablist" aria-label="חלקי הדף" hidden>
       <button type="button" role="tab" data-pt="qa" aria-selected="false" hidden>שאלות ותשובות <small id="ptQa"></small></button>
       <button type="button" role="tab" data-pt="study" aria-selected="true">ההרצאה</button>
@@ -1031,7 +1210,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       </div>
     </div>
     <div class="ppanel" id="pastPanelStudy">
-    <p class="sub studyline" id="studyLine">מבחן דמה או דף נוסחאות: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי. היא קוראת את ההרצאה לבד. <button class="linkish" id="studyConn" type="button">איך מחברים</button></p>
+    <details class="fold" id="pastAskFold">
+      <summary>שאלה חופשית על ההרצאה (עם מה שנאמר בה)</summary>
+      <div class="card" id="pastAsk"></div>
+    </details>
     <div class="card" id="pastSum" hidden>
       <div class="row" style="justify-content:space-between"><h2>סיכום</h2>
         <div class="row"><button class="btn quiet small" id="sumCopy" type="button" hidden>העתקה</button><button class="btn ghost" id="sumGo" type="button">סיכום ההרצאה</button></div></div>
@@ -1041,10 +1223,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div id="sumLive" class="askp"></div>
       <div id="sumText" class="sumtext"></div>
     </div>
-    <details class="fold" id="pastAskFold">
-      <summary>שאלה חופשית על ההרצאה (עם מה שנאמר בה)</summary>
-      <div class="card" id="pastAsk"></div>
-    </details>
+    <p class="sub studyline" id="studyLine">מבחן דמה או דף נוסחאות: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי. היא קוראת את ההרצאה לבד. <button class="linkish" id="studyConn" type="button">איך מחברים</button></p>
     <details class="fold" id="pastTrFold">
       <summary>התמלול המלא<small id="pastTrCount"></small></summary>
       <div class="tbox">
@@ -1163,7 +1342,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקפים. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
-          <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>, וגם האחרונה ביניהן.</li>
+          <li>בבית, ביום רגיל, <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה על השם פותחת אותה בסימון הראשון, ו<b>לעבור על הסימונים</b> פותח את רשימת הסימונים. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחת, <b>הרצאות אחרונות</b> הן השבוע שלך, לפי ימים. כשהשבוע עוד ריק מופיע השבוע האחרון שהיו בו הרצאות. אחר כך <b>הקורסים שלי</b>.</li>
+          <li><b>ציר הזמן:</b> הפס הירוק, בבית ובדף ההרצאה, הוא ההרצאה מההתחלה (מימין) עד הסוף. קו הוא שקף חדש, ★ הוא רגע שסימנת ובועה היא שאלה ששאלת. כשעוברים עליו עם העכבר רואים את השעה ותמונה קטנה של השקף, ולחיצה פותחת את הרגע הזה בתמלול (או את השאלה). במקלדת: מגיעים אליו עם <kbd>Tab</kbd>, החיצים עוברים בין השקפים, הסימונים והשאלות, ו-<kbd>Enter</kbd> פותח.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש <b>סיכום ההרצאה</b>, שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום ההרצאה:</b> לחיצה אחת בלשונית <b>ההרצאה</b>, והסיכום נכתב שם ונשמר בתיקיית ההרצאה (<span class="say">סיכום.txt</span>). הוא נוצר רק כשלוחצים. במסלול החינמי של Gemini המכסה היומית עלולה להיגמר, כי נשלח התמלול של כל ההרצאה. <b>סיכום מחדש</b> מחליף את הקודם רק כשהחדש מוכן.</li>
@@ -2150,6 +2330,7 @@ let drawTip = () => {};
 function show(v) {
   const was = view;
   view = v;
+  bzmLook(v === "home" || v === "courses" || v === "past");
   drawTip();
   if (app && typeof drawGpu === "function") drawGpu(app);   // (the capsule in the top bar is for every page but the home page)
   if (v === "home" && app && typeof drawHome === "function") drawHome();   // (the state of the home page, and its live lines, start again when it shows)
@@ -2347,9 +2528,10 @@ function lenWords(len) {   // "1:05:00" -> "65 דקות" (the length of a lectur
   return min < 1 ? "" : heN(min, "דקה", "2 דקות", "דקות");
 }
 const nMarks = n => heN(n, "סימון ★ אחד", "2 סימונים ★", "סימונים ★");
-function starChip(n) {   // "★ 3": the star in yellow with its caution-ink outline, and the number (0 too: the course has no marks yet)
-  const c = el("span", "hchip"), st = el("span", "hstar", "★"); st.setAttribute("aria-hidden", "true");
-  c.append(st, String(n || 0)); c.setAttribute("aria-label", heN(n, "סימון אחד", "2 סימונים", "סימונים", "אין סימונים")); return c;
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z"/></svg>';
+function starChip(n) {   // "★ 3": the star in yellow with its caution-ink outline (an outline alone for 0), and the number
+  const c = el("span", "stars" + (n ? "" : " none")); c.innerHTML = STAR; c.append(el("span", "", String(n || 0)));
+  c.setAttribute("role", "img"); c.setAttribute("aria-label", heN(n, "סימון אחד", "2 סימונים", "סימונים", "אין סימונים")); return c;
 }
 function plusTime(sec) { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return "+" + h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); }   // "+0:12:40": the time in the lecture
 function minWords(min) { const h = Math.floor(min / 60), m = min % 60; return !h ? heN(m, "דקה", "2 דקות", "דקות") : (h === 1 ? "שעה" : h === 2 ? "שעתיים" : h + " שעות") + (m ? " ו-" + heN(m, "דקה", "2 דקות", "דקות") : ""); }
@@ -2372,6 +2554,7 @@ async function openFirstMark(e) {   // the lecture, at its first mark (a few sec
   }
   location.hash = "t=" + encodeURIComponent(e.f);
 }
+let coursesKey = "";   // (home is drawn again on every poll: an unchanged list stays, with the keyboard's place in it)
 function drawHomeDay() {
   const items = (libItems || []).filter(e => !e.running && (e.kind !== "other" || e.lines)).slice().sort((a, b) => b.mtime - a.mtime);
   const e = items[0], box = $("#homeResume");
@@ -2384,38 +2567,174 @@ function drawHomeDay() {
     // a recording whose file is still here goes straight back to the player, at the minute where it was left (10.12.2026, Roei);
     // one with marks opens at its first mark, as any lecture
     $("#resMain").onclick = () => (e.kind === "rec" && e.has_media && !e.marks) ? playRecording(e.f) : openFirstMark(e);
-    // the white button: the lecture's marks list (the same tab as "לעבור על הסימונים" when a lecture has just ended); only when there are marks
-    $("#resGo").hidden = !e.marks;
+    // the one green button: the lecture's marks list when there are marks, and otherwise the lecture itself
+    $("#resGo").hidden = !e.marks; $("#resOpen").hidden = !!e.marks;
+    $("#resOpen").onclick = $("#resMain").onclick; $("#resOpen").setAttribute("aria-label", "פתיחה: " + $("#resTitle").textContent);
     $("#resGo").onclick = () => { pendingTab = "marks"; location.hash = "t=" + encodeURIComponent(e.f); };
+    drawHomeAxis(e);
   }
   // the courses: name, how many lectures, the last one, and the marks
   // (a course made and not used yet is here too, last: it was missing, as if it had not been saved - 24.12.2026)
   const cs = (courses || []).filter(c => c.lectures > 0 || c.name !== NO_COURSE).sort((a, b) => b.last - a.last);
   $("#hCoursesSec").hidden = !cs.length;
-  $("#hCourses").replaceChildren(...cs.slice(0, 6).map(c => {
+  const csKey = JSON.stringify([new Date().getDate(), cs.slice(0, 6), items.map(x => [x.course, x.marks, x.when])]);
+  if (csKey !== coursesKey) $("#hCourses").replaceChildren(...cs.slice(0, 6).map(c => {
     const mine = items.filter(x => x.course === c.name), marks = mine.reduce((n, x) => n + (x.marks || 0), 0), last = mine[0];
     const li = el("li"), b = el("button"); b.type = "button";
     const name = el("b", "", c.name === NO_COURSE ? "בלי קורס" : c.name); name.dir = "auto";
-    b.append(name, el("small", "", [heN(c.lectures, "הרצאה אחת", "2 הרצאות", "הרצאות", "אין הרצאות"), last ? "אחרונה " + whenWords(last.when) : ""].filter(Boolean).join(" · ")), starChip(marks));
+    b.append(name, el("small", "", heN(c.lectures, "הרצאה אחת", "2 הרצאות", "הרצאות", "אין הרצאות")), el("small", "", last ? "אחרונה " + whenWords(last.when) : ""), starChip(marks));
     b.addEventListener("click", () => { location.hash = "c=" + encodeURIComponent(c.name); });
     li.appendChild(b); return li;
   }));
-  // the last three lectures, the one in the green card too (17.12.2026, Roei: a lecture that just ended was missing from this list -
-  // a no-GPU laptop test looked for it there, and the guide says it waits there)
-  const rest = items.slice(0, 3);
-  $("#hRecentSec").hidden = !rest.length;
-  $("#hRecent").replaceChildren(...rest.map(x => {
-    const li = el("li"), t = el("div", "t"), name = el("b", "", lecName(x)), course = x.course && x.course !== NO_COURSE ? x.course : "";
-    name.dir = "auto";
-    const line = el("span"); line.append(name); if (course) line.append(el("small", "", " · " + course));
-    t.append(line, el("small", "", [whenWords(x.when), lenWords(x.length)].filter(Boolean).join(" · ")));
-    const go = el("button", "btn ghost small", "פתיחה"); go.type = "button"; go.setAttribute("aria-label", "פתיחה: " + [course, lecName(x)].filter(Boolean).join(" · "));
-    go.addEventListener("click", () => { location.hash = "t=" + encodeURIComponent(x.f); });
-    li.append(t, starChip(x.marks), go); return li;
-  }));
+  coursesKey = csKey;
+  drawWeek(items);
   $("#hEmpty").hidden = !!e || !libSeen || cs.some(c => c.lectures > 0);   // (the first lecture, while it still runs, is counted in its course: not "no lectures yet" under "one lecture")
 }
-let pendingTab = "", pendingAsk = "";   // where the lecture page opens when it comes from elsewhere: the marks tab, or the question box
+// ---------- the time axis: a lecture drawn by its time ----------
+// The length is the length of the lecture, a line is a new slide, a star is a mark, a bubble above is a question. It runs from right to left, as Hebrew reads.
+// timeBand is the small picture of it (home, the ledger); timeAxis is the big one, which is also a way in: a press opens the lecture there.
+function secOf(len) { const m = /^(\d+):(\d\d):(\d\d)$/.exec(len || ""); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0; }
+const pct = (t, len) => Math.min(100, Math.max(0, 100 * t / len));
+function slideTicks(times, len) {   // one path for all the slides (a long lecture has a hundred), drawn from the right
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  s.setAttribute("viewBox", "0 0 100 1"); s.setAttribute("preserveAspectRatio", "none"); s.setAttribute("class", "ticks"); s.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", times.map(t => "M" + (100 - pct(t, len)).toFixed(2) + " 0V1").join("")); s.appendChild(p); return s;
+}
+function atTime(cls, t, len, html) { const x = el("span", cls); x.innerHTML = html; x.style.setProperty("--x", pct(t, len).toFixed(2) + "%"); return x; }
+function timeBand(e) {
+  const b = el("span", "band"), len = secOf(e.length) || 1; b.setAttribute("aria-hidden", "true");
+  b.append(slideTicks(e.slides_at || [], len), ...(e.marks_at || []).map(t => atTime("bm", t, len, STAR))); return b;
+}
+const ASKED = '<svg viewBox="0 0 22 18" aria-hidden="true"><path d="M3 1h16v11h-6l-2 4-2-4H3z"/></svg>';
+let axisN = 0;
+// set({len, clock, slides: [{t, img}], marks: [t], qa: [{t, i, q}], go(stop)}); now(t) lights the slide of that moment.
+// One control for the keyboard and the screen reader (a slider), not a button per slide: the arrows go from one slide, mark or question to the next, Enter opens.
+function timeAxis(host) {
+  if (host.axis) return host.axis;
+  const id = "axis" + (++axisN), bar = el("div", "axbar"), scale = el("div", "axscale"), tip = el("div", "axtip"), hint = el("span", "sr-only", "החיצים עוברים בין השקפים, הסימונים והשאלות. Enter פותח את הרגע הזה.");
+  hint.id = id; scale.setAttribute("aria-hidden", "true"); tip.setAttribute("aria-hidden", "true"); tip.hidden = true;
+  bar.tabIndex = 0; for (const [k, v] of [["role", "slider"], ["aria-label", "ציר הזמן של ההרצאה"], ["aria-valuemin", "0"], ["aria-describedby", id]]) bar.setAttribute(k, v);
+  const strip = el("span", "axstrip"), lit = el("span", "axlit"), cur = el("span", "axcur"); lit.hidden = cur.hidden = true;
+  host.append(bar, scale, tip, hint);
+  let d = null, stops = [], pos = 0, stop = null;
+  const slideAt = t => { let k = -1; d.slides.forEach((s, i) => { if (s.t <= t + .5) k = i; }); return k; };
+  const span = t => { const m = Math.floor(t / 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+  const words = () => { const k = slideAt(pos); return stop && stop.kind === "mark" ? "★ רגע שסימנת" : stop && stop.kind === "qa" ? "שאלת: " + stop.q : k >= 0 ? "שקף " + (k + 1) + " מתוך " + d.slides.length : ""; };
+  function move(t, s, showTip) {
+    pos = Math.min(d.len, Math.max(0, t)); stop = s || null;
+    bar.setAttribute("aria-valuenow", String(Math.round(pos))); bar.setAttribute("aria-valuetext", [hms(d.clock + pos), words()].filter(Boolean).join(", "));
+    if (!showTip) return;
+    cur.style.setProperty("--x", pct(pos, d.len).toFixed(2) + "%"); cur.hidden = false;
+    const k = slideAt(pos), img = k >= 0 && d.slides[k].img; tip.replaceChildren();
+    if (img) { const im = el("img"); im.src = shotUrl(img); im.alt = ""; tip.appendChild(im); }
+    const line = el("p"); line.append(el("span", "ts", hms(d.clock + pos))); if (d.clock) line.append(el("small", "", span(pos) + " מההתחלה")); tip.appendChild(line);
+    if (words()) { const w = el("p", "axw", words()); w.dir = "auto"; tip.appendChild(w); }
+    tip.hidden = false;
+    const w = bar.offsetWidth, tw = tip.offsetWidth, x = w * pct(pos, d.len) / 100;   // (kept inside the axis at both ends)
+    tip.style.insetInlineStart = Math.max(0, Math.min(w - tw, x - tw / 2)) + "px";
+  }
+  const hide = () => { tip.hidden = cur.hidden = true; };
+  const from = ev => {   // the moment under the mouse; near a star, or a bubble in the lane above, it is that one
+    const r = bar.getBoundingClientRect(), t = d.len * (r.right - ev.clientX) / r.width, near = 14 * d.len / r.width, lane = ev.clientY < strip.getBoundingClientRect().top;
+    const s = stops.filter(x => x.kind === (lane ? "qa" : "mark") && Math.abs(x.t - t) <= near).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+    move(s ? s.t : t, s, true);
+  };
+  bar.addEventListener("pointermove", ev => { if (ev.pointerType !== "touch") from(ev); });
+  bar.addEventListener("pointerleave", () => { if (document.activeElement !== bar || !bar.matches(":focus-visible")) hide(); });
+  bar.addEventListener("click", ev => { from(ev); hide(); d.go(stop || {kind: "time", t: pos}); });
+  bar.addEventListener("focus", () => { if (bar.matches(":focus-visible")) move(pos, stop, true); });
+  bar.addEventListener("blur", hide);
+  bar.addEventListener("keydown", ev => {
+    const k = ev.key, fwd = k === "ArrowLeft" || k === "ArrowUp", back = k === "ArrowRight" || k === "ArrowDown";
+    if (k === "Escape" && !tip.hidden) { hide(); ev.stopPropagation(); return; }
+    if (k === "Enter" || k === " ") { ev.preventDefault(); hide(); d.go(stop || {kind: "time", t: pos}); return; }
+    if (!fwd && !back && k !== "Home" && k !== "End") return;
+    ev.preventDefault();
+    if (!stops.length) { move(k === "Home" ? 0 : k === "End" ? d.len : pos + (fwd ? 60 : -60), null, true); return; }
+    let i = stop ? stops.indexOf(stop) : -1;
+    if (k === "Home") i = 0; else if (k === "End") i = stops.length - 1;
+    else if (i >= 0) i += fwd ? 1 : -1;
+    else i = fwd ? stops.findIndex(x => x.t > pos - .5) : stops.filter(x => x.t < pos).length - 1;
+    const s = stops[Math.max(0, Math.min(stops.length - 1, i < 0 && fwd ? stops.length - 1 : i))]; move(s.t, s, true);
+  });
+  return host.axis = {
+    set(data) {
+      d = Object.assign({clock: 0, slides: [], marks: [], qa: []}, data); host.hidden = !(d.len > 0); if (host.hidden) return;
+      stops = [...d.slides.map(s => ({kind: "slide", t: s.t})), ...d.marks.map(t => ({kind: "mark", t})), ...d.qa.map(q => ({kind: "qa", t: q.t, i: q.i, q: q.q}))].sort((a, b) => a.t - b.t);
+      strip.replaceChildren(lit, slideTicks(d.slides.map(s => s.t), d.len), ...d.marks.map(t => atTime("bm", t, d.len, STAR)), cur);
+      bar.replaceChildren(strip, ...d.qa.map(q => atTime("bq", q.t, d.len, ASKED))); bar.classList.toggle("asked", d.qa.length > 0);
+      const step = d.len > 9000 ? 1800 : d.len > 2400 ? 900 : d.len > 900 ? 300 : 60, at = [];
+      for (let t = 0; t < d.len - step * .45; t += step) at.push(t);
+      scale.replaceChildren(...[...at, d.len].map(t => { const x = el("span", "ts", span(t)); x.style.setProperty("--x", pct(t, d.len).toFixed(2) + "%"); return x; }));
+      bar.setAttribute("aria-valuemax", String(Math.round(d.len))); hide(); move(Math.min(pos, d.len), null, false);
+    },
+    now(t) { const k = slideAt(t); lit.hidden = k < 0; pos = t; stop = null; move(t, null, false);
+      if (k >= 0) { const a = d.slides[k].t, b = k + 1 < d.slides.length ? d.slides[k + 1].t : d.len; lit.style.setProperty("--x", pct(a, d.len).toFixed(2) + "%"); lit.style.width = (pct(b, d.len) - pct(a, d.len)).toFixed(2) + "%"; } },
+    reset() { pos = 0; stop = null; lit.hidden = true; },
+  };
+}
+// what the axis shows, from a lecture's transcript: a live lecture's lines carry the hour, so the axis says it too
+function axisData(e, lines, qa) {
+  const slides = lines.filter(x => x.img).map(x => ({t: x.t, img: x.img})), said = lines.find(x => x.c), clockS = c => { const m = /^(\d+):(\d\d):(\d\d)$/.exec(c || ""); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null; };
+  const clock = said && e.kind === "live" ? Math.max(0, (clockS(said.c) || 0) - said.t) : 0;
+  const asked = (qa || []).map((q, i) => ({i, q: q.q, t: clockS(q.at) == null ? -1 : clockS(q.at) - clock}));
+  const len = Math.max(secOf(e.length), ...lines.map(x => x.t));
+  return {len, clock, slides, marks: lines.filter(markOf).map(x => x.t), qa: asked.filter(q => q.t >= 0 && q.t <= len)};
+}
+const lineAt = (lines, t) => { let r = lines[0]; for (const x of lines) if (x.t <= t + .5) r = x; return r; };
+let homeAxisKey = "";
+async function drawHomeAxis(e) {   // the last lecture's axis: at once from the list, then with the pictures and the questions from its transcript (read once per change)
+  const key = [e.f, e.mtime, e.marks, e.shots].join("|"); if (key === homeAxisKey) return; homeAxisKey = key;
+  const ax = timeAxis($("#resAxis")), hash = at => { location.hash = "t=" + encodeURIComponent(e.f) + (at == null ? "" : "&at=" + Math.max(0, Math.floor(at))); };
+  let lines = null;
+  const go = s => { if (s.kind === "qa") { pendingQa = s.i; hash(null); } else hash(s.kind === "mark" ? s.t - MARK_LEAD_S : lines && lines.length ? lineAt(lines, s.t).t : s.t); };
+  ax.reset(); ax.set({len: secOf(e.length), slides: (e.slides_at || []).map(t => ({t})), marks: e.marks_at || [], go});
+  let d; try { d = await api("/api/transcript?f=" + encodeURIComponent(e.f)); } catch (x) { return; }
+  if (key !== homeAxisKey || !d || d.none || !d.lines) return;
+  lines = d.lines; ax.set(Object.assign(axisData(e, d.lines, d.qa), {go}));
+}
+// the last lectures as a week of a timetable: this week, and while it is still empty, the last week that has lectures.
+// Friday and Saturday show only when they have one.
+let weekKey = "";
+function drawWeek(items) {
+  const day = e => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(e.when || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n), sunday = d => plus(d, -d.getDay());
+  const dated = items.filter(day), past = dated.filter(e => day(e) <= today), last = Math.max(...(past.length ? past : dated).map(day));
+  $("#hRecentSec").hidden = !dated.length; if (!dated.length) { weekKey = ""; return; }
+  const from = sunday(new Date(last)), weeks = Math.round((sunday(today) - from) / 6048e5);
+  $("#hWeekName").textContent = weeks === 0 ? "השבוע" : weeks === 1 ? "השבוע הקודם" : "השבוע של " + from.getDate() + "." + (from.getMonth() + 1) + (from.getFullYear() !== now.getFullYear() ? "." + from.getFullYear() : "");
+  const days = [0, 1, 2, 3, 4, 5, 6].map(k => ({d: plus(from, k), k, es: dated.filter(e => +day(e) === +plus(from, k)).sort((a, b) => (a.when > b.when) - (a.when < b.when))})).filter(x => x.k < 5 || x.es.length);
+  const key = JSON.stringify([+today, +from, days.map(x => x.es.map(e => [e.f, lecName(e), e.when, e.length, e.marks, e.shots]))]); if (key === weekKey) return; weekKey = key;   // (home is drawn again on every poll: nothing changed, nothing moves under the mouse)
+  $("#hRecent").style.setProperty("--days", days.length);
+  $("#hRecent").replaceChildren(...days.map(x => {
+    const li = el("li", x.es.length ? "" : "free"), h = el("h3", "", "יום " + WEEKDAY[x.k]); h.append(" ", el("span", "", x.d.getDate() + "." + (x.d.getMonth() + 1)));
+    if (+x.d === +today) { li.classList.add("today"); li.setAttribute("aria-current", "date"); }
+    li.append(h, ...x.es.map(e => {
+      const b = el("button", "slot"), course = e.course && e.course !== NO_COURSE ? e.course : "", name = el("b", "", lecName(e)), foot = el("span", "sf"); b.type = "button"; name.dir = "auto";
+      b.append(el("small", "", [e.when.slice(11, 16), lenWords(e.length)].filter(Boolean).join(" · ")), name);
+      if (course) { const c = el("small", "", course); c.dir = "auto"; b.append(c); }
+      if (secOf(e.length)) b.append(timeBand(e));
+      foot.append(starChip(e.marks), el("span", "go", "פתיחה")); b.append(foot);
+      b.setAttribute("aria-label", "פתיחה: " + [course, lecName(e), whenWords(e.when), lenWords(e.length), e.marks ? nMarks(e.marks) : ""].filter(Boolean).join(" · "));
+      b.addEventListener("click", () => { location.hash = "t=" + encodeURIComponent(e.f); }); return b;
+    })); return li;
+  }));
+}
+// the axis of the lecture that is open: a press shows the moment in the transcript, or the question in its tab
+let pastAxisF = "";
+function drawPastAxis() {
+  const ax = timeAxis($("#pastAxis")); if (pastAxisF !== pastFile) { ax.reset(); pastAxisF = pastFile; }
+  ax.set(Object.assign(axisData(pastData.entry, pastData.lines, pastQa), {go: s => s.kind === "qa" ? pastGoQa(s.i) : pastGoTime(s.kind === "mark" ? Math.max(0, s.t - MARK_LEAD_S) : s.t)}));
+}
+function pastGoTime(t) {
+  setPTab("study"); $("#pastTrFold").open = true;
+  if ($("#pastFind").value) { $("#pastFind").value = ""; filterLines("#pastLines", "#pastFind"); }   // (a search hides lines: the moment may be one of them)
+  const box = $("#pastLines"), kids = [...box.children].filter(y => y._x), li = kids.filter(y => y._x.t <= t + .5).pop() || kids[0]; if (!li) return;
+  box.querySelectorAll(".hit").forEach(y => y.classList.remove("hit")); li.classList.add("hit"); $("#pastAxis").axis.now(li._x.t);
+  li.scrollIntoView({block: "center"});
+}
+function pastGoQa(i) { const q = $("#pastQaList").children[i]; if (!q) return; setPTab("qa"); q.tabIndex = -1; q.focus({preventScroll: true}); q.scrollIntoView({block: "center"}); }
+let pendingTab = "", pendingAsk = "", pendingQa = -1;   // where the lecture page opens when it comes from elsewhere: the marks tab, or the question box
 // the transcription model of the chosen language: a recording or a video starts only when it is on the computer (the server downloads it when "start" is pressed)
 function drawModels(d) {
   const e = $("#recModel"); if (!e) return;
@@ -2788,7 +3107,7 @@ function lecInfo(e) {
   if (e.shots) bits.push(nSlide(e.shots));
   return bits.filter(Boolean);
 }
-function lecItem(e, withCourse) {
+function lecItem(e, withCourse, noDate) {
   const li = el("li");
   const k = el("span", "k"); k.innerHTML = e.kind === "yt"
     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>'
@@ -2800,7 +3119,7 @@ function lecItem(e, withCourse) {
   if (e.running) t.appendChild(el("span", "tag run", "פועל עכשיו"));
   else if (!e.complete) t.appendChild(el("span", "tag part", e.kind !== "rec" ? "לא הסתיים כרגיל" :
     (e.progress != null ? "תומלל " + e.progress + "%" : "השקפים לא הושלמו")));
-  const bits = lecInfo(e);   // date, length, slides - nothing else (the language and the lines are on the lecture's page)
+  const bits = lecInfo(noDate ? Object.assign({}, e, {when: ""}) : e);   // date, length, slides - nothing else (the language and the lines are on the lecture's page)
   const m = el("div", "m");
   const parts = [];   // each part keeps its dot and never breaks inside: on a narrow screen the "·" no longer hangs at the start of a line
   if (withCourse) {   // the course name leads to the course page
@@ -2835,9 +3154,26 @@ function drawLib() {
   list.hidden = false; $("#hits").hidden = true;
   const items = libItems.filter(e => !libCourse || e.course === libCourse);
   list.replaceChildren();
-  if (!items.length) { list.appendChild(el("li", "empty", libItems.length ? "עוד אין הרצאות בקורס הזה." : "עוד אין הרצאות. אחרי ההרצאה הראשונה היא תופיע כאן.")); return; }
-  const many = courses.length > 1 && !libCourse;
-  for (const e of items) list.appendChild(lecItem(e, many));
+  if (!items.length) { list.appendChild(el("p", "empty", libItems.length ? "עוד אין הרצאות בקורס הזה." : "עוד אין הרצאות. אחרי ההרצאה הראשונה היא תופיע כאן.")); return; }
+  const groups = new Map(), longest = Math.max(1, ...libItems.map(e => secOf(e.length)));
+  for (const e of items) { if (!groups.has(e.course)) groups.set(e.course, []); groups.get(e.course).push(e); }
+  for (const [course, es] of groups) {   // a course is a part of the ledger: its name leads to its page
+    const sec = el("section", "lgroup"), h = el("h2"), name = libCourse ? el("bdi", "", course) : el("a", "ctag", course);
+    if (!libCourse) { name.href = "#c=" + encodeURIComponent(course); name.title = "לדף הקורס"; name.dir = "auto"; }
+    h.append(name, el("small", "", nLec(es.length)));
+    const ol = el("ol"); ol.append(...es.map(e => ledgerItem(e, longest)));
+    sec.append(h, ol); list.appendChild(sec);
+  }
+}
+// a lecture as a row of the ledger: the date, the name with its details, the time band (as long as the lecture, against the longest one), the actions
+function ledgerItem(e, longest) {
+  const li = lecItem(e, false, true), m = /^(\d{4})-(\d\d)-(\d\d)/.exec(e.when || ""), d = el("span", "ld", m ? m[3] + "." + m[2] + (+m[1] !== new Date().getFullYear() ? "." + m[1].slice(2) : "") : "");
+  d.title = fmtDate(e.when);
+  li.querySelectorAll(".acts .btn:not(.quiet)").forEach(b => b.classList.add("ghost"));   // (one solid green on the page: "לדף הקורס")
+  const box = el("div", "lb"), len = secOf(e.length);
+  if (len) { const b = timeBand(e); b.style.width = Math.max(8, 100 * len / longest).toFixed(1) + "%"; box.appendChild(b); }
+  if (e.marks) box.appendChild(el("span", "sr-only", nMarks(e.marks)));
+  li.prepend(d); li.appendChild(box); return li;
 }
 function markText(text, words) {
   const span = el("span"); span.dir = "auto";
@@ -3396,7 +3732,7 @@ let pastData = null;
 async function openPast(f, at) {
   show("past"); if (pastAskBox && pastFile !== f) { pastAskBox.reset(); $("#sumLive").replaceChildren(); } pastFile = f; $("#pastTitle").textContent = "טוען..."; $("#pastLines").replaceChildren();
   let d; try { d = await api("/api/transcript?f=" + encodeURIComponent(f)); } catch (e) { d = {none: true}; }
-  if (d.none) { $("#pastTitle").textContent = "התמלול לא נמצא"; pendingTab = ""; if (pendingAsk === f) pendingAsk = ""; return; }
+  if (d.none) { $("#pastTitle").textContent = "התמלול לא נמצא"; pendingTab = ""; pendingQa = -1; $("#pastAxis").hidden = true; if (pendingAsk === f) pendingAsk = ""; return; }
   pastData = d; const e = d.entry; pastSummary = d.summary || ""; drawSummary();
   $("#pastDelShots").hidden = !d.lines.some(x => x.img);
   pastHasImgs = d.lines.some(x => x.img); drawMath();
@@ -3406,21 +3742,25 @@ async function openPast(f, at) {
   drawStudyWhere();
   $("#pastTitle").textContent = e.title;
   bidiJoin($("#pastSub"), [e.course && e.course !== NO_COURSE ? e.course : "", ...lecInfo(e)]);
+  drawPastAxis();
   $("#pastPlay").hidden = !(e.kind === "rec" && e.has_media);
   const box = $("#pastLines"), frag = document.createDocumentFragment();
   for (const x of d.lines) appendLine(frag, x);
   if (!d.lines.length) frag.appendChild(el("li", "note", "אין שורות בתמלול הזה."));
   box.replaceChildren(frag); box.scrollTop = 0;
   $("#pastTrCount").textContent = langName(e.lang) + " · " + nLine(e.lines);   // (what the line under the title no longer says: it is here, with the transcript)
-  $("#pastTrFold").open = at != null;   // the transcript opens when the student came to a moment in it
-  $("#pastAskFold").open = at == null;   // the free question is this tab's main action since the study cards left (6.12.2026): open, unless the student came to a moment in the transcript
+  const wide = matchMedia("(min-width:1001px)").matches;   // (wide: the transcript and the question sit side by side, both open)
+  $("#pastTrFold").open = wide || at != null;   // the transcript opens when the student came to a moment in it
+  $("#pastAskFold").open = wide || at == null;   // the free question is this tab's main action since the study cards left (6.12.2026): open, unless the student came to a moment in the transcript
   if (at != null) {
+    setPTab("study");   // (a lecture with questions opens on them; who came to a moment sees the moment)
     const li = [...box.children].find(x => x._x && x._x.t >= at - 0.5);
-    if (li) { li.classList.add("hit"); li.scrollIntoView({block: "center"}); }
+    if (li) { li.classList.add("hit"); li.scrollIntoView({block: "center"}); $("#pastAxis").axis.now(li._x.t); }
   }
   markEndSeen(f);   // (the lecture that just ended was opened: home goes back to a regular day)
   // from the home page's "ended" state: the marks tab, or the question box
   if (pendingTab) { setPTab(pendingTab === "marks" && pastMarkList.length ? "marks" : "study"); pendingTab = ""; }
+  if (pendingQa >= 0) { pastGoQa(pendingQa); pendingQa = -1; }
   if (pendingAsk === f) { pendingAsk = ""; $("#pastAskFold").open = true; const q = $("#pastAskFold").querySelector("textarea, input[type=text]"); if (q) { q.scrollIntoView({block: "center"}); q.focus(); } }
 }
 // the marks of this lecture: a tab beside the study tasks, with what was said just before each
@@ -3457,6 +3797,7 @@ function pastGoTo(label) {
 }
 function drawPastQa(qa) {
   pastQa = Array.isArray(qa) ? qa : [];
+  if (pastData && $("#pastAxis").axis && !$("#pastAxis").hidden) drawPastAxis();   // (a question just answered gets its marker)
   $("#ptQa").textContent = pastQa.length ? "(" + pastQa.length + ")" : "";
   document.querySelector('#pastTabs [data-pt="qa"]').hidden = !pastQa.length;
   $("#pastQaList").replaceChildren(...pastQa.map(it => {
