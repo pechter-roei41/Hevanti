@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -393,6 +394,103 @@ with sync_playwright() as p:
     pg.wait_for_timeout(200)
     check("waiting, 320 px: nothing scrolls sideways", pg.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
     close_waiting(pg)
+
+    # ---------- five small motions of 24.12.2026 ----------
+    GREEN = """v => { const t = document.createElement('i'); t.style.color = 'var(' + v + ')'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; }"""
+    OFF = (("system motion off", {"motion": "reduce"}), ("app motion off", {"still": True}))   # the two switches
+
+    # ---- 1. "התחלת הרצאה" answers the press ----
+    def quick(motion="no-preference", scheme="light", still=False, model="ready", tx=1):
+        """The quick-start window with a server of our own: start_live waits until the test answers it (pg.held), quick_close is counted."""
+        pg = b.new_context(viewport={"width": 440, "height": 560}, locale="he-IL", reduced_motion=motion, color_scheme=scheme).new_page()
+        pg.errs, pg.held, pg.closed, pg.model = [], [], [], model
+        pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+
+        def app_route(route):
+            resp = route.fetch()
+            d = resp.json()
+            d["models"] = {"he": {"state": pg.model}, "en": {"state": "ready"}}
+            d["still"] = still
+            d["a11y"] = {"tx": tx}
+            route.fulfill(response=resp, body=json.dumps(d))
+
+        def cmd_route(route):
+            a = json.loads(route.request.post_data)["action"]
+            if a == "start_live":
+                pg.held.append(route)
+                return
+            if a == "quick_close":
+                pg.closed.append(time.time())
+            route.fulfill(status=200, content_type="application/json", body='{"ok": true}')
+        pg.route("**/api/app*", app_route)
+        pg.route("**/api/cmd", cmd_route)
+        pg.goto(url + "/quick")
+        pg.wait_for_timeout(900)
+        pg.evaluate("setKind('he')")
+        return pg
+
+    GO = """() => { const g = document.querySelector('#go'), s = getComputedStyle(g), p = g.querySelector('path'), ps = p && getComputedStyle(p), r = g.getBoundingClientRect();
+      return {text: g.textContent, off: g.disabled, op: s.opacity, bg: s.backgroundColor, h: Math.round(r.height), check: !!p, anim: ps ? ps.animationName : '', dur: ps ? ps.animationDuration : '',
+              dash: ps ? ps.strokeDashoffset : '', side: document.documentElement.scrollWidth > document.documentElement.clientWidth, down: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+              fits: g.scrollWidth <= g.clientWidth}; }"""
+    for scheme in ("light", "dark"):
+        pg = quick(scheme=scheme)
+        rest = pg.evaluate(GO)
+        pg.click("#go")
+        pg.wait_for_timeout(100)
+        g = pg.evaluate(GO)
+        check(f"start, {scheme}: at once 'מתחיל...', not pressable, still the solid green, no check yet",
+              g["text"] == "מתחיל..." and g["off"] and g["op"] == "1" and g["bg"] == pg.evaluate(GREEN, "--accent") and not g["check"], g)
+        pg.wait_for_timeout(1900)
+        g = pg.evaluate(GO)
+        check(f"start, {scheme}: the look every 1.5 s does not write over it", g["text"] == "מתחיל..." and g["off"] and g["op"] == "1", g)
+        pg.held[0].fulfill(status=200, content_type="application/json", body='{"ok": true}')
+        pg.wait_for_function("document.querySelector('#go path')")
+        g = pg.evaluate(GO)
+        check(f"start, {scheme}: the server said yes: 'ההרצאה מתחילה' with a check that is drawn in 0.35 s", g["text"] == "ההרצאה מתחילה" and g["anim"] == "hv-draw" and g["dur"] == "0.35s" and g["off"], g)
+        t0 = time.time()
+        while not pg.closed and time.time() - t0 < 3:
+            pg.wait_for_timeout(30)
+        end = pg.evaluate(GO)
+        check(f"start, {scheme}: the window closes once the check is whole", len(pg.closed) == 1 and float(end["dash"].replace("px", "")) == 0, (pg.closed, end))
+        pg.wait_for_timeout(1700)
+        end = pg.evaluate(GO)
+        check(f"start, {scheme}: a later look changes nothing, and the button kept its size", end["text"] == "ההרצאה מתחילה" and end["h"] == rest["h"] and end["down"] == rest["down"], (rest, end))
+        check(f"start, {scheme}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+    for why, kw in OFF:
+        pg = quick(**kw)
+        pg.click("#go")
+        pg.wait_for_timeout(100)
+        pg.evaluate("window.timers = []; const st = window.setTimeout; window.setTimeout = (...a) => { if (a[0]) window.timers.push([a[1], String(a[0]).slice(0, 80)]); return st(...a); }")
+        pg.held[0].fulfill(status=200, content_type="application/json", body='{"ok": true}')
+        pg.wait_for_timeout(300)
+        g = pg.evaluate(GO)
+        check(f"start, {why}: the whole check at once, and the window closes with no timer", g["check"] and g["anim"] == "none" and float(g["dash"].replace("px", "")) == 0 and len(pg.closed) == 1 and pg.evaluate("window.timers") == [], (pg.evaluate("window.timers"), g, pg.closed))
+        pg.context.close()
+    for why, answer, then in (("an error", {"ok": False, "error": "משהו השתבש"}, "התחלת הרצאה"), ("the model is missing", {"ok": False, "model_missing": True}, "הורדת מודל")):
+        pg = quick()
+        pg.click("#go")
+        pg.wait_for_timeout(100)
+        if "model_missing" in answer:
+            pg.model = "missing"
+        pg.held[0].fulfill(status=200, content_type="application/json", body=json.dumps(answer))
+        pg.wait_for_timeout(500)
+        g = pg.evaluate(GO)
+        check(f"start, {why}: no check, the button is what it was and can be pressed, nothing closed", not g["check"] and g["text"].startswith(then) and not g["off"] and not pg.closed, (g, pg.closed))
+        if "error" in answer:
+            check("start, an error: the message shows", pg.inner_text("#msg") == "משהו השתבש")
+        pg.context.close()
+    pg = quick(tx=1.4)
+    a = pg.evaluate(GO)
+    pg.click("#go")
+    pg.wait_for_timeout(100)
+    m = pg.evaluate(GO)
+    pg.held[0].fulfill(status=200, content_type="application/json", body='{"ok": true}')
+    pg.wait_for_timeout(200)
+    z = pg.evaluate(GO)
+    check("start, text at 140%: the words fit in the button and the page does not get longer or wider", all(x["fits"] and x["h"] == a["h"] and x["down"] == a["down"] and x["side"] == a["side"] for x in (m, z)), (a, m, z))
+    pg.context.close()
 
     b.close()
 
