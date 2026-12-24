@@ -1,5 +1,5 @@
-"""The time-axis look (DESIGN.md, "The Time Axis"): home, my courses and a saved lecture.
-Checks: the times of the slides and marks in /api/library; the look is on for these three screens only; the week at home (this week; while
+"""The time-axis look (DESIGN.md, "The Time Axis").
+Checks: the times of the slides and marks in /api/library; the same ground on every screen; the week at home (this week; while
 it is empty, the last week with lectures; Friday only when it has one); the axis with the mouse (the hour and the slide's picture, a star,
 a question, a press) and with the keyboard; the ledger by course; nothing scrolls sideways at 320 px; no script errors.
 The server is real, with a made-up library. Needs Playwright and Edge or Chrome; skips when missing.
@@ -158,16 +158,28 @@ with sync_playwright() as p:
     check("week: an older week is named by its Sunday, and Friday shows when it has a lecture", w["name"] == "השבוע של 29.11" and len(w["days"]) == 6 and w["days"][5]["slots"], w)
     pg.context.close()
 
-    # ---- the look: these three screens only ----
+    # ---- one look on every screen of the app ----
     pg = home()
-    look = "document.documentElement.dataset.look || ''"
+    look = "[document.body, document.querySelector('header')].map(e => getComputedStyle(e).backgroundColor).join(' ')"
     got = {}
     for h in ("", "courses", "t=" + MATR, "c=אלגברה", "how", "settings", "live", ""):
         pg.evaluate("h => { location.hash = h; }", h)
         pg.wait_for_timeout(250)
         got[h] = pg.evaluate(look)
-    check("the look is on at home, in my courses and in a saved lecture, and off everywhere else",
-          got == {"": "axis", "courses": "axis", "t=" + MATR: "axis", "c=אלגברה": "", "how": "", "settings": "", "live": ""}, got)
+    check("every screen has the same ground and the same top band (nothing changes colour on the way from one to another)", set(got.values()) == {"rgb(255, 255, 255) rgb(220, 235, 223)"}, got)
+    pip = pg.evaluate("""async () => {
+        const i = document.createElement('iframe'); document.body.append(i);
+        Object.defineProperty(window, 'documentPictureInPicture', {value: {requestWindow: async () => i.contentWindow}, configurable: true});
+        await openFloat();
+        const d = i.contentDocument, cs = e => d.defaultView.getComputedStyle(e), look = () => [cs(d.body).backgroundColor, cs(d.body).color, cs(d.querySelector('.card')).borderRadius];
+        const day = look(); d.documentElement.dataset.theme = 'dark'; const night = look(); i.remove(); return [day, night]; }""")
+    check("the floating window that the browser opens keeps the notebook colours and corners, by day and at night",
+          pip == [["rgb(246, 243, 233)", "rgb(23, 38, 31)", "14px"], ["rgb(28, 27, 22)", "rgb(241, 236, 223)", "14px"]], pip)
+    pg.evaluate("location.hash = 'c=אלגברה'")
+    pg.wait_for_function("document.querySelectorAll('#cLib .band').length === 2", timeout=5000)
+    check("course page: its lectures are rows with their time band, the date beside them", pg.evaluate("[...document.querySelectorAll('#cLib .ld')].map(x => x.textContent)") == ["16.12", "13.12"])
+    pg.evaluate("location.hash = ''")
+    pg.wait_for_timeout(300)
 
     # ---- the axis at home, with the mouse ----
     AX = "#resAxis"
