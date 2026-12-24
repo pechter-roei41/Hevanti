@@ -783,6 +783,84 @@ with sync_playwright() as p:
         check(f"saved lecture, {why}: no script errors", pg.errs == [], pg.errs)
         pg.context.close()
 
+    # ---- 5. a first step that is done gets a check ----
+    def first_time(motion="no-preference", scheme="light", still=False, key=False, he="missing", gpu=False):
+        """The first screen with a made-up state; pg.app is changed by the test and looked at with LOOK5 through the page's own drawing."""
+        pg = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL", reduced_motion=motion, color_scheme=scheme).new_page()
+        pg.errs = []
+        pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+        pg.app = {"key": key, "he": he, "gpu": gpu}
+
+        def app_route(route):
+            try:
+                resp = route.fetch()
+                d = resp.json()
+                d["math"] = dict(d.get("math") or {}, has_key=pg.app["key"], ask=pg.app["key"], cli_ok=False)
+                d["models"] = {"he": {"state": pg.app["he"]}, "en": {"state": "missing"}}
+                d["gpu"] = {"cards": 1, "libs_ok": False, "state": ""} if pg.app["gpu"] else {"cards": 0}
+                d["key_nag"] = False
+                route.fulfill(response=resp, body=json.dumps(d))
+            except Exception:   # (the page is closing)
+                pass
+        pg.route("**/api/app*", app_route)
+        if still:
+            pg.add_init_script("localStorage.setItem('bzm.a11y', JSON.stringify({still: true}))")
+        pg.add_init_script("localStorage.setItem('bzm.consent', '1')")
+        pg.goto(url + "/")
+        pg.wait_for_selector("#hFirst:not([hidden])", timeout=8000)
+        pg.evaluate("document.querySelectorAll('.modal').forEach(m => m.hidden = true)")
+        return pg
+
+    STEPS = """() => Object.fromEntries(['stKey', 'stModel', 'stGpu', 'stFirst'].map(id => { const li = document.getElementById(id), n = li.querySelector('.hnum'), p = n.querySelector('path'), a = p && p.getAnimations()[0], body = [...li.children].find(x => !x.matches('.hstep') && x.offsetParent), o = body && body.getAnimations()[0];
+      return [id, {num: n.textContent, check: !!p, draw: a ? a.animationName + ' ' + a.effect.getComputedTiming().duration : '', dash: p ? getComputedStyle(p).strokeDashoffset : '', bg: getComputedStyle(n).backgroundColor, ink: p ? getComputedStyle(p).stroke : '',
+        open: o ? o.animationName + ' ' + o.effect.getComputedTiming().duration : '', cls: li.className, cur: li.getAttribute('aria-current')}]; }))"""
+    # the step ends the way it does in the app: the state changes, and the page draws itself
+    KEYED = "() => { app.math = Object.assign({}, app.math, {has_key: true, ask: true}); drawSetup(); drawHome(); setupFocus(); }"
+
+    for scheme in ("light", "dark"):
+        pg = first_time(scheme=scheme, gpu=True)
+        r = pg.evaluate(STEPS)
+        check(f"first steps, {scheme}: at the start every step has its number", [r[k]["num"] for k in ("stKey", "stModel", "stGpu", "stFirst")] == ["1", "2", "3", "4"] and not any(x["check"] for x in r.values()), r)
+        pg.focus("#setupGo")
+        pg.app["key"] = True
+        pg.evaluate(KEYED)
+        r = pg.evaluate(STEPS)
+        k, m = r["stKey"], r["stModel"]
+        check(f"first steps, {scheme}: the step is done: a check in place of the number, drawn in 0.35 s, in the ink of the green circle",
+              k["check"] and k["num"] == "" and k["draw"] == "hv-draw 350" and k["bg"] == pg.evaluate(GREEN, "--accent") and k["ink"] == pg.evaluate(GREEN, "--accent-ink"), k)
+        check(f"first steps, {scheme}: the next step opens and gets clear in 0.25 s, with its number", m["open"] == "ax-in 250" and m["cur"] == "step" and m["num"] == "2" and not m["check"], m)
+        check(f"first steps, {scheme}: the line 'מחובר' stays, the keyboard is on the next step, a screen reader hears that the step is done",
+              pg.is_visible("#stKeyDone") and pg.evaluate("document.activeElement.id") == "modelGo" and pg.inner_text("#stepSay") == "הצעד הושלם: חיבור לתשובות.", pg.evaluate("[document.activeElement.id, document.querySelector('#stepSay').textContent]"))
+        pg.wait_for_timeout(2500)   # (looks at the server come meanwhile)
+        pg.evaluate("drawSetup()")
+        r = pg.evaluate(STEPS)
+        check(f"first steps, {scheme}: at the end the plain look, and drawing again moves nothing", r["stKey"]["check"] and r["stKey"]["draw"] == "" and r["stKey"]["dash"] == "0px" and r["stModel"]["open"] == "" and "opened" not in r["stModel"]["cls"], r)
+        pg.click("#modelSkip")
+        r = pg.evaluate(STEPS)
+        check(f"first steps, {scheme}: a step that was skipped keeps its number, and nothing moves", r["stModel"]["num"] == "2" and not r["stModel"]["check"] and "done" in r["stModel"]["cls"] and r["stGpu"]["cur"] == "step" and r["stGpu"]["open"] == "", r)
+        check(f"first steps, {scheme}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+    pg = first_time(key=True)
+    r = pg.evaluate(STEPS)
+    check("first steps, a step that was done before the screen opened: the check is there, not drawn", r["stKey"]["check"] and r["stKey"]["draw"] == "" and r["stModel"]["open"] == "" and pg.inner_text("#stepSay") == "", r)
+    left = pg.evaluate("() => { app.models.he = {state: 'ready'}; drawSetup(); drawHome(); return [document.querySelector('#hFirst').hidden, document.querySelector('#hDay').hidden]; }")
+    check("first steps, the last step: the screen changes at once", left == [True, False], left)
+    pg.wait_for_timeout(100)
+    check("...and nothing is left waiting to move", pg.evaluate("document.querySelectorAll('.tick.hnum, .opened').length") == 0)
+    pg.context.close()
+    pg = first_time(he="checking")
+    pg.evaluate("() => { app.models.he = {state: 'ready'}; drawSetup(); }")
+    r = pg.evaluate(STEPS)
+    check("first steps, a model that was here all along and was only being looked for: the check is not drawn", r["stModel"]["check"] and r["stModel"]["draw"] == "", r["stModel"])
+    pg.context.close()
+    for why, kw in OFF:
+        pg = first_time(**kw)
+        pg.app["key"] = True
+        pg.evaluate(KEYED)
+        r = pg.evaluate(STEPS)
+        check(f"first steps, {why}: the whole check and the next step at once", r["stKey"]["check"] and r["stKey"]["draw"] == "" and r["stKey"]["dash"] == "0px" and r["stModel"]["open"] == "" and "opened" not in r["stModel"]["cls"], r)
+        pg.context.close()
+
     b.close()
 
 srv.stop() if hasattr(srv, "stop") else None

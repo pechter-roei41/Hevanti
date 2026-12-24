@@ -147,6 +147,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hsteps li:not(.done) > .hdone{display:none}
 .hsteps li.off > .row,.hsteps li.off > .hprog,.hsteps li.off > .capstat,.hsteps li.off > .hpaste{display:none}
 .hsteps li.done .hnum{background:var(--accent);color:var(--accent-ink)}
+.hnum svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24}
 .hdone{margin:0;color:var(--muted);overflow-wrap:anywhere}
 .hsteps li > .capstat:empty{display:none}
 .hprog{display:grid;gap:6px;min-width:0}
@@ -600,9 +601,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 @media (prefers-reduced-motion:no-preference){
   .lines li.sweep{animation:hv-sweep .6s cubic-bezier(.2,.8,.2,1)}
   .lines li.sweep .mstar{display:inline-block;animation:hv-pop .5s cubic-bezier(.2,.8,.2,1) .15s backwards}
+  .hnum.tick path{animation:hv-draw .35s cubic-bezier(.2,.8,.2,1) backwards}   /* a first step that has just been done: its check is drawn, and the step that opens gets clear */
+  .hsteps li.opened > :not(.hstep){animation:ax-in .25s cubic-bezier(.2,.8,.2,1)}
   .glide{transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1),height .28s cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes hv-sweep{from{background-size:0 100%}}
+@keyframes hv-draw{from{stroke-dashoffset:24}}
 @keyframes hv-pop{0%{transform:scale(.4)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
 /* the selected shape of the top tabs and of a choice group slides to the new place (glideGroup in the script); where it cannot be measured the buttons keep their own selected look */
 .glide-box{position:relative}
@@ -1529,6 +1533,7 @@ main .setpanel>.capcard.paused{padding:14px}
 <div class="sr-only" id="srLive" aria-live="polite"></div>
 <div class="big" id="big" hidden role="dialog" aria-modal="true" aria-label="צילום מסך מוגדל. Esc לסגירה" tabindex="-1"><button class="iconbtn bigx" id="bigX" type="button" aria-label="סגירה" title="סגירה (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><img alt="צילום מסך מוגדל"></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="sr-only" id="stepSay" role="status"></div>
 <div class="gone" id="gone" hidden><div><h1>האפליקציה סגורה</h1><p class="lead">כדי לפתוח אותה שוב: פותחים אותה מהקיצור של הבנתי (בתפריט התחל), או ב-Hevanti.bat אם הורדתם ZIP.<br>אפשר לסגור את הלשונית הזו.</p></div></div>
 
 <script src="/ask.js"></script>
@@ -1970,7 +1975,21 @@ function setupNeeds(d) {   // what the first run still asks for (the key step ha
 }
 function setupWanted(d) { const n = setupNeeds(d); return n.key || n.model || n.gpu; }
 let modelPct = 0, modelSig = "", modelSigAt = Date.now();
-function stepState(li, done, current) {
+// A step that was really done has a check instead of its number; one that was skipped keeps the number. The check is drawn only when the step
+// ends in front of the student: a step that was done before the page knew it (full was never false here) shows the finished check.
+const STEP_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let stepEnded = false;   // (a step ended in this drawing: the one that opens after it gets clear)
+function stepState(li, done, current, full) {   // full: true = really done, false = not yet, undefined = not known (the model is still being looked for)
+  const num = li.querySelector(".hnum"), seen = li.offsetParent !== null;
+  if (full && !num.firstElementChild) {
+    num.dataset.n = num.textContent; num.innerHTML = STEP_CHECK;
+    if (li._full === false && seen) {
+      stepEnded = true; num.classList.add("tick"); afterMotion(num, () => num.classList.remove("tick"));
+      $("#stepSay").textContent = "הצעד הושלם: " + num.nextSibling.textContent.trim() + ".";
+    }
+  } else if (!full && num.firstElementChild) num.textContent = num.dataset.n;
+  if (full != null) li._full = full;
+  if (current && stepEnded && seen && !li.hasAttribute("aria-current")) { li.classList.add("opened"); afterMotion(li, () => li.classList.remove("opened")); }
   li.classList.toggle("done", done); li.classList.toggle("off", !done && !current);
   li.setAttribute("aria-disabled", !done && !current ? "true" : "false");
   if (current) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
@@ -1978,14 +1997,15 @@ function stepState(li, done, current) {
 function drawSetup() {
   const d = app || {}, m = d.math || {}, need = setupNeeds(d), sk = setupSkipped(d);
   const keyDone = !need.key, modelDone = keyDone && !need.model, gpuOn = gpuStepWanted(d) || (sk.gpu && !!d.gpu && d.gpu.cards > 0);
+  stepEnded = false;
   // step 1: the answers
-  stepState($("#stKey"), keyDone, !keyDone);
+  stepState($("#stKey"), keyDone, !keyDone, d.math ? keyDone : undefined);
   const viaApp = m.cli_ok && (m.cli_apps || {})[m.via];
   $("#stKeyDone").textContent = viaApp ? "✓ מחובר: התשובות מגיעות מ‑" + viaApp.name + ", דרך המנוי שלך." : "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך.";
   if (keyDone && !$("#setupKeyStat").textContent.startsWith("המפתח לא")) $("#setupKeyStat").textContent = "";
   // step 2: the Hebrew model
   const he = (d.models && d.models.he) || {state: "checking"}, st = he.state;
-  stepState($("#stModel"), !need.model, keyDone && need.model);   // (marked done as soon as the model is there, also before step 1 is: laptop test 12.12.2026)
+  stepState($("#stModel"), !need.model, keyDone && need.model, st === "ready" ? true : MODEL_NOT_READY.includes(st) ? false : undefined);   // (marked done as soon as the model is there, also before step 1 is: laptop test 12.12.2026)
   $("#stModelDone").textContent = st === "ready" ? "✓ מודל העברית במחשב." : st === "downloading" ? "דילגתם, וההורדה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב, ואפשר גם בהגדרות ← מתקדם.";
   const down = st === "downloading";
   if (down) { const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || ""), of = /(\d+) מתוך (\d+)MB/.exec(he.msg || "");   // (no internet: "ירדו X מתוך YMB", no percent)
@@ -2008,7 +2028,7 @@ function drawSetup() {
   // step 3: the NVIDIA card (only when there is one that cannot be used yet)
   const g = d.gpu || {}, li = $("#stGpu");
   li.hidden = !gpuOn;
-  stepState(li, modelDone && !need.gpu, modelDone && need.gpu);
+  stepState(li, modelDone && !need.gpu, modelDone && need.gpu, g.state === "done");
   $("#stGpuDone").textContent = g.state === "done" ? "✓ הותקן. בפעם הבאה שתפתחו את הבנתי התמלול ירוץ על הכרטיס." : g.state === "installing" ? "דילגתם, וההתקנה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב.";
   $("#gpuStepStat").textContent = g.state === "installing" ? "מתקין... כ-1GB, כמה דקות. אפשר להמשיך בינתיים." : g.state === "failed" ? "ההתקנה לא הצליחה" + (g.msg ? ": " + g.msg : ".") + " אפשר לנסות שוב." : "";
   $("#gpuStepGo").hidden = g.state === "installing";
