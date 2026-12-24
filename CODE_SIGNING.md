@@ -56,7 +56,7 @@ Google may use what is sent to the Gemini API according to its own terms; see Go
 (the settings page and the guide say this too). The program does not transfer any other information to other networked
 systems.
 
-If you use "cloud sync" (off by default), the transcripts are written to a Google Drive or OneDrive folder on your
+If you turned on "cloud sync" in an earlier version (it is no longer offered), the transcripts are written to a Google Drive or OneDrive folder on your
 computer, and that service syncs them under its own terms.
 
 ## Checking a download, and antivirus warnings

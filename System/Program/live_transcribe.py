@@ -2173,8 +2173,7 @@ def changed_fraction(a, b, thresh=25):
 
 
 # --- the AI's window and Hevanti's own windows are not the lecture ---
-# With the recommended screen (the lecture on two thirds, the AI on a third) or the floating window, an answer
-# being written would look like a "new slide", and the chat would end up in the saved pictures. So the windows of
+# An answer being written in the floating window would look like a "new slide", and the chat would end up in the saved pictures. So the windows of
 # the AI apps/sites and of Hevanti that are in view are painted over (grey) before comparing and saving.
 # The name has to be a whole part of the title ("Claude", "My chat - Claude", "הבנתי · האפליקציה"), not a word inside it: a lecture
 # window called "Claude Shannon - Wikipedia" must not be painted grey (audit 12.11.2026, #9). Copilot, Perplexity, DeepSeek and NotebookLM too.
@@ -3550,7 +3549,7 @@ class MathError(Exception):
         super().__init__(text)
         self.wait = wait     # seconds to wait before trying again (0: don't)
         self.other = other   # this model is busy / gone / slow: another model may answer
-        self.kind = kind     # "quota": the free quota is used up - the page then offers another AI app; "net": never reached Google
+        self.kind = kind     # "quota": the free quota is used up - the page then offers to connect a subscription; "net": never reached Google
 
 
 def gemini_call(path, key, body=None, timeout=90):
@@ -3577,7 +3576,7 @@ def _net_error(e):
     reason = getattr(e, "reason", e)
     if isinstance(reason, ssl.SSLError) or "CERTIFICATE" in str(reason).upper() or "proxy" in str(reason).lower():
         return MathError("הרשת מתערבת בחיבור המאובטח ל-Google (למשל רשת של מוסד או סינון). אם הרשת מבקשת להתחבר, "
-                         "התחברו אליה בדפדפן ונסו שוב. אפשר גם לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.", 60, kind="net")
+                         "התחברו אליה בדפדפן ונסו שוב. אפשר גם לנסות רשת אחרת.", 60, kind="net")
     return None
 
 
@@ -3615,7 +3614,7 @@ def _gemini_error(code, raw):
         wait = min(int(float(m.group(1))) + 1, 300) if m else 65
         return MathError("הגעת למכסה החינמית של Gemini לדקה הזו.", wait, other=True, kind="quota")
     if code == 407:   # a proxy that wants a sign-in, not Google
-        return MathError("הרשת דורשת הזדהות בשרת הביניים (פרוקסי) לפני שאפשר להגיע ל-Google. אפשר לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.")
+        return MathError("הרשת דורשת הזדהות בשרת הביניים (פרוקסי) לפני שאפשר להגיע ל-Google. אפשר לנסות רשת אחרת.")
     if code == 404:
         return MathError("המודל הזה של Gemini כבר לא זמין.", other=True)
     key_bad = "API_KEY_INVALID" in reasons or "api key not valid" in low or "api key expired" in low or "api_key_invalid" in raw.lower()
@@ -3696,7 +3695,6 @@ class MathReader(threading.Thread):
                                          models=cli_model_list(k)) for k, v in CLI_APPS.items() if k not in CLI_HIDDEN},
                     "cli_jobs": cli_jobs(),
                     "notes": str(s.get("notes") or ""),
-                    "external": bool(load_settings().get("external_ai", False)),   # the copy-to-ChatGPT/Gemini/Claude buttons: off until chosen in the settings
                     "waiting": self.q.qsize(), "done": self.done, "skipped": self.skipped, "error": self.error,
                     "today": usage_today()}
 
@@ -7391,9 +7389,8 @@ CONNECT_NEXT = {
     "chatgpt": "מחובר. עכשיו סגרו את ChatGPT למחשב ופתחו אותו שוב, עברו למצב Codex, ושאלו שם "
                "\"מה המרצה אמר עכשיו?\". (צריך את ChatGPT ל-Windows מ-chatgpt.com/download.)",
     "gemini": "מחובר ל-Antigravity CLI (Gemini בחלון פקודות, agy). בדף של כל קורס יש \"פתיחת Gemini בקורס\": "
-              "חלון פקודות נפתח בשליש המסך, כבר בתוך הקורס. בפעם הראשונה הוא שואל אם לאשר את הכלים של הבנתי - אשרו תמיד. "
+              "חלון פקודות נפתח כבר בתוך הקורס. בפעם הראשונה הוא שואל אם לאשר את הכלים של הבנתי - אשרו תמיד. "
               "אין עדיין Antigravity CLI? פעם אחת ב-PowerShell: irm https://antigravity.google/cli/install.ps1 | iex . "
-              "(האפליקציה והאתר של Gemini עוד לא קוראים מהמחשב ב-Windows: בשבילם יש \"סנכרון לענן\".)",
 }
 
 
@@ -7407,84 +7404,6 @@ def connect_app(app, on=True):
         out["next"] = CONNECT_NEXT[app] if on else "החיבור הוסר. כדי שזה ייכנס לתוקף: סגרו ופתחו שוב את " + \
             {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini (agy)"}[app] + "."
     return out
-
-
-# --- the AI apps installed on this computer: the "ChatGPT / Gemini / Claude" buttons open the app when there is one ---
-# Found by their name in the Start menu (Get-StartApps): this covers Store apps, installed programs and web apps that
-# were installed from the browser alike, and each is opened the way the Start menu opens it.
-AI_APP_NAMES = {"claude": ("claude",), "chatgpt": ("chatgpt",), "gemini": ("gemini", "google gemini")}
-_AI_APPS = {"ids": {}, "at": 0.0, "busy": False}
-_AI_APPS_LOCK = threading.Lock()
-
-
-def find_ai_apps():
-    """{"claude": "<AppID>", ...} for the AI apps in the Start menu."""
-    fake = os.environ.get("BZM_FAKE_APPS")   # tests: "claude,gemini"
-    if fake is not None:
-        return {a: "fake!" + a for a in fake.split(",") if a in AI_APP_NAMES}
-    if os.name != "nt":
-        return {}
-    import subprocess
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-                            "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress"],
-                           capture_output=True, timeout=30, creationflags=0x08000000)  # CREATE_NO_WINDOW
-        items = json.loads(r.stdout.decode("utf-8", "replace").strip() or "[]")
-    except Exception:
-        return {}
-    if isinstance(items, dict):
-        items = [items]
-    out = {}
-    for app, names in AI_APP_NAMES.items():
-        for it in items if isinstance(items, list) else []:
-            if isinstance(it, dict) and str(it.get("Name") or "").strip().lower() in names and it.get("AppID"):
-                out[app] = str(it["AppID"])
-                break
-    return out
-
-
-def refresh_ai_apps():
-    try:
-        ids = find_ai_apps()
-    except Exception:
-        ids = {}
-    with _AI_APPS_LOCK:
-        _AI_APPS.update(ids=ids, at=time.time(), busy=False)
-
-
-def ai_apps_status():
-    """{"claude": True, ...} - looked up again in the background every 10 minutes (an app may be installed meanwhile)."""
-    with _AI_APPS_LOCK:
-        stale = not _AI_APPS["busy"] and time.time() - _AI_APPS["at"] > 600
-        if stale:
-            _AI_APPS["busy"] = True
-        ids = dict(_AI_APPS["ids"])
-    if stale:
-        threading.Thread(target=refresh_ai_apps, daemon=True).start()
-    return {a: a in ids for a in AI_APP_NAMES}
-
-
-def open_ai_app(app):
-    """Open the installed app of this AI. False when it is not installed (the page then opens the website)."""
-    with _AI_APPS_LOCK:
-        aid = _AI_APPS["ids"].get(str(app or ""))
-    if not aid:
-        return False
-    if aid.startswith("fake!"):
-        try:
-            with open(os.path.join(LOCAL_DIR, "opened_apps.txt"), "a", encoding="utf-8") as f:
-                f.write(aid[5:] + "\n")
-        except OSError:
-            pass
-        return True
-    import subprocess
-    try:
-        subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + aid], close_fds=True)
-        return True
-    except OSError:
-        save_error("open ai app")
-        return False
 
 
 def refresh_connections():
@@ -7520,8 +7439,6 @@ def refresh_connections():
 #   * AI websites and apps that cannot read this computer (a ChatGPT project, Gemini): "sync to the cloud" copies
 #     each course's "now" file and all its transcripts into the student's Google Drive (or OneDrive) folder, which
 #     those AIs read from their Drive connection, at the moment of the question.
-# A project link per course and AI (saved in the course folder) makes the AI button open THAT project, on a third
-# of the screen, beside the lecture.
 COURSE_AI_FILE = ".hevanti_ai.json"     # {"claude": "<project link>", "chatgpt": ..., "gemini": ...}
 COURSE_NOW_NAME = "now_watching.txt"     # a copy of now_watching.txt in the course folder (hidden), for that course
 AI_FILE_NAMES = ("AGENTS.md", "GEMINI.md", "CLAUDE.md")   # Codex / agy, Gemini, Claude read these in a folder
@@ -7553,17 +7470,13 @@ minutes, answer normally and say so; if no lecture is running, answer normally a
 what the lecturer said.
 
 When the student asks about this course or about the lecture ("מה הוא אמר עכשיו?", "מה כתוב בשקופית?",
-"לא הבנתי את החלק האחרון", "תכין לי מבחן תרגול"):
+"לא הבנתי את החלק האחרון"):
 - Use the Hevanti tools (MCP server "hevanti") and ALWAYS pass course="{course}":
   `now` first for anything about the current lecture; `transcript` for a lecture of this course (default: the
-  newest; whole_course=true for all of them - exam prep, summaries, flashcards; part=2,3... when it is long);
+  newest; whole_course=true for all of them; part=2,3... when it is long);
   `slide` for the slide at a time; `search` to find words; `moment` to find where a topic was explained (ranked,
   with time, context and slide); `lectures` for the list.
-- Three ready-made requests (Claude for desktop also lists them as prompts "exam", "summary", "find_moment"):
-  * "תכין מבחן דמה" - `transcript` with whole_course=true, read ALL the parts, then write ~8 questions only from
-    what was taught (explanations, calculations, one trap); show only the exam, no answers. When the student
-    answers: grade each (right / missing / wrong) with a score. On "פתרון": full solutions, each with its source -
-    lecture and time [h:mm:ss] - where it was taught.
+- Two ready-made requests (Claude for desktop also lists them as prompts "summary", "find_moment"):
   * "סכם הרצאה" - the lecture (default: the open one, or the newest) in full: one paragraph on the subject, the
     topics in order with time stamps, formulas and the example solved, "what the lecturer stressed", what in the
     transcript is unclear, and 5 questions for self-check. Only what was said or shown.
@@ -7660,10 +7573,10 @@ def project_instructions(course, app):
     """The text to paste ONCE into the course's project (Claude project, ChatGPT project, Gem)."""
     mirror = mirror_root()
     cloud = (f'בתיקייה "{MIRROR_DIR_NAME}/{clean_name(course)}" ב-Google Drive' if mirror else
-             "בתיקיית הסנכרון לענן של הבנתי (עוד לא הופעלה: \"סנכרון לענן\" בחיבור AI)")
+             "בתיקיית הסנכרון לענן של הבנתי (לא מופעלת)")
     if app == "claude":
         return (f'הפרויקט הזה הוא הקורס "{course}". ההרצאות שלו בהבנתי (Hevanti), שמחובר אליך בכלים של hevanti.\n'
-                f'בכל שאלה על הקורס או על ההרצאה ("מה הוא אמר עכשיו?", "מה כתוב בשקופית?", "תכין מבחן תרגול"): '
+                f'בכל שאלה על הקורס או על ההרצאה ("מה הוא אמר עכשיו?", "מה כתוב בשקופית?"): '
                 f'להשתמש בכלים של hevanti ותמיד לתת course="{course}". קודם now על מה שקורה עכשיו; transcript '
                 'להרצאה של הקורס (whole_course=true לכל הקורס, part=2,3 כשארוך); slide לשקופית; search לחיפוש.\n'
                 "לענות בעברית, צעד אחר צעד, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. התמלול אוטומטי: מילה מוזרה היא כנראה "
@@ -7673,7 +7586,7 @@ def project_instructions(course, app):
             "מהשקופית שעל המסך. מתעדכן כל כמה שניות.\n"
             '- "כל ההרצאות.txt": כל ההרצאות של הקורס, מהישנה לחדשה.\n'
             "בכל שאלה על ההרצאה (\"מה הוא אמר עכשיו?\", \"לא הבנתי את החלק האחרון\") - לפתוח מחדש את הגרסה הנוכחית של "
-            '"עכשיו.txt" מ-Google Drive לפני שעונים, גם אם כבר נפתח קודם בשיחה. למבחן דמה, לסיכום ולדף נוסחאות - '
+            '"עכשיו.txt" מ-Google Drive לפני שעונים, גם אם כבר נפתח קודם בשיחה. לשאלה על כל הקורס או לסיכום - '
             '"כל ההרצאות.txt".\n'
             "לענות בעברית, צעד אחר צעד, בלי מונחים באנגלית אלא אם המרצה אמר או כתב אותם באנגלית. התמלול אוטומטי: מילה מוזרה היא כנראה "
             "טעות תמלול.")
@@ -9638,64 +9551,6 @@ def _mini_button_click():
     toggle_mini()
 
 
-# --- the AI's window on a third of the screen, beside the lecture ---
-def place_window_left_third(match, timeout=10.0):
-    """Windows: move the newest window whose title matches to the left third of the main screen (the lecture
-    keeps the right two thirds - the layout the guide recommends). Waits for it to appear. True when moved."""
-    if os.name != "nt":
-        return False
-    import ctypes
-    from ctypes import wintypes
-    user32 = ctypes.WinDLL("user32")
-    HWND = wintypes.HWND
-    user32.GetWindowTextW.argtypes = [HWND, wintypes.LPWSTR, ctypes.c_int]
-    user32.IsWindowVisible.argtypes = [HWND]
-    user32.ShowWindow.argtypes = [HWND, ctypes.c_int]
-    user32.MoveWindow.argtypes = [HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.BOOL]
-    user32.SetForegroundWindow.argtypes = [HWND]
-    area = wintypes.RECT()
-    if not user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):   # SPI_GETWORKAREA: without the taskbar
-        return False
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        found = []
-
-        def each(hwnd, _):
-            try:
-                if user32.IsWindowVisible(hwnd):
-                    buf = ctypes.create_unicode_buffer(300)
-                    user32.GetWindowTextW(hwnd, buf, 300)
-                    if buf.value and match(buf.value):
-                        found.append(hwnd)
-            except Exception:
-                pass
-            return True
-
-        user32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, HWND, wintypes.LPARAM)(each), 0)
-        if found:
-            h = found[0]   # EnumWindows lists from the top: the one just opened or brought forward
-            w = (area.right - area.left) // 3
-            user32.ShowWindow(h, 9)   # SW_RESTORE: a maximized window does not move
-            user32.MoveWindow(h, area.left, area.top, w, area.bottom - area.top, True)
-            user32.SetForegroundWindow(h)
-            return True
-        time.sleep(0.4)
-    return False
-
-
-AI_WINDOW_TITLE = {"claude": re.compile(r"^Claude\b"), "chatgpt": re.compile(r"^ChatGPT\b|^Codex\b"),
-                   "gemini": re.compile(r"Gemini|Antigravity|agy\b")}
-
-
-def open_ai_app_placed(app):
-    """open_ai_app, and its window on the left third (in the background: it takes a few seconds to appear)."""
-    ok = open_ai_app(app)
-    if ok and os.name == "nt" and load_settings().get("place_ai", True):
-        rx = AI_WINDOW_TITLE.get(app)
-        threading.Thread(target=place_window_left_third, args=(rx.search,), daemon=True).start()
-    return ok
-
-
 def course_ai_info(course):
     """Everything the course page shows about the course's AI."""
     return {"links": course_ai_links(course), "folder": course_dir(course),
@@ -11308,7 +11163,7 @@ class App:
                     "screens": SCREEN_ENABLED, "capture": capture_control().public(), "math": math_reader().status(), "gpu": gpu_public(), "ocr": ocr_public(), "models": model_public(progress),
                     "product": PRODUCT, "migrated": self.migrated,
                     "course": load_settings().get("course") or "", "connect": self.connect_info(),
-                    "ai_apps": ai_apps_status(), "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID,
+                    "update": self.update, "theme": ui_theme(), "still": bool(load_settings().get("a11y_still")), "a11y": a11y_view(), "save_failed": save_failed_public(), "settings_damaged": settings_damage_public(), "mark_n": self.mark_n, "saved_n": self.saved_n, "run": RUN_ID,
                     "catchup": {"left_s": int(CATCHUP["left_s"]), "working": CATCHUP["working"]},
                     "consent": bool(load_settings().get("consent_ok")),
                     "live_panel": load_settings().get("live_panel") is True}
@@ -11640,13 +11495,8 @@ class App:
             return self.change_lecture(a, d)
         if a == "delete_course":
             return self.delete_course(clean_name(d.get("course"), NO_COURSE))
-        if a == "open_ai_app":
-            return {"ok": open_ai_app_placed(d.get("app"))}
         if a == "set_mirror":
             return set_mirror(d.get("path"))
-        if a == "place_ai":
-            save_settings(place_ai=bool(d.get("on")))
-            return {"ok": True}
         if a == "check_updates":
             save_settings(check_updates=bool(d.get("on")))
             return {"ok": True}
@@ -11668,9 +11518,6 @@ class App:
             return {"ok": True, "gpu": gpu_public()}
         if a == "key_nag_seen":   # the page showed the "a key is a must" dialog of this launch: not again until the next launch
             self.key_nag = False
-            return {"ok": True}
-        if a == "external_ai":   # show the buttons that copy a question to another AI (off by default: answers are inside Hevanti)
-            save_settings(external_ai=bool(d.get("on")))
             return {"ok": True}
         if a in ("connect", "disconnect"):
             out = connect_app(d.get("app"), a == "connect")
@@ -12942,13 +12789,11 @@ def _app_handler():
                     return self._json({"name": c, "glossary": glossary_text(c), "ai": course_ai_info(c),
                                        "syllabus": syllabus_info(c)})
                 if p == "/api/mirror":
-                    return self._json(dict(mirror_status(), place_ai=load_settings().get("place_ai", True),
-                                           mini_auto=bool(load_settings().get("mini_open_start", False)), mini_opacity=mini_opacity(),
+                    return self._json(dict(mirror_status(), mini_auto=bool(load_settings().get("mini_open_start", False)), mini_opacity=mini_opacity(),
                                            mini_btn_corner=mini_btn_corner(),
                                            quick_start=load_settings().get("quick_start", True),
                                            check_updates=load_settings().get("check_updates", True),
-                                           math_every=bool(load_settings().get("math_every_slide", False)),
-                                           external_ai=bool(load_settings().get("external_ai", False))))
+                                           math_every=bool(load_settings().get("math_every_slide", False))))
                 if p == "/api/diag":   # "report a problem": shown to the student, who copies it into a report
                     return self._json({"text": diag_text(), "issues": f"https://github.com/{GITHUB_REPO}/issues/new", "mail": REPORT_EMAIL, "version": VERSION})
                 if p == "/api/marks":   # the marked moments of a course
@@ -13026,10 +12871,6 @@ def _app_handler():
                         self.close_connection = True
                         return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר."}, 413)
                     return self._ask(d)
-                if p == "/api/mini_context":   # the small window: the text to COPY to another AI app - the question with the last minutes. Sends nothing.
-                    d = self._body_json()
-                    question, minutes = mini_question(d)
-                    return self._json({"context": mini_context(question, minutes or ASK_MINUTES)})
                 d = self._body_json()  # always read it: the connection is reused
                 if d.get("_too_big"):
                     self.close_connection = True   # (the rest of the body is unread)
@@ -13139,7 +12980,7 @@ def _app_handler():
                 if pieces is None and not via:
                     raise quota_err or last_err or MathError("Gemini לא ענה.")   # (the quota is what one can act on)
             except MathError as e:
-                q = e.kind == "quota"   # the free quota is used up: the page offers to go on in another AI app
+                q = e.kind == "quota"   # the free quota is used up: the page offers to connect a subscription
                 if tries or via:   # (a question that reached Gemini or the CLI and got no answer: "Report a problem" showed "(אין)" after
                     # four failed tries in the no-GPU laptop test, 17.12.2026. What failed and how long, never the question.)
                     save_error_text("שאלה בלי תשובה", f"{e} · {what} · {time.monotonic() - started:.1f}s" +
@@ -14122,9 +13963,6 @@ def main():
     threading.Thread(target=check_update, daemon=True).start()
     threading.Thread(target=refresh_connections, daemon=True).start()
     threading.Thread(target=drop_old_mini_profile, daemon=True).start()   # (it moved out of Documents in 2.11)
-    with _AI_APPS_LOCK:
-        _AI_APPS["busy"] = True
-    threading.Thread(target=refresh_ai_apps, daemon=True).start()
     last = clean_name(load_settings().get("course"), NO_COURSE)
     if act["kind"] == "live":
         APP.start("live", act["lang"], run_live, act["lang"], last, course=last)

@@ -145,7 +145,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # --- ready-made requests as MCP prompts ---
     msgs = [{"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
             {"jsonrpc": "2.0", "id": 1, "method": "prompts/list"},
-            {"jsonrpc": "2.0", "id": 2, "method": "prompts/get", "params": {"name": "exam", "arguments": {"course": "סטטיקה", "count": "12"}}},
+            {"jsonrpc": "2.0", "id": 2, "method": "prompts/get", "params": {"name": "summary", "arguments": {"course": "סטטיקה"}}},
             {"jsonrpc": "2.0", "id": 3, "method": "prompts/get", "params": {"name": "summary", "arguments": {"course": S, "lecture": "10-12"}}},
             {"jsonrpc": "2.0", "id": 4, "method": "prompts/get", "params": {"name": "find_moment", "arguments": {"topic": "מומנט התמד"}}},
             {"jsonrpc": "2.0", "id": 5, "method": "prompts/get", "params": {"name": "nothing", "arguments": {}}}]
@@ -159,10 +159,10 @@ with tempfile.TemporaryDirectory() as tmp:
     def ptext(i):
         return P[i]["result"]["messages"][0]["content"]["text"]
     check("prompts: capability announced", "prompts" in P[0]["result"]["capabilities"])
-    check("prompts: the three requests are listed",
-          [p["name"] for p in P[1]["result"]["prompts"]] == ["exam", "summary", "find_moment"])
-    check("prompt exam: the course name is resolved and the count used",
-          f"'{S}'" in ptext(2) and "12 questions" in ptext(2) and "whole_course=true" in ptext(2), ptext(2))
+    check("prompts: the two requests are listed",
+          [p["name"] for p in P[1]["result"]["prompts"]] == ["summary", "find_moment"])
+    check("prompt summary: the course name is resolved",
+          f"'{S}'" in ptext(2), ptext(2))
     check("prompt summary: the lecture is passed on", "lecture='10-12'" in ptext(3), ptext(3))
     check("prompt find_moment: the topic is used, no course is allowed", "מומנט התמד" in ptext(4) and "`moment`" in ptext(4), ptext(4))
     check("prompts: an unknown one is an error", "error" in P[5])

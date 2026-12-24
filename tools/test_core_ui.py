@@ -110,10 +110,9 @@ with sync_playwright() as p:
     check("the marks are in one place: no study card for them, and no list of waiting marks in the Q&A tab",
           pg.evaluate("document.querySelector('#studyMarks')") is None and pg.evaluate("document.querySelector('#pastPending')") is None
           and pg.evaluate("document.querySelector('#pastStudy')") is None and pg.evaluate("document.querySelectorAll('[data-study], .tile').length") == 0)
-    check("no study cards (6.12.2026): the lecture tab is 'ההרצאה', and one line says a summary or an exam is made in the student's AI app",
+    check("no study cards (6.12.2026): the lecture tab is 'ההרצאה', and nothing sends the student to another AI app",
           pg.evaluate("document.querySelector('#pastTabs [data-pt=study]').textContent") == "ההרצאה"
-          and "באפליקציית ה‑AI שלך" in pg.evaluate("document.querySelector('#studyLine').textContent")
-          and pg.evaluate("!!document.querySelector('#studyLine').offsetParent"))
+          and pg.evaluate("!document.querySelector('#studyLine') && !document.querySelector('#conn') && !document.querySelector('#connBtn') && !document.querySelector('#extAi')"))
     pg.click("[data-pt=marks]")
     check("...the marks tab lists each mark with 'in the transcript' and 'explain'", pg.evaluate("document.querySelectorAll('#pastMkList .mk').length") == 2
           and pg.evaluate("[...document.querySelectorAll('#pastMkList .mk')].every(r => r.querySelectorAll('button').length === 2 && r.querySelectorAll('button')[1].textContent === 'הסבר')"))
@@ -384,20 +383,13 @@ with sync_playwright() as p:
     pg.evaluate("""() => { window.__d = document.createElement('div'); document.body.appendChild(window.__d);
       window.__a = BZMAsk.mount(window.__d, {context: q => q, toast() {}}); }""")
     vis = "() => [...__d.querySelectorAll('.ais button')].filter(b => !b.hidden).map(b => b.textContent)"
-    pg.evaluate("BZMAsk.setBuiltin(false); BZMAsk.setExternal(false)")
+    pg.evaluate("BZMAsk.setBuiltin(false)")
     names = pg.evaluate(vis)
     check("ask box without a key: no copy buttons (another AI is only for a used-up quota), and one line with a button to the key (Roei, 13.12.2026)",
           names == [] and not pg.evaluate("__d.querySelector('.keyrow').hidden") and "מפתח" in pg.evaluate("__d.querySelector('.keyrow').textContent")
           and pg.evaluate("__d.querySelector('textarea').hidden"), names)
-    pg.evaluate("BZMAsk.setBuiltin(false); BZMAsk.setExternal(true)")
-    names = pg.evaluate(vis)
-    check("no key, but copying chosen in the settings: the copy buttons are there, and it says where to get the key", "ChatGPT" in names and "תשובה כאן" not in names
-          and "מפתח" in pg.evaluate("__d.querySelector('p.hint').textContent"), names)
-    pg.evaluate("BZMAsk.setBuiltin(true); BZMAsk.setExternal(false)")
+    pg.evaluate("BZMAsk.setBuiltin(true)")
     check("ask box with a key: only 'answer here' (answers are inside Hevanti)", pg.evaluate(vis) == ["תשובה כאן"], pg.evaluate(vis))
-    pg.evaluate("BZMAsk.setExternal(true)")
-    check("ask box with a key and 'external AI' on: the copy buttons come back", {"תשובה כאן", "ChatGPT", "Gemini", "Claude"} <= set(pg.evaluate(vis)), pg.evaluate(vis))
-    pg.evaluate("BZMAsk.setExternal(false)")
     check("ask box: no paid-plan question any more (the key is a must, 12.12.2026)", pg.evaluate("!('setPlan' in BZMAsk) && !__d.querySelector('.plan')"))
 
     # ---- own instructions for the answers (Settings) ----
@@ -507,7 +499,7 @@ with sync_playwright() as p:
         if d["session"]:   # (a lecture that has been transcribing for 2 minutes; "fresh": 4 seconds; "loading": the model is still loading)
             d["session"].update(ready=not mini_state.get("loading"), ready_at=time.time() - (4 if mini_state.get("fresh") else 120), quick_stop_s=10)
             d["session"].update(mini_state.get("sess", {}))   # (a test may change the course or the title)
-        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"], external=bool(mini_state.get("external")))
+        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"])
         if "run" in mini_state:
             d["run"] = mini_state.pop("run")   # (once: one look at Hevanti that says another run)
         if mini_state.get("stopping") and d["session"]:
@@ -870,14 +862,6 @@ with sync_playwright() as p:
     mini.wait_for_timeout(500)
     check("floating window, no key: 'paste a key' opens the app on the settings, and the window steps aside",
           any(m.get("action") == "open_settings" for m in marked) and any(m.get("action") == "hide_mini" for m in marked), marked)
-    marked.clear()
-    mini_state["external"] = True   # (copying to another AI chosen in the settings)
-    mini.evaluate("pollApp()")
-    mini.wait_for_selector("button[data-ai=gemini]", state="visible", timeout=10000)
-    mini.fill("textarea", "מה זה?")
-    mini.click("button[data-ai=gemini]")
-    mini.wait_for_timeout(1500)
-    check("floating window: choosing Gemini hides the floating window", any(m.get("action") == "hide_mini" for m in marked), marked)
     check("floating window: no script errors", errs == [], errs)
 
     # ---- 17.11.2026: no key is the home page's first state (it replaced the missing-key bar and the first-start popup) ----
@@ -967,23 +951,20 @@ with sync_playwright() as p:
         cp.goto(url + "/")
         cp.wait_for_timeout(900)
         cp.evaluate(f"""() => {{ document.documentElement.dataset.theme = '{theme}'; document.querySelectorAll('.modal').forEach(m => m.hidden = true);
-            localStorage.setItem('bzm.ai', 'claude');
             window.__d = document.createElement('div'); document.body.appendChild(window.__d);
-            window.__a = BZMAsk.mount(window.__d, {{context: q => q, toast() {{}}}}); BZMAsk.setBuiltin(true); BZMAsk.setExternal(true); }}""")
+            window.__a = BZMAsk.mount(window.__d, {{context: q => q, toast() {{}}}}); BZMAsk.setBuiltin(true); }}""")
         cp.evaluate("__a.askHere('שאלה')")
         r = cp.evaluate("""() => { const col = v => { const i = document.createElement('i'); i.style.background = v; document.body.appendChild(i); const c = getComputedStyle(i).backgroundColor; i.remove(); return c; };
             const soft = col('var(--accent-soft)'), green = col('var(--accent)'), yellow = col('var(--mark)');
             const m = document.createElement('mark'); m.textContent = 'x'; document.body.appendChild(m); const ms = getComputedStyle(m); const mark = {bg: ms.backgroundColor, shadow: ms.boxShadow}; m.remove();
             const q = getComputedStyle(__d.querySelector('.qa .q')).backgroundColor;
-            const last = __d.querySelector('.ais button.last'), ls = last && getComputedStyle(last), la = last && getComputedStyle(last, '::after').content;
             const rules = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } }).filter(r => r.selectorText && r.selectorText.includes('a-contrast') && r.selectorText.includes('focus-visible')).map(r => r.cssText);
-            return {soft, green, yellow, mark, q, lastBg: last ? ls.backgroundColor : null, lastAfter: la, rules,
+            return {soft, green, yellow, mark, q, rules,
                     solid: [...__d.querySelectorAll('button')].filter(b => b.offsetParent !== null && getComputedStyle(b).backgroundColor === green).map(b => b.textContent.trim())}; }""")
         check(f"search match, {theme}: soft green with a green underline, not yellow", r["mark"]["bg"] == r["soft"] and r["mark"]["bg"] != r["yellow"] and r["mark"]["shadow"] != "none", r["mark"])
         check(f"high-contrast focus ring, {theme}: ink, not yellow", r["rules"] and all("var(--fg)" in x and "--mark" not in x for x in r["rules"]), r["rules"])
         check(f"the question bubble, {theme}: soft green, not solid", r["q"] == r["soft"] and r["q"] != r["green"], (r["q"], r["soft"]))
         check(f"the ask box after a question, {theme}: 'answer here' is the one solid green control", r["solid"] == ["תשובה כאן"], r["solid"])
-        check(f"the AI used last, {theme}: a ghost button that says 'אחרון', not solid green", r["lastBg"] == "rgba(0, 0, 0, 0)" and "אחרון" in (r["lastAfter"] or ""), (r["lastBg"], r["lastAfter"]))
         check(f"colours, {theme}: no script errors", cp.errs == [], cp.errs)
         cp.context.close()
 
