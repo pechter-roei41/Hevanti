@@ -29,6 +29,7 @@ addEventListener("storage", e => { if (e.key === "bzm.theme") bzmTheme(e.newValu
   --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B; --head:#DCEBDF; --track:#BFD9C9; --tick:#1B6E4B;
   --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --mark:#F7D44C; --mark-line:#F7DD7B; --rec:#C2412D;
   --now:#DCEBDF; --now-ink:#17261F; --warn-bg:#FBF0DA; --warn-fg:#6B5020;
+  --r-control:12px; --r-small:8px; --r-axis:0px;   /* what one presses or writes in is round (12; 8 for a small button inside a row of a list); what shows time is straight. The same names in app, player, quick start and floating window */
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif; --f-display:"Secular One","Assistant",sans-serif;
   --f-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
 }
@@ -57,7 +58,7 @@ textarea:placeholder-shown,input:not([dir="ltr"]):not([type=password]):not([type
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:58px;padding:8px 20px;background:var(--head)}
 .brand{display:flex;align-items:center;gap:8px;font-family:var(--f-display);font-size:22px;white-space:nowrap}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
-.home{font-weight:700;font-size:15px;color:var(--fg);text-decoration:none;background:var(--bg);border-radius:4px;padding:6px 12px;white-space:nowrap}
+.home{font-weight:700;font-size:15px;color:var(--fg);text-decoration:none;background:var(--bg);border-radius:var(--r-control);padding:6px 12px;white-space:nowrap}
 .home:hover{text-decoration:underline;text-underline-offset:4px}
 #title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 200px}
 .chip{font-size:15px;color:var(--fg);white-space:nowrap}
@@ -68,7 +69,7 @@ header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:58px;p
 .tipBody{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .tipBody b{font-size:16px;color:var(--fg)}
 .tipBody span{font-size:14px;color:var(--muted)}
-.tipX{flex:none;width:40px;height:40px;border-radius:4px;border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.tipX{flex:none;width:40px;height:40px;border-radius:var(--r-control);border:1px solid color-mix(in srgb,var(--fg) 28%,transparent);background:transparent;color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .tipX:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
 .wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.2fr) minmax(260px,1fr);gap:16px 28px;padding:16px 20px;max-width:1700px;width:100%;margin:0 auto}
 .player{min-width:0;display:flex;flex-direction:column;gap:10px}
@@ -81,7 +82,7 @@ video{width:100%;max-height:calc(100vh - 300px);display:block;background:#000}
 .bar[hidden],.barscale[hidden],.legend span[hidden]{display:none}
 /* the time axis (DESIGN.md): the slides, the marks, what is already transcribed and the place now. Here it runs from left to right, as the video's own controls right above it */
 .bar{position:relative;height:44px;direction:ltr;cursor:pointer;touch-action:manipulation}
-.bar .strip{position:absolute;inset:0;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.bar .strip{border-radius:var(--r-axis);position:absolute;inset:0;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
 .bar .strip i{position:absolute;top:-1px;bottom:-1px;background:var(--track)}
 .bar .ticks{position:absolute;inset:0;width:100%;height:100%}
 .bar .ticks path{stroke:var(--tick);stroke-width:2px;vector-effect:non-scaling-stroke;fill:none}
@@ -106,7 +107,7 @@ html.a-contrast .bar .strip{border-color:var(--fg)}
 .ask{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .askHint{color:var(--muted);font-size:15px}
 
-.btn{border:0;border-radius:4px;padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+.btn{border:0;border-radius:var(--r-control);padding:8px 16px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 .btn.ghost{background:transparent;color:var(--accent);border:1.5px solid var(--accent);padding:6px 14px}
 .btn:hover{filter:brightness(1.08)}
 .btn.ghost:hover{background:var(--accent-soft);filter:none}
@@ -122,7 +123,7 @@ html.a-contrast .bar .strip{border-color:var(--fg)}
 .findWrap input{flex:1;min-width:0;padding-inline-start:34px !important}
 .btn.jump{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;background:var(--bg)}
 .btn.jump:hover{background:var(--accent-soft)}
-.tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:6px 12px;border-radius:4px;border:1px solid var(--edge);background:var(--bg);color:var(--fg)}
+.tools input{flex:1;min-width:0;font:inherit;font-size:15px;padding:6px 12px;border-radius:var(--r-control);border:1px solid var(--edge);background:var(--bg);color:var(--fg)}
 #lines{font-size:calc(17px * var(--tx, 1));list-style:none;margin:0;padding:0 0 40vh;scrollbar-color:var(--edge) transparent;scrollbar-width:thin;overflow-y:auto;flex:1;min-height:0;position:relative}
 #lines li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;align-items:start}
 #lines li:hover{background:var(--sunk)}

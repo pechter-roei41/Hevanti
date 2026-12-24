@@ -79,8 +79,8 @@ with sync_playwright() as p:
     check("empty box: the button is dimmed and cannot be pressed (and not reached by Tab)", pg.is_disabled(BTN))
     round_ = pg.evaluate("""() => { const px = s => [...document.querySelectorAll(s)].map(e => parseFloat(getComputedStyle(e).borderRadius));
         return {pills: px('.miss button'), title: px('.hb'), examples: px('.empty .ex button'), menu: px('#menu .mi'), box: px('.inbox')}; }""")
-    check("every button of the floating window has round corners, only the writing box is 4 px (Roei, 24.12.2026)",
-          round_["pills"] and round_["title"] and round_["examples"] and round_["menu"] and all(x >= 8 for k in ("pills", "title", "examples", "menu") for x in round_[k]) and round_["box"] == [4], round_)
+    check("every button of the floating window has round corners, the writing box 12 px (Roei, 24.12.2026)",
+          round_["pills"] and round_["title"] and round_["examples"] and round_["menu"] and all(x >= 8 for k in ("pills", "title", "examples", "menu") for x in round_[k]) and round_["box"] == [12], round_)
     check("no resize handle on the box", pg.evaluate("getComputedStyle(document.querySelector('.inbox textarea')).resize") == "none")
     # the mouse on the arrow (14.12.2026): a soft green halo, only when it can be pressed
     SHADOW = "getComputedStyle(document.querySelector('.inbox button.send')).boxShadow"

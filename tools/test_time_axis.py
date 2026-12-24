@@ -174,10 +174,30 @@ with sync_playwright() as p:
         const d = i.contentDocument, cs = e => d.defaultView.getComputedStyle(e), look = () => [cs(d.body).backgroundColor, cs(d.body).color, cs(d.querySelector('.card')).borderRadius, cs(d.querySelector('textarea')).borderRadius, cs(d.querySelector('.pbtn')).borderRadius];
         const day = look(); d.documentElement.dataset.theme = 'dark'; const night = look(); i.remove(); return [day, night]; }""")
     check("the floating window that the browser opens has the colours of the app, by day and at night, and its buttons are round",
-          pip == [["rgb(246, 243, 233)", "rgb(23, 38, 31)", "4px", "4px", "8px"], ["rgb(20, 24, 28)", "rgb(234, 239, 243)", "4px", "4px", "8px"]], pip)
+          pip == [["rgb(246, 243, 233)", "rgb(23, 38, 31)", "4px", "12px", "8px"], ["rgb(20, 24, 28)", "rgb(234, 239, 243)", "4px", "12px", "8px"]], pip)
     pg.evaluate("location.hash = 'c=אלגברה'")
     pg.wait_for_function("document.querySelectorAll('#cLib .band').length === 2", timeout=5000)
     check("course page: its lectures are rows with their time band, the date beside them", pg.evaluate("[...document.querySelectorAll('#cLib .ld')].map(x => x.textContent)") == ["16.12", "13.12"])
+    # ---- corners (Roei, 24.12.2026): what one presses or writes in is round, what shows time is straight ----
+    RAD = "s => [...new Set([...document.querySelectorAll(s)].map(e => getComputedStyle(e).borderRadius))]"
+    rad = {s: pg.evaluate(RAD, s) for s in ("main .btn:not(.small)", ".lgroup .btn.small", "main input[type=search], main input[type=text], main textarea, main select", ".axstrip, .band", ".tabs, .ptabs, .ctabs", ".ptabs button, .ctabs button")}
+    check("corners: buttons and boxes 12 px, a small button in a row 8 px, the axis and the bands 0, a strip 12 px outside and 0 between its items",
+          list(rad.values()) == [["12px"], ["8px"], ["12px"], ["0px"], ["12px"], ["0px"]], rad)
+    pg.evaluate("location.hash = 'courses'")
+    pg.wait_for_function("document.querySelectorAll('#libTabs button').length >= 3", timeout=5000)
+    wrap = pg.evaluate("""() => { const t = document.querySelector('#libTabs'), add = t.lastElementChild;
+        for (let i = 0; i < 14; i++) { const b = t.firstElementChild.cloneNode(true); b.textContent = 'קורס לבדיקה ' + i; t.insertBefore(b, add); }
+        const r = t.getBoundingClientRect(), rows = {};
+        for (const b of t.children) { const x = b.getBoundingClientRect(); (rows[Math.round(x.top)] ??= []).push(x); }
+        const out = Object.values(rows).map(a => [Math.round(r.right - a[0].right), Math.round(a.at(-1).left - r.left)]);
+        return [out, getComputedStyle(t).overflow, document.documentElement.scrollWidth - innerWidth]; }""")
+    check("corners: a strip of courses that wraps fills every row to both ends, so its outer corners stay whole", len(wrap[0]) >= 2 and all(abs(v) <= 1 for r in wrap[0] for v in r) and wrap[1:] == ["hidden", 0], wrap)
+    pg.focus("#libTabs button")
+    pg.keyboard.press("Tab")
+    ring = pg.evaluate("(s => [s.content, s.borderTopWidth, s.top])(getComputedStyle(document.activeElement, '::after'))")
+    check("corners: the keyboard ring of a strip is drawn inside the item", ring == ['""', "2px", "3px"], ring)
+    pg.reload()
+    pg.wait_for_function("document.querySelectorAll('#lib .lgroup').length === 2", timeout=5000)
     pg.evaluate("location.hash = ''")
     pg.wait_for_timeout(300)
 
