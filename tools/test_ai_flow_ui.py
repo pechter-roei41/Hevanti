@@ -33,6 +33,7 @@ os.makedirs(os.environ["LOCALAPPDATA"])
 # ---- a made-up Gemini: every model answers, or says "quota" (this minute / today), or is busy ----
 MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
 MODE = {"stream": "ok"}
+HIT = []   # the models that were asked for an answer
 
 
 def error(code, msg, details=()):
@@ -67,7 +68,10 @@ class Fake(BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if "streamGenerateContent" not in self.path:
             return self._reply(200, json.dumps({"candidates": [{"content": {"parts": [{"text": "OK"}]}}]}).encode("utf-8"))
+        HIT.append(self.path.split("/models/")[-1].split(":")[0])
         mode = MODE["stream"]
+        if mode == "slow":
+            time.sleep(1.5)
         if mode == "cut":   # it stops in the middle, with no error and no reason
             return self._reply(200, ("data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": "בהרצאה "}]}}]}) + "\n\n").encode("utf-8"), "text/event-stream")
         if mode.startswith("quota"):
@@ -345,6 +349,98 @@ with sync_playwright() as p:
     check("...and the student is told, in words, that only the question was copied (the docs say the lecture comes with it)",
           toast_txt.startswith("לא הצלחתי לצרף את ההרצאה, הועתקה רק השאלה."), toast_txt)
     check("floating window: no script errors", mini.errs == [], mini.errs)
+
+    # ---------------------------------------------------------------- "סיכום ההרצאה" in a saved lecture (24.12.2026)
+    lec = os.path.join(L.LIB_DIR, "רשתות", "הרצאה 1")
+    os.makedirs(lec)
+    with open(os.path.join(lec, "הרצאה 1.txt"), "w", encoding="utf-8") as f:
+        f.write("# תמלול הרצאה (עברית) - התחלה 2026-12-20 10:00\n" + "".join(f"[10:00:{i:02d} | +0:00:{i:02d}] משפט {i} על רשתות.\n" for i in range(1, 30)))
+    os.makedirs(os.path.join(L.LIB_DIR, "רשתות", "ריקה"))
+    with open(os.path.join(L.LIB_DIR, "רשתות", "ריקה", "ריקה.txt"), "w", encoding="utf-8") as f:
+        f.write("# תמלול הרצאה (עברית) - התחלה 2026-12-20 12:00\n")
+    summ = os.path.join(lec, L.SUMMARY_NAME)
+    sp = page()
+    asks = []
+    sp.on("request", lambda r: asks.append(json.loads(r.post_data)) if r.url.endswith("/api/ask") else None)
+
+    def opened(name):
+        sp.evaluate("f => openPast(f)", "רשתות/" + name)
+        sp.wait_for_function("n => document.querySelector('#pastTitle').textContent !== 'טוען...' && pastData && pastData.entry.f.endsWith(n)", arg=name, timeout=10000)
+
+    SUM = """() => { const q = s => document.querySelector(s), vis = e => !!e && e.getClientRects().length > 0;
+      return {card: vis(q('#pastSum')), go: vis(q('#sumGo')) && q('#sumGo').textContent, warn: vis(q('#sumWarn')) && q('#sumWarn').textContent, late: vis(q('#sumLate')),
+        text: q('#sumText').textContent, live: q('#sumLive').textContent, again: q('#sumLive').querySelectorAll('button.again').length, other: q('#sumLive').querySelectorAll('.alt-box').length,
+        chat: document.querySelectorAll('#pastAsk .qa').length}; }"""
+
+    def shot(name):
+        if os.environ.get("ASK_SHOTS"):
+            os.makedirs(os.environ["ASK_SHOTS"], exist_ok=True)
+            sp.screenshot(path=os.path.join(os.environ["ASK_SHOTS"], name + ".png"))
+    reset()
+    del HIT[:]
+    opened("הרצאה 1")
+    s = sp.evaluate(SUM)
+    shot("sum-1-before")
+    check("a saved lecture: the summary button, and before any press the warning that the free day's quota can run out",
+          s["card"] and s["go"] == "סיכום ההרצאה" and s["warn"] and "המסלול החינמי" in s["warn"].replace("במסלול", "המסלול") and "המכסה היומית עלולה להיגמר" in s["warn"], s)
+    sp.wait_for_timeout(1500)
+    check("...and opening the page sends nothing", asks == [] and HIT == [], (asks, HIT))
+    MODE["stream"] = "slow"
+    sp.evaluate("() => { const b = document.querySelector('#sumGo'); b.click(); }")
+    sp.wait_for_function("document.querySelector('#sumGo').textContent.includes('עצירה')", timeout=5000)
+    sp.wait_for_function("document.querySelector('#sumState').textContent.includes('מסכם')", timeout=5000)
+    shot("sum-2-busy")
+    sp.wait_for_function("document.querySelector('#sumText').textContent.includes('שלום לכולם')", timeout=15000)
+    sp.wait_for_function("document.querySelector('#sumGo').textContent === 'סיכום מחדש'", timeout=5000)
+    s = sp.evaluate(SUM)
+    check("one press: one request, a whole-lecture task with the transcript in it, and the summary is in its card (not in the conversation)",
+          len(asks) == 1 and asks[0]["task"] == "summary" and "משפט 29 על רשתות" in asks[0]["context"] and asks[0]["history"] == [] and s["chat"] == 0 and not s["live"], (len(asks), s))
+    for _ in range(50):
+        if os.path.isfile(summ):
+            break
+        time.sleep(0.1)
+    check("...kept in the lecture's folder", os.path.isfile(summ) and "שלום לכולם" in open(summ, encoding="utf-8").read())
+    sp.evaluate("location.hash = ''")
+    opened("הרצאה 1")
+    check("...and there when the lecture is opened again", "שלום לכולם" in sp.evaluate(SUM)["text"])
+    # two presses one after the other: the second one is not another request
+    del asks[:]
+    MODE["stream"] = "slow"
+    sp.evaluate("() => { const b = document.querySelector('#sumGo'); b.click(); b.click(); }")
+    sp.wait_for_function("document.querySelector('#sumGo').textContent === 'סיכום מחדש'", timeout=15000)
+    check("a double press does not send twice", len(asks) <= 1, len(asks))
+    # the quota is used up: it is said, the old summary stays, and the light model is not asked instead
+    reset()
+    MODE["stream"] = "quota-day"
+    del HIT[:]
+    sp.evaluate("document.querySelector('#sumGo').click()")
+    sp.wait_for_selector("#sumLive .alt-box", timeout=15000)
+    s = sp.evaluate(SUM)
+    shot("sum-3-quota")
+    check("the quota ran out: said in the card, another AI app is offered, and the summary from before stays",
+          "של היום נגמרה" in s["live"] and s["other"] == 1 and "שלום לכולם" in s["text"] and "שלום לכולם" in open(summ, encoding="utf-8").read(), s)
+    check("...and the light model was not asked to summarize", HIT and not any("lite" in m for m in HIT), HIT)
+    # a cut summary: a button to try again, and the saved one is not replaced
+    reset()
+    MODE["stream"] = "cut"
+    sp.evaluate("document.querySelector('#sumGo').click()")
+    sp.wait_for_selector("#sumLive button.again", timeout=15000)
+    check("a cut summary: 'try again', and the saved one is not replaced", "שלום לכולם" in open(summ, encoding="utf-8").read() and "שלום לכולם" in sp.evaluate(SUM)["text"])
+    reset()
+    MODE["stream"] = "ok"
+    sp.click("#sumLive button.again")
+    sp.wait_for_function("document.querySelector('#sumLive').textContent === ''", timeout=15000)
+    # through a subscription: its name and its limit, not Gemini's quota; sound still waiting to be transcribed is said
+    sp.evaluate("""() => { clearInterval(window.__none); app.math = Object.assign({}, app.math, {cli_ok: true, via: 'claude', cli_apps: {claude: {name: 'Claude'}}, ask: true}); app.catchup = {left_s: 120}; drawSumGo(); }""")
+    s = sp.evaluate(SUM)
+    check("through a subscription the line is about its limit, not about Gemini's quota; and a transcript still being completed is said",
+          "Claude" in s["warn"] and "Gemini" not in s["warn"] and s["late"], s)
+    sp.evaluate("() => { app.math = Object.assign({}, app.math, {cli_ok: false, ask: false}); drawSumGo(); }")
+    s = sp.evaluate(SUM)
+    check("no key and no subscription: no button that cannot work, the saved summary is still shown", s["card"] and not s["go"] and not s["warn"], s)
+    opened("ריקה")
+    check("an empty lecture: nothing to summarize, no card", not sp.evaluate(SUM)["card"])
+    check("the lecture page: no script errors", sp.errs == [], sp.errs)
 
     b.close()
 

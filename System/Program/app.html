@@ -287,7 +287,11 @@ select.small{padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);
 .modal select,.modal input[type=text]{width:100%;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
 .menu{display:grid;gap:8px}
 .sumtext{line-height:1.7;margin-top:8px}
-.sumtext:empty{display:none}
+.sumtext:empty,#sumLive:empty,#sumState:empty{display:none}
+#sumWarn{margin:10px 0 0;padding:8px 14px;font-size:15px;white-space:normal}
+#sumLate,#sumState{margin:8px 0 0}
+#sumLive{margin-top:10px}
+#sumLive .q{display:none}   /* (the card's own title says it) */
 .sumtext p{margin:0 0 6px}
 .sumtext ul{margin:0 0 6px;padding-inline-start:20px}
 .cstate{font-size:15px;color:var(--muted);margin:0}
@@ -934,7 +938,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
     </div>
     <div class="ended" id="liveEnded" hidden></div>
     <div class="card" id="liveStudy" hidden><h2 style="margin:0 0 6px">ההרצאה נשמרה</h2>
-      <p class="sub" style="margin-top:0">בדף ההרצאה: התמלול המלא, הסימונים ושאלה חופשית על ההרצאה.</p>
+      <p class="sub" style="margin-top:0">בדף ההרצאה: סיכום בלחיצה, התמלול המלא, הסימונים ושאלה חופשית על ההרצאה.</p>
       <div class="row"><button class="btn ghost" id="liveStudyGo" type="button">לדף ההרצאה ←</button></div></div>
     <div class="msg livepaused" id="liveSnd" hidden><span role="alert" id="liveSndText"></span><button class="btn ghost small" id="liveSndX" type="button" hidden>סגירה עד סוף ההרצאה</button></div>
     <div class="msg livepaused" id="liveIdle" role="alertdialog" aria-labelledby="liveIdleText" hidden><span id="liveIdleText"></span><button class="btn ghost small" id="liveIdleStop" type="button">לעצור ולשמור</button><button class="btn ghost small" id="liveIdleGo" type="button">להמשיך להקליט</button></div>
@@ -1027,10 +1031,14 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       </div>
     </div>
     <div class="ppanel" id="pastPanelStudy">
-    <p class="sub studyline" id="studyLine">סיכום, מבחן דמה או דף נוסחאות: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי. היא קוראת את ההרצאה לבד. <button class="linkish" id="studyConn" type="button">איך מחברים</button></p>
+    <p class="sub studyline" id="studyLine">מבחן דמה או דף נוסחאות: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי. היא קוראת את ההרצאה לבד. <button class="linkish" id="studyConn" type="button">איך מחברים</button></p>
     <div class="card" id="pastSum" hidden>
       <div class="row" style="justify-content:space-between"><h2>סיכום</h2>
-        <div class="row"><button class="btn quiet small" id="sumCopy" type="button" hidden>העתקה</button></div></div>
+        <div class="row"><button class="btn quiet small" id="sumCopy" type="button" hidden>העתקה</button><button class="btn ghost" id="sumGo" type="button">סיכום ההרצאה</button></div></div>
+      <p class="msg" id="sumWarn"></p>
+      <p class="sub" id="sumLate" hidden>הבנתי עוד משלים ברקע תמלול שלא הספיק בזמן הרצאה. אם זו ההרצאה, כדאי לחכות שיסיים, כדי שהסיכום יכלול הכול.</p>
+      <p class="sub" id="sumState" role="status"></p>
+      <div id="sumLive" class="askp"></div>
       <div id="sumText" class="sumtext"></div>
     </div>
     <details class="fold" id="pastAskFold">
@@ -1156,9 +1164,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ul class="glist">
           <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקפים. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>, וגם האחרונה ביניהן.</li>
-          <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
+          <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש <b>סיכום ההרצאה</b>, שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
-          <li><b>סיכום, מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
+          <li><b>סיכום ההרצאה:</b> לחיצה אחת בלשונית <b>ההרצאה</b>, והסיכום נכתב שם ונשמר בתיקיית ההרצאה (<span class="say">סיכום.txt</span>). הוא נוצר רק כשלוחצים. במסלול החינמי של Gemini המכסה היומית עלולה להיגמר, כי נשלח התמלול של כל ההרצאה. <b>סיכום מחדש</b> מחליף את הקודם רק כשהחדש מוכן.</li>
+          <li><b>מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
           <li><b>חיפוש</b> ב"הקורסים שלי" מוצא כל מילה בכל ההרצאות, ופותח בדיוק שם.</li>
           <li><b>דף הקורס</b> בנוי משלוש לשוניות: <b>ההרצאות</b>, <b>סימונים</b> (כל הרגעים שסימנת, עם "פתיחה ברגע הזה") ו<b>סילבוס ומילון</b>. סילבוס שמעלים שם משפר את התמלול של מונחים ושמות.</li>
           <li>בלשונית ההרצאות, בכרטיס <b>קבצים וניהול</b>: קובץ אחד של כל הקורס, פתיחת התיקייה, שינוי שם ומחיקה.</li>
@@ -2524,7 +2533,7 @@ function render(d) {
   if (d.lib_rev !== libRev && ["home", "courses", "course", "past"].includes(view)) loadLib();   // (another window may have deleted or renamed something this one shows)
   if (view === "live") renderLiveHead(s);
   drawCaps(); drawMath();
-  if (view === "past") drawStudyWhere();
+  if (view === "past") { drawStudyWhere(); drawSumGo(); }
   drawSetup(); drawSetModel(); drawSetOcr(); drawHome(); if (view === "home") setupFocus();
   keyNag(d);
   if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); BZMAsk.setWho(d.math); }
@@ -3385,7 +3394,7 @@ $("#shotCopy").addEventListener("click", async () => {
 // ---------- a past lecture ----------
 let pastData = null;
 async function openPast(f, at) {
-  show("past"); if (pastAskBox && pastFile !== f) pastAskBox.reset(); pastFile = f; $("#pastTitle").textContent = "טוען..."; $("#pastLines").replaceChildren();
+  show("past"); if (pastAskBox && pastFile !== f) { pastAskBox.reset(); $("#sumLive").replaceChildren(); } pastFile = f; $("#pastTitle").textContent = "טוען..."; $("#pastLines").replaceChildren();
   let d; try { d = await api("/api/transcript?f=" + encodeURIComponent(f)); } catch (e) { d = {none: true}; }
   if (d.none) { $("#pastTitle").textContent = "התמלול לא נמצא"; pendingTab = ""; if (pendingAsk === f) pendingAsk = ""; return; }
   pastData = d; const e = d.entry; pastSummary = d.summary || ""; drawSummary();
@@ -3517,11 +3526,41 @@ document.addEventListener("click", ev => { const m = $("#pastMenu"); if (m && m.
 let pastSummary = "";
 function drawSummary() {
   const box = $("#pastSum"); if (!box) return;
-  box.hidden = !pastSummary;
-  if (window.BZMAsk && BZMAsk.render) BZMAsk.render(document, $("#sumText"), String(pastSummary || "").replace(/\n{3,}/g, "\n\n").trim());   // headings, lists, bold and formulas (LaTeX)
+  drawSumGo();
+  const known = new Set(((pastData && pastData.lines) || []).map(y => y.c).filter(Boolean));
+  if (!pastSummary) $("#sumText").replaceChildren();
+  else if (window.BZMAsk && BZMAsk.render) BZMAsk.render(document, $("#sumText"), String(pastSummary).replace(/\n{3,}/g, "\n\n").trim(), {go: pastGoTo, known});   // headings, lists, bold and formulas (LaTeX)
   else $("#sumText").replaceChildren(...String(pastSummary || "").split("\n").filter(x => x.trim()).map(x => { const p = el("p", "", x.replace(/^#+\s*/, "").replace(/\*\*/g, "")); p.dir = "auto"; return p; }));
   $("#sumCopy").hidden = !pastSummary;
 }
+// "סיכום ההרצאה" (24.12.2026, asked for by a new user of 2.34): one press, never by itself, and never by the light model. What it may cost is
+// written next to the button before the press: on Google's free tier the day's quota can run out.
+let sumBusy = false;
+function drawSumGo() {
+  const m = (app && app.math) || {}, lines = !!(pastData && pastData.lines.some(x => x.x)), who = m.cli_ok && ((m.cli_apps || {})[m.via] || {}).name;
+  const can = lines && !!m.ask && !!pastAskBox;
+  $("#pastSum").hidden = !pastSummary && !can;
+  $("#sumGo").hidden = $("#sumWarn").hidden = !can;
+  const label = sumBusy ? "■ עצירה" : pastSummary ? "סיכום מחדש" : "סיכום ההרצאה";
+  if ($("#sumGo").textContent !== label) $("#sumGo").textContent = label;
+  const warn = who ? "הסיכום שולח ל‑" + who + " את התמלול של כל ההרצאה, ונספר במגבלת השימוש של המנוי שלך."
+    : "במסלול החינמי של Gemini המכסה היומית עלולה להיגמר: הסיכום שולח את התמלול של כל ההרצאה. אם היא נגמרת, גם שאלות לא ייענו עד שהיא מתחדשת.";
+  if ($("#sumWarn").textContent !== warn) $("#sumWarn").textContent = warn;
+  $("#sumLate").hidden = !(can && app && app.catchup && app.catchup.left_s > 0);
+}
+$("#sumGo").addEventListener("click", () => {
+  if (sumBusy) { pastAskBox.stop(); return; }
+  if (!pastData || !pastAskBox) return;
+  const f = pastFile;
+  sumBusy = true; drawSumGo();   // (at once: a second press before the transcript is read must not send twice)
+  pastAskBox.askHere(STUDY.summary, {task: "summary", title: "סיכום ההרצאה", into: $("#sumLive"),
+    context: async () => {   // (the transcript as it is now: its end may have been completed since the page opened)
+      try { const d = await api("/api/transcript?f=" + encodeURIComponent(f)); if (!d.none && pastFile === f) pastData.lines = d.lines; } catch (e) {}
+      return pastText() + "\nהמשימה: " + STUDY.summary;
+    },
+    onBusy: on => { sumBusy = on; $("#sumState").textContent = on ? "מסכם את ההרצאה. זה יכול לקחת דקה או יותר." : ""; drawSumGo(); },
+    onDone: t => { if (pastFile !== f) return; pastSummary = t; $("#sumLive").replaceChildren(); drawSummary(); toast("הסיכום נשמר בתיקיית ההרצאה (סיכום.txt)."); }}).finally(() => { sumBusy = false; drawSumGo(); });
+});
 $("#sumCopy").addEventListener("click", async () => { toast((await copyText(pastSummary)) ? "הסיכום הועתק." : "לא הצלחתי להעתיק."); });
 $("#pastPlay").addEventListener("click", () => { if (pastFile) playRecording(pastFile); });
 $("#pastFile").addEventListener("click", () => api("/api/cmd", {action: "open_folder", what: "file", f: pastFile}));
@@ -3550,9 +3589,10 @@ if (window.BZMAsk) pastAskBox = BZMAsk.mount($("#pastAsk"), {
   onSource: pastGoTo,
   toast});
 // The study cards (summary, mock exam, formula sheet) were removed on 6.12.2026: a task on a whole lecture spent most of the day's free
-// quota, and the light model made mistakes in it. A summary or an exam is made in the student's own AI app, which reads the lecture
-// through the connection (MCP). What is left here is "explain every moment I marked", in the marks tab.
+// quota, and the light model made mistakes in it. The summary came back on 24.12.2026 as one button with a warning (drawSumGo), on the full
+// models only; an exam or a formula sheet is made in the student's own AI app, which reads the lecture through the connection (MCP).
 const STUDY = {
+  summary: "תסכם את ההרצאה הזו כחומר לחזרה למבחן: הנושאים לפי הסדר, כל נושא בכותרת קצרה עם השעה שבה הוא מתחיל (כפי שהיא כתובה בתמלול), ומתחתיה הרעיון המרכזי, ההגדרות, הנוסחאות (עם הסבר לכל סימן ויחידות) והדוגמאות שהמרצה נתן. בסוף: מה המרצה הדגיש או אמר שיהיה במבחן, רק אם באמת אמר. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול: תתקן לפי ההקשר. אל תוסיף חומר שלא היה בהרצאה.",
   marks: "בתמלול יש שורות [סימון: חשוב] (★) שסימנתי בזמן ההרצאה (בהרצאות ישנות גם [סימון: לא הבנתי]). לכל סימון: תסביר בפשטות מה נאמר בדקה-שתיים שלפני הסימון, עם דוגמה, ולמה זה חשוב. לפי הסדר, עם השעה של כל סימון.",
 };
 const STUDY_BIG = 40000;   // characters of transcript from which a task is called "big" for the free quota

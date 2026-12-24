@@ -276,8 +276,15 @@ check("...and the answer says Gemini is busy", code == 400 and "עמוס" in jso
 reset()
 for m in MODELS:
     BEHAVE[m] = "503"
-code, body, _ = ask(task="summary")
+code, body, _ = ask(task="marks")
 check("a whole lecture (a task) may try all the models", len(LOG) == 3, LOG)
+for how in ("503", "429-min"):
+    reset()
+    for m in MODELS:
+        BEHAVE[m] = how
+    code, body, _ = ask(task="summary")
+    check(f"a summary is never asked of the light model, also when the full ones fail ({how})", LOG == [MODELS[0], MODELS[1]], LOG)
+check("...unless the key has no other model", L.task_model_order(["a-lite"], True) == ["a-lite"] and L.task_model_order(["a-lite", "b"], True) == ["b"])
 
 reset()   # today's check found the light model fastest (it leads the order): a live question starts with it, a whole-lecture task does not (6.12.2026)
 reader.order, reader.model = [MODELS[2], MODELS[0], MODELS[1]], MODELS[2]
