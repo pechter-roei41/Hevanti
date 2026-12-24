@@ -130,18 +130,12 @@ r1, r2 = post({"action": "mark", "kind": "lost"}), post({"action": "mark", "kind
 L.APP.session = old_session
 check("a mark of an older page ('lost') is a ★ too, and so is 'important'", got_kinds == ["חשוב", "חשוב"] and r1["ok"] and r2["ok"], (got_kinds, r1, r2))
 st, body = get("/ask.js")
-check("the ask box script is served", st == 200 and b"setExternal" in body)
+check("the ask box script is served", st == 200 and b"window.BZMAsk" in body)
 app = json.loads(get("/api/app")[1])
-check("answers inside Hevanti by default: copying to other AIs is off", app["math"]["external"] is False, app["math"])
 mir = json.loads(get("/api/mirror")[1])
-check("copying to other AIs is off in the mirror state too", mir["external_ai"] is False, mir)
-post({"action": "external_ai", "on": True})
-mir = json.loads(get("/api/mirror")[1])
-app = json.loads(get("/api/app")[1])
-check("the settings can turn them on", mir["external_ai"] is True and app["math"]["external"] is True, (mir, app["math"]))
-post({"action": "external_ai", "on": False})
-check("...and off again", json.loads(get("/api/app")[1])["math"]["external"] is False)
-req = urllib.request.Request(base + "/api/cmd", json.dumps({"action": "external_ai", "on": True}).encode(), {"Content-Type": "application/json"})
+check("answers are inside Hevanti only (24.12.2026): no setting shows copy buttons or puts an AI window on a third of the screen",
+      "external" not in app["math"] and "external_ai" not in mir and "place_ai" not in mir and not hasattr(L, "place_window_left_third"), (app["math"], mir))
+req = urllib.request.Request(base + "/api/cmd", json.dumps({"action": "check_updates", "on": True}).encode(), {"Content-Type": "application/json"})
 try:
     urllib.request.urlopen(req, timeout=10)
     refused = False
@@ -1570,6 +1564,17 @@ for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
     _top = open(os.path.join(HERE, "System", "Program", _pg), encoding="utf-8").read()[:400]
     check("%s: writingsuggestions=\"false\" on <html> (inherited by every box on the page)" % _pg, __import__("re").search(r'<html[^>]*\swritingsuggestions="false"', _top) is not None)
 check("the ask box asks for no list of earlier entries (autocomplete off)", 'ta.autocomplete = "off"' in open(os.path.join(HERE, "System", "Program", "ask.js"), encoding="utf-8").read())
+
+# a mock exam and a formula sheet are not part of Hevanti, so nothing speaks of them (Roei, 24.12.2026; the version history is history)
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "ask.js", "live_transcribe.py", "hevanti_mcp.py")] + [
+        ("README.md",), ("README.txt",), ("PRODUCT.md",), ("site", "index.html")]:
+    _t = open(os.path.join(HERE, *_f), encoding="utf-8").read()
+    check("%s: no mock exam and no formula sheet" % "/".join(_f), not any(x in _t for x in ("מבחן דמה", "דף נוסחאות", "mock exam", "MOCK EXAM", "formula sheet")))
+
+# a limit is stated as it is, never "as of today" (Roei, 24.12.2026)
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "quick.html", "player.html", "ask.js", "live_transcribe.py")] + [
+        ("System", "VERSION.txt"), ("README.md",), ("README.txt",), ("PRIVACY.md",), ("TERMS.md",), ("site", "index.html")]:
+    check("%s: no 'נכון להיום'" % "/".join(_f), "נכון להיום" not in open(os.path.join(HERE, *_f), encoding="utf-8").read())
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

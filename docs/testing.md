@@ -38,7 +38,7 @@ python tools/test_course_ai.py
 | `test_readiness` | The readiness fixes - no cards on an empty lecture, no doubled title, the key box, Enter cancels a link offer, no microphone icon (browser) | Windows |
 | `test_ai_flow` | The question to Gemini, from the sound to the answer - a model that fails, the quota, what is kept (made-up Gemini) | Windows, Linux |
 | `test_cli` | Answers through the student's own subscription - Claude Code, Codex, Antigravity (a made-up CLI for each) | Windows, Linux |
-| `test_ai_flow_ui` | The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini) | Windows |
+| `test_ai_flow_ui` | The page offers to connect a subscription when the quota is used up (browser, made-up Gemini) | Windows |
 | `test_token` | The secret of a run - the pages and what they show only for a browser that came with it | Windows, Linux |
 | `test_settings` | Saving the settings and the key - whole or not at all, a damaged file, two threads at once, no key without encryption | Windows, Linux |
 | `test_gemini` | The connection to Gemini - every error Google gives, a stream that stops, is cut or is slow, at most two models for a live question | Windows, Linux |

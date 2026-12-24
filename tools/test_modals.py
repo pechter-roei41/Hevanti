@@ -81,7 +81,7 @@ with sync_playwright() as p:
           pg.evaluate("document.activeElement && document.activeElement.id"))
     # the dialogs whose close button is always wired close with Escape too
     bad = []
-    for mid in ("report", "offer", "conn", "renCourse", "capModal"):
+    for mid in ("report", "offer", "renCourse", "capModal"):
         pg.evaluate("(id) => { document.querySelectorAll('.modal').forEach(m => m.hidden = true); document.getElementById(id).hidden = false; }", mid)
         pg.wait_for_timeout(300)
         pg.keyboard.press("Escape")
@@ -89,6 +89,18 @@ with sync_playwright() as p:
         if not pg.evaluate("(id) => document.getElementById(id).hidden", mid):
             bad.append(mid)
     check("those dialogs close with Escape", not bad, bad)
+    # what an older version turned on (an AI app that reads the lectures, the cloud copy) can be turned off in the privacy tab, and only then is it shown (24.12.2026)
+    pg.evaluate("openSettings('priv')")
+    pg.wait_for_timeout(500)
+    clean = pg.evaluate("document.getElementById('oldLinks').hidden")
+    sent = []
+    pg.route("**/api/cmd", lambda r: (sent.append(r.request.post_data_json), r.fulfill(status=200, content_type="application/json", body='{"ok": true, "status": {}}')))
+    pg.evaluate("app.connect = {claude: true}; drawOldLinks({mirror: 'C:\\\\Drive'})")
+    n = pg.evaluate("document.querySelectorAll('#oldLinks button').length")
+    pg.click("#oldLinks button >> nth=0")
+    pg.wait_for_timeout(500)
+    check("old connections: hidden when there are none; else a button turns each one off, and the part goes away", clean and n == 2
+          and {"action": "disconnect", "app": "claude"} in sent and pg.evaluate("document.getElementById('oldLinks').hidden"), (clean, n, sent))
     check("no script errors", not errors, errors[:3])
     b.close()
 srv.stop()

@@ -75,7 +75,7 @@ for name, reason in (("certificate", ssl.SSLCertVerificationError(1, "[SSL: CERT
                      ("streamed answer", lambda: list(L.gemini_stream("AQ.fake", "gemini-x", BODY, timeout=1)))):
         e = raised(fn)
         check(f"a network that interferes ({name}), {what}: says the network gets in the way and says to log in in a browser (a Wi-Fi login page), or another network, or the AI app, not 'no internet'",
-              e is not None and "הרשת מתערבת" in str(e) and "אין חיבור" not in str(e) and "אפליקציית ה-AI" in str(e) and "בדפדפן" in str(e), repr(e))
+              e is not None and "הרשת מתערבת" in str(e) and "אין חיבור" not in str(e) and "רשת אחרת" in str(e) and "בדפדפן" in str(e), repr(e))
 check("...the message never shows the technical reason (SSL, certificate, proxy) to the student",
       all(w not in str(raised(lambda: L.gemini_call("m", "AQ.fake", BODY, timeout=1))) for w in ("SSL", "CERTIFICATE", "Proxy", "407")))
 check("...and the key is never in the message", "AQ.fake" not in str(raised(lambda: L.gemini_call("m", "AQ.fake", BODY, timeout=1))))

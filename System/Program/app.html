@@ -264,18 +264,6 @@ select.small{padding:6px 10px;border-radius:4px;border:1.5px solid var(--line);b
 .cstate{font-size:15px;color:var(--muted);margin:0}
 .cstate.ok{color:var(--ok);font-weight:700}
 .modal .card.wide{max-width:min(860px,calc(100vw / var(--zoom,1) - 32px))}
-.conns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-@media (max-width:720px){.conns{grid-template-columns:minmax(0,1fr)}}
-.conncard{border:1.5px solid var(--line);border-radius:4px;padding:14px;display:grid;gap:8px;align-content:start;background:var(--bg)}
-.conncard b{font-size:19px}
-.conncard .st{font-size:14px;font-weight:700;color:var(--muted)}
-.conncard .st.on{color:var(--ok)}
-.conncard p{margin:0;font-size:15px;color:var(--muted);line-height:1.5}
-.conncard .btn{justify-self:start}
-.cloud{border:1.5px dashed var(--line);border-radius:4px;padding:12px 14px;display:grid;gap:8px}
-.cloud b{font-size:17px}
-.cloud p{margin:0;font-size:15px;color:var(--muted);line-height:1.5}
-.cloud .row{gap:8px;flex-wrap:wrap}
 .ctabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0 16px}
 .mk{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:4px;padding:10px 14px;background:var(--surface)}
 .mk .ic{grid-row:span 2;font-size:24px;line-height:1}
@@ -346,7 +334,6 @@ select.small{padding:6px 10px;border-radius:4px;border:1.5px solid var(--line);b
 @media (max-width:400px){.seg button{padding:7px 9px;font-size:14px}.setpanel label.row:not(.miniopt){flex-wrap:wrap}.btn{max-width:100%;white-space:normal}}   /* the AI connection button in the settings was 8px too wide */
 .tag{display:inline-block;max-width:100%;white-space:normal}
 .log summary,.shotdelbox summary{padding-block:3px}   /* click target: these two summaries were 22px high (WCAG 2.2, 2.5.8: 24px) */
-.studyline{margin:0 0 14px;color:var(--muted);font-size:15px;line-height:1.5}   /* the study cards were removed (6.12.2026): one line says where a summary or a mock exam is made */
 #studyHint{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
 .linkish{border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;padding:1px 0;min-height:24px}
 .linkish.muted{color:var(--muted)}   /* a quiet link: not a button, not green (deleting the key is rare) */
@@ -481,7 +468,7 @@ body.pipbody{min-height:0;font-size:15px;line-height:1.6;padding:10px;display:gr
    the header have them); the first-start popup shows by itself until the key and the window are set */
 /* dialogs opened from inside the settings (a confirmation, a question, the area picker) must be above it */
 #confirm,#ask,#capModal,#lecMenu{z-index:30}
-.foot [data-how],.foot #connBtn{display:none}
+.foot [data-how]{display:none}
 .quitrow{display:flex;justify-content:flex-start;margin-top:12px;padding-bottom:24px}
 @media (max-width:600px){.quitrow{padding-bottom:96px}}   /* (a phone-width window: a toast of two lines sits at the bottom; scrolled to the end, "סגירת האפליקציה" stays above it, design review) */
 .quitrow .btn{background:transparent;color:var(--muted);font-weight:600}
@@ -783,8 +770,7 @@ main .lines li.shot img{border-radius:0;max-width:min(100%,280px)}
 main .lines li.shot>:nth-child(n+3){grid-column:2;justify-self:start}
 #vPast #pastSum{padding-top:18px;border-top:1px solid var(--line)}
 main .msg{border-radius:4px}
-#vPast .studyline{margin:0}
-main .askp :is(textarea,.qa,.conn){border-radius:4px}
+main .askp :is(textarea,.qa){border-radius:4px}
 main .askp textarea{font-size:16px;border-color:var(--edge)}
 main .askp :is(.ais,.chips2,.keyrow) button{border-radius:4px}
 main .askp .chips2 button{font-size:14px;padding:4px 11px;border-color:var(--edge)}
@@ -928,7 +914,7 @@ main .setpanel>.capcard.paused{padding:14px}
     <div class="hmode" id="hFirst" hidden>
       <div class="hhead"><h1 class="hero">בואו נתחיל</h1></div>
       <p class="hlead">כמה צעדים, פעם אחת. אחר כך כל הרצאה מתחילה בלחיצה אחת.</p>
-      <p class="sub" id="hScope">נכון להיום הבנתי מיועד רק להרצאות מקוונות ולהקלטות שמתנגנות במחשב הזה (זום, הקלטה, יוטיוב). הוא שומע את מה שהמחשב משמיע ולא את המיקרופון, ולכן לא מתאים להרצאה בכיתה.</p>
+      <p class="sub" id="hScope">הבנתי מיועד רק להרצאות מקוונות ולהקלטות שמתנגנות במחשב הזה (זום, הקלטה, יוטיוב). הוא שומע את מה שהמחשב משמיע ולא את המיקרופון, ולכן לא מתאים להרצאה בכיתה.</p>
       <div class="hgrid">
         <div class="card hmain">
           <ol class="hsteps">
@@ -1099,18 +1085,20 @@ main .setpanel>.capcard.paused{padding:14px}
         </div>
         <div class="optbox">
           <h2>פרטיות ומכסה</h2>
-          <p>מה שנשלח ל‑Gemini עובר ל‑Google. בתוכנית החינמית Google עשויה להשתמש בו כדי לשפר את המוצרים שלה. המכסה החינמית מוגבלת לדקה וליום; כשהיא נגמרת, הכפתורים שמעתיקים ל‑ChatGPT, Gemini ו‑Claude ממשיכים לעבוד.</p>
+          <p>מה שנשלח ל‑Gemini עובר ל‑Google. בתוכנית החינמית Google עשויה להשתמש בו כדי לשפר את המוצרים שלה. המכסה החינמית מוגבלת לדקה וליום; כשהיא נגמרת, מחכים שתתחדש או מחברים מנוי ל‑Claude או ל‑ChatGPT.</p>
         </div>
       </div>
     </details>
 
+    <label style="display:flex;gap:8px;align-items:center;font-size:16px;margin-top:14px;cursor:pointer"><input type="checkbox" id="checkUpd"> <span><b>בדיקת עדכונים</b>: בכל הפעלה הבנתי שואל את GitHub אם יצאה גרסה חדשה (לא נשלח מידע עליך)</span></label>
+    <div id="oldLinks" hidden></div>
     <details class="card" id="privBox" style="margin-top:18px">
       <summary><b>פרטיות: מה נשמר, איפה, ומה נשלח</b></summary>
       <p class="sub" style="margin:10px 0 0">המדיניות המלאה: <a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" target="_blank" rel="noopener">מדיניות הפרטיות</a> · <a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" target="_blank" rel="noopener">תנאי השימוש</a></p>
       <ul style="margin:10px 0 0;padding-inline-start:20px;display:grid;gap:6px;line-height:1.6">
         <li><b>מה נשמר:</b> התמלול של ההרצאות, צילומי המסך של מה שבחרת לצלם, והטקסט שנקרא מהם.</li>
         <li><b>איפה:</b> רק במחשב שלך, בתיקייה "הקורסים שלי". אין חשבון ואין שרת של הבנתי. אם התיקייה נמצאת בתוך OneDrive או Google Drive (למשל Documents שמסונכרן), התוכנה של הענן מעתיקה אותה לחשבון שלך שם.</li>
-        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על "הסבר לכל הרגעים", או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אחרי שמוסיפים מפתח Gemini או מחברים מנוי, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, או לחברה של המנוי, בלי לחיצה, שקפים שאינם טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקף יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
+        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על "הסבר לכל הרגעים": הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אחרי שמוסיפים מפתח Gemini או מחברים מנוי, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, או לחברה של המנוי, בלי לחיצה, שקפים שאינם טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקף יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
         <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקפים (GitHub). ורק אחרי שמוסיפים מפתח Gemini או מחברים מנוי: בלחיצה על "תשובה כאן" נשלחים ל‑Google, או לחברה של המנוי, השאלה, הדקות האחרונות והטקסט של השקפים (ל‑Google גם תמונת השקף). גם קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקפים שאינם טקסט מודפס ברור.</li>
         <li><b>מה בשליטתך:</b> לבחור חלון אחד או חלק מהמסך במקום כל המסך, להשהות את הצילום (גם עם <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span>), לטשטש אזורים קבועים, ולמחוק צילומים לצמיתות.</li>
         <li><b>אחריות:</b> הבנתי ניתן כמו שהוא, בלי אחריות מכל סוג. השימוש בו, כולל הקלטה, תמלול ושמירה של הרצאות ושקפים, הוא באחריות המשתמש בלבד. <b>לפני שמשתמשים, כל משתמש צריך לבדוק מה הנהלים והכללים במוסד שלו ואצל המרצה.</b> מפתחי הכלי אינם אחראים לשימוש בו.</li>
@@ -1118,7 +1106,6 @@ main .setpanel>.capcard.paused{padding:14px}
     </details>
 
     <div class="foot">
-      <button class="btn ghost small" id="connBtn" type="button" data-conn-open>חיבור AI</button>
       <button class="btn quiet small" id="repBtn" type="button">דיווח על תקלה</button>
       <span id="ver"></span>
     </div>
@@ -1269,7 +1256,6 @@ main .setpanel>.capcard.paused{padding:14px}
       <div id="sumLive" class="askp"></div>
       <div id="sumText" class="sumtext"></div>
     </div>
-    <p class="sub studyline" id="studyLine">מבחן דמה או דף נוסחאות: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי. היא קוראת את ההרצאה לבד. <button class="linkish" id="studyConn" type="button">איך מחברים</button></p>
     <details class="fold" id="pastTrFold">
       <summary>התמלול המלא<small id="pastTrCount"></small></summary>
       <div class="tbox">
@@ -1331,7 +1317,7 @@ main .setpanel>.capcard.paused{padding:14px}
   <!-- HOW TO USE -->
   <section id="vHow" aria-label="איך משתמשים" hidden>
     <h1>איך משתמשים</h1>
-    <p class="sub" id="howScope"><b>למה הבנתי מתאים, נכון להיום:</b> רק הרצאות מקוונות (זום וכדומה, יוטיוב) והקלטות, שמתנגנות במחשב עם Windows. הוא שומע את מה שהמחשב משמיע ולא את המיקרופון, ולכן לא מתאים להרצאה בכיתה. אין גרסה לטלפון או ל-Mac.</p>
+    <p class="sub" id="howScope"><b>למה הבנתי מתאים:</b> רק הרצאות מקוונות (זום וכדומה, יוטיוב) והקלטות, שמתנגנות במחשב עם Windows. הוא שומע את מה שהמחשב משמיע ולא את המיקרופון, ולכן לא מתאים להרצאה בכיתה. אין גרסה לטלפון או ל-Mac.</p>
     <nav class="chips" aria-label="חלקי המדריך">
       <button type="button" data-go="g-video">סרטון</button><button type="button" data-go="g-key">חיבור לתשובות</button><button type="button" data-go="g-live">בהרצאה</button><button type="button" data-go="g-after">אחרי ההרצאה</button><button type="button" data-go="g-look">מראה ונגישות</button><button type="button" data-go="g-priv">פרטיות</button><button type="button" data-go="g-fix">משהו לא עובד</button>
     </nav>
@@ -1367,7 +1353,7 @@ main .setpanel>.capcard.paused{padding:14px}
           <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקפים והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>ב<b>מסך ההרצאה</b> התמלול תופס את כל הרוחב. הכפתור <b>שאלה ל‑AI וצילום מסך</b> (ליד החיפוש בתמלול) פותח בצד את תיבת השאלה ואת צילום המסך האחרון, ואותו כפתור (<b>הסתרת השאלה והצילום</b>) סוגר אותם. הבנתי זוכר מה בחרתם גם להרצאה הבאה.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועל, וסגירת חלון האפליקציה לא סוגרת אותו. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
-          <li>אין עדיין מפתח או מנוי מחובר? בחלון הצף יש כפתור <b>חיבור לתשובות</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. בלי מפתח או מנוי אין תשובות. להעתיק שאלה ל‑ChatGPT, Gemini או Claude אפשר כשהמכסה היומית של Gemini נגמרת, או אם הפעלתם את זה בהגדרות ← מתקדם.</li>
+          <li>אין עדיין מפתח או מנוי מחובר? בחלון הצף יש כפתור <b>חיבור לתשובות</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. בלי מפתח או מנוי אין תשובות. כשהמכסה של Gemini נגמרת, הכפתור <b>לחיבור מנוי</b> מתחת להודעה פותח את אותו מקום.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
           <li>לוחצים עליו (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>): החלון הצף גדל מהכפתור, והלוגו הופך ל-X. כותבים שאלה ו-<kbd>Enter</kbd>. התשובה מופיעה מתחת, ומתחתיה "על מה זה מבוסס?": לוחצים ורואים תמונה קטנה של השקף ואת השורות מהתמלול שהתשובה נשענת עליהן, כל אחת עם השעה שבה נאמרה. שאלה על הקורס שלא דיברו עליה בהרצאה מקבלת תשובה מהידע הכללי, שמתחילה ב"מהידע הכללי (לא מההרצאה)", ובלי "על מה זה מבוסס?".</li>
           <li>בסוף: <b>עצירה</b> (במסך ההרצאה), או בחלון הצף: <b>⋯</b> ← <b>עצירת הקלטה</b> (לוחצים פעמיים). הכל נשמר בקורס, וכרטיס "ההרצאה נשמרה בהצלחה" מופיע בחלון הצף, או מעל הכפתור העגול אם החלון הצף סגור. ההרצאה מחכה בדף הקורס וב<b>הרצאות אחרונות</b> במסך הבית.</li>
@@ -1393,7 +1379,6 @@ main .setpanel>.capcard.paused{padding:14px}
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש <b>סיכום ההרצאה</b>, שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
           <li><b>סיכום ההרצאה:</b> לחיצה אחת בלשונית <b>ההרצאה</b>, והסיכום נכתב שם ונשמר בתיקיית ההרצאה (<span class="say">סיכום.txt</span>). הוא נוצר רק כשלוחצים. במסלול החינמי של Gemini המכסה היומית עלולה להיגמר, כי נשלח התמלול של כל ההרצאה. <b>סיכום מחדש</b> מחליף את הקודם רק כשהחדש מוכן.</li>
-          <li><b>מבחן דמה או דף נוסחאות:</b> באפליקציית ה‑AI שלך (Claude, ChatGPT או Gemini), אחרי שמחברים אותה להבנתי ב<b>הגדרות</b> ← <b>מתקדם</b>. היא קוראת לבד את ההרצאות של הקורס, ולא על חשבון המכסה של Gemini.</li>
           <li><b>חיפוש</b> ב"הקורסים שלי" מוצא כל מילה בכל ההרצאות, ופותח בדיוק שם.</li>
           <li><b>דף הקורס</b> בנוי משלוש לשוניות: <b>ההרצאות</b>, <b>סימונים</b> (כל הרגעים שסימנת, עם "פתיחה ברגע הזה") ו<b>סילבוס ומילון</b>. סילבוס שמעלים שם משפר את התמלול של מונחים ושמות.</li>
           <li>בלשונית ההרצאות, בכרטיס <b>קבצים וניהול</b>: קובץ אחד של כל הקורס, פתיחת התיקייה, שינוי שם ומחיקה.</li>
@@ -1426,7 +1411,7 @@ main .setpanel>.capcard.paused{padding:14px}
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
           <dt>אי אפשר לחפש בטקסט של השקפים</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
           <dt>הורדת המודל עומדת על "אין חיבור לאינטרנט"</dt><dd>היא ממשיכה לבד כשהחיבור חוזר, ומה שכבר ירד נשמר. אם כתוב שהרשת מבקשת להתחבר, פותחים דפדפן ומתחברים (למשל ל-Wi-Fi של האוניברסיטה). אם האינטרנט עובד בדפדפן וההורדה עדיין לא זזה, אפשר לנסות ברשת אחרת, למשל נקודה חמה מהטלפון.</dd>
-          <dt>"Gemini עמוס" / "הגעת למכסה"</dt><dd>מחכים דקה ומנסים שוב.</dd>
+          <dt>"Gemini עמוס" / "הגעת למכסה"</dt><dd>מחכים דקה ומנסים שוב. כשהמכסה של היום נגמרה אפשר לחבר מנוי ל‑Claude או ל‑ChatGPT: הכפתור <b>לחיבור מנוי</b> מופיע מתחת להודעה.</dd>
           <dt>התמלול איטי, ויש כרטיס מסך של NVIDIA</dt><dd>בדף הבית מופיע פס מתחת לכפתורי ההרצאות, ובשאר המסכים כפתור בסרגל העליון. לחיצה על <b>להתקין עכשיו</b> (בסרגל העליון: <b>התקנה</b>) מתקינה את מה שהכרטיס צריך (כ-1GB, פעם אחת), ואז סוגרים את הבנתי ופותחים אותו שוב. ה-X בפס סוגר אותו עד הפעם הבאה שפותחים את הבנתי.</dd>
           <dt>שורת ⚠ במקום תשובה</dt><dd>Gemini חסם את השאלה או קטע את התשובה. הסיבה כתובה בשורה: אפשר לנסח את השאלה אחרת או לקצר אותה. כשהשרתים של Gemini עמוסים והתשובה נקטעת באמצע, הבנתי שואל פעם אחת דגם אחר, והתשובה החדשה מחליפה את זו שנקטעה.</dd>
           <dt>"לא הצלחתי להצפין את המפתח"</dt><dd>המפתח לא נשמר (הבנתי לא שומר מפתח בלי הצפנה). מנסים שוב, ואם זה חוזר: "דיווח על תקלה" בתחתית מסך הבית.</dd>
@@ -1485,21 +1470,6 @@ main .setpanel>.capcard.paused{padding:14px}
   <p style="margin:0">באיזו שפה ההרצאה?</p>
   <div class="row"><button class="btn" type="button" data-offer="he">עברית</button><button class="btn ghost" type="button" data-offer="en">אנגלית</button><button class="btn quiet" type="button" data-offer="">ביטול</button></div>
 </div></div>
-<div class="modal" id="conn" hidden role="dialog" aria-modal="true" aria-labelledby="connT"><div class="card wide">
-  <h3 id="connT">חיבור ה‑AI שלך להבנתי</h3>
-  <p style="margin:0">מחברים פעם אחת, ואז שואלים את ה‑AI ישר בחלון שלו, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקף?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקף שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולח שום דבר בעצמו.</p>
-  <div class="conns" id="conns"></div>
-  <p class="cstate" id="connMsg" role="status"></p>
-  <div class="cloud" id="cloudBox">
-    <b>סנכרון לענן: ChatGPT ו‑Gemini באתר, בטלפון ובפרויקטים</b>
-    <p>אתרים ואפליקציות שלא קוראים מהמחשב (פרויקט ב‑ChatGPT, Gem או Gemini Notebook) קוראים את הקורס מ‑Google Drive. כשהסנכרון פועל, הבנתי שומר בתיקייה "הבנתי" ב‑Drive, לכל קורס: "עכשיו.txt" (מה שקורה עכשיו, מתעדכן כל כמה שניות) ו"כל ההרצאות.txt". <b>זה מעלה את התמלולים לחשבון ה‑Google שלך</b>, ולכן זה כבוי עד שמפעילים. צריך את Google Drive למחשב (או OneDrive).</p>
-    <p class="cstate" id="cloudState"></p>
-    <div class="row" id="cloudBtns"></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="placeAi"> לפתוח את ה‑AI בשליש השמאלי של המסך (ההרצאה בשני השלישים)</label>
-    <label style="display:flex;gap:8px;align-items:center;font-size:16px;margin-top:14px;cursor:pointer"><input type="checkbox" id="checkUpd"> <span><b>בדיקת עדכונים</b>: בכל הפעלה הבנתי שואל את GitHub אם יצאה גרסה חדשה (לא נשלח מידע עליך)</span></label>
-  </div>
-  <div class="row"><button class="btn quiet" id="connClose" type="button">סגירה</button></div>
-</div></div>
 <div class="modal" id="newCourse" hidden role="dialog" aria-modal="true" aria-labelledby="ncT"><div class="card">
   <h3 id="ncT">קורס חדש</h3>
   <label for="ncName">שם הקורס</label>
@@ -1557,69 +1527,29 @@ let wantPlayer = null, recSource = "", recLang = "he", view = "home", pastFile =
 const NO_COURSE = "ללא קורס";
 let homeNow = "", gpuWants = false, tipWants = false;   // the state of the home page, and whether the NVIDIA bar and the settings tip have something to say (drawHomeBars shows one bar at a time)
 let courses = [], curCourse = "", libCourse = "", searchSeq = 0, appSeen = false, libSeen = false;   // appSeen: /api/app has answered (it knows the saved course); the list of courses may come first
-// ---------- connecting an AI app (Claude, ChatGPT, Gemini - the same card for each) ----------
-const CONN = [
-  {id: "claude", name: "Claude", where: "Claude למחשב (Windows)", ask: "שואלים בחלון של Claude למחשב."},
-  {id: "chatgpt", name: "ChatGPT", where: "ChatGPT ל-Windows, במצב Codex", ask: "שואלים בחלון של ChatGPT, במצב Codex."},
-  {id: "gemini", name: "Gemini", where: "Antigravity CLI (למתקדמים: Gemini בחלון פקודות)", ask: "פותחים אותו בתיקיית הקורס ושואלים שם."},
-];
-let lastConn = "";
-function connInfo() { return (app && app.connect) || {}; }
-function drawConns(info) {
-  const box = $("#conns"); box.replaceChildren();
-  for (const c of CONN) {
-    const on = !!info[c.id], card = el("div", "conncard");
-    const st = el("span", "st" + (on ? " on" : ""), on ? "מחובר ✓" : "לא מחובר");
-    const b = el("button", on ? "btn ghost small" : "btn small", on ? "ניתוק" : "חיבור"); b.type = "button";
-    b.onclick = () => setConn(c, !on);
-    card.append(el("b", "", c.name), st, el("p", "", c.where + ". " + c.ask), b);
-    box.appendChild(card);
-  }
-}
-function openConn() { $("#connMsg").textContent = ""; $("#connMsg").className = "cstate"; drawConns(connInfo()); drawCloud(); $("#conn").hidden = false; }
-// "sync to the cloud": each course's "now" file and all its lectures into Google Drive, for ChatGPT/Gemini projects
-async function drawCloud() {
-  let d; try { d = await api("/api/mirror"); } catch (e) { return; }
-  $("#placeAi").checked = d.place_ai !== false;
-  $("#checkUpd").checked = d.check_updates !== false;
-  const st = $("#cloudState"), btns = $("#cloudBtns"); btns.replaceChildren();
-  st.className = "cstate" + (d.mirror ? " ok" : "");
-  st.textContent = d.mirror ? "פועל: " + d.mirror + "\\הבנתי" : (d.found.length ? "כבוי." : "כבוי. לא מצאתי במחשב את Google Drive למחשב (google.com/drive/download) או OneDrive.");
-  for (const f of d.found) {
-    if (f.path === d.mirror) continue;
-    const b = el("button", "btn small", "הפעלה ב-" + f.label + " (" + f.path + ")"); b.type = "button";
-    b.onclick = () => setCloud(f.path); btns.appendChild(b);
-  }
-  if (d.mirror) { const b = el("button", "btn ghost small", "כיבוי הסנכרון"); b.type = "button"; b.onclick = () => setCloud(""); btns.appendChild(b); }
-}
-async function setCloud(path) {
-  let r; try { r = await api("/api/cmd", {action: "set_mirror", path}); } catch (e) { r = {ok: false}; }
-  toast(r.ok ? (path ? "הסנכרון לענן פועל. בתיקייה \"הבנתי\" ב‑Drive יש עכשיו תיקייה לכל קורס." : "הסנכרון לענן כבוי. הקבצים שכבר ב‑Drive נשארו שם.") : (r.error || "לא הצלחתי."));
-  drawCloud();
-  if (view === "course" && courseName) openCourse(courseName);
-}
-$("#placeAi").addEventListener("change", e => api("/api/cmd", {action: "place_ai", on: e.target.checked}));
 $("#checkUpd").addEventListener("change", e => api("/api/cmd", {action: "check_updates", on: e.target.checked}));
-async function setConn(c, on) {
-  $("#connMsg").className = "cstate"; $("#connMsg").textContent = on ? "מחבר..." : "מנתק...";
-  let r; try { r = await api("/api/cmd", {action: on ? "connect" : "disconnect", app: c.id}); } catch (e) { r = {ok: false, error: "האפליקציה לא ענתה."}; }
-  if (r.status) { app.connect = r.status; drawConns(r.status); drawConnState(r.status); }
-  $("#connMsg").className = "cstate" + (r.ok ? " ok" : "");
-  $("#connMsg").textContent = r.ok ? (r.next || "") : (r.error || "לא הצלחתי.");
+// The AI answers inside Hevanti only (24.12.2026). What an older version turned on (an AI app that reads the lectures, the cloud
+// copy) goes on working, so there is a way to turn it off; nothing of it is shown to anyone else.
+const OLD_APPS = {claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini"};
+function drawOldLinks(m) {
+  const box = $("#oldLinks"), on = Object.keys(OLD_APPS).filter(k => ((app && app.connect) || {})[k]);
+  box.replaceChildren(); box.hidden = !on.length && !m.mirror;
+  if (box.hidden) return;
+  box.append(el("h3", "", "חיבורים מגרסה קודמת"), el("p", "sub", "הופעלו בעבר ועדיין פועלים. אפשר לכבות אותם כאן."));
+  const add = (text, label, body) => {
+    const r = el("div", "row"), b = el("button", "btn ghost small", label); b.type = "button";
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      let x; try { x = await api("/api/cmd", body); } catch (e) { x = {ok: false}; }
+      if (x.status && app) app.connect = x.status;
+      toast(x.ok ? "כובה." : (x.error || "לא הצלחתי."));
+      try { drawOldLinks(await api("/api/mirror")); } catch (e) { b.disabled = false; }
+    });
+    r.append(el("span", "", text), b); box.appendChild(r);
+  };
+  for (const k of on) add("האפליקציה של " + OLD_APPS[k] + " קוראת את ההרצאות", "ניתוק " + OLD_APPS[k], {action: "disconnect", app: k});
+  if (m.mirror) add("התמלולים מועתקים לענן: " + m.mirror, "כיבוי ההעתקה לענן", {action: "set_mirror", path: ""});
 }
-function drawConnState(info) {
-  const names = CONN.filter(c => info[c.id]).map(c => c.name);
-  $("#connBtn").textContent = names.length ? "חיבור AI: " + names.join(", ") + " ✓" : "חיבור AI";
-  if (window.BZMAsk) BZMAsk.setConnected(info);
-}
-document.querySelectorAll("[data-conn-open]").forEach(b => b.addEventListener("click", openConn));
-// the course the AI buttons belong to right now: the course page, a past lecture's course, or the running session
-if (window.BZMAsk) BZMAsk.setCourseFn(() => {
-  if (view === "course" && courseName) return courseName;
-  if (view === "past" && typeof pastFile === "string" && pastFile.includes("/")) return pastFile.split("/")[0];
-  const s = app && app.session; return (s && !s.done && s.course) || "";
-});
-$("#connClose").addEventListener("click", () => { $("#conn").hidden = true; });
 
 // A course or lecture name may be English, Hebrew or both ("Physics 1 - פיזיקה"): every name in a line is isolated, so its words keep their order
 // and the " · " between names stays where it belongs (design review #40)
@@ -2300,7 +2230,8 @@ const setPanels = {};
     setPanels.cap.append(el("h3", "", "קריאת הטקסט בשקפים"),
       el("p", "sub", "הבנתי קורא את הטקסט בכל שקף שנשמר, כאן במחשב: אפשר לחפש בו, והמילים באנגלית עוזרות לתמלול. מתקינים פעם אחת, ומאשרים בחלון של Windows."), st, r); }
   const pb = $("#privBox"); pb.open = true; setPanels.priv.appendChild(pb);
-  setPanels.priv.insertBefore($("#checkUpd").closest("label"), pb);   // the update check: here (first), not in "AI connection"
+  setPanels.priv.insertBefore($("#checkUpd").closest("label"), pb);   // the update check, first
+  setPanels.priv.appendChild($("#oldLinks"));
   const card = $("#a11y .card");   // accessibility: its choices (not its own title and close button)
   setPanels.a11y.appendChild(el("h2", "", "תצוגה ונגישות"));   // (the other tabs open with a title)
   for (const x of [...card.children]) if (x.id !== "a11yT" && !x.querySelector("#a11yClose")) setPanels.a11y.appendChild(x);
@@ -2316,9 +2247,6 @@ const setPanels = {};
   { const opt = el("p", "sub", "כל מה שלמטה אופציונלי. גם בלעדיו הבנתי עובד כרגיל: שואלים בחלון הצף, מסמנים ★, והתשובות מגיעות בתוך הבנתי.");
     opt.style.marginTop = "24px"; ai.append(opt); }   // (apart from the model's button: it is about what comes below)
   { const tp = el("p", "capstat", ""); tp.id = "mathTech"; tp.hidden = true; ai.append(el("h3", "", "פרטים טכניים של Gemini"), tp); }
-  const exl = el("label", "row miniopt"), exc = el("input"); exc.type = "checkbox"; exc.id = "extAi";
-  exc.addEventListener("change", async () => { await api("/api/cmd", {action: "external_ai", on: exc.checked}); if (window.BZMAsk) BZMAsk.setExternal(exc.checked); try { app = await api("/api/app"); } catch (e) {} drawMath(); });
-  exl.append(exc, el("b", "", "להציג גם כפתורים שמעתיקים את השאלה ל-ChatGPT, Gemini או Claude"));
   const qwl = el("label", "row miniopt"), qwc = el("input"); qwc.type = "checkbox"; qwc.id = "quitWarn";
   try { qwc.checked = localStorage.getItem("bzm.noQuitWarn") !== "1"; } catch (e) { qwc.checked = true; }
   qwc.addEventListener("change", () => { try { if (qwc.checked) localStorage.removeItem("bzm.noQuitWarn"); else localStorage.setItem("bzm.noQuitWarn", "1"); } catch (e) {} });
@@ -2326,9 +2254,7 @@ const setPanels = {};
   const mel = el("label", "row miniopt"), mec = el("input"); mec.type = "checkbox"; mec.id = "mathEvery";
   mec.addEventListener("change", async () => { const r = await api("/api/cmd", {action: "math_every", on: mec.checked}); toast(r.ok ? (mec.checked ? "מעכשיו כל שקף נשלח ל-Gemini לקריאה." : "מעכשיו שקפים עם טקסט מודפס ברור לא נשלחים ל-Gemini.") : "לא הצלחתי לשמור."); });
   mel.append(mec, el("b", "", "לשלוח ל-Gemini כל שקף, גם כזה שנראה כטקסט רגיל (מבזבז מכסה)"));
-  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקף של טקסט מודפס ברור נקרא במחשב ולא נשלח. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."), exl, el("p", "sub", "ברירת המחדל: התשובות מגיעות רק בתוך הבנתי (מפתח Gemini חינמי). כשזה פועל, תיבת השאלה מציגה גם כפתורים שמעתיקים את השאלה ל‑ChatGPT, Gemini או Claude."));
-  const row = el("div", "row"), go = el("button", "btn", "חיבור AI (Claude, ChatGPT, Gemini)"); go.type = "button"; go.addEventListener("click", () => { $("#connBtn").click(); });
-  row.appendChild(go); ai.append(el("h3", "", "חיבור האפליקציה של ה-AI שלך"), el("p", "sub", "אפשר לחבר גם את האפליקציה של Claude או של ChatGPT להבנתי: הם קוראים לבד מה נאמר ואת השקף. כולל סנכרון לענן (כבוי כברירת מחדל)."), row);
+  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקף של טקסט מודפס ברור נקרא במחשב ולא נשלח. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."));
 })();
 function drawCorner(k) { document.querySelectorAll("#miniCorner button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k ? "true" : "false")); }
 // the settings are a page (#settings): opening a part of them from anywhere goes there (Back returns)
@@ -2341,8 +2267,8 @@ function openSettings(id) {
   if (id === "cap") { api("/api/mirror").then(m => { $("#miniAuto").checked = m.mini_auto === true; $("#quickStart").checked = m.quick_start !== false; drawCorner(m.mini_btn_corner || "br"); const o = m.mini_opacity || 80; $("#miniOp").value = o; $("#miniOp").nextElementSibling.textContent = o + "%"; }).catch(() => {}); capSig = ""; drawCaps(); drawSetOcr(); if (capOf().mode === "window" && !capWinsAt) capLoadWins(); }
   if (id === "key" || id === "tune") { mathSig = ""; drawMath(); }
   if (id === "a11y") a11yDraw();
-  if (id === "ai") api("/api/mirror").then(m => { $("#extAi").checked = m.external_ai === true; $("#mathEvery").checked = m.math_every === true; }).catch(() => {});
-  if (id === "priv") api("/api/mirror").then(m => { $("#checkUpd").checked = m.check_updates !== false; }).catch(() => {});
+  if (id === "ai") api("/api/mirror").then(m => { $("#mathEvery").checked = m.math_every === true; }).catch(() => {});
+  if (id === "priv") api("/api/mirror").then(m => { $("#checkUpd").checked = m.check_updates !== false; drawOldLinks(m); }).catch(() => {});
 }
 // light / dark: until the first click, like Windows. Kept in this browser and in Hevanti's settings (the floating
 // window has a browser of its own, and asks Hevanti)
@@ -2459,7 +2385,7 @@ async function poll() {
   try {
     const d = await api("/api/app?w=app&notes=" + notesSince);
     fails = 0; $("#gone").hidden = true;
-    app = d; render(d); if (window.BZMAsk) BZMAsk.setApps(d.ai_apps);
+    app = d; render(d);
     autoMini(d.session);
   } catch (e) {
     if (++fails >= 4) $("#gone").hidden = false;
@@ -2847,8 +2773,6 @@ function render(d) {
   const up = d.update;
   if (up) { $("#updText").textContent = "יש גרסה חדשה: " + up.version + (up.date ? " (" + up.date + ")" : "") + (up.notes ? ". " + up.notes : "");
     $("#updGo").href = up.url || "https://github.com/pechter-roei41/hevanti/releases"; }
-  const cn = JSON.stringify(d.connect || {});
-  if (cn !== lastConn) { lastConn = cn; drawConnState(d.connect || {}); }
   const s = d.session, active = s && !s.done;
   const pill = $("#statePill"); pill.title = "";
   if (active && s.yt) { pill.className = "pill live"; pill.textContent = s.ready ? (s.stopping ? "עוצר..." + (s.stopping_for > 5 ? " " + s.stopping_for + " שנ'" : "") : "מתמלל את הסרטון") : "מתחיל..."; }
@@ -2900,7 +2824,7 @@ function render(d) {
   if (view === "past") { drawStudyWhere(); drawSumGo(); }
   drawSetup(); drawSetModel(); drawSetOcr(); drawHome(); if (view === "home") setupFocus();
   keyNag(d);
-  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); BZMAsk.setWho(d.math); }
+  if (window.BZMAsk) { BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setWho(d.math); }
   if (view === "yt") ytHead(s);
   floatHead(s);
 }
@@ -3974,23 +3898,15 @@ if (window.BZMAsk) pastAskBox = BZMAsk.mount($("#pastAsk"), {
   // a source in an answer ("[00:20:44]"): the transcript opens at that line
   onSource: pastGoTo,
   toast});
-// The study cards (summary, mock exam, formula sheet) were removed on 6.12.2026: a task on a whole lecture spent most of the day's free
+// The study cards were removed on 6.12.2026: a task on a whole lecture spent most of the day's free
 // quota, and the light model made mistakes in it. The summary came back on 24.12.2026 as one button with a warning (drawSumGo), on the full
-// models only; an exam or a formula sheet is made in the student's own AI app, which reads the lecture through the connection (MCP).
+// models only.
 const STUDY = {
   summary: "תסכם את ההרצאה הזו כחומר לחזרה למבחן: הנושאים לפי הסדר, כל נושא בכותרת קצרה עם השעה שבה הוא מתחיל (כפי שהיא כתובה בתמלול), ומתחתיה הרעיון המרכזי, ההגדרות, הנוסחאות (עם הסבר לכל סימן ויחידות) והדוגמאות שהמרצה נתן. בסוף: מה המרצה הדגיש או אמר שיהיה במבחן, רק אם באמת אמר. מילה שנשמעת מוזרה בתמלול היא כנראה טעות תמלול: תתקן לפי ההקשר. אל תוסיף חומר שלא היה בהרצאה.",
   marks: "בתמלול יש שורות [סימון: חשוב] (★) שסימנתי בזמן ההרצאה (בהרצאות ישנות גם [סימון: לא הבנתי]). לכל סימון: תסביר בפשטות מה נאמר בדקה-שתיים שלפני הסימון, עם דוגמה, ולמה זה חשוב. לפי הסדר, עם השעה של כל סימון.",
 };
 const STUDY_BIG = 40000;   // characters of transcript from which a task is called "big" for the free quota
-function studyWhere() {   // inside Hevanti (the free Gemini quota) or the student's own AI app (no key, or chosen)
-  const m = (app && app.math) || {};
-  if (!m.ask) return "app";
-  if (!m.external) return "here";   // (answers are inside Hevanti unless "external AI" is on in the settings)
-  let w = ""; try { w = localStorage.getItem("bzm.studyWhere") || ""; } catch (e) {}
-  return w === "here" || w === "app" ? w : "here";
-}
 function drawStudyWhere() { if (!studyArmed) $("#studyHint").hidden = true; }
-$("#studyConn").addEventListener("click", () => { $("#connBtn").click(); });
 // A whole-lecture task spends a large part of the free quota: inside Hevanti, a long lecture asks once more ("press again to go on here").
 // Nothing is sent by the first press.
 var studyArmed = "", studyArmT = 0;
@@ -3998,26 +3914,21 @@ function studyDisarm() { clearTimeout(studyArmT); studyArmed = ""; drawStudyWher
 function runStudy(k, title) {
   if (!pastData || !pastAskBox) { toast("ההרצאה עוד נטענת."); return; }
   const m = (app && app.math) || {}, big = pastText().length;
-  if (studyWhere() === "here" && pastAskBox.builtin() && big >= STUDY_BIG && studyArmed !== k) {
+  if (pastAskBox.builtin() && big >= STUDY_BIG && studyArmed !== k) {
     studyArmed = k; clearTimeout(studyArmT); studyArmT = setTimeout(studyDisarm, 8000);
     const h = $("#studyHint"); h.hidden = false;
-    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה " + (m.cli_ok ? "ל‑" + (((m.cli_apps || {})[m.via] || {}).name || "חברה של המנוי") + " ועלול לנצל חלק גדול ממגבלת השימוש במנוי" : "ל‑Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום") + ". כדי להמשיך, לוחצים שוב. " +
-      (m.cli_ok ? "אפשר גם:" : "לא על חשבון המכסה:") + " באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי (הגדרות ← מתקדם).";
+    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה " + (m.cli_ok ? "ל‑" + (((m.cli_apps || {})[m.via] || {}).name || "חברה של המנוי") + " ועלול לנצל חלק גדול ממגבלת השימוש במנוי" : "ל‑Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום") + ". כדי להמשיך, לוחצים שוב.";
     return;
   }
   clearTimeout(studyArmT); studyArmed = ""; drawStudyWhere();
   setPTab("study");
-  if (studyWhere() === "here" && pastAskBox.builtin()) {   // done right here by Gemini
+  if (pastAskBox.builtin()) {   // done right here
     $("#pastAskFold").open = true;
     pastAskBox.askHere(STUDY[k], {task: k, title});
     $("#pastAsk").scrollIntoView({block: "start", behavior: "smooth"});
     return;
   }
-  const ta = pastAskBox.textarea; ta.value = STUDY[k];
-  let last = ""; try { last = localStorage.getItem("bzm.ai") || ""; } catch (e) {}
-  if (last) $("#pastAskFold").open = true;
-  if (last) ta.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", ctrlKey: true, bubbles: true, cancelable: true}));   // the AI used last
-  else { $("#pastAskFold").open = true; $("#pastAsk").scrollIntoView({block: "center"}); ta.focus(); toast("עכשיו בחרו לאיזה AI לשלוח: ChatGPT, Gemini או Claude."); }
+  $("#pastAskFold").open = true; $("#pastAsk").scrollIntoView({block: "center"});   // (nothing connected: the box says how to connect)
 }
 $("#pastDelShots").addEventListener("click", async () => {
   if (!pastFile) return;
@@ -4060,7 +3971,7 @@ function ytProblem(text, link) {
 async function ytOpen() {
   // the state may still show the session from before (the video was just started): ask again for a moment
   for (let i = 0; i < 15 && !(app && app.session && app.session.yt); i++) {
-    try { const d = await api("/api/app?w=app&notes=" + notesSince); app = d; render(d); if (window.BZMAsk) BZMAsk.setApps(d.ai_apps); } catch (e) {}
+    try { const d = await api("/api/app?w=app&notes=" + notesSince); app = d; render(d); } catch (e) {}
     if (app && app.session && app.session.yt) break;
     await new Promise(r => setTimeout(r, 300));
   }
@@ -4221,7 +4132,7 @@ async function ytContext(q) {
   if (!n) out += "(החלק הזה עוד לא תומלל)\n";
   return out + ANSWER_HINT + "\nהשאלה שלי: " + q;
 }
-if (window.BZMAsk) BZMAsk.mount($("#ytAsk"), {context: ytContext, toast, hasImage: () => !!ytShot, imageName: "השקף", example: "מה הוא הסביר עכשיו?",
+if (window.BZMAsk) BZMAsk.mount($("#ytAsk"), {context: ytContext, toast, hasImage: () => !!ytShot, example: "מה הוא הסביר עכשיו?",
   image: () => ytShot, where: () => "yt", at: () => hms(ytPos())});
 window.addEventListener("pagehide", () => { if (view === "yt") { try { ytPlayer.pauseVideo(); } catch (e) {} ytReport(true); } });
 // closing the Hevanti tab closes Hevanti completely (the floating window and button too). The program waits a few seconds

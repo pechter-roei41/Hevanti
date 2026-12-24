@@ -63,28 +63,14 @@ INSTRUCTIONS = (
     "COURSES: every lecture belongs to a course (a folder). When the conversation is about one course - e.g. a "
     "project whose instructions name a Hevanti course, or a folder that is a course folder - pass that course's "
     "name as `course` to every tool, so only its lectures are used. `transcript` with `whole_course: true` "
-    "returns all the lectures of a course (in parts) for exam preparation, summaries and flashcards. "
-    "READY-MADE REQUESTS (also offered as prompts): a mock exam of a course ('תכין מבחן דמה'), a summary of a "
+    "returns all the lectures of a course (in parts) for exam preparation. "
+    "READY-MADE REQUESTS (also offered as prompts): a summary of a "
     "lecture ('סכם הרצאה'), and 'where did he explain X' ('מצא את הרגע שבו הוא הסביר ...') - for the last one call "
     "`moment` first: it returns the best places with time, the lines around them and the slide of that time.")
 
-# The three ready-made requests. Each is a short recipe for the AI, shown to the student as a prompt (a "/" command
+# The two ready-made requests. Each is a short recipe for the AI, shown to the student as a prompt (a "/" command
 # in Claude for desktop) and repeated in the course's AGENTS.md / CLAUDE.md / GEMINI.md for AIs without prompts.
 RECIPES = {
-    "exam": (
-        "Make a MOCK EXAM for {course}.\n"
-        "1. `lectures` (course={course!r}) for the lectures and the glossary. Then `transcript` with whole_course=true "
-        "and read ALL the parts (part=1, 2, ... until the last). Questions may only be about what was taught in "
-        "these lectures and slides - never outside material.\n"
-        "2. Write {count} questions like a university exam of this course: concept explanations, calculation / "
-        "problem-solving, and one 'trap' about a common mistake. Cover the whole course, not only the last "
-        "lecture; give each question a score (total 100).\n"
-        "3. Show ONLY the exam. Do not show answers. Tell the student: 'כשתסיים - שלח לי את התשובות ואבדוק, "
-        "או כתוב \"פתרון\" ואתן פתרון מלא'.\n"
-        "4. When the student sends answers: grade every question - what is right, what is missing, what is wrong - "
-        "and give the score. On 'פתרון': a full solution of each question, and for each its SOURCE: lecture name "
-        "and time [h:mm:ss] (and the slide) where it was taught, so the student can go back to it.\n"
-        "Answer in Hebrew; use an English term only if the lecturer said or wrote it in English."),
     "summary": (
         "SUMMARIZE a lecture of {course}: {lecture}.\n"
         "1. `transcript` with course={course!r}{lecture_arg} (default: the lecture open now, or the newest). If it "
@@ -111,10 +97,6 @@ RECIPES = {
 }
 
 PROMPTS = [
-    {"name": "exam", "title": "מבחן דמה",
-     "description": "מבחן דמה מכל התמלולים והשקופיות של הקורס, עם בדיקה ופתרון עם מקורות.",
-     "arguments": [{"name": "course", "description": "שם הקורס", "required": False},
-                   {"name": "count", "description": "כמה שאלות (ברירת מחדל 8)", "required": False}]},
     {"name": "summary", "title": "סיכום הרצאה",
      "description": "סיכום מסודר של הרצאה: נושאים, נוסחאות, מה המרצה הדגיש ושאלות לבדיקה עצמית.",
      "arguments": [{"name": "course", "description": "שם הקורס", "required": False},

@@ -390,14 +390,6 @@ $("#sugNo").addEventListener("click", () => { $("#sug").hidden = true; fetch("/a
 let box = null, markedHere = false, lastKey = "";
 if (window.BZMAsk) box = BZMAsk.mount($("#box"), {compact: true, title: "שאלה", placeholder: "מה לא ברור? (Enter לשליחה)",
   context: q => q,   // (for "answer here" Hevanti builds the context itself)
-  // what is copied to ChatGPT / Gemini / Claude: the question with the last minutes of the lecture, built by Hevanti like the page's own
-  copyContext: async (q, minutes) => {   // (when Hevanti cannot answer, this throws and the bare question is copied: a copy never fails for that)
-    const r = await fetch("/api/mini_context", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"},
-      body: JSON.stringify({question: q, minutes: minutes || 0}), signal: AbortSignal.timeout(8000)});
-    const d = await r.json();
-    if (!r.ok || typeof d.context !== "string" || !d.context) throw new Error("no context");
-    return d.context;
-  },
   toast, hasImage: () => !!shot, image: () => shot, where: () => "mini",
   onKey: async () => {   // "paste a key": the app opens on the settings (the key is the first tab); this window steps aside
     try { await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify({action: "open_settings"})}); } catch (e) {}
@@ -469,8 +461,8 @@ async function pollApp() {
     drawSaved(s);
     drawIdle(startNew);
     if (window.BZMAsk) {
-      BZMAsk.setConnected(d.connect); BZMAsk.setApps(d.ai_apps);
-      BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setExternal(!!(d.math && d.math.external)); BZMAsk.setWho(d.math);
+      
+      BZMAsk.setBuiltin(!!(d.math && d.math.ask)); BZMAsk.setWho(d.math);
     }
   } catch (e) {}
 }
