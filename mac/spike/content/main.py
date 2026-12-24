@@ -1,6 +1,7 @@
 """The replaceable program of the spike app. Each run does one thing: main.py <out folder> <mode> [args].
 It writes log.txt as it goes (so a run that hangs shows where) and result.json at the end."""
 import ctypes
+import faulthandler
 import hashlib
 import json
 import os
@@ -16,6 +17,9 @@ ARGS = sys.argv[3:]
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "pid").write_text(str(os.getpid()))
 T0 = time.time()
+STACKS = open(OUT / "stacks.txt", "w")
+if MODE != "panel":
+    faulthandler.dump_traceback_later(25, file=STACKS)   # where a run that hangs is stuck
 VERSION = (pathlib.Path(__file__).parent / "version.txt").read_text().strip()
 
 

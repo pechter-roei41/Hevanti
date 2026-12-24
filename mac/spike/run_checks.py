@@ -139,15 +139,17 @@ def grant(app, bundle, *services):
     return requirement
 
 
-def approve_capture_reminder(app):
-    """macOS 15+ also asks, every month, whether the app may go on capturing without the system's picker. This is its "allow"."""
-    plist = pathlib.Path.home() / "Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist"
-    shutil.copy(plist, RESULTS / "approvals-before.plist") if plist.exists() else None
-    for key in (str(app / "Contents/MacOS/HevantiSpike"), BUNDLE):
-        sh("defaults", "write", plist, key, "-date", "3024-01-01 00:00:00 +0000")
-    sh("killall", "cfprefsd")
-    sh("killall", "replayd")
+def press_allow(name):
+    """macOS 15+ also asks whether the app may capture without the system's own picker. Presses its "Allow", as the student would."""
+    answers = []
+    for process in ("UserNotificationCenter", "CoreServicesUIAgent", "replayd"):
+        answers.append(osa(f'tell application "System Events" to tell process "{process}" to click button "Allow" of window 1'))
+        if answers[-1][0] == 0:
+            break
     time.sleep(2)
+    picture(name)
+    plist = pathlib.Path.home() / "Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist"
+    return {"pressed": answers[-1][0] == 0, "answers": answers, "approvals": sh("plutil", "-p", plist)[1]}
 
 
 # ---------- the lecture on the screen
@@ -210,14 +212,16 @@ def check2():
     picture("2-screen-after")
     record(2, "captures the slide's window (permission only)", "passed" if ok else "failed", **detail)
     if MAJOR >= 15:
-        approve_capture_reminder(APP)
+        pressed = press_allow("2-after-allow")
         again, detail = take_shot("2-shot-approved")
-        record(2, "captures the slide's window (also the monthly approval)", "passed" if again else "failed", **detail)
+        record(2, "captures the slide's window, after Allow in the second question (if it was asked)", "passed" if again else "failed",
+               allow=pressed, **detail)
         ok = ok or again
     old = app_run("2-legacy", "legacy")
     seen, colours = slide_visible(RESULTS / "2-legacy/legacy.png")
     record(2, "for comparison: the old call that mss uses", "passed" if old.get("ok") and sum(
         v > 0.01 for v in (colours.values() if isinstance(colours, dict) else [])) == 4 else "failed", result=old, colours=colours)
+    press_allow("2-after-legacy")
     close_chrome()
     return ok
 
@@ -248,6 +252,8 @@ def try_sound(where):
     for mode, label in (("tap", "direct capture of the computer's output"), ("sckaudio", "ScreenCaptureKit sound")):
         out = with_tone(f"3-{mode}-{where}", mode)
         record(3, f"{label}, {where}", "passed" if out.get("ok") else "failed", result=out)
+        if MAJOR >= 15 and mode == "sckaudio":
+            press_allow("3-after-sckaudio")
         if out.get("ok") and not good:
             good = mode
     return good
@@ -467,11 +473,15 @@ end tell'''
     found = osa(find, 60)[1]
     (RESULTS / "9-settings-buttons.txt").write_text(found, encoding="utf-8")
     line = next((x for x in found.splitlines() if "Open Anyway" in x or "OpenAnyway" in x), None)
-    where = [int(float(v)) for v in line.rsplit("@", 1)[1].split(",")] if line else [745, 401, 107, 24]   # seen on macOS 27, 1024x768
+    where = [int(float(v)) for v in line.rsplit("@", 1)[1].split(",")] if line else {15: [735, 510, 105, 24], 26: [747, 462, 105, 24]}.get(
+        MAJOR, [745, 401, 107, 24])   # (where it was seen on each version, 1024x768)
     clicked = osa(f'tell application "System Events" to click at {{{where[0] + where[2] // 2}, {where[1] + where[3] // 2}}}')
     time.sleep(5)
     picture("9d-after-open-anyway")
     texts["second"] = dialog_text("CoreServicesUIAgent")
+    texts["pressed"] = osa('tell application "System Events" to tell process "CoreServicesUIAgent" to click button "Open Anyway" of window 1')
+    time.sleep(4)
+    picture("9e-after-second-question")   # (a password is asked here; the check stops)
     record(9, "first open after a download", "see pictures" if "enabled" in status and not ran else "failed" if "enabled" in status
            else "not tested", gatekeeper=status, verdict=verdict, ran_without_asking=ran, buttons=buttons, open_anyway=[line, where, clicked],
            texts=texts)
@@ -490,6 +500,8 @@ def main():
     shutil.rmtree(CONTENT, ignore_errors=True)
     shutil.copytree(HERE / "content", CONTENT)
     say(sh("sw_vers")[1], "|", sh("sysctl", "-n", "machdep.cpu.brand_string", "hw.memsize", "hw.ncpu")[1], "|", sh("csrutil", "status")[1])
+    # Chrome came to this machine with a download mark, and its own "are you sure" covered the slide (seen on 24.12.2026)
+    sh("sudo", "xattr", "-dr", "com.apple.quarantine", "/Applications/Google Chrome.app", timeout=120)
     if guarded(1, "the app opens", check1):
         ok6 = guarded(6, "keychain", check6) or (False, {}, {})
         guarded(2, "permission", grant, APP, BUNDLE, "kTCCServiceScreenCapture", "kTCCServiceAudioCapture")
