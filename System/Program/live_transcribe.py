@@ -7745,13 +7745,15 @@ def mirror_root():
 
 
 class Mirror:
-    """Copies each course's "now" file (at most every MIN_S) and all its lectures into the cloud folder."""
+    """Copies each course's "now" file (at most every MIN_S) and all its lectures into the cloud folder.
+    A write that fails (the cloud app holds the file) stays queued and is tried again after MIN_S."""
     MIN_S = 12
 
     def __init__(self):
         self.lock = threading.Lock()
         self.due = {}          # course -> time it should be written
         self.full_due = set()  # courses whose "כל ההרצאות.txt" should be rewritten
+        self.full_retry = {}   # course -> time to try its "כל ההרצאות.txt" again, after a write that failed
         self.last = {}
         self.evt = threading.Event()
         self.started = False
@@ -7814,35 +7816,51 @@ class Mirror:
                 for c in ready:
                     del self.due[c]
                     self.last[c] = now
-                full, self.full_due = self.full_due, set()
+                full = self.full_due | {c for c, t in self.full_retry.items() if t <= now}
+                self.full_due = set()
+                for c in full:
+                    self.full_retry.pop(c, None)
             for c in ready:
-                self.write_now(root, c)
+                if not self.write_now(root, c):
+                    with self.lock:
+                        self.due.setdefault(c, time.time() + self.MIN_S)   # (the wait of 5 seconds above picks it up)
             for c in full:
-                self.write_course(root, c)
+                if not self.write_course(root, c):
+                    with self.lock:
+                        self.full_retry[c] = time.time() + self.MIN_S
 
     @staticmethod
     def _put(path, text):
+        """True when the file holds the text; False when it could not be written (the caller tries again later)."""
+        tmp = path + ".tmp"
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             try:
                 with open(path, encoding="utf-8") as f:
                     if f.read() == text:
-                        return
+                        return True
             except OSError:
                 pass
-            tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(text)
             os.replace(tmp, path)
-        except OSError:
-            pass   # the cloud app may hold the file for a moment - the next change writes it
+            return True
+        except OSError:   # the cloud app may hold the file for a moment
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return False
 
     def write_now(self, root, course):
+        """False when it has to be tried again. A course or a "now" file that is gone has nothing to write: True."""
         try:
             with open(os.path.join(course_dir(course), COURSE_NOW_NAME), encoding="utf-8") as f:
                 body = f.read()
+        except FileNotFoundError:
+            return True
         except OSError:
-            return
+            return False   # (the file is being replaced or is held right now)
         # the cloud copy has no pictures: the slide's text goes in instead of its file name
         def slide_text(m):
             rel = m.group(2).replace("\\", "/")
@@ -7856,20 +7874,22 @@ class Mirror:
         body = re.sub(r"^((?:צילום המסך האחרון|השקופית שעל המסך עכשיו): )(\S.+?\.(?:jpg|png))(?: \(.*\))?$",
                       slide_text, body, flags=re.M)
         stamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
-        self._put(os.path.join(root, clean_name(course), "עכשיו.txt"),
-                  f"הבנתי · הקורס: {course} · עודכן: {stamp}\n\n{body.rstrip()}\n")
+        return self._put(os.path.join(root, clean_name(course), "עכשיו.txt"),
+                         f"הבנתי · הקורס: {course} · עודכן: {stamp}\n\n{body.rstrip()}\n")
 
     def write_course(self, root, course):
+        """False when one of the files has to be tried again (a course that is gone has nothing to write: True)."""
         if not os.path.isdir(course_dir(course)):
-            return
+            return True
         try:
             text, n = course_text(course)
         except Exception:
             save_error("mirror course")
-            return
+            return True   # (not a file that is held: trying again would only fill the error log)
         d = os.path.join(root, clean_name(course))
-        self._put(os.path.join(d, "כל ההרצאות.txt"), text + "\n")
-        self._put(os.path.join(d, "קרא אותי - הוראות ל-AI.txt"), project_instructions(course, "chatgpt") + "\n")
+        lectures = self._put(os.path.join(d, "כל ההרצאות.txt"), text + "\n")
+        readme = self._put(os.path.join(d, "קרא אותי - הוראות ל-AI.txt"), project_instructions(course, "chatgpt") + "\n")
+        return lectures and readme
 
 
 MIRROR = Mirror()
