@@ -11,7 +11,7 @@ Open-source (MIT) lecture companion for Israeli university students, Windows onl
 The version number is in several places; change them together:
 1. `VERSION` and `VERSION_DATE` in `System/Program/live_transcribe.py` (the update check compares against the latest GitHub release, so never go below the current number).
 2. `installer/hevanti.iss` (the comment line and `AppVersion`).
-3. `System/VERSION.txt` (new "מה חדש" block on top, and the header line and date).
+3. `System/VERSION.txt` (new "מה חדש" block on top, and the header line and date). Between releases the notes gather in a block called "מה חדש בגרסה הבאה" there, and "Next version (not released)" in `CHANGELOG.md`: give both the number at the release (`test_release_files.py` fails while the new number has no block).
 4. `README.txt` (the version line).
 5. README's VirusTotal line (version, link, hash) only after a new scan of the new installer.
 6. `PRIVACY.md` and `TERMS.md`: the version and the date, in the Hebrew line on top and in the English part (`test_release_files.py` checks the version).
