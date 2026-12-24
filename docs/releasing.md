@@ -14,7 +14,9 @@ The version number is in several places; change them together:
 3. `System/VERSION.txt` (new "מה חדש" block on top, and the header line and date).
 4. `README.txt` (the version line).
 5. README's VirusTotal line (version, link, hash) only after a new scan of the new installer.
-6. A dated entry in the private `DECISIONS.md` (see CLAUDE.md) for any decision behind the release.
+6. `PRIVACY.md` and `TERMS.md`: the version and the date, in the Hebrew line on top and in the English part (`test_release_files.py` checks the version).
+7. `site/index.html`: the size of the download next to both download buttons, if it changed (about 100MB in 2.34).
+8. A dated entry in the private `DECISIONS.md` (see CLAUDE.md) for any decision behind the release.
 
 Then run the tests, do the real-lecture checklist, and tag `v<version>`.
 

@@ -14,6 +14,8 @@ Most people only need the release (`Hevanti-Setup.exe` or `Hevanti.zip` from Git
   `python tools/build_zip.py --python-zip <python-3.12-embed-amd64.zip> --get-pip <get-pip.py> out.zip`.
 - Installer: `python tools/build_setup_dir.py <python-3.12-embed-amd64.zip> <get-pip.py> <out folder>`, install the packages into
   that Python on a Windows machine, then compile `installer/hevanti.iss` with Inno Setup 6 (`ISCC.exe`).
+  The first command also makes `LICENSE.rtf` and `PRIVACY.rtf`, the texts on the installer's first two pages, from
+  `System/LICENSE.txt`, `PRIVACY.md` and `TERMS.md`: change those files, not the RTF.
   The installer is not signed (see `CODE_SIGNING.md`).
 - A release is a tag `v*` on `main`; the workflow runs every test first. Keep the version number in step in the places listed in
   `docs/releasing.md` ("Releasing a version").

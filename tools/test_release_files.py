@@ -114,6 +114,44 @@ for name, text in (("get_python.ps1", gp), ("install_ocr.ps1", ocr)):
     check(f"{name}: a file that is not the expected one is deleted and stops the install", "Remove-Item $path" in text and "throw" in text)
     check(f"{name}: stops at the first error", "$ErrorActionPreference = 'Stop'" in text)
 
+# what the installer and the website say before the program is on the computer (24.12.2026, found by a new user of 2.34)
+for name in ("PRIVACY.md", "TERMS.md"):
+    t = txt(name)
+    he, en = re.search(r"^הבנתי \(Hevanti\), גרסה (\d+\.\d+), [\d.]+\.", t, re.M), re.search(r"^Hevanti \(version (\d+\.\d+), (\d+) (\w{3}) \d{4}\)", t, re.M)
+    check(f"{name}: the version is this version, in Hebrew and in English", he and en and he.group(1) == en.group(1) == ver, (he and he.group(), en and en.group()))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import build_setup_dir as bsd  # noqa: E402
+
+
+def shown(rtf):
+    """The text a reader sees: the \\uN characters back to letters, without the RTF words."""
+    rtf = re.sub(r"\\u(-?\d+)\?", lambda m: chr(int(m.group(1)) % 65536), rtf[rtf.index("\n"):].replace("\\\\", "\0"))
+    rtf = re.sub(r"\\par\n", "\n", rtf)
+    rtf = re.sub(r"\\(?:[a-z]+-?\d* ?)", "", rtf)
+    return re.sub("[\u202a\u202c]", "", re.sub(r"(?<!\\)[{}]", "", rtf)).replace("\0", "\\")
+
+
+pol = bsd.md_rtf(bsd.policy_text())
+seen = shown(pol)
+check("the installer's policy: plain ASCII RTF with balanced braces", pol.isascii() and len(re.findall(r"(?<!\\){", pol)) == len(re.findall(r"(?<!\\)}", pol)))
+check("the installer's policy: no Markdown signs (#, **, `, table lines)", not re.search(r"^\s*#|\*\*|`|\||^-{3}", seen, re.M), re.findall(r".*(?:\*\*|`|\|).*", seen)[:3])
+words = lambda s: re.findall(r"[^\W_]+", s)  # noqa: E731
+lost = set(words(bsd.policy_text())) - set(words(seen))
+check("the installer's policy: every word of PRIVACY.md and TERMS.md is there", not lost, sorted(lost)[:12])
+check("the installer's policy: Hebrew from right to left, the English part from left to right",
+      re.search(r"\\rtlpar[^\n]*" + re.escape(bsd.rtf_text("בקצרה")), pol) and re.search(r"\\ltrpar[^\n]*In English", pol) and "\\ltrpar" not in pol[:pol.index("In English") - 80])
+lic_txt = txt("System", "LICENSE.txt")
+lic = shown(bsd.license_rtf(lic_txt))
+check("the installer's license: the Hebrew explanation first, then the whole English text", 0 < lic.index("הרישיון בעברית") < lic.index("Permission is hereby granted") < lic.index("רכיבים של צד שלישי"))
+lost = set(words(lic_txt)) - set(words(lic)) - {"למעלה"}
+check("the installer's license: every word of System/LICENSE.txt is there", not lost, sorted(lost)[:12])
+check("the installer shows these two files, and says that the model needs more room than the program",
+      "LicenseFile={#Src}\\LICENSE.rtf" in iss and "InfoBeforeFile={#Src}\\PRIVACY.rtf" in iss and re.search(r"^he\.DiskSpaceMBLabel=.*\[mb\].*1\.6GB", iss, re.M))
+site = txt("site", "index.html")
+check("the website: the size of the download and of the model next to both download buttons", len(re.findall(r"Hevanti-Setup\.exe, <bdi>כ-100MB</bdi>[^<]*<bdi>|Hevanti-Setup\.exe, <bdi>כ-100MB</bdi>.{0,60}1\.6GB", site)) == 2)
+check("the website: the names of the Windows buttons in Hebrew and in English, wherever they are explained",
+      site.count("הפעל בכל זאת") == site.count("Run anyway") == site.count("More info") == 2, (site.count("הפעל בכל זאת"), site.count("Run anyway")))
+
 # the list of tests in docs/testing.md is made from tests.yml (tools/list_tests.py): a test added to CI without the list fails here
 import subprocess  # noqa: E402
 _lt = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "list_tests.py")], capture_output=True, text=True, encoding="utf-8")
