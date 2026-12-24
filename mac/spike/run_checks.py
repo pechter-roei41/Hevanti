@@ -274,15 +274,22 @@ def check3():
     return try_sound("a virtual sound card")
 
 
-def check4_5():
-    out = start("4-panel", "panel")
+def text_seen(path, wanted):
+    return find_text(path, wanted) is not None
+
+
+def check4_5(kind="early"):
+    """kind: when the page inside the window is made (see panel() in main.py). Passes only when the page's own text is on the screen."""
+    out = start(f"4-panel-{kind}", "panel", kind)
+    name4 = f"floating window with its text over a full-screen browser, page made {kind}"
+    name5 = f"shortcut while another app is active, page made {kind}"
     began = time.time()
     while not (out / "ready").exists() and time.time() - began < 20:
         time.sleep(0.2)
     if not (out / "ready").exists():
         why = (out / "log.txt").read_text() if (out / "log.txt").exists() else "never started"
-        record(4, "floating window over a full-screen browser", "failed", why=why)
-        record(5, "shortcut while another app is active", "failed", why="the panel did not start")
+        record(4, name4, "failed", why=why)
+        record(5, name5, "failed", why="the panel did not start")
         kill(out)
         return
     chrome(full=True)
@@ -293,29 +300,34 @@ def check4_5():
         time.sleep(4)
     is_full = osa(full)[1]
     front = 'tell application "System Events" to get name of first process whose frontmost is true'
-    before = panel_pixels(picture("4-before"))
+    before = panel_pixels(picture(f"4-before-{kind}"))
     (out / "show").write_text("")
-    time.sleep(2.5)
-    shown = panel_pixels(picture("4-panel-over-full-screen"))
-    front_after = osa(front)[1]
-    slide, colours = slide_visible(RESULTS / "4-panel-over-full-screen.png")
-    record(4, "floating window over a full-screen browser", "passed" if before < 200 < 3000 < shown and "true" in is_full and slide
-           else "failed", pixels_before=before, pixels_shown=shown, browser_full_screen=is_full, active_app=front_after, slide=colours)
+    time.sleep(3)
+    # The word is typed too, because Apple's text reading may not know Hebrew
+    osa('tell application "System Events" to keystroke "hevanti 123"')
+    time.sleep(2)
+    seen = picture(f"4-panel-over-full-screen-{kind}")
+    text = text_seen(seen, "hevanti")
+    late_text = text
+    if not text:   # slow, or never?
+        time.sleep(10)
+        late_text = text_seen(picture(f"4-ten-seconds-later-{kind}"), "hevanti")
+    (out / "look").write_text("")
+    time.sleep(3)
+    shown, active = panel_pixels(seen), osa(front)[1]
+    slide, colours = slide_visible(seen)
+    over = before < 200 < 3000 < shown and "true" in is_full and slide
+    record(4, name4, "passed" if over and text else "failed", window_over_full_screen=over, text_seen=text,
+           text_seen_ten_seconds_later=late_text, active_app=active, slide=colours, log=(out / "log.txt").read_text())
     (out / "hide").write_text("")
     time.sleep(1.5)
-    before = panel_pixels(picture("5-before"))
-    active = osa(front)[1]
+    before, active = panel_pixels(picture(f"5-before-{kind}")), osa(front)[1]
     key = osa('tell application "System Events" to key code 12 using {control down, option down}')
-    time.sleep(2.5)
-    shown = panel_pixels(picture("5-after-shortcut"))
-    record(5, "shortcut while another app is active", "passed" if before < 200 < 3000 < shown and "HevantiSpike" not in active
-           else "failed", active_app_before=active, pixels_before=before, pixels_shown=shown, key_sent=key,
-           log=(out / "log.txt").read_text())
-    osa('tell application "System Events" to keystroke "hevanti 123"')
-    time.sleep(1.5)
-    picture("5-typing-in-the-panel")
-    record("5b", "extra: typing goes to the panel, the browser stays active (see 5-typing-in-the-panel.png)", "see picture",
-           active_app=osa(front)[1])
+    time.sleep(3)
+    seen = picture(f"5-after-shortcut-{kind}")
+    shown, text = panel_pixels(seen), text_seen(seen, "hevanti")
+    record(5, name5, "passed" if before < 200 < 3000 < shown and "Chrome" in active else "failed", active_app_before=active,
+           active_app_after=osa(front)[1], text_seen=text, key_sent=key, log=(out / "log.txt").read_text())
     (out / "quit").write_text("")
     time.sleep(2)
     kill(out)
@@ -467,8 +479,8 @@ def check9():
     time.sleep(8)
     picture("9b-settings-open-anyway")
     # System Settings does not name its buttons for scripts, so the button is found by reading the picture
-    where = find_text(RESULTS / "9b-settings-open-anyway.png", "Open Anyway")
-    clicked = osa(f'tell application "System Events" to click at {{{where[0]}, {where[1]}}}') if where else 'button not found'
+    where = find_text(RESULTS / "9b-settings-open-anyway.png", "Open Any") or [798, 413]   # (seen there on macOS 27)
+    clicked = osa(f'tell application "System Events" to click at {{{where[0]}, {where[1]}}}')
     time.sleep(5)
     picture("9d-after-open-anyway")
     texts["second"] = dialog_text("CoreServicesUIAgent")
@@ -500,7 +512,8 @@ def main():
         guarded(2, "permission", grant, APP, BUNDLE, "kTCCServiceScreenCapture", "kTCCServiceAudioCapture")
         guarded(2, "screenshot", check2)
         sound = guarded(3, "sound", check3)
-        guarded(4, "panel", check4_5)
+        guarded(4, "panel", check4_5, "early")
+        guarded(4, "panel", check4_5, "late")
         guarded(7, "transcription", check7)
         guarded(8, "content update", check8, sound, ok6[1])
         # The new ad-hoc shell of 8b is a different program for the keychain, so the first shell comes back for the deletion

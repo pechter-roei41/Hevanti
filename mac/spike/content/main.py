@@ -291,9 +291,30 @@ def panel():
     win.setReleasedWhenClosed_(False)
     win.setCollectionBehavior_((1 << 0) | (1 << 4) | (1 << 8) | (1 << 18))  # all spaces, stationary, full-screen auxiliary, all apps
     root = win.contentView()
-    web = WebKit.WKWebView.alloc().initWithFrame_(NSMakeRect(0, 0, 380, 220))
-    web.loadHTMLString_baseURL_(PANEL_HTML, None)
-    root.addSubview_(web)
+    # "early": the page is made while the window is hidden, as a warm start would. "late": only once the window is on the screen.
+    late = "late" in ARGS
+    webs = []
+
+    def make_web():
+        view = WebKit.WKWebView.alloc().initWithFrame_(NSMakeRect(0, 0, 380, 220))
+        view.loadHTMLString_baseURL_(PANEL_HTML, None)
+        root.addSubview_(view)
+        webs.append(view)
+    if not late:
+        make_web()
+
+    def look(n):
+        """What the page itself says, and its own picture: apart from what the screen shows."""
+        web = webs[0]
+        web.evaluateJavaScript_completionHandler_(
+            "JSON.stringify([document.readyState,document.visibilityState,document.hasFocus(),(document.getElementById('q')||{}).value])",
+            lambda v, e: log("page says", v, e))
+
+        def taken(image, error):
+            log("page picture", bool(image), error)
+            if image:
+                image.TIFFRepresentation().writeToFile_atomically_(str(OUT / f"page-{n}.tiff"), True)
+        web.takeSnapshotWithConfiguration_completionHandler_(None, taken)
     band = AppKit.NSBox.alloc().initWithFrame_(NSMakeRect(0, 220, 380, 40))   # the colour the check looks for
     band.setBoxType_(AppKit.NSBoxCustom)
     band.setBorderWidth_(0)
@@ -304,8 +325,10 @@ def panel():
         log("show:", why)
         win.makeKeyAndOrderFront_(None)
         win.orderFrontRegardless()
-        win.makeFirstResponder_(web)
-        web.evaluateJavaScript_completionHandler_("document.getElementById('q').focus()", None)
+        if not webs:
+            make_web()
+        win.makeFirstResponder_(webs[0])
+        webs[0].evaluateJavaScript_completionHandler_("document.getElementById('q') && document.getElementById('q').focus()", None)
 
     # The shortcut: the old Carbon call, which needs no permission from the student
     carbon = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")
@@ -334,12 +357,14 @@ def panel():
 
     class Watch(NSObject):
         def tick_(self, _timer):
-            for name in ("show", "hide", "quit"):
+            for name in ("show", "hide", "look", "quit"):
                 f = OUT / name
                 if f.exists():
                     f.unlink()
                     if name == "show":
                         show("asked")
+                    elif name == "look":
+                        look(int(time.time() - T0))
                     elif name == "hide":
                         log("hide")
                         win.orderOut_(None)
