@@ -68,6 +68,8 @@ class Fake(BaseHTTPRequestHandler):
         if "streamGenerateContent" not in self.path:
             return self._reply(200, json.dumps({"candidates": [{"content": {"parts": [{"text": "OK"}]}}]}).encode("utf-8"))
         mode = MODE["stream"]
+        if mode == "cut":   # it stops in the middle, with no error and no reason
+            return self._reply(200, ("data: " + json.dumps({"candidates": [{"content": {"parts": [{"text": "בהרצאה "}]}}]}) + "\n\n").encode("utf-8"), "text/event-stream")
         if mode.startswith("quota"):
             return self._reply(429, quota(mode == "quota-day"))
         if mode == "503":
@@ -199,6 +201,25 @@ with sync_playwright() as p:
     check("Gemini busy (not the quota): the page says so", "עמוס" in err, err)
     # (asking again drops the earlier failed blocks, with their offers: 17.12.2026 - so the new block itself is what is checked)
     check("...and offers no other AI (it is not the quota)", pg.evaluate("[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box').length") == 0, before)
+    AGAIN = "[...__d.querySelectorAll('.qa')].pop().querySelectorAll('button.again').length"
+    check("...and a button asks the same question again (24.12.2026)", pg.evaluate(AGAIN) == 1)
+    reset()
+    MODE["stream"] = "cut"
+    n = pg.evaluate("__d.querySelectorAll('.qa').length")
+    sent = []
+    pg.on("request", lambda r: sent.append(json.loads(r.post_data)["question"]) if r.url.endswith("/api/ask") else None)
+    pg.click("button.again")
+    pg.wait_for_function("(() => { const q = [...__d.querySelectorAll('.qa')].pop(); return q.textContent.includes('נקטעה') && q.querySelector('button.again'); })()", timeout=15000)
+    if os.environ.get("ASK_SHOTS"):
+        os.makedirs(os.environ["ASK_SHOTS"], exist_ok=True)
+        pg.locator(".qa").last.screenshot(path=os.path.join(os.environ["ASK_SHOTS"], "ask-again.png"))
+    check("...the same words, in place of the failed one", sent == ["שאלה בזמן עומס"] and pg.evaluate("__d.querySelectorAll('.qa').length") == n, (sent, n))
+    reset()
+    MODE["stream"] = "ok"
+    pg.click("button.again")
+    pg.wait_for_function("[...__d.querySelectorAll('.qa .a')].pop().textContent === 'שלום לכולם'", timeout=15000)
+    check("an answer that was cut: the button asks again, and the whole answer takes its place, with no button",
+          sent == ["שאלה בזמן עומס"] * 2 and pg.evaluate("__d.querySelectorAll('.qa').length") == n and pg.evaluate(AGAIN) == 0, sent)
     # the send button names who answers (17.12.2026, a real run: it said "Gemini" while Claude was answering through the subscription)
     TIP = "__d.querySelector('button.here').title"
     check("the send button: with the key, Gemini answers here", pg.evaluate(TIP).startswith("Gemini עונה כאן"), pg.evaluate(TIP))

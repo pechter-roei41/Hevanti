@@ -976,7 +976,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div class="ytcol">
         <div class="ytscreen"><div id="ytFrame"></div><div class="ytwait" id="ytWait">טוען את הנגן של יוטיוב...</div></div>
         <div class="ycover" id="ytCover" title="ירוק = כבר תומלל. הבנתי מתמלל את מה שמתנגן, אז מה שעוד לא ראית עוד לא כתוב."><b id="ytHead"></b></div>
-        <p class="lead" style="margin:0;font-size:14px">הבנתי מתמלל את מה שמתנגן כאן ושומר את השקפים מהנגן, עם הזמן של הסרטון. מה שכבר תומלל לא מתומלל שוב, ואפשר להמשיך את הסרטון ביום אחר מ"הקורסים שלי".</p>
+        <p class="lead" id="ytAbout" style="margin:0;font-size:14px;min-height:3.2em">הבנתי מתמלל את מה שמתנגן כאן ושומר את השקפים מהנגן, עם הזמן של הסרטון. מה שכבר תומלל לא מתומלל שוב, ואפשר להמשיך את הסרטון ביום אחר מ"הקורסים שלי".</p>
         <div class="card" id="ytAsk"></div>
         <div class="row"><button class="btn ghost small" id="ytShotCopy" type="button" hidden>העתקת השקף</button></div>
       </div>
@@ -1148,7 +1148,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>התמלול מאחר?</b> בחלון הצף, בשורת "מה פספסתי" (בצד שמאל), מופיע "מאחר ב־N שניות" (עם שעון) כשהתמלול לא עומד בקצב: עם כרטיס מסך, כשהאיחור מעל 10 שניות. במחשב בלי כרטיס מסך הבנתי כותב בקטעים ארוכים (20 עד 28 שניות), ולכן ההודעה מופיעה רק כשהאיחור עובר קטע שלם ועוד כמה שניות (בערך חצי דקה). מצביעים עליה ורואים שהתשובה עוד לא כוללת את השניות האחרונות. אם המחשב איטי מדי להרצאה, קול שחיכה יותר מדי (בערך 5 דקות) נשמר בצד כדי שהתמלול ימשיך מעכשיו. אחרי ההרצאה הבנתי מתמלל אותו ומכניס אותו לתמלול במקום שלו (בסרגל העליון כתוב "משלים תמלול ברקע"), ואז מוחק את הקול. אם אין מקום בדיסק, הוא מדלג עליו ואומר על כמה שניות.</li>
           <li><b>ההרצאה נגמרה ושכחתם לעצור?</b> אם כבר רבע שעה לא נשמע כלום, הבנתי שואל (בחלון הצף, במסך ההרצאה, או מעל הכפתור העגול) אם לעצור את ההקלטה. <b>להמשיך להקליט</b> משאיר אותה רצה.</li>
           <li><b>משהו פרטי על המסך?</b> <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עוצר את הצילום. התמלול ממשיך.</li>
-          <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך. כשיוצאים מהנגן ההקלטה נסגרת, ובפעם הבאה היא נפתחת באותה דקה. אם התמלול עוד לא נגמר, הוא ממשיך ברקע (בבית: <b>מתמלל ברקע</b>, עם <b>ביטול</b>).</li>
+          <li><b>הקלטה או יוטיוב:</b> ב<b>בית</b> ← <b>הרצאה מוקלטת או ביוטיוב</b>, בוחרים קורס, גוררים קובץ או מדביקים קישור. שואלים באותה דרך. ביוטיוב שקפים נשמרים רק כשרואים את כל הנגן, אז כדי לשאול בלי לגלול נוח להשתמש בחלון הצף. כשיוצאים מהנגן ההקלטה נסגרת, ובפעם הבאה היא נפתחת באותה דקה. אם התמלול עוד לא נגמר, הוא ממשיך ברקע (בבית: <b>מתמלל ברקע</b>, עם <b>ביטול</b>).</li>
         </ul>
       </details>
       <details class="gpart" id="g-after">
@@ -2380,13 +2380,14 @@ function drawHomeDay() {
     $("#resGo").onclick = () => { pendingTab = "marks"; location.hash = "t=" + encodeURIComponent(e.f); };
   }
   // the courses: name, how many lectures, the last one, and the marks
-  const cs = (courses || []).filter(c => c.lectures > 0).slice().sort((a, b) => b.last - a.last);
+  // (a course made and not used yet is here too, last: it was missing, as if it had not been saved - 24.12.2026)
+  const cs = (courses || []).filter(c => c.lectures > 0 || c.name !== NO_COURSE).sort((a, b) => b.last - a.last);
   $("#hCoursesSec").hidden = !cs.length;
   $("#hCourses").replaceChildren(...cs.slice(0, 6).map(c => {
     const mine = items.filter(x => x.course === c.name), marks = mine.reduce((n, x) => n + (x.marks || 0), 0), last = mine[0];
     const li = el("li"), b = el("button"); b.type = "button";
     const name = el("b", "", c.name === NO_COURSE ? "בלי קורס" : c.name); name.dir = "auto";
-    b.append(name, el("small", "", [heN(c.lectures, "הרצאה אחת", "2 הרצאות", "הרצאות"), last ? "אחרונה " + whenWords(last.when) : ""].filter(Boolean).join(" · ")), starChip(marks));
+    b.append(name, el("small", "", [heN(c.lectures, "הרצאה אחת", "2 הרצאות", "הרצאות", "אין הרצאות"), last ? "אחרונה " + whenWords(last.when) : ""].filter(Boolean).join(" · ")), starChip(marks));
     b.addEventListener("click", () => { location.hash = "c=" + encodeURIComponent(c.name); });
     li.appendChild(b); return li;
   }));
@@ -2403,7 +2404,7 @@ function drawHomeDay() {
     go.addEventListener("click", () => { location.hash = "t=" + encodeURIComponent(x.f); });
     li.append(t, starChip(x.marks), go); return li;
   }));
-  $("#hEmpty").hidden = !!e || !libSeen;
+  $("#hEmpty").hidden = !!e || !libSeen || cs.some(c => c.lectures > 0);   // (the first lecture, while it still runs, is counted in its course: not "no lectures yet" under "one lecture")
 }
 let pendingTab = "", pendingAsk = "";   // where the lecture page opens when it comes from elsewhere: the marks tab, or the question box
 // the transcription model of the chosen language: a recording or a video starts only when it is on the computer (the server downloads it when "start" is pressed)
@@ -2648,7 +2649,8 @@ async function startYoutube(url, lang, course) {
   const r = await api("/api/cmd", {action: "start_youtube", url, lang, course: course || curCourse || NO_COURSE});
   if (!r.ok) { toast(r.error || "לא הצלחתי לפתוח את הסרטון."); return; }
   recShow(false); $("#linkIn").value = ""; choose("", "");
-  ytVid = ""; location.hash = "yt";
+  try { app = await api("/api/app?w=app&notes=" + notesSince); } catch (e) {}   // (the state still held the video that was just stopped, and its screen was drawn again: 24.12.2026)
+  location.hash = "yt";
 }
 async function startRecording(src, lang, title) {
   if (isYoutube(src)) return startYoutube(src, lang);
@@ -3607,7 +3609,7 @@ function filterLines(listSel, inputSel) {
 // ---------- a YouTube video, in YouTube's own player inside Hevanti ----------
 // The page tells the tool the player's time every second (and where the player is on the screen), so the
 // tool can give every line and slide the video's time and photograph only the player.
-let ytPlayer = null, ytVid = "", ytRev = -1, ytItems = [], ytEls = [], ytCur = -1, ytFollow = true, ytApiP = null;
+let ytPlayer = null, ytVid = "", ytSess = 0, ytPollN = 0, ytRev = -1, ytItems = [], ytEls = [], ytCur = -1, ytFollow = true, ytApiP = null;
 let ytSent = 0, ytTick = null, ytPollOn = false, ytShot = null, ytCovered = [], ytWaiting = true, ytStarted = false, ytInfo = {};
 function ytApi() {
   if (window.YT && window.YT.Player) return Promise.resolve();
@@ -3641,22 +3643,24 @@ async function ytOpen() {
   if (!s || !s.yt) { location.hash = ""; return; }
   ytInfo = s.yt;
   $("#ytWhat").textContent = sessionName(s);
-  $("#ytMsg").hidden = true; $("#ytEnded").hidden = !s.done; $("#ytStop").hidden = s.done;
-  ytPollOn = true; ytPoll();
-  if (ytPlayer && ytVid === s.yt.id) { ytTickOn(); return; }
+  $("#ytEnded").hidden = true; $("#ytStop").hidden = s.done;   // (ytHead shows "saved" with its text)
+  ytPollOn = true; ytPoll(++ytPollN);
+  if (ytPlayer && ytSess === s.started) { ytTickOn(); ytHead(s); return; }   // (a video that cannot play here keeps its message)
   if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
-  ytVid = s.yt.id; ytRev = -1; ytItems = []; ytStarted = false; ytWaiting = true;
-  $("#ytLines").replaceChildren();
+  ytSess = s.started; ytVid = s.yt.id; ytRev = -1; ytItems = []; ytCovered = []; ytStarted = false; ytWaiting = true;
+  $("#ytMsg").hidden = true; $("#ytLines").replaceChildren(); ytDrawCover();
+  const mine = ytSess;   // (a newer video may have taken the screen while this one still loads)
   if (!$("#ytFrame")) { const d = el("div"); d.id = "ytFrame"; $(".ytscreen").prepend(d); }
   $("#ytWait").hidden = false; $("#ytWait").textContent = "טוען את הנגן של יוטיוב...";
-  try { await ytApi(); } catch (e) { ytProblem("לא הצלחתי לטעון את הנגן של יוטיוב. בדקו את החיבור לאינטרנט ונסו שוב."); return; }
+  try { await ytApi(); } catch (e) { if (ytSess === mine) ytProblem("לא הצלחתי לטעון את הנגן של יוטיוב. בדקו את החיבור לאינטרנט ונסו שוב."); return; }
+  if (ytSess !== mine || ytPlayer || view !== "yt") return;
   ytPlayer = new YT.Player("ytFrame", {
     videoId: s.yt.id, width: "100%", height: "100%",
     playerVars: {start: Math.max(0, Math.floor(s.yt.start || 0)), rel: 0, playsinline: 1, iv_load_policy: 3, hl: "he", origin: location.origin},
     events: {
       onReady: () => { ytTickOn(); ytHead(app && app.session); },
       onStateChange: () => ytReport(true),
-      onError: e => ytError(e && e.data),
+      onError: e => { if (ytSess === mine) ytError(e && e.data); },   // (not the error of the video before it)
     }});
 }
 function ytError(code) {
@@ -3669,6 +3673,8 @@ function ytError(code) {
 // the tool is ready to transcribe -> play (until then the overlay says what is happening)
 function ytHead(s) {
   if (!s || !s.yt) return;
+  // another video started: its own player, lines and buttons (a blocked video left its message on the next one, 24.12.2026). An older session is a late answer.
+  if (ytSess && s.started !== ytSess) { if (s.started > ytSess) ytOpen(); return; }
   $("#ytWhat").textContent = sessionName(s);
   if (s.done) {
     $("#ytStop").hidden = true; $("#ytEnded").hidden = false;
@@ -3686,10 +3692,12 @@ function ytReport(force) {
   let st = -1, rate = 1, fr = null;
   try { st = ytPlayer.getPlayerState(); rate = ytPlayer.getPlaybackRate() || 1; fr = ytPlayer.getIframe().getBoundingClientRect(); } catch (e) { return; }
   const full = !!document.fullscreenElement;
-  const body = {yt: true, pos: ytPos(), playing: st === 1, rate, duration: ytDur(), title: ytTitle(),
+  const hd = document.querySelector("header");
+  const body = {yt: true, id: ytVid, pos: ytPos(), playing: st === 1, rate, duration: ytDur(), title: ytTitle(),
     visible: document.visibilityState === "visible" && view === "yt", full,
     view: fr ? {sx: window.screenX, sy: window.screenY, ow: window.outerWidth, oh: window.outerHeight, iw: window.innerWidth, ih: window.innerHeight,
-                dpr: window.devicePixelRatio || 1, x: fr.left, y: fr.top, w: fr.width, h: fr.height} : null};
+                dpr: window.devicePixelRatio || 1, x: fr.left, y: fr.top, w: fr.width, h: fr.height,
+                top: hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0} : null};   // (top: the page's own bar covers what is above this line)
   fetch("/api/place", {method: "POST", keepalive: true, headers: {"Content-Type": "application/json", "X-BZM": "1"}, body: JSON.stringify(body)}).catch(() => {});
 }
 function ytTickOn() {
@@ -3702,10 +3710,24 @@ function ytLeave() {
   try { if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
   ytReport(true);
 }
-async function ytPoll() {
-  if (!ytPollOn) return;
+// the whole player is in view: a slide is photographed only then (scrolled to the question box, the top of the picture was the browser's own bar)
+function ytInView() {
+  if (document.fullscreenElement || !ytPlayer || !ytPlayer.getIframe) return true;
+  let r; try { r = ytPlayer.getIframe().getBoundingClientRect(); } catch (e) { return true; }
+  const hd = document.querySelector("header"), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0;
+  return r.top >= top - 2 && r.left >= -2 && r.right <= window.innerWidth + 2 && r.bottom <= window.innerHeight + 2;
+}
+// said right under the player, in place of the line that explains the screen: the title above is out of view when one scrolls down
+const YT_ABOUT = $("#ytAbout").textContent;
+function ytSayAbout(away) {
+  const t = away ? "כרגע שקפים לא נשמרים, כי לא רואים את כל הנגן. התמלול ממשיך. כדי לשמור שקפים, גוללים חזרה לנגן." : YT_ABOUT;
+  if ($("#ytAbout").textContent !== t) $("#ytAbout").textContent = t;
+}
+async function ytPoll(n) {
+  if (!ytPollOn || n !== ytPollN) return;   // (one loop at a time)
   let d = null;
   try { d = await api("/api/live?since=" + ytRev); } catch (e) {}
+  if (!ytPollOn || n !== ytPollN) return;
   if (d && d.yt) {
     ytCovered = d.covered || [];
     if (d.items) { ytItems = d.items; ytRev = d.rev; ytRender(); }
@@ -3713,9 +3735,10 @@ async function ytPoll() {
     $("#ytSub").textContent = d.ended ? "נשמר" : (d.playing ? "מתמלל את מה שמתנגן" : "בהשהיה") +
       (D ? " · תומלל " + Math.min(100, Math.round(100 * got / D)) + "% מהסרטון" : "") +
       (d.lag > Math.max(20, d.lag_show || 0) ? " · התמלול מאחר ב-" + Math.round(d.lag) + " שניות" : "");
+    ytSayAbout(d.playing && !d.ended && !ytInView());
     ytDrawCover();
   }
-  setTimeout(ytPoll, 1500);
+  setTimeout(() => ytPoll(n), 1500);
 }
 function ytDrawCover() {
   const bar = $("#ytCover"), D = ytDur();

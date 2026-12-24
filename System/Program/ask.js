@@ -56,6 +56,7 @@
 .askp .followbar:not(:has(button:not([hidden]))){display:none}
 .askp .more{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:3px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .askp .more:hover{background:var(--accent-soft)}
+.askp .again{justify-self:end}
 /* the small window: the box to write in has the round send button inside it, at its left (the end of the line in Hebrew) */
 .askp .inbox{display:flex;align-items:flex-end;gap:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:4px 6px 4px 4px}
 .askp .inbox:focus-within{outline:2px solid var(--accent);outline-offset:1px}
@@ -204,7 +205,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
   // starts again here). What is shown: the new answer only; while it is coming, the cut one with a short line under it.
   const RETRY_LINE = "השרתים של Gemini עמוסים כרגע. מנסה שוב בדגם אחר…";
   function answerText(raw) {
-    raw = raw.split("\x1f")[0];   // (after "\x1f" at the end: the lines the answer cited, as JSON - see citedOf)
+    raw = raw.split("\x1f")[0].replace(/\x1c/g, "");   // (after "\x1f" at the end: the lines the answer cited, as JSON - see citedOf)
     const at = raw.lastIndexOf("\x1e");
     if (at >= 0) return raw.slice(at + 1).replace(/\x1d/g, "");
     if (raw.endsWith("\x1d")) return raw.slice(0, -1) + "\n\n" + RETRY_LINE;
@@ -480,6 +481,15 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       if (!lines.length) bl.appendChild(mk("span", "bnone", "השקף שעל המסך"));
       body2.appendChild(bl); bx.append(tog, body2); qa.appendChild(bx);
     }
+    // the question got no answer, or a cut one: one press asks the same question again (24.12.2026: it had to be typed again)
+    function offerAgain(qa, q, extra) {
+      const b = mk("button", "more again", "נסו שוב"); b.type = "button"; b.title = "שולח שוב את אותה שאלה";
+      b.addEventListener("click", () => {
+        if (busy) { opts.toast("עוד עונה על השאלה הקודמת."); return; }
+        qa.remove(); askHere(q, extra);
+      });
+      qa.appendChild(b);
+    }
     // ask Gemini through Hevanti; the answer appears here as it is written
     async function askHere(q, extra) {
       extra = extra || {};
@@ -514,7 +524,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           body: JSON.stringify(body), signal: ctl.signal});
         if (!r.ok || !r.body) {
           let d = {}; try { d = await r.json(); } catch (x) {}
-          const er = new Error(d.error || "לא הצלחתי לקבל תשובה."); er.quota = !!d.quota; er.wait = d.wait || 0; throw er;
+          const er = new Error(d.error || "לא הצלחתי לקבל תשובה."); er.quota = !!d.quota; er.wait = d.wait || 0; er.again = !!d.again; throw er;
         }
         if (r.headers.get("X-BZM-Img") === "0") { body.img = ""; body.n = ""; }   // (the slide was not sent - nothing clear in it: not shown as a source)
         const rd = r.body.getReader(), dec = new TextDecoder();
@@ -528,12 +538,14 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         if (opts.compact) follow();
         if (text && !text.includes("\n\n⚠ ")) { hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }
         sayReady(text ? "התשובה מוכנה" : "לא התקבלה תשובה");
+        if (!text || raw.includes("\x1c")) { offerAgain(qa, q, extra); if (opts.compact) follow(); }   // ("\x1c": the server says that asking again may help)
       } catch (e) {
         if (e.name === "AbortError") renderAnswer(doc, ae, (text ? text + "\n" : "") + "(נעצר)", src);
         else {
           qa.classList.add("err"); ae.classList.remove("wait"); ae.textContent = e.message || "לא הצלחתי לקבל תשובה."; sayReady(ae.textContent);
           follow2.hidden = true;   // ("עוד פרטים" / "תן דוגמה" under a failure read as if they were about it: they are about the answer before it)
           if (e.quota) offerElsewhere(qa, q || DEF_Q, extra, e.wait);   // the free quota is used up
+          else if (e.again !== false) offerAgain(qa, q, extra);   // (not after "no key" and the like; undefined: the connection to Hevanti broke)
         }
       } finally { setBusy(false); ctl = null; if (opts.compact) { try { ta.focus(); } catch (e) {} } }
     }

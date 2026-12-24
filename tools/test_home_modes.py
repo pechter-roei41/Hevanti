@@ -300,6 +300,16 @@ with sync_playwright() as p:
     check("day: the newest lecture (in the green card) is in the recent list too, first",
           pg.evaluate("document.querySelector('#hRecent li b').textContent") in pg.evaluate("document.querySelector('#resTitle').textContent"),
           pg.evaluate("[document.querySelector('#hRecent li b').textContent, document.querySelector('#resTitle').textContent]"))
+    # 24.12.2026: a course just made was not shown, and while the first lecture ran home said "one lecture" and "no lectures yet" together
+    pg.evaluate("""window.__keep = [libItems, courses]; courses = courses.concat({name: 'ביולוגיה של התא', lectures: 0, terms: 0, last: 0}); drawHomeDay()""")
+    last = pg.locator("#hCourses li").last.inner_text()
+    check("day: a course with no lectures yet is there too, last", pg.locator("#hCourses li").count() == 3 and "ביולוגיה של התא" in last and "אין הרצאות" in last, last)
+    shot(pg, "empty-course")
+    pg.evaluate("libItems = [Object.assign({}, libItems[0], {running: true})]; courses = [{name: 'רשתות', lectures: 1, terms: 0, last: 5}]; drawHomeDay()")
+    check("day: the first lecture still runs: 'one lecture', and not 'no lectures yet'", "הרצאה אחת" in pg.inner_text("#hCourses") and pg.is_hidden("#hEmpty"), pg.inner_text("#hDay"))
+    pg.evaluate("libItems = []; courses = [{name: 'רשתות', lectures: 0, terms: 0, last: 0}]; drawHomeDay()")
+    check("day: only an empty course: it is shown, and 'no lectures yet' too", pg.is_visible("#hEmpty") and "רשתות" in pg.inner_text("#hCourses"))
+    pg.evaluate("[libItems, courses] = window.__keep; drawHomeDay()")
     pg.click("#startQuick")
     pg.wait_for_timeout(400)
     check("day: 'התחלת הרצאה' only asks for the quick-start window", "quick_new" in cmds, cmds)
