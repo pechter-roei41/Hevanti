@@ -123,6 +123,57 @@ check("cloud: slide text instead of a picture", os.path.isfile(now_cloud) and "F
       and ".jpg" not in read(now_cloud), read(now_cloud) if os.path.isfile(now_cloud) else "")
 check("cloud: all lectures", os.path.isfile(all_cloud) and "מומנט סביב A" in read(all_cloud))
 check("cloud: instructions file", os.path.isfile(os.path.join(drive, "הבנתי", C, "קרא אותי - הוראות ל-AI.txt")))
+# the cloud app holds both files while the last texts are written: they stay queued, and are written once it lets go (24.12.2026)
+L.MIRROR.MIN_S = 2
+cloud_dir = os.path.dirname(now_cloud)
+held, real_replace = {"on": True, "tries": {}}, os.replace
+
+
+def held_replace(src, dst, *a, **k):
+    """Windows really refuses to replace the open file; elsewhere the refusal is made up."""
+    if not held["on"] or str(dst) not in (now_cloud, all_cloud):
+        return real_replace(src, dst, *a, **k)
+    held["tries"].setdefault(str(dst), []).append(time.time())
+    if os.name == "nt":
+        return real_replace(src, dst, *a, **k)
+    raise PermissionError(13, "held by the cloud app", dst)
+
+
+def wait_for(ok, seconds):
+    end = time.time() + seconds
+    while time.time() < end and not ok():
+        time.sleep(0.1)
+    return ok()
+
+
+def tmp_left():
+    return [n for n in os.listdir(cloud_dir) if n.endswith(".tmp")]
+
+
+handles = [open(p, encoding="utf-8") for p in (now_cloud, all_cloud)]
+os.replace = held_replace
+try:
+    with open(os.path.join(L.LIB_DIR, *lec.split("/"), "2026-10-15 10-00 הרצאה.txt"), "a", encoding="utf-8") as f:
+        f.write("[10:02:00 | +0:02:00] המשפט האחרון\n")
+    L.MIRROR.scan()   # (the change is already seen: the scan of every minute does not write the file a second time by itself)
+    L.write_now_file("מצב: אין כרגע הרצאה חיה ולא צפייה בהקלטה.\n")
+    L.MIRROR.lectures_changed(C)
+    tried = wait_for(lambda: all(len(held["tries"].get(p, [])) >= 2 for p in (now_cloud, all_cloud)), 25)
+    check("cloud: a held file is tried again by itself (now, all lectures)", tried, held["tries"])
+    check("cloud: tries on a held file are at least MIN_S apart",
+          all(b - a >= L.MIRROR.MIN_S - 0.2 for t in held["tries"].values() for a, b in zip(t, t[1:])), held["tries"])
+    check("cloud: no .tmp stays while the file is held", wait_for(lambda: not tmp_left(), 1), tmp_left())
+finally:
+    for h in handles:
+        h.close()
+    held["on"] = False
+check("cloud: the last now text is written after the file is released", wait_for(lambda: "אין כרגע" in read(now_cloud), 15), read(now_cloud)[:200])
+check("cloud: all lectures are written after the file is released", wait_for(lambda: "המשפט האחרון" in read(all_cloud), 15), read(all_cloud)[-200:])
+check("cloud: no .tmp stays after the release", wait_for(lambda: not tmp_left(), 1), tmp_left())
+os.replace = real_replace
+check("cloud: a course that is gone is not a failure to try again",
+      L.MIRROR.write_now(L.mirror_root(), "אין כזה") is True and L.MIRROR.write_course(L.mirror_root(), "אין כזה") is True)
+L.write_now_file(body)
 check("cloud off", L.set_mirror("").get("ok") and L.mirror_root() is None)
 check("cloud: a missing folder is refused", not L.set_mirror(os.path.join(tmp, "nope")).get("ok"))
 
