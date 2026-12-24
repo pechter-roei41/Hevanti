@@ -39,7 +39,7 @@ def col(x):
 for page in ("app.html", "mini.html", "player.html", "quick.html"):
     light, dark = C.css_vars(page)
     bad = []
-    for var, (lt, dt) in (C.APP_VAR_TO_TOKEN if page == "app.html" else C.VAR_TO_TOKEN).items():
+    for var, (lt, dt) in C.VAR_TO_TOKEN.items():
         if var in light and lt and light[var] != D[lt]:
             bad.append((page, var, light[var], D[lt]))
         if var in dark and dt and dark[var] != D[dt]:
@@ -106,12 +106,19 @@ PAIRS = [
     ("time axis: 'מקליט' and the delete button (recording red) on the ground", "recording-red", "axis-ground", "night-recording", "night-axis-ground", TEXT),
     ("time axis: the watched part of a YouTube video (green) on its track", "board-green", "axis-track", "night-green", "night-axis-track", GRAPHIC),
     ("time axis: the waiting lines of an answer on the ground", "board-green-line", "axis-ground", "night-green-line", "night-axis-ground", GRAPHIC),
+    # the small windows (24.12.2026)
+    ("player: the place now (ink) on the transcribed part of its axis", "axis-ink", "axis-track", "night-axis-ink", "night-axis-track", GRAPHIC),
+    ("player: the place now (ink) on the part not yet transcribed", "axis-ink", "axis-sunk", "night-axis-ink", "night-axis-sunk", GRAPHIC),
+    ("player: a slide on the part not yet transcribed", "axis-tick", "axis-sunk", "night-axis-tick", "night-axis-sunk", GRAPHIC),
+    ("player: the outline of a ★ on the part not yet transcribed", "css:--warn-fg", "axis-sunk", "cssdark:--warn-fg", "night-axis-sunk", GRAPHIC),
+    ("player: the green ring of a marked line that plays now", "board-green", "mark-line", "night-green", "night-mark-line", GRAPHIC),
+    ("floating window: a failed answer (recording red) on the cream", "recording-red", "axis-ground", "night-recording", "night-axis-ground", TEXT),
     ("home: the ★ drawn in yellow keeps its caution-ink outline against the sheet (the yellow alone is too light)", "css:--warn-fg", "sheet", "cssdark:--warn-fg", "night-sheet", GRAPHIC),
     ("home: the ★ outline (caution-ink) on the mark-line of a mark row", "css:--warn-fg", "mark-line", "cssdark:--warn-fg", "night-mark-line", GRAPHIC),
     ("home: the time and the words of a mark (ink) on the mark-line", "ink", "mark-line", "night-ink", "night-mark-line", TEXT),
     ("home: the red 'מקליט' label (recording red) on its pill: a sheet with a red edge (on sunk paper it was 4.16:1 by day)", "recording-red", "sheet", "night-recording", "night-sheet", TEXT),
     ("home: the red dot and edge of the 'מקליט' pill against the sheet", "recording-red", "sheet", "night-recording", "night-sheet", GRAPHIC),
-    ("home: the line said now (now-ink) on the now-line, in the 'מה נאמר עכשיו' box", "css:--now-ink", "css:--now", "cssdark:--now-ink", "cssdark:--now", TEXT),
+    ("home: the line said now (now-ink) (green soft), in the 'מה נאמר עכשיו' box", "css:--now-ink", "css:--now", "cssdark:--now-ink", "cssdark:--now", TEXT),
     ("home: the earlier lines (ink) and the box title (ink-muted) on sunk paper", "ink-muted", "sunk-paper", "night-muted", "night-sunk", TEXT),
     ("home: 'עצירת התמלול' (recording red text, ghost) on a sheet", "recording-red", "sheet", "night-recording", "night-sheet", TEXT),
     # the floating button (9.12.2026): its red dot (the same C2412D in both themes) sits in a ring of the page's colour (red on the green is only 1.21:1)
@@ -140,9 +147,9 @@ check("the shine is lighter than the line, by day and by night", C.luminance(D["
 
 # ---- one colour, one meaning: the mark-line is not the now-line (the line being played, or opened at a moment) ----
 check("mark-line is a colour of its own: not the now-line, in DESIGN.md and in the page (light and dark)",
-      D["mark-line"] != D["now-line"] and APP_LIGHT["--mark-line"] != APP_LIGHT["--now"] and APP_DARK["--mark-line"] != APP_DARK["--now"],
-      (D["mark-line"], D["now-line"]))
-bands = [("light", C.ratio(D["mark-line"], D["paper"]), C.ratio(D["mark-line"], D["now-line"])), ("dark", C.ratio(D["night-mark-line"], D["night-paper"]), C.ratio(D["night-mark-line"], APP_DARK["--now"]))]
+      D["mark-line"] != D["board-green-soft"] and APP_LIGHT["--mark-line"] != APP_LIGHT["--now"] and APP_DARK["--mark-line"] != APP_DARK["--now"],
+      (D["mark-line"], D["board-green-soft"]))
+bands = [("light", C.ratio(D["mark-line"], D["paper"]), C.ratio(D["mark-line"], D["board-green-soft"])), ("dark", C.ratio(D["night-mark-line"], D["night-paper"]), C.ratio(D["night-mark-line"], APP_DARK["--now"]))]
 for theme, vs_paper, vs_now in bands:
     print(f"   mark-line, {theme}: {vs_paper:.2f}:1 against the paper, {vs_now:.2f}:1 against the now-line")
 

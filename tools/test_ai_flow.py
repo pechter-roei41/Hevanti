@@ -6,7 +6,7 @@ computer (HEVANTI_GEMINI_URL) and a made-up speaker and Whisper (no model, no so
   - a wrong key, or every model busy: said clearly, and it is not the quota (the page offers no other AI for it)
   - a lecture in progress: the words that were just transcribed reach Gemini from the floating window, "what I missed"
     asks for its minutes, and when the quota is used up the answer says so while the lecture goes on being written
-The page's side of "the quota ran out: go on in another AI app" is in tools/test_ai_flow_ui.py. Any OS, about 30 seconds:
+The page's side of "the quota ran out: connect a subscription" is in tools/test_ai_flow_ui.py. Any OS, about 30 seconds:
   python3 tools/test_ai_flow.py"""
 import json
 import os
@@ -155,14 +155,9 @@ def post(payload, timeout=30):
 
 
 def post_ctx(payload):
-    """The small window asks for the text to COPY to another AI app: the question with the last minutes. Nothing is sent to Google."""
-    req = urllib.request.Request(srv.url + "api/mini_context", method="POST", headers={"Content-Type": "application/json", "X-BZM": "1"},
-                                 data=json.dumps(payload).encode("utf-8"))
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read().decode("utf-8")).get("context", "")
-    except urllib.error.HTTPError as e:
-        return e.code, ""
+    """What Hevanti puts together for a question of the small window (without sending it)."""
+    q, minutes = L.mini_question(payload)
+    return 200, L.mini_context(q, minutes or L.ASK_MINUTES)
 
 
 def ask(question="מה זה מומנט?", **kw):
@@ -386,14 +381,6 @@ check("...it is the same text 'answer here' sends from the floating window (whic
 n_before = len(asked())
 post_ctx({"question": "עוד שאלה"})
 check("...and copying sends nothing to Gemini", len(asked()) == n_before, (len(asked()), n_before))
-req = urllib.request.Request(srv.url + "api/mini_context", method="POST", data=b"{}", headers={"Content-Type": "application/json"})
-try:
-    urllib.request.urlopen(req, timeout=10)
-    refused = False
-except urllib.error.HTTPError as e:
-    refused = e.code == 403
-check("...a request without the page's header is refused (another website cannot read the lecture through it)", refused)
-
 # ---------------------------------------------------------------------------------- 8. a lecture in progress: from sound to answer
 SR = 16000
 rng = np.random.default_rng(7)

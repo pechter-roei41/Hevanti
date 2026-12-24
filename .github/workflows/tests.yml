@@ -107,7 +107,7 @@ jobs:
       - name: Answers through the student's own subscription - Claude Code, Codex, Antigravity (a made-up CLI for each)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_cli.py
-      - name: The page offers the student's own AI apps when the quota is used up (browser, made-up Gemini)
+      - name: The page offers to connect a subscription when the quota is used up (browser, made-up Gemini)
         if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 'browser-a' }}
         run: python tools/ci_step.py tools/test_ai_flow_ui.py
       - name: The secret of a run - the pages and what they show only for a browser that came with it
