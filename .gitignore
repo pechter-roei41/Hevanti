@@ -25,3 +25,6 @@ System/loading_stuck.txt
 # results of tools/lag-test (a real lecture is played and heard there)
 tools/lag-test/results/
 
+# output of browser checks (page pictures, console logs)
+.playwright-mcp/
+
