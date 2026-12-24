@@ -655,7 +655,10 @@ with sync_playwright() as p:
         pg.wait_for_timeout(200)
         r = pg.evaluate(OPEN, ["big"])
         check(f"axis, {scheme}: 100 slides and 40 marks: everything within 1.3 s, the stars within half a second", len(r["stars"]) == 40 and max(x["end"] for x in r["stars"] + r["qs"]) <= 1301 and r["stars"][-1]["end"] - 600 <= 501, (r["stars"][-1], r["qs"]))
-        pg.wait_for_timeout(1500)
+        try:   # (1.3 s; a busy computer may be later)
+            pg.wait_for_function("!document.querySelector('.axbar.draw') && !document.querySelector('.axveil')", timeout=6000)
+        except Exception:
+            pass
         r = pg.evaluate(AX)
         check(f"axis, {scheme}: at the end it is the plain axis", finished(r), r)
         pg.wait_for_timeout(1500)
