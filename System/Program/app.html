@@ -24,14 +24,14 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 @font-face{font-family:"Assistant";src:url("/fonts/Assistant-Variable.ttf") format("truetype");font-weight:200 800;font-style:normal;font-display:swap}
 </style>
 <style>
-/* הבנתי - the time-axis look (DESIGN.md): white ground, cool greys, a pale green band, lines instead of cards. Home = course + three ways to start +
+/* הבנתי - the time-axis look (DESIGN.md): cream ground, warm greys, a pale green band, lines instead of cards. Home = course + three ways to start +
    the library by course (with search in everything); live = transcript beside the newest screenshot;
    transcript = a past lecture; course = exam prep + glossary + its lectures. The floating window, the quick-start window and the player keep the notebook palette. */
 :root{
-  --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#EEF1F4; --fg:#14202B; --muted:#4D5B68; --line:#DBE1E6; --edge:#7F8D9A;
+  --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B;
   --head:#DCEBDF; --track:#BFD9C9; --tick:#1B6E4B;
   --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --mark:#F7D44C; --rec:#C2412D; --ok:#1B6E4B; --ok-soft:#DCEBDF;
-  --warn-bg:#FBF0DA; --warn-fg:#6B5020; --now:#DCEBDF; --now-ink:#14202B; --mark-line:#F7DD7B;
+  --warn-bg:#FBF0DA; --warn-fg:#6B5020; --now:#DCEBDF; --now-ink:#17261F; --mark-line:#F7DD7B;
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif; --f-display:"Secular One","Assistant","Segoe UI",sans-serif;
   --f-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
   --r:4px;
@@ -838,6 +838,8 @@ main .mk .sa{color:var(--fg);font-size:16px;max-width:68ch}
 }
 html.a-contrast :is(.slot,.axstrip,.band){outline:1px solid var(--fg)}
 main h1{font-size:28px}
+/* parts of the page are on its own ground; white is only for what floats over it */
+.drop,.seg.glide-box,.seg button:not([aria-pressed="true"]){background:transparent}
 .pill.live{background:var(--surface);border:1px solid var(--rec)}   /* (red on a mix of red and the green band was too faint) */
 /* fields and choices of the other screens */
 :is(.courserow select,select.small,main textarea,.capcard select,.capcard input[type=text],.optbox textarea,.optbox2 textarea){border:1px solid var(--edge);border-radius:4px;background:var(--bg)}

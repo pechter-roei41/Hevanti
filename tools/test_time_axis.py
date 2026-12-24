@@ -166,7 +166,7 @@ with sync_playwright() as p:
         pg.evaluate("h => { location.hash = h; }", h)
         pg.wait_for_timeout(250)
         got[h] = pg.evaluate(look)
-    check("every screen has the same ground and the same top band (nothing changes colour on the way from one to another)", set(got.values()) == {"rgb(255, 255, 255) rgb(220, 235, 223)"}, got)
+    check("every screen has the same ground and the same top band (nothing changes colour on the way from one to another)", set(got.values()) == {"rgb(246, 243, 233) rgb(220, 235, 223)"}, got)
     pip = pg.evaluate("""async () => {
         const i = document.createElement('iframe'); document.body.append(i);
         Object.defineProperty(window, 'documentPictureInPicture', {value: {requestWindow: async () => i.contentWindow}, configurable: true});

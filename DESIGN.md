@@ -1,6 +1,6 @@
 ---
 name: Hevanti (הבנתי)
-description: A lecture companion drawn by time. The app has a white ground, a pale green band on top, lines instead of cards, and the lecture as a time axis; the small windows (floating window, quick start, player) keep the older open-notebook look (cream paper, white cards). One green action, yellow only for marks.
+description: A lecture companion drawn by time. The app has a cream ground, a pale green band on top, lines instead of cards, and the lecture as a time axis; the small windows (floating window, quick start, player) keep the older open-notebook look (cream paper, white cards). One green action, yellow only for marks.
 colors:
   paper: "#F6F3E9"
   sheet: "#FFFFFF"
@@ -30,12 +30,13 @@ colors:
   night-highlighter: "#E8C547"
   night-recording: "#FF7A63"
   night-mark-line: "#594E25"
-  axis-ground: "#FFFFFF"
-  axis-sunk: "#EEF1F4"
-  axis-ink: "#14202B"
-  axis-muted: "#4D5B68"
-  axis-line: "#DBE1E6"
-  axis-edge: "#7F8D9A"
+  axis-ground: "#F6F3E9"
+  axis-surface: "#FFFFFF"
+  axis-sunk: "#ECE7D8"
+  axis-ink: "#17261F"
+  axis-muted: "#56625B"
+  axis-line: "#DDD7C4"
+  axis-edge: "#857F6B"
   axis-head: "#DCEBDF"
   axis-track: "#BFD9C9"
   axis-tick: "#1B6E4B"
@@ -143,8 +144,8 @@ Shared by both, and not up for change: the logo, Board Green, yellow for the ★
 - **The band** (`timeBand`) is the same drawing at 10 px, a picture only: in the week and in the ledger. In the ledger its width is the length of the lecture against the longest one in the library.
 
 ### Colour
-White ground and cool greys, so slides and yellow marks are the only colourful things on the page.
-- **Axis Ground** (#FFFFFF, night #14181C), **Axis Sunk** (#EEF1F4, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#14202B, night #EAEFF3), **Axis Muted** (#4D5B68, night #A6B2BD), **Axis Line** (#DBE1E6, night #2F3840: rules between rows), **Axis Edge** (#7F8D9A, night #6E7B87: the edge of a field or a choice group, at least 3:1).
+Cream ground and warm greys by day, the same as the small windows (Roei, 24.12.2026: a white ground was tried first and felt less like Hevanti). Slides and yellow marks stay the only colourful things on the page. The night is a neutral blue-grey.
+- **Axis Ground** (#F6F3E9, night #14181C), **Axis Surface** (#FFFFFF, night #1C2227: only what floats over the page, such as a dialog, a menu or the pointing card, and small raised things such as a shortcut key), **Axis Sunk** (#ECE7D8, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#17261F, night #EAEFF3), **Axis Muted** (#56625B, night #A6B2BD), **Axis Line** (#DDD7C4, night #2F3840: rules between rows), **Axis Edge** (#857F6B, night #6E7B87: the edge of a field or a choice group, at least 3:1).
 - **Axis Head** (#DCEBDF, night #1D3228): the band across the top. The current tab is a piece of the ground colour in it.
 - **Axis Track** and **Axis Tick** (#BFD9C9 and Board Green, night #2F5241 and #7FDDB4): the axis itself.
 - A line opened from a mark or a search is Board Green Soft here, not the pale yellow of the Now Line: yellow is only the ★.
