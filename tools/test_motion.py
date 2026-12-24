@@ -492,6 +492,116 @@ with sync_playwright() as p:
     check("start, text at 140%: the words fit in the button and the page does not get longer or wider", all(x["fits"] and x["h"] == a["h"] and x["down"] == a["down"] and x["side"] == a["side"] for x in (m, z)), (a, m, z))
     pg.context.close()
 
+    # ---- 2. an answer gets clear as it comes ----
+    # the page's fetch gives /api/ask a stream of our own: piece(text) sends a piece, finish() ends it
+    STREAM = """() => { const real = window.fetch; window.fetch = (u, o) => {
+        if (!String(u).includes('/api/ask')) return real(u, o);
+        const enc = new TextEncoder();
+        return Promise.resolve(new Response(new ReadableStream({start(c) { window.piece = t => c.enqueue(enc.encode(t)); window.finish = () => c.close();
+          if (o.signal) o.signal.addEventListener('abort', () => { try { c.error(new DOMException('stop', 'AbortError')); } catch (e) {} }); }}), {status: 200})); }; }"""
+    # what the student sees right after a piece: the whole text, and the parts that are still getting clear (by their order), with when each is done
+    LOOK2 = """() => { const a = [...document.querySelectorAll('.askp .qa .a, #sumLive .a')].pop(), f = [...a.querySelectorAll('.fresh')].map(e => { const an = e.getAnimations()[0], c = an && an.effect.getComputedTiming();
+        return {w: e.textContent, mx: e.classList.contains('mx'), end: c ? c.endTime - (an.currentTime || 0) : 0, wait: c ? c.delay : 0, dur: c ? c.duration : 0, tf: getComputedStyle(e).transform, name: getComputedStyle(e).animationName}; });
+      return {text: [...a.querySelectorAll('.mx')].length + '|' + a.innerText, f, html: a.innerHTML}; }"""
+    PLAIN2 = "t => { const x = document.createElement('div'); BZMAsk.render(document, x, BZMAsk.answerText(t), {collect: []}); return x.innerHTML; }"
+    PIECES = ["המרצה הסביר **את הנגזרת** של", " הפונקציה $x^2$, והיא **חשובה מאוד** [00:20:44]. אחר כך", " הוא נתן דוגמה עם $\\frac{1}{x}$ (00:21:10).\n- סעיף ראשון\n- סעיף שני"]
+
+    def fresh_words(r):
+        return [x["w"] for x in r["f"]]
+
+    def ask_page(path="/mini", kw=None, ask="void box.askHere('מה זו נגזרת?')"):
+        kw = dict(kw or {})
+        still = kw.pop("still", False)
+        pg = page(path=path, **kw)
+        if path == "/mini":
+            pg.route("**/api/app*", live_app)
+            pg.reload()
+            pg.wait_for_selector(".askp button.here", state="visible", timeout=10000)
+        pg.wait_for_function("!!window.katex")
+        if still:
+            pg.evaluate("document.documentElement.classList.add('a-still')")
+        pg.evaluate(STREAM)
+        if ask:
+            pg.evaluate(ask)
+            pg.wait_for_function("!!window.piece")
+        return pg
+
+    for scheme in ("light", "dark"):
+        pg = ask_page(kw={"scheme": scheme})
+        one = pg.evaluate("async t => { piece(t); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }", PIECES[0])
+        check(f"answer, {scheme}: the first piece: all its words are in the page at once and get clear one after the other",
+              one["text"].endswith("המרצה הסביר את הנגזרת של") and fresh_words(one) == ["המרצה", "הסביר", "את", "הנגזרת", "של"]
+              and [x["wait"] for x in one["f"]] == sorted(x["wait"] for x in one["f"]) and one["f"][-1]["wait"] > 0 and {x["name"] for x in one["f"]} == {"hv-fresh"}, one)
+        check(f"answer, {scheme}: opacity only (nothing moves), 0.2 s a word, the whole piece within 0.4 s", all(x["tf"] == "none" and x["dur"] == 200 and x["end"] <= 400 for x in one["f"]), one["f"])
+        pg.wait_for_timeout(600)
+        check(f"answer, {scheme}: once it is clear, no span is left", pg.evaluate(LOOK2)["html"] == pg.evaluate(PLAIN2, PIECES[0]), pg.evaluate(LOOK2)["html"])
+        two = pg.evaluate("async t => { piece(t); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }", PIECES[1])
+        w = fresh_words(two)
+        check(f"answer, {scheme}: the second piece: only what is new, from its first word; the formula is one unit", w[0] == "הפונקציה" and "הסביר" not in w and sum(x["mx"] for x in two["f"]) == 1 and w[-1] == "כך" and "חשובה" in w and all(x["end"] <= 400 for x in two["f"]), w)
+        pg.wait_for_timeout(600)
+        pg.evaluate("t => { piece(t); finish(); }", PIECES[2])
+        pg.wait_for_timeout(60)
+        three = pg.evaluate(LOOK2)
+        check(f"answer, {scheme}: the last piece also gets clear, though the answer is over", "דוגמה" in fresh_words(three) and "הפונקציה" not in fresh_words(three), fresh_words(three))
+        pg.wait_for_timeout(700)
+        end = pg.evaluate(LOOK2)
+        check(f"answer, {scheme}: the end is exactly the plain answer", end["html"] == pg.evaluate(PLAIN2, "".join(PIECES)) and not end["f"] and "**" not in end["text"] and "00:20:44" not in end["text"], (end["html"], pg.evaluate(PLAIN2, "".join(PIECES))))
+        check(f"answer, {scheme}: no script errors", pg.errs == [], pg.errs)
+        pg.context.close()
+    # pieces that cut a formula, a time and a bold in the middle; and pieces that come faster than the words get clear
+    pg = ask_page()
+    pg.evaluate("piece('הזמן של $x^')")
+    pg.wait_for_timeout(500)
+    r = pg.evaluate("async () => { piece('2$ הוא **חש'); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }")
+    check("answer, a formula cut in the middle: what came after it is new, what was before is not", fresh_words(r) == ["הוא", "חש"], fresh_words(r))
+    pg.wait_for_timeout(500)
+    r = pg.evaluate("async () => { piece('וב** מאוד [00:2'); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }")
+    check("answer, a bold cut in the middle: the word already shown does not blink", fresh_words(r)[0] == "מאוד", fresh_words(r))
+    pg.wait_for_timeout(500)
+    r = pg.evaluate("async () => { piece('0:44] ואז סוף'); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }")
+    check("answer, a time cut in the middle: it leaves, and only the new words get clear", fresh_words(r) == ["ואז", "סוף"], fresh_words(r))
+    pg.wait_for_timeout(500)
+    r = pg.evaluate("""async () => { piece(' אחת שתיים שלוש ארבע חמש'); await new Promise(r => setTimeout(r, 120)); const a = [...document.querySelectorAll('.fresh')], o = getComputedStyle(a[0]).opacity, w = a[0].textContent;
+        piece(' שש'); await new Promise(r => setTimeout(r, 20)); const b = [...document.querySelectorAll('.fresh')].find(e => e.textContent === w); return [w, +o, b ? +getComputedStyle(b).opacity : 1]; }""")
+    check("answer, a piece while the last one is still getting clear: its words go on from where they were", r[1] > 0.3 and r[2] >= r[1], r)
+    pg.wait_for_timeout(500)
+    r = pg.evaluate("async () => { piece(' ' + 'מילה '.repeat(300)); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }")
+    check("answer, a piece of 300 words: all of it within 0.4 s", len(r["f"]) == 300 and max(x["end"] for x in r["f"]) <= 400, (len(r["f"]), max(x["end"] for x in r["f"])))
+    pg.evaluate("box.stop()")
+    pg.wait_for_timeout(40)
+    r = pg.evaluate(LOOK2)
+    check("answer, a stop in the middle: everything and '(נעצר)' at once", "(נעצר)" in r["text"] and not r["f"], r["f"])
+    pg.evaluate("window.piece = null; void box.askHere('שוב')")
+    pg.wait_for_function("!!window.piece")
+    pg.evaluate("piece('תשובה ראשונה\\n\\n⚠ Gemini הפסיק באמצע')")
+    pg.wait_for_timeout(30)
+    r = pg.evaluate(LOOK2)
+    check("answer, an error line that comes with it shows at once", "הפסיק" in r["text"] and "הפסיק" not in fresh_words(r) and "ראשונה" in fresh_words(r), fresh_words(r))
+    check("answer, cut pieces: no script errors", pg.errs == [], pg.errs)
+    pg.context.close()
+    for why, kw in OFF:
+        pg = ask_page(kw=kw)
+        r = pg.evaluate("async t => { piece(t); await new Promise(r => setTimeout(r, 20)); const a = document.querySelector('.askp .qa .a'); return [a.innerHTML, a.querySelectorAll('.fresh').length, a.freshT]; }", PIECES[0])
+        check(f"answer, {why}: the piece is plain at once, no span and no timer", r[0] == pg.evaluate(PLAIN2, PIECES[0]) and r[1] == 0 and not r[2], r)
+        pg.context.close()
+    # the same code on the other screens: a running lecture, a saved lecture and its summary; what is saved shows with no motion
+    pg = ask_page(path="/", ask=None)
+    AT = {"live": ("live", "void liveAskBox.askHere('שאלה')"), "past": ("past", "void pastAskBox.askHere('שאלה')"),
+          "summary": ("past", "document.querySelector('#pastSum').hidden = false; void pastAskBox.askHere('סיכום', {task: 'summary', title: 'סיכום', into: document.querySelector('#sumLive'), context: async () => ''})")}
+    for where, (v, js) in AT.items():
+        pg.evaluate("v => { window.piece = null; show(v); }", v)
+        pg.evaluate(js)
+        pg.wait_for_function("!!window.piece")
+        r = pg.evaluate("async () => { piece('המרצה הסביר את הנושא'); await new Promise(r => setTimeout(r, 20)); return (" + LOOK2 + ")(); }")
+        check(f"answer, {where}: the words get clear there too", fresh_words(r) == ["המרצה", "הסביר", "את", "הנושא"] and {x["name"] for x in r["f"]} == {"hv-fresh"}, r["f"])
+        pg.evaluate("finish()")
+        pg.wait_for_timeout(700)
+        check(f"answer, {where}: and it ends plain", not pg.evaluate(LOOK2)["f"])
+    n = pg.evaluate("() => { drawPastQa([{q: 'ש', a: 'תשובה שמורה ארוכה', when: ''}]); pastSummary = 'סיכום שמור'; drawSummary(); return [document.querySelectorAll('.fresh').length, document.querySelector('#pastQaList .a').textContent, document.querySelector('#sumText').textContent]; }")
+    check("a saved answer and a saved summary show with no motion", n[0] == 0 and "שמורה" in n[1] and "שמור" in n[2], n)
+    check("answer, the app: no script errors", pg.errs == [], pg.errs)
+    pg.context.close()
+
     b.close()
 
 srv.stop() if hasattr(srv, "stop") else None
