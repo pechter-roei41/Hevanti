@@ -414,11 +414,27 @@ def check8(sound_mode, saved):
     close_chrome()
 
 
+def find_text(path, wanted):
+    """The middle of a text in a screenshot (Apple's own text reading), in screen points."""
+    import Vision
+    from Foundation import NSURL
+    request = Vision.VNRecognizeTextRequest.alloc().init()
+    handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(NSURL.fileURLWithPath_(str(path)), None)
+    handler.performRequests_error_([request], None)
+    w, h = Image.open(path).size
+    for r in request.results() or []:
+        if wanted in str(r.topCandidates_(1)[0].string()):
+            box = r.boundingBox()
+            return [int((box.origin.x + box.size.width / 2) * w), int((1 - box.origin.y - box.size.height / 2) * h)]
+    return None
+
+
 def dialog_text(process):
     return osa(f'tell application "System Events" to tell process "{process}" to get entire contents of window 1', 30)[1][-3000:]
 
 
 def check9():
+    press_allow("9-screen-clean")   # a question left from the checks before would cover the settings
     status = sh("spctl", "--status")[1]
     say("Gatekeeper:", status)
     if "enabled" not in status:
@@ -450,32 +466,9 @@ def check9():
     sh("open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security")
     time.sleep(8)
     picture("9b-settings-open-anyway")
-    # System Settings gives its buttons no plain name, so every attribute is looked at
-    find = '''tell application "System Events" to tell process "System Settings"
- set report to ""
- repeat with e in (entire contents of window 1)
-  try
-   if role of e is "AXButton" then
-    set t to ""
-    repeat with a in {"AXTitle", "AXDescription", "AXValue", "AXHelp", "AXIdentifier"}
-     try
-      set t to t & "|" & (value of attribute a of e)
-     end try
-    end repeat
-    set {x, y} to position of e
-    set {w, h} to size of e
-    set report to report & t & " @ " & x & "," & y & "," & w & "," & h & linefeed
-   end if
-  end try
- end repeat
- return report
-end tell'''
-    found = osa(find, 60)[1]
-    (RESULTS / "9-settings-buttons.txt").write_text(found, encoding="utf-8")
-    line = next((x for x in found.splitlines() if "Open Anyway" in x or "OpenAnyway" in x), None)
-    where = [int(float(v)) for v in line.rsplit("@", 1)[1].split(",")] if line else {15: [735, 510, 105, 24], 26: [747, 462, 105, 24]}.get(
-        MAJOR, [745, 401, 107, 24])   # (where it was seen on each version, 1024x768)
-    clicked = osa(f'tell application "System Events" to click at {{{where[0] + where[2] // 2}, {where[1] + where[3] // 2}}}')
+    # System Settings does not name its buttons for scripts, so the button is found by reading the picture
+    where = find_text(RESULTS / "9b-settings-open-anyway.png", "Open Anyway")
+    clicked = osa(f'tell application "System Events" to click at {{{where[0]}, {where[1]}}}') if where else 'button not found'
     time.sleep(5)
     picture("9d-after-open-anyway")
     texts["second"] = dialog_text("CoreServicesUIAgent")
@@ -483,7 +476,7 @@ end tell'''
     time.sleep(4)
     picture("9e-after-second-question")   # (a password is asked here; the check stops)
     record(9, "first open after a download", "see pictures" if "enabled" in status and not ran else "failed" if "enabled" in status
-           else "not tested", gatekeeper=status, verdict=verdict, ran_without_asking=ran, buttons=buttons, open_anyway=[line, where, clicked],
+           else "not tested", gatekeeper=status, verdict=verdict, ran_without_asking=ran, buttons=buttons, open_anyway=[where, clicked],
            texts=texts)
     kill(out)
 

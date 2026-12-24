@@ -30,7 +30,7 @@ jobs:
           echo "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255  python.tar.gz" | shasum -a 256 -c
           tar xzf python.tar.gz
           python/bin/python3.12 -m pip install --quiet --only-binary=:all: -r "$GITHUB_WORKSPACE/mac/spike/requirements.txt"
-          python/bin/python3.12 -m pip install --quiet --only-binary=:all: --target tools pillow
+          python/bin/python3.12 -m pip install --quiet --only-binary=:all: --target tools --no-deps pillow pyobjc-framework-Vision==13.1 pyobjc-framework-CoreML==13.1
           python/bin/python3.12 -m compileall -q --invalidation-mode unchecked-hash python/lib/python3.12 || true
       - name: The Hebrew model
         run: |

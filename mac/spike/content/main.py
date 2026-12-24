@@ -207,7 +207,12 @@ def sck_audio():
     ok, error = stream.addStreamOutput_type_sampleHandlerQueue_error_(out, SCK.SCStreamOutputTypeAudio, queue, None)
     log("output added", ok, error)
     failed, done = [], threading.Event()
-    stream.startCaptureWithCompletionHandler_(lambda e: (failed.append(str(e)) if e else None, done.set()))
+
+    def begun(error):   # (must return nothing: a value here ends the program)
+        if error:
+            failed.append(str(error))
+        done.set()
+    stream.startCaptureWithCompletionHandler_(begun)
     if not done.wait(30):
         finish(ok=False, why="the stream did not start", permissions=perm)
     if failed:
