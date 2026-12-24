@@ -720,7 +720,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
               </div>
               <div class="hpaste" id="setupPaste" hidden>
                 <p class="sub">בדף של Google שנפתח: <b dir="ltr">Create API key</b>, ואז <b dir="ltr">Copy key</b>. <a id="setupOpen" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לפתוח שוב את הדף</a></p>
-                <div class="row"><input type="password" id="setupKey" placeholder="להדביק כאן את המפתח (Ctrl+V)" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn ghost small" id="setupKeySave" type="button">שמירה ובדיקה</button></div>
+                <div class="row"><input type="password" id="setupKey" placeholder="הדביקו כאן את המפתח (Ctrl+V)" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn ghost small" id="setupKeySave" type="button">שמירה ובדיקה</button></div>
                 <p class="capstat" id="setupKeyStat" role="status"></p>
               </div>
             </li>
@@ -756,7 +756,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           </div>
           <div class="card">
             <h2 class="hsmall">מה נשאר אצלך</h2>
-            <p class="sub">התמלולים והשקופיות נשמרים רק במחשב הזה. אין חשבון ואין שרת של הבנתי. ל‑Gemini נשלחים השאלות (עם הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות), ושקופיות של נוסחאות וכתב יד (אפשר לכבות). <a href="#settings" id="hPrivGo">פרטיות בהגדרות</a></p>
+            <p class="sub">התמלולים והשקפים נשמרים רק במחשב הזה. אין חשבון ואין שרת של הבנתי. לשירות שבחרת (Gemini, Claude או ChatGPT) נשלחים השאלות (עם הדקות האחרונות והטקסט של השקפים, ול‑Gemini גם תמונת השקף), ושקפים של נוסחאות וכתב יד (אפשר לכבות). <a href="#settings" id="hPrivGo">פרטיות בהגדרות</a></p>
           </div>
         </aside>
       </div>
@@ -791,11 +791,11 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <p class="sub">הקלטות בפנופטו דורשות התחברות, אז הבנתי לוקח אותן דרך הדפדפן שבו כבר התחברת. מכינים פעם אחת סימנייה:</p>
         <ol class="sub">
           <li>גוררים את הכפתור הירוק לשורת הסימניות של הדפדפן (אם היא מוסתרת: Ctrl+Shift+B).</li>
-          <li>פותחים את ההקלטה בפנופטו. אם היא בתוך מודל: לפתוח אותה בפנופטו עצמו (הכפתור של פנופטו בנגן, או "פתיחה בחלון חדש").</li>
+          <li>פותחים את ההקלטה בפנופטו. אם היא בתוך מודל: פתחו אותה בפנופטו עצמו (הכפתור של פנופטו בנגן, או "פתיחה בחלון חדש").</li>
           <li>לוחצים על הסימנייה. הבנתי נפתח ושואל באיזו שפה ההרצאה, ומתחיל להוריד ולתמלל.</li>
         </ol>
-        <p class="row"><a class="btn small" id="panoLink" href="#" draggable="true">הבנתי ← פנופטו</a><span class="sub">לגרור לשורת הסימניות, לא ללחוץ כאן</span></p>
-        <p class="sub" style="margin:0">רק לשימוש אישי שלך, לפי הכללים של המוסד. לא להפיץ את ההקלטות.</p>
+        <p class="row"><a class="btn small" id="panoLink" href="#" draggable="true">הבנתי ← פנופטו</a><span class="sub">גררו לשורת הסימניות, לא ללחוץ כאן</span></p>
+        <p class="sub" style="margin:0">רק לשימוש אישי שלך, לפי הכללים של המוסד. אל תפיצו את ההקלטות.</p>
       </details>
     </div>
 
@@ -819,7 +819,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <p class="sub hempty" id="hEmpty" hidden>עוד אין הרצאות. "התחלת הרצאה" פותח את חלון ההתחלה המהירה: בוחרים קורס וסוג הרצאה, ומתחילים.</p>
     </div>
 
-    <p class="hkeys" id="hKeys"><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span> שאלה מכל מסך</span><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span> סימון רגע ★</span><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עצירת צילום השקופיות</span></p>
+    <p class="hkeys" id="hKeys"><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span> שאלה מכל מסך</span><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span> סימון רגע ★</span><span><span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> עצירת צילום השקפים</span></p>
 
 
     <!-- these three are moved into the settings when the page loads (buildSettings): they are not part of the home page -->
@@ -844,16 +844,16 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
             <p class="sub" id="viaModelOwn" hidden></p>
             <div class="row"><button class="btn ghost small" id="viaCheck" type="button">בדיקת חיבור</button><span id="viaAct"></span></div>
             <p class="sub" id="viaCheckSt" role="status"></p>
-            <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי (אפשר לכבות בלשונית "התאמת התשובות").</p>
+            <p class="sub">השאלה והדקות האחרונות מההרצאה נשלחות לחברה של המנוי, לפי התנאים שלה. גם קריאת נוסחאות וכתב יד מהשקפים עוברת דרך המנוי (אפשר לכבות בלשונית "התאמת התשובות").</p>
           </div>
         </div>
         <div class="optbox">
           <h2>מפתח Gemini ותשובות בתוך הבנתי</h2>
           <p>את התשובות בתוך הבנתי כותב Gemini של Google. בשביל זה צריך "מפתח": קוד חינמי של Google.</p>
           <ol><li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google רגיל.</li><li>לוחצים <b>Create API key</b>, ואז <b>Copy key</b>.</li><li>מדביקים כאן ולוחצים <b>"שמירה ובדיקה"</b>. המפתח נשמר מוצפן, רק במחשב הזה.</li></ol>
-          <div class="row"><input type="password" id="mathKey" placeholder="להדביק כאן את מפתח Gemini" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn small" id="mathSave" type="button">שמירה ובדיקה</button></div>
+          <div class="row"><input type="password" id="mathKey" placeholder="הדביקו כאן את מפתח Gemini" autocomplete="off" aria-label="מפתח Gemini" dir="ltr"><button class="btn small" id="mathSave" type="button">שמירה ובדיקה</button></div>
           <label class="row miniopt"><input type="checkbox" id="askOn"><b>להפעיל "תשובה כאן" בכל תיבת שאלה</b></label>
-          <p>הבנתי שולח ל‑Gemini את מה ששואלים: השאלה, הדקות האחרונות מההרצאה, השקופית שעל המסך והטקסט של השקופיות הקודמות. התשובה נכתבת מתחת לשאלה, כמו בצ'אט.</p>
+          <p>הבנתי שולח ל‑Gemini את מה ששואלים: השאלה, הדקות האחרונות מההרצאה, השקף שעל המסך והטקסט של השקפים הקודמים. התשובה נכתבת מתחת לשאלה, כמו בצ'אט.</p>
           <div class="keystat"><p class="capstat" id="mathStat" style="margin:0"></p><button class="linkish muted" id="mathForget" type="button" hidden>מחיקת המפתח</button></div>
         </div>
         <div class="optbox">
@@ -865,9 +865,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         </div>
         <div class="optbox">
           <h2>קריאת נוסחאות וכתב יד</h2>
-          <label class="row miniopt"><input type="checkbox" id="mathOn"><b>לקרוא נוסחאות וכתב יד בכל שקופית חדשה</b></label>
-          <p>הקריאה הרגילה של השקופיות לא מבינה נוסחאות וכתב יד. כשזה פועל, שקופית שאינה טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלחת ל‑Gemini, או לחברה של המנוי כשעונים דרך המנוי (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והיא חוזרת עם הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
-          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח או מחברים מנוי, ושולח ל‑Google (או לחברה של המנוי) שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). עם מנוי, כל שקופית כזו נספרת במגבלת השימוש שלו. אפשר לכבות כאן בכל רגע.</p>
+          <label class="row miniopt"><input type="checkbox" id="mathOn"><b>לקרוא נוסחאות וכתב יד בכל שקף חדש</b></label>
+          <p>הקריאה הרגילה של השקפים לא מבינה נוסחאות וכתב יד. כשזה פועל, שקף שאינו טקסט מודפס ברור (נוסחה, כתב יד, תמונה) נשלח ל‑Gemini, או לחברה של המנוי כשעונים דרך המנוי (טקסט מודפס ברור נקרא במחשב, בלי לשלוח), והוא חוזר עם הטקסט והנוסחאות (למשל <code dir="ltr">$I = \int r^2\,dm$</code>) לחיפוש, לסיכומים ולתשובות.</p>
+          <p class="warn">שימו לב: זה פועל מעצמו כשמוסיפים מפתח או מחברים מנוי, ושולח ל‑Google (או לחברה של המנוי) שקפים שאינם טקסט מודפס ברור (נוסחאות, כתב יד, תמונות). עם מנוי, כל שקף כזה נספר במגבלת השימוש שלו. אפשר לכבות כאן בכל רגע.</p>
         </div>
         <div class="optbox">
           <h2>פרטיות ומכסה</h2>
@@ -882,10 +882,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <ul style="margin:10px 0 0;padding-inline-start:20px;display:grid;gap:6px;line-height:1.6">
         <li><b>מה נשמר:</b> התמלול של ההרצאות, צילומי המסך של מה שבחרת לצלם, והטקסט שנקרא מהם.</li>
         <li><b>איפה:</b> רק במחשב שלך, בתיקייה "הקורסים שלי". אין חשבון ואין שרת של הבנתי. אם התיקייה נמצאת בתוך OneDrive או Google Drive (למשל Documents שמסונכרן), התוכנה של הענן מעתיקה אותה לחשבון שלך שם.</li>
-        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על "הסבר לכל הרגעים", או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אם הוזן מפתח Gemini, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, בלי לחיצה, שקופיות שאינן טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקופית יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
-        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקופיות (GitHub). ורק אם שמרתם מפתח Gemini: בלחיצה על "תשובה כאן" נשלחים ל‑Google השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. גם קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקופיות שאינן טקסט מודפס ברור.</li>
+        <li><b>מה נשלח לבינה המלאכותית:</b> בלחיצה על כפתור "שאלה ל‑AI" או על "הסבר לכל הרגעים", או כשמבקשים ממנה דרך חיבור: הטקסט, והתמונה אם מצרפים אותה, עוברים לחברה שמאחוריה. <b>יוצא מן הכלל:</b> אחרי שמוסיפים מפתח Gemini או מחברים מנוי, קריאת הנוסחאות וכתב היד פועלת מעצמה ושולחת ל‑Google, או לחברה של המנוי, בלי לחיצה, שקפים שאינם טקסט מודפס ברור (אפשר לכבות בהגדרות). בשקף יכולים להופיע גם פנים ושמות של משתתפים בשיחת וידאו, והם נשלחים כמו שהם. בחשבון חינמי Google עשויה להשתמש בתוכן כדי לשפר את המוצרים שלה. מלבד זה, שום דבר לא יוצא מהמחשב.</li>
+        <li><b>מה עוד עובר ברשת:</b> בדיקת גרסה חדשה ב‑GitHub (אפשר לכבות בתיבה שלמעלה), הורדה חד-פעמית של מודל התמלול (Hugging Face) ושל קריאת השקפים (GitHub). ורק אחרי שמוסיפים מפתח Gemini או מחברים מנוי: בלחיצה על "תשובה כאן" נשלחים ל‑Google, או לחברה של המנוי, השאלה, הדקות האחרונות והטקסט של השקפים (ל‑Google גם תמונת השקף). גם קריאת נוסחאות וכתב יד פועלת מעצמה (אפשר לכבות בהגדרות) ושולחת שקפים שאינם טקסט מודפס ברור.</li>
         <li><b>מה בשליטתך:</b> לבחור חלון אחד או חלק מהמסך במקום כל המסך, להשהות את הצילום (גם עם <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span>), לטשטש אזורים קבועים, ולמחוק צילומים לצמיתות.</li>
-        <li><b>אחריות:</b> הבנתי ניתן כמו שהוא, בלי אחריות מכל סוג. השימוש בו, כולל הקלטה, תמלול ושמירה של הרצאות ושקופיות, הוא באחריות המשתמש בלבד. <b>לפני שמשתמשים, כל משתמש צריך לבדוק מה הנהלים והכללים במוסד שלו ואצל המרצה.</b> מפתחי הכלי אינם אחראים לשימוש בה.</li>
+        <li><b>אחריות:</b> הבנתי ניתן כמו שהוא, בלי אחריות מכל סוג. השימוש בו, כולל הקלטה, תמלול ושמירה של הרצאות ושקפים, הוא באחריות המשתמש בלבד. <b>לפני שמשתמשים, כל משתמש צריך לבדוק מה הנהלים והכללים במוסד שלו ואצל המרצה.</b> מפתחי הכלי אינם אחראים לשימוש בו.</li>
       </ul>
     </details>
 
@@ -900,7 +900,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <section id="vCourses" aria-label="הקורסים שלי" hidden>
     <div class="libhead"><h1>הקורסים שלי</h1><input type="search" id="libFind" placeholder="חיפוש בכל מה שנאמר" aria-label="חיפוש בכל ההרצאות">
       <button class="btn quiet small" type="button" data-open="lib">פתיחה בתיקייה</button>
-      <button class="btn quiet small" type="button" id="libBackup" title="שומר עותק של כל ההרצאות, השקופיות והשאלות בקובץ ZIP אחד בתיקיית המסמכים">שמירת עותק של הספרייה</button></div>
+      <button class="btn quiet small" type="button" id="libBackup" title="שומר עותק של כל ההרצאות, השקפים והשאלות בקובץ ZIP אחד בתיקיית המסמכים">שמירת עותק של הספרייה</button></div>
     <div class="tabs" id="libTabs" role="group" aria-label="קורסים"></div>
     <div class="cbar" id="libCbar" hidden><span id="libCbarText"></span><button class="btn small" id="libCbarGo" type="button">לדף הקורס</button></div>
     <ol class="lib" id="lib"><li class="empty">טוען...</li></ol>
@@ -976,9 +976,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div class="ytcol">
         <div class="ytscreen"><div id="ytFrame"></div><div class="ytwait" id="ytWait">טוען את הנגן של יוטיוב...</div></div>
         <div class="ycover" id="ytCover" title="ירוק = כבר תומלל. הבנתי מתמלל את מה שמתנגן, אז מה שעוד לא ראית עוד לא כתוב."><b id="ytHead"></b></div>
-        <p class="lead" style="margin:0;font-size:14px">הבנתי מתמלל את מה שמתנגן כאן ושומר את השקופיות מהנגן, עם הזמן של הסרטון. מה שכבר תומלל לא מתומלל שוב, ואפשר להמשיך את הסרטון ביום אחר מ"הקורסים שלי".</p>
+        <p class="lead" style="margin:0;font-size:14px">הבנתי מתמלל את מה שמתנגן כאן ושומר את השקפים מהנגן, עם הזמן של הסרטון. מה שכבר תומלל לא מתומלל שוב, ואפשר להמשיך את הסרטון ביום אחר מ"הקורסים שלי".</p>
         <div class="card" id="ytAsk"></div>
-        <div class="row"><button class="btn ghost small" id="ytShotCopy" type="button" hidden>העתקת השקופית</button></div>
+        <div class="row"><button class="btn ghost small" id="ytShotCopy" type="button" hidden>העתקת השקף</button></div>
       </div>
       <div class="tbox">
         <div class="tools"><span class="findWrap"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input type="search" id="ytFind" placeholder="חיפוש בתמלול" aria-label="חיפוש בתמלול"></span></div><button class="btn ghost small jump" id="ytFollow" type="button" hidden>חזרה למקום שלי</button>
@@ -999,7 +999,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <button type="button" id="pastCopy">העתקת כל התמלול</button>
           <button type="button" id="pastFile">פתיחת הקובץ</button>
           <button type="button" id="pastMore">העברה או שינוי שם</button>
-          <button type="button" id="pastMath" hidden title="שולח ל‑Gemini את השקופיות שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד">קריאת נוסחאות בשקופיות</button>
+          <button type="button" id="pastMath" hidden title="שולח ל‑Gemini את השקפים שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד">קריאת נוסחאות בשקפים</button>
           <hr class="menusep">
           <button type="button" id="pastDelShots" class="menudanger" title="מוחק את כל תמונות המסך של ההרצאה, לצמיתות. התמלול נשאר.">מחיקת כל צילומי המסך</button>
         </div>
@@ -1064,7 +1064,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <div class="card cfiles">
         <h2>קבצים וניהול</h2>
         <div class="cfrow"><div><b>קובץ אחד של כל הקורס</b><small>שומר את התמלולים של כל ההרצאות בקובץ טקסט אחד, כדי להעלות אותו לצ'אט של AI באתר (למשל ChatGPT).</small></div><button class="btn ghost small" id="cExport" type="button">יצירת הקובץ</button></div>
-        <div class="cfrow"><div><b>התיקייה במחשב</b><small>פותחת ב-Windows את התיקייה של הקורס: ההרצאות, השקופיות והקובץ הנ"ל.</small></div><button class="btn quiet small" id="cFolder" type="button">פתיחת התיקייה</button></div>
+        <div class="cfrow"><div><b>התיקייה במחשב</b><small>פותחת ב-Windows את התיקייה של הקורס: ההרצאות, השקפים והקובץ הנ"ל.</small></div><button class="btn quiet small" id="cFolder" type="button">פתיחת התיקייה</button></div>
         <div class="cfrow"><div><b>שינוי שם הקורס</b><small>הקורס, ההרצאות והקבצים שלו נשארים כמו שהם, רק השם מתחלף.</small></div><button class="btn ghost small" id="cRename" type="button">שינוי שם</button></div>
         <div class="cfrow"><div><b>מחיקת הקורס</b><small>מוחק את כל ההרצאות של הקורס. אפשר לשחזר מסל המחזור.</small></div><button class="btn danger small" id="cDelete" type="button">מחיקת הקורס</button></div>
       </div>
@@ -1085,7 +1085,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <p class="capstat" id="sylStat" role="status" style="margin:0"></p>
       </div>
       <h3 style="margin:16px 0 4px">מילון המונחים</h3>
-      <p class="sub">מונח בכל שורה. התמלול משתמש בהם כדי לכתוב נכון מונחים, שמות ומילים באנגלית, מההרצאה הבאה. כדאי להוסיף גם את <b>שם המרצה והמתרגלים</b> ושמות שחוזרים בקורס (חוקרים, משפטים). הכי חשובים למעלה: נכנסים בערך 30-40 הראשונים, ואחריהם גם מילים שנקראו מהשקופית שעל המסך.</p>
+      <p class="sub">מונח בכל שורה. התמלול משתמש בהם כדי לכתוב נכון מונחים, שמות ומילים באנגלית, מההרצאה הבאה. כדאי להוסיף גם את <b>שם המרצה והמתרגלים</b> ושמות שחוזרים בקורס (חוקרים, משפטים). הכי חשובים למעלה: נכנסים בערך 30-40 הראשונים, ואחריהם גם מילים שנקראו מהשקף שעל המסך.</p>
           <div class="sug" id="cSug" hidden></div>
           <label for="glossIn" class="sub" style="display:block;margin:0 0 4px">המונחים של הקורס</label>
           <textarea class="gloss" id="glossIn" dir="auto" spellcheck="false" maxlength="20000"></textarea>
@@ -1118,8 +1118,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li>נכנסים ל-<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> עם חשבון Google הרגיל.</li>
           <li>לוחצים <span class="say" lang="en">Create API key</span> ואז <span class="say" lang="en">Copy key</span>.</li>
           <li>בפעם הראשונה מסך הבית הוא <b>בואו נתחיל</b>: לוחצים <b>יצירת מפתח והדבקה</b> ומדביקים בתיבה שנפתחת (או ב<b>הגדרות ← מפתח</b>). ההדבקה מספיקה: הבנתי שומר ובודק לבד.</li>
-          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT (אפשר גם לדלג ולחבר אחר כך, ב<b>הגדרות ← מפתח</b>). הבנתי מפעיל במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודק לבד מה חסר ומוביל צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקין אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודק שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקופיות עוברת דרך המנוי, וכל שקופית כזו נספרת במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
-          <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכול לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>להדבקת המפתח</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
+          <li><b>עם מנוי:</b> לוחצים <b>יש לי מנוי</b> ובוחרים Claude או ChatGPT (אפשר גם לדלג ולחבר אחר כך, ב<b>הגדרות ← מפתח</b>). הבנתי מפעיל במחשב את התוכנה של המנוי (Claude Code או Codex), בלי לפתוח חלון ובלי כלים: התוכנה רק כותבת את התשובה. הבנתי בודק לבד מה חסר ומוביל צעד אחר צעד: אם התוכנה לא מותקנת, לוחצים <b>התקנה</b> (הבנתי מתקין אותה דרך מתקין התוכנות של Windows; אם Windows שואלת אם לאשר, לוחצים "כן"). אחר כך לוחצים <b>התחברות</b>: נפתח דפדפן, ומתחברים בו עם החשבון של המנוי. כשההתחברות מסתיימת, הבנתי בודק שהתוכנה עונה, וזהו. אפשר להחליף דרך בכל רגע ב<b>הגדרות ← מפתח ← איך הבנתי עונה</b>, עם <b>בדיקת חיבור</b>. שם בוחרים גם איזה מודל עונה: <b>מהיר</b> (ברירת המחדל: עונה הכי מהר בזמן ההרצאה ומנצל פחות מהמנוי), <b>מאוזן</b> או <b>מתקדם</b>. גם קריאת נוסחאות וכתב יד מהשקפים עוברת דרך המנוי, וכל שקף כזה נספר במגבלת השימוש שלו (אפשר לכבות בהגדרות).</li>
+          <li>בלי מפתח ובלי מנוי מחובר הבנתי לא יכול לענות. כל עוד אין אף אחד מהם, בכל פעם שפותחים את הבנתי מופיעה תזכורת עם <b>לחיבור התשובות</b>, שמובילה ל<b>הגדרות ← מפתח</b>. <b>אחר כך</b> סוגר אותה עד הפתיחה הבאה.</li>
           <li><b>מודל העברית</b> (כ-1.6GB, פעם אחת) יורד כבר בהתקנה, בחלון עם ההתקדמות (אפשר להוריד את הסימון בהתקנה). אם הוא עוד לא במחשב, הצעד הבא הוא <b>הורדת מודל העברית</b>: לוחצים <b>הורדה</b> ורואים את ההתקדמות. אם האינטרנט נקטע, ההורדה מחכה וממשיכה לבד כשהוא חוזר, ומה שכבר ירד נשמר. אם ההורדה נכשלת, הסיבה כתובה שם, ויש <b>נסו שוב</b>. אם נראה שההורדה תקועה (דקה בלי התקדמות), מופיע גם <b>להתחיל מחדש</b>: מה שכבר ירד נשאר. מי שמתמלל רק באנגלית יכול ללחוץ <b>דלגו</b>: מודל האנגלית יורד רק כשמתחילים הרצאה באנגלית.</li>
           <li>יש במחשב כרטיס מסך של NVIDIA שהבנתי עוד לא יכול להשתמש בו? מופיע גם צעד <b>תמלול מהיר יותר</b>, עם <b>התקנה</b> (כ-1GB) או <b>דלגו</b>.</li>
           <li><b>דלגו</b> תקף רק עד שסוגרים את הבנתי: בפעם הבאה שפותחים אותו, מה שחסר מוצע שוב. כשהכל מוכן (או שדילגתם), מסך הבית עובר לבד למסך הרגיל. אם דילגתם והמודל עוד לא במחשב, הסרגל העליון אומר את זה (במקום "מוכן"), כדי שלא תתחילו הרצאה בעברית בלעדיו.</li>
@@ -1131,12 +1131,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
         <ol class="gsteps">
           <li><b>פתיחה מהירה:</b> כשפותחים את הבנתי (אחרי שהסכמתם פעם אחת, יש מפתח ומודל העברית במחשב) נפתח חלון ההתחלה המהירה באמצע המסך: בוחרים קורס (או <b>+ קורס חדש</b>) וסוג ולוחצים <b>התחלת הרצאה</b>, והתמלול רץ ברקע. <b>פתיחת האפליקציה</b> פותח את מסך הבית בלי להתחיל כלום. אפשר לכבות את חלון ההתחלה המהירה ב<b>הגדרות</b> ← <b>צילום וטשטוש</b>.</li>
           <li>או ב<b>בית</b>: לוחצים <b>התחלת הרצאה</b>. זה פותח את אותו חלון התחלה מהירה (קורס, סוג: חיה בעברית, חיה באנגלית או מוקלטת, והתחלה). זו הדרך היחידה להתחיל הרצאה.</li>
-          <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקופיות והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
+          <li>בזמן שההרצאה רצה, מסך הבית נשאר כמו תמיד, אבל במקום <b>התחלת הרצאה</b> ו<b>הרצאה מוקלטת או ביוטיוב</b> יש כפתור <b>למסך ההרצאה</b>: שם התמלול, השקפים והסימונים. אפשר גם לסגור את האפליקציה: התמלול ממשיך.</li>
           <li>ב<b>מסך ההרצאה</b> התמלול תופס את כל הרוחב. הכפתור <b>שאלה ל‑AI וצילום מסך</b> (ליד החיפוש בתמלול) פותח בצד את תיבת השאלה ואת צילום המסך האחרון, ואותו כפתור (<b>הסתרת השאלה והצילום</b>) סוגר אותם. הבנתי זוכר מה בחרתם גם להרצאה הבאה.</li>
           <li>מפעילים את ההרצאה, גם במסך מלא. בקצה המסך מופיע כפתור עגול ירוק עם הלוגו, ונקודה אדומה קטנה שמראה שההרצאה מוקלטת. הכפתור נשאר כל עוד הבנתי פועל, וסגירת חלון האפליקציה לא סוגרת אותו. כדי לסגור את הבנתי לגמרי סוגרים את החלון השחור.</li>
-          <li>אין עדיין מפתח או מנוי מחובר? בחלון הצף יש כפתור <b>הדבקת מפתח</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. בלי מפתח אין תשובות. להעתיק שאלה ל‑ChatGPT, Gemini או Claude אפשר כשהמכסה היומית של Gemini נגמרת, או אם הפעלתם את זה בהגדרות ← מתקדם.</li>
+          <li>אין עדיין מפתח או מנוי מחובר? בחלון הצף יש כפתור <b>חיבור לתשובות</b>: הוא פותח את האפליקציה בהגדרות, והחלון הצף זז הצידה. בלי מפתח או מנוי אין תשובות. להעתיק שאלה ל‑ChatGPT, Gemini או Claude אפשר כשהמכסה היומית של Gemini נגמרת, או אם הפעלתם את זה בהגדרות ← מתקדם.</li>
           <li>התחלתם בלי קורס? אם על השקף הראשון כתוב שם של קורס שלכם, מופיעה הצעה (בחלון הצף ובמסך ההרצאה): <b>להעביר</b> או <b>לא עכשיו</b>. אפשר גם לבחור קורס אחר במסך ההרצאה. ההרצאה עוברת לקורס כשעוצרים ושומרים אותה. גם בהרצאה מוקלטת עם וידאו מופיעה ההצעה בחלון הצף, וההקלטה עוברת לקורס כשסוגרים אותה. שום דבר לא משתנה לבד.</li>
-          <li>לוחצים עליו (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>): החלון הצף גדל מהכפתור, והלוגו הופך ל-X. כותבים שאלה ו-<kbd>Enter</kbd>. התשובה מופיעה מתחת, ומתחתיה "על מה זה מבוסס?": לוחצים ורואים תמונה קטנה של השקופית ואת השורות מהתמלול שהתשובה נשענת עליהן, כל אחת עם השעה שבה נאמרה. שאלה על הקורס שלא דיברו עליה בהרצאה מקבלת תשובה מהידע הכללי, שמתחילה ב"מהידע הכללי (לא מההרצאה)", ובלי "על מה זה מבוסס?".</li>
+          <li>לוחצים עליו (או <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd></span>): החלון הצף גדל מהכפתור, והלוגו הופך ל-X. כותבים שאלה ו-<kbd>Enter</kbd>. התשובה מופיעה מתחת, ומתחתיה "על מה זה מבוסס?": לוחצים ורואים תמונה קטנה של השקף ואת השורות מהתמלול שהתשובה נשענת עליהן, כל אחת עם השעה שבה נאמרה. שאלה על הקורס שלא דיברו עליה בהרצאה מקבלת תשובה מהידע הכללי, שמתחילה ב"מהידע הכללי (לא מההרצאה)", ובלי "על מה זה מבוסס?".</li>
           <li>בסוף: <b>עצירה</b> (במסך ההרצאה), או בחלון הצף: <b>⋯</b> ← <b>עצירת הקלטה</b> (לוחצים פעמיים). הכל נשמר בקורס, וכרטיס "ההרצאה נשמרה בהצלחה" מופיע בחלון הצף, או מעל הכפתור העגול אם החלון הצף סגור. ההרצאה מחכה בדף הקורס וב<b>הרצאות אחרונות</b> במסך הבית.</li>
         </ol>
         <ul class="glist">
@@ -1154,7 +1154,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <details class="gpart" id="g-after">
         <summary><h2 id="g-afterT">אחרי ההרצאה</h2></summary>
         <ul class="glist">
-          <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקופיות. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
+          <li>ב<b>הקורסים שלי</b> כל הרצאה מראה תאריך, אורך ומספר שקפים. השפה ומספר השורות נמצאים בדף ההרצאה, ליד התמלול.</li>
           <li>בבית, ביום רגיל, הכרטיס הירוק <b>להמשיך מאיפה שעצרת</b> הוא ההרצאה האחרונה, עם מספר הסימונים ★ שבה: לחיצה אחת פותחת אותה בסימון הראשון. הקלטה בלי סימונים נפתחת ישר בנגן, בדקה שבה עצרת. מתחתיו <b>הקורסים שלי</b> ושלוש <b>הרצאות אחרונות</b>, וגם האחרונה ביניהן.</li>
           <li>ב<b>הקורסים שלי</b> פותחים הרצאה. בלשונית <b>ההרצאה</b> יש שאלה חופשית על ההרצאה והתמלול המלא. כשיש שאלות ששאלת, מתווספת לשונית <b>שאלות ותשובות</b> (מהחדש לישן).</li>
           <li>כל הרגעים שסימנת ★ נמצאים ב<b>הסימונים שלי</b>: לכל רגע יש <b>בתמלול</b> ו<b>הסבר</b> (שואל רק על הדקות סביבו, ושומר את התשובה ב"שאלות ותשובות"), ולמעלה <b>הסבר לכל הרגעים</b>. בהרצאה ארוכה, בתוך הבנתי, הלחיצה הראשונה על <b>הסבר לכל הרגעים</b> רק מזהירה שזה עלול לצרוך חלק גדול מהמכסה החינמית: לוחצים שוב כדי להמשיך.</li>
@@ -1163,7 +1163,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <li><b>דף הקורס</b> בנוי משלוש לשוניות: <b>ההרצאות</b>, <b>סימונים</b> (כל הרגעים שסימנת, עם "פתיחה ברגע הזה") ו<b>סילבוס ומילון</b>. סילבוס שמעלים שם משפר את התמלול של מונחים ושמות.</li>
           <li>בלשונית ההרצאות, בכרטיס <b>קבצים וניהול</b>: קובץ אחד של כל הקורס, פתיחת התיקייה, שינוי שם ומחיקה.</li>
           <li>כל שאלה ותשובה נשמרות בתיקיית ההרצאה (<span class="say">שאלות ותשובות.md</span>).</li>
-          <li><b>גיבוי:</b> ב"הקורסים שלי", הכפתור <b>שמירת עותק של הספרייה</b> שומר את כל ההרצאות, השקופיות והשאלות בקובץ ZIP אחד בתיקיית המסמכים. כדאי להעתיק אותו גם לכונן חיצוני או לענן. מחיקת הרצאה או קורס מוחקת גם את ההקלטה שהבנתי הוריד להם, לצמיתות.</li>
+          <li><b>גיבוי:</b> ב"הקורסים שלי", הכפתור <b>שמירת עותק של הספרייה</b> שומר את כל ההרצאות, השקפים והשאלות בקובץ ZIP אחד בתיקיית המסמכים. כדאי להעתיק אותו גם לכונן חיצוני או לענן. מחיקת הרצאה או קורס מוחקת גם את ההקלטה שהבנתי הוריד להם, לצמיתות.</li>
         </ul>
       </details>
       <details class="gpart" id="g-look">
@@ -1177,10 +1177,10 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
       <details class="gpart" id="g-priv">
         <summary><h2 id="g-privT">פרטיות</h2></summary>
         <ul class="glist">
-          <li>התמלול והשקופיות נשמרים <b>רק במחשב שלך</b>. אין חשבון ואין שרת של הבנתי.</li>
-          <li>ל‑Google נשלחים: השאלה, הדקות האחרונות, השקופית והטקסט של השקופיות הקודמות. עם מפתח נשלחות גם תמונות של שקופיות שאינן טקסט מודפס ברור (נוסחאות, כתב יד), בלי לחיצה (אפשר לכבות ב<b>הגדרות ← התאמת התשובות</b>).</li>
+          <li>התמלול והשקפים נשמרים <b>רק במחשב שלך</b>. אין חשבון ואין שרת של הבנתי.</li>
+          <li>ל‑Google (עם מפתח) או לחברה של המנוי נשלחים: השאלה, הדקות האחרונות והטקסט של השקפים. ל‑Google נשלחת גם תמונת השקף. בשתי הדרכים נשלחות גם תמונות של שקפים שאינם טקסט מודפס ברור (נוסחאות, כתב יד), בלי לחיצה (אפשר לכבות ב<b>הגדרות ← התאמת התשובות</b>).</li>
           <li>כדאי לצלם חלון אחד ולא את כל המסך: <b>הגדרות ← צילום וטשטוש</b>.</li>
-          <li>לפני שמקליטים: לבדוק את הכללים של המוסד ושל המרצה. השימוש באחריותך.</li>
+          <li>לפני שמקליטים: בדקו את הכללים של המוסד ושל המרצה. השימוש באחריותך.</li>
         </ul>
       </details>
       <details class="gpart" id="g-fix">
@@ -1189,7 +1189,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
           <dt>לא מופיע טקסט</dt><dd>בודקים שהסאונד של המחשב פתוח ושההרצאה לא מושתקת. כשהרמקולים מושתקים, או כשהקול שמגיע שקט מאוד, החלון הצף ומסך ההרצאה אומרים את זה.</dd>
           <dt>אין "תשובה כאן"</dt><dd>אין עדיין מפתח: במסך הבית מופיע "בואו נתחיל" (ובסרגל העליון "חסר מפתח"). <button type="button" class="linkish" data-go="g-key">חיבור לתשובות</button>. אם בסרגל העליון כתוב "כמעט מוכן", המפתח כבר שמור, ונשאר רק להוריד את מודל העברית באותו מסך.</dd>
           <dt>חלון ההתחלה המהירה לא נפתח</dt><dd>הוא נפתח רק כשמודל העברית כבר במחשב. עד אז נפתח מסך הבית, עם הצעד <b>הורדת מודל העברית</b>.</dd>
-          <dt>אי אפשר לחפש בטקסט של השקופיות</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
+          <dt>אי אפשר לחפש בטקסט של השקפים</dt><dd>צריך להתקין פעם אחת את קריאת הטקסט: <b>הגדרות ← צילום וטשטוש</b>, למטה, <b>התקנה</b>, ומאשרים בחלון של Windows.</dd>
           <dt>הורדת המודל עומדת על "אין חיבור לאינטרנט"</dt><dd>היא ממשיכה לבד כשהחיבור חוזר, ומה שכבר ירד נשמר. אם כתוב שהרשת מבקשת להתחבר, פותחים דפדפן ומתחברים (למשל ל-Wi-Fi של האוניברסיטה). אם האינטרנט עובד בדפדפן וההורדה עדיין לא זזה, אפשר לנסות ברשת אחרת, למשל נקודה חמה מהטלפון.</dd>
           <dt>"Gemini עמוס" / "הגעת למכסה"</dt><dd>מחכים דקה ומנסים שוב.</dd>
           <dt>התמלול איטי, ויש כרטיס מסך של NVIDIA</dt><dd>בדף הבית מופיע פס מתחת לכפתורי ההרצאות, ובשאר המסכים כפתור בסרגל העליון. לחיצה על <b>להתקין עכשיו</b> (בסרגל העליון: <b>התקנה</b>) מתקינה את מה שהכרטיס צריך (כ-1GB, פעם אחת), ואז סוגרים את הבנתי ופותחים אותו שוב. ה-X בפס סוגר אותו עד הפעם הבאה שפותחים את הבנתי.</dd>
@@ -1213,8 +1213,8 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </div></div>
 <div class="modal" id="consent" hidden role="dialog" aria-modal="true" aria-labelledby="consT"><div class="card">
   <h3 id="consT">לפני שמקליטים הרצאה</h3>
-  <p style="margin:0">הבנתי מתמלל את מה שמתנגן במחשב, ושומר צילומי מסך של שקופיות. בהרבה מוסדות אסור להקליט הרצאה בלי אישור של המרצה, ולכן:</p>
-  <ul style="margin:6px 0;padding-inline-start:20px;line-height:1.6"><li>לבדוק מה הכללים של המוסד שלך.</li><li>לבקש אישור מהמרצה, אם הכללים דורשים.</li><li>להשתמש בזה לעצמך בלבד, ולא להפיץ הקלטות, תמלולים או שקופיות.</li><li>אם הוזן מפתח Gemini: שקופיות שאינן טקסט מודפס ברור נשלחות ל‑Google אוטומטית (אפשר לכבות בהגדרות), ובחשבון חינמי Google עשויה להשתמש בהן. שקופית עם פנים או שמות של משתתפים נשלחת כמו שהיא.</li></ul>
+  <p style="margin:0">הבנתי מתמלל את מה שמתנגן במחשב, ושומר צילומי מסך של שקפים. בהרבה מוסדות אסור להקליט הרצאה בלי אישור של המרצה, ולכן:</p>
+  <ul style="margin:6px 0;padding-inline-start:20px;line-height:1.6"><li>בדקו מה הכללים של המוסד שלך.</li><li>בקשו אישור מהמרצה, אם הכללים דורשים.</li><li>השתמשו בזה לעצמכם בלבד, ואל תפיצו הקלטות, תמלולים או שקפים.</li><li>אחרי שמוסיפים מפתח Gemini או מחברים מנוי, שקפים שאינם טקסט מודפס ברור נשלחים אוטומטית ל‑Google או לחברה של המנוי (אפשר לכבות בהגדרות). בחשבון חינמי Google עשויה להשתמש בהם. שקף עם פנים או שמות של משתתפים נשלח כמו שהוא.</li></ul>
   <p style="margin:0;font-size:14.5px;color:var(--muted)">בהמשך מאשרים את <a href="https://github.com/pechter-roei41/hevanti/blob/main/TERMS.md" target="_blank" rel="noopener">תנאי השימוש</a> ואת <a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" target="_blank" rel="noopener">מדיניות הפרטיות</a> (נמצאות גם בתיקיית ההתקנה).</p>
   <label class="row" style="cursor:pointer"><input type="checkbox" id="consCheck"><b>קראתי, ואבדוק ואקבל אישור לפני שאקליט</b></label>
   <div class="row"><button class="btn" id="consOk" type="button" disabled>המשך</button><button class="btn quiet" id="consNo" type="button">ביטול</button></div>
@@ -1227,9 +1227,9 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <div class="row"><button class="btn" id="liveTipOk" type="button">הבנתי</button></div>
 </div></div>
 <div class="modal" id="keyNag" hidden role="dialog" aria-modal="true" aria-labelledby="keyNagT" aria-describedby="keyNagP"><div class="card">
-  <h3 id="keyNagT">צריך מפתח Gemini</h3>
-  <p id="keyNagP" style="margin:0">בלי מפתח, הבנתי לא יכול לענות על שאלות. יוצרים אותו פעם אחת אצל Google, בחינם, ומדביקים בהגדרות. זה לוקח בערך דקה, והמפתח נשמר מוצפן, רק במחשב הזה.</p>
-  <div class="row"><button class="btn" id="keyNagGo" type="button">להדבקת המפתח</button><button class="btn quiet" id="keyNagNo" type="button">אחר כך</button></div>
+  <h3 id="keyNagT">עוד לא בחרת איך הבנתי עונה</h3>
+  <p id="keyNagP" style="margin:0">כדי לענות על שאלות, הבנתי צריך מפתח Gemini חינמי של Google, או את המנוי שלך ל‑Claude או ל‑ChatGPT. מגדירים פעם אחת. מפתח נשמר מוצפן, רק במחשב הזה.</p>
+  <div class="row"><button class="btn" id="keyNagGo" type="button">לחיבור התשובות</button><button class="btn quiet" id="keyNagNo" type="button">אחר כך</button></div>
 </div></div>
 <div class="modal" id="report" hidden role="dialog" aria-modal="true" aria-labelledby="repT"><div class="card wide">
   <h3 id="repT">דיווח על תקלה</h3>
@@ -1252,7 +1252,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 </div></div>
 <div class="modal" id="conn" hidden role="dialog" aria-modal="true" aria-labelledby="connT"><div class="card wide">
   <h3 id="connT">חיבור ה‑AI שלך להבנתי</h3>
-  <p style="margin:0">מחברים פעם אחת, ואז שואלים את ה‑AI ישר בחלון שלו, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקופית?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקופית שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולח שום דבר בעצמה.</p>
+  <p style="margin:0">מחברים פעם אחת, ואז שואלים את ה‑AI ישר בחלון שלו, ליד ההרצאה: "מה הוא אמר עכשיו?", "מה כתוב בשקף?". הוא קורא לבד מה נאמר בדקות האחרונות, איפה אתם בהקלטה ואת השקף שעל המסך. צריך את האפליקציה שלו למחשב ואת החשבון שלכם בה. הבנתי לא שולח שום דבר בעצמו.</p>
   <div class="conns" id="conns"></div>
   <p class="cstate" id="connMsg" role="status"></p>
   <div class="cloud" id="cloudBox">
@@ -1291,7 +1291,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <p class="sub" id="capHint" style="margin:0"></p>
   <p class="sub" style="margin:0">הבחירה היא בגרירה עם העכבר. בלי עכבר: בהגדרות ← צילום וטשטוש אפשר לבחור "חלון אחד" לפי שם.</p>
   <div class="row"><button class="btn small" id="capShot" type="button">צילום מסך לבחירה (בעוד 5 שניות)</button><span class="sub" id="capWait" style="margin:0"></span></div>
-  <div class="capcanvas" id="capCanvas" aria-label="המסך. לגרור עם העכבר כדי לסמן אזור"><div class="none" id="capNone">לוחצים על "צילום מסך לבחירה", עוברים להרצאה, ואחרי כמה שניות חוזרים לכאן.</div></div>
+  <div class="capcanvas" id="capCanvas" aria-label="המסך. גררו עם העכבר כדי לסמן אזור"><div class="none" id="capNone">לוחצים על "צילום מסך לבחירה", עוברים להרצאה, ואחרי כמה שניות חוזרים לכאן.</div></div>
   <div class="row"><button class="btn" id="capSave" type="button">שמירה</button><button class="btn quiet" id="capCancel" type="button">ביטול</button><button class="btn ghost small" id="capClear" type="button">ניקוי</button></div>
 </div></div>
 <div class="modal" id="a11y" hidden role="dialog" aria-modal="true" aria-labelledby="a11yT"><div class="card">
@@ -1303,7 +1303,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
   <label><input type="checkbox" id="a11yContrast"><span><b>ניגודיות גבוהה.</b> טקסט משני כהה כמו הראשי, מסגרות עבות וסימון בולט של המקום במקלדת.</span></label>
   <label><input type="checkbox" id="a11yStill"><span><b>בלי אנימציות ותנועה.</b></span></label>
   <label><input type="checkbox" id="a11ySay"><span><b>הקראת שורות חדשות לקורא מסך</b> (NVDA, JAWS, Narrator) בזמן הרצאה חיה.</span></label>
-  <p class="sub" style="margin:0"><b>כתוביות גדולות:</b> בחלון הצף, הכפתור "כתוביות". <b>קיצורים מכל תוכנה</b> (Windows): <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> השהיית הצילום, <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span> סימון ★.</p>
+  <p class="sub" style="margin:0"><b>קיצורים מכל תוכנה</b> (Windows): <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></span> השהיית הצילום, <span class="kk" dir="ltr"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd></span> סימון ★.</p>
   <div class="row"><button class="btn" id="a11yClose" type="button">סגירה</button></div>
 </div></div>
 <div class="sr-only" id="srLive" aria-live="polite"></div>
@@ -1402,7 +1402,7 @@ function langName(l) { return l === "en" ? "אנגלית" : "עברית"; }
 function heN(n, one, two, many, zero) { n = +n || 0; return n === 0 ? (zero || "אין " + many) : n === 1 ? one : n === 2 ? two : n + " " + many; }
 const nLec = n => heN(n, "הרצאה אחת", "שתי הרצאות", "הרצאות");
 const nTerm = n => heN(n, "מונח אחד", "שני מונחים", "מונחים");
-const nSlide = n => heN(n, "שקופית אחת", "שתי שקופיות", "שקופיות");
+const nSlide = n => heN(n, "שקף אחד", "שני שקפים", "שקפים");
 const nLine = n => heN(n, "שורה אחת", "שתי שורות", "שורות");
 const nShot = n => heN(n, "צילום אחד", "שני צילומים", "צילומים");
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -1439,16 +1439,16 @@ async function openReport() {
   $("#repGit").href = d.issues;
   if (d.mail) {   // by e-mail: a new message with a short subject; the details are copied (a long body does not fit in a link), the student pastes and sends
     $("#repMail").href = "mailto:" + d.mail + "?subject=" + encodeURIComponent("הבנתי " + (d.version || "") + " - דיווח על תקלה")
-      + "&body=" + encodeURIComponent("להדביק כאן (Ctrl+V) את הטקסט שהועתק מהבנתי:\n\n");
+      + "&body=" + encodeURIComponent("הדביקו כאן (Ctrl+V) את הטקסט שהועתק מהבנתי:\n\n");
     $("#repAddr").textContent = d.mail;
   }
   $("#repMail").hidden = !d.mail; $("#repMailHelp").hidden = !d.mail; $("#repNoMail").hidden = !!d.mail;   // without a support address there is no e-mail option
   $("#repText").focus(); $("#repText").setSelectionRange(9, 9);
 }
 $("#repBtn").addEventListener("click", openReport);
-$("#repCopy").addEventListener("click", async () => toast((await copyText($("#repText").value)) ? "הועתק. עכשיו להדביק (Ctrl+V) בדיווח." : "לא הצלחתי להעתיק. לסמן את הטקסט ולהעתיק ידנית."));
+$("#repCopy").addEventListener("click", async () => toast((await copyText($("#repText").value)) ? "הועתק. עכשיו הדביקו (Ctrl+V) בדיווח." : "לא הצלחתי להעתיק. סמנו את הטקסט והעתיקו ידנית."));
 $("#repGit").addEventListener("click", () => { copyText($("#repText").value); });
-$("#repMail").addEventListener("click", async () => { toast((await copyText($("#repText").value)) ? "הועתק. בהודעה שנפתחת: להדביק (Ctrl+V) ולשלוח." : "לא הצלחתי להעתיק. לסמן את הטקסט ולהעתיק ידנית."); });
+$("#repMail").addEventListener("click", async () => { toast((await copyText($("#repText").value)) ? "הועתק. בהודעה שנפתחת: הדביקו (Ctrl+V) ושלחו." : "לא הצלחתי להעתיק. סמנו את הטקסט והעתיקו ידנית."); });
 $("#repAddrCopy").addEventListener("click", async () => toast((await copyText($("#repAddr").textContent)) ? "הכתובת הועתקה." : "לא הצלחתי להעתיק."));
 $("#repClose").addEventListener("click", () => { $("#report").hidden = true; });
 async function copyImage(src) {
@@ -1483,10 +1483,10 @@ function capStatus(c) {
   if (c.paused) return ["הצילום מושהה.", "לא נשמרת שום תמונה, והתמלול ממשיך."];
   if (c.mode === "window") {
     if (!c.window) return ["חלון אחד: עוד לא נבחר חלון.", "לא נשמרת שום תמונה עד שבוחרים."];
-    return c.found ? ["מצלמת רק את החלון \"" + c.window + "\".", ""] : ["החלון \"" + c.window + "\" לא נמצא על המסך.", "לא נשמרת שום תמונה עד שהוא חוזר."];
+    return c.found ? ["מצלם רק את החלון \"" + c.window + "\".", ""] : ["החלון \"" + c.window + "\" לא נמצא על המסך.", "לא נשמרת שום תמונה עד שהוא חוזר."];
   }
-  if (c.mode === "region") return c.region ? ["מצלמת רק חלק מהמסך.", ""] : ["חלק מהמסך: עוד לא נבחר אזור.", "לא נשמרת שום תמונה עד שבוחרים."];
-  return ["מצלמת את כל המסך הראשי.", "מומלץ לבחור חלון אחד או חלק מהמסך, כדי שהתראות וצ'אטים לא ייכנסו."];
+  if (c.mode === "region") return c.region ? ["מצלם רק חלק מהמסך.", ""] : ["חלק מהמסך: עוד לא נבחר אזור.", "לא נשמרת שום תמונה עד שבוחרים."];
+  return ["מצלם את כל המסך הראשי.", "מומלץ לבחור חלון אחד או חלק מהמסך, כדי שהתראות וצ'אטים לא ייכנסו."];
 }
 function drawCaps() {
   const c = capOf();
@@ -1548,8 +1548,8 @@ function capOpen(purpose) {
   capBoxes = purpose === "region" ? (c.region ? [c.region.slice()] : []) : c.blur.map(b => b.slice());
   $("#capT").textContent = purpose === "region" ? "בחירת האזור לצילום" : "אזורים לטשטוש";
   $("#capHint").textContent = purpose === "region"
-    ? "לגרור עם העכבר ולסמן את החלק מהמסך שמצלמים, בדרך כלל ההרצאה. רק הוא יישמר בצילומים."
-    : "לגרור עם העכבר ולסמן חלקים שתמיד יוסתרו בצילומים: סרגל סימניות, פס צ'אט, שם משתמש. אפשר כמה. ה-X מוחק אזור.";
+    ? "גררו עם העכבר וסמנו את החלק מהמסך שמצלמים, בדרך כלל ההרצאה. רק הוא יישמר בצילומים."
+    : "גררו עם העכבר וסמנו חלקים שתמיד יוסתרו בצילומים: סרגל סימניות, פס צ'אט, שם משתמש. אפשר כמה. ה-X מוחק אזור.";
   $("#capWait").textContent = ""; capImg = ""; capPaint(); $("#capModal").hidden = false;
 }
 function capClose() { $("#capModal").hidden = true; capImg = ""; }   // (the screen picture is not kept)
@@ -1607,7 +1607,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#capMo
 async function delShots(payload, what) {
   if (!(await confirmBox("למחוק " + what + "?", "התמונות נמחקות לצמיתות, לא לסל המחזור, יחד עם הטקסט שנקרא מהן. התמלול נשאר. אם התיקייה מסונכרנת ל-OneDrive, עותק יכול להישאר בסל המחזור של OneDrive עד 30 יום.", "מחיקה"))) return null;
   let r; try { r = await api("/api/cmd", payload); } catch (e) { r = {ok: false}; }
-  toast(r.ok ? "נמחקו " + r.deleted + " צילומים." : (r.error || "לא הצלחתי למחוק."));
+  toast(r.ok ? (r.deleted === 1 ? "נמחק צילום אחד." : "נמחקו " + heN(r.deleted, "", "שני צילומים", "צילומים", "0 צילומים") + ".") : (r.error || "לא הצלחתי למחוק."));
   return r;
 }
 function refreshShotImgs() {
@@ -1633,7 +1633,7 @@ function todayLine(t) {
   if (!t) return "";
   const parts = [];
   if (t.asks) parts.push(heN(t.asks, "שאלה אחת", "שתי שאלות", "שאלות"));
-  if (t.reads) parts.push(t.reads === 1 ? "שקופית אחת נקראה" : t.reads === 2 ? "שתי שקופיות נקראו" : t.reads + " שקופיות נקראו");
+  if (t.reads) parts.push(t.reads === 1 ? "שקף אחד נקרא" : t.reads === 2 ? "שני שקפים נקראו" : t.reads + " שקפים נקראו");
   if (t.quota) parts.push("הגעת למכסה " + (t.quota === 1 ? "פעם אחת" : t.quota === 2 ? "פעמיים" : t.quota + " פעמים"));
   return " היום: " + (parts.join(", ") || "עוד לא נשלח כלום ל-Gemini") + ".";
 }
@@ -1654,10 +1654,10 @@ function drawMath() {
   if (tech) {
     tech.hidden = !m.has_key;
     tech.textContent = (m.model ? "המודל של Gemini שעונה עכשיו: " + m.model + ". " : "") +
-      (m.on ? "קריאת נוסחאות: נקראו בהפעלה הזו " + (m.done || 0) + " שקופיות" + (m.skipped ? " (עוד " + m.skipped + " לא נשלחו: טקסט מודפס ברור)" : "") + (m.waiting ? ", ממתינות " + m.waiting : "") + "." : "קריאת נוסחאות כבויה.");
+      (m.on ? "קריאת נוסחאות: נקראו בהפעלה הזו " + heN(m.done, "שקף אחד", "שני שקפים", "שקפים", "0 שקפים") + (m.skipped ? " (עוד " + m.skipped + " לא נשלחו: טקסט מודפס ברור)" : "") + (m.waiting ? ", ממתינים " + m.waiting : "") + "." : "קריאת נוסחאות כבויה.");
   }
   $("#pastMath").hidden = !(m.on && pastHasImgs);
-  $("#pastMath").title = "שולח ל‑" + ((m.cli_ok && ((m.cli_apps || {})[m.via] || {}).name) || "Gemini") + " את השקופיות שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד";   // (the subscription reads them too, 17.12.2026)
+  $("#pastMath").title = "שולח ל‑" + ((m.cli_ok && ((m.cli_apps || {})[m.via] || {}).name) || "Gemini") + " את השקפים שעוד לא נקראו, כדי לקרוא נוסחאות וכתב יד";   // (the subscription reads them too, 17.12.2026)
 }
 // how the answers are written (16.12.2026): the Gemini key, or the student's own AI subscription through its program on this computer (CLI)
 function drawVia(m) {
@@ -1710,14 +1710,14 @@ async function cliFlow(id, stat, act, onOk) {
   const a = (((app && app.math) || {}).cli_apps || {})[id] || {}, run = {};
   cliRun.set(stat, run);
   act.textContent = ""; stat.textContent = "בודק את " + a.app + " (עד דקה)...";
-  let r; try { r = await api("/api/cmd", {action: "cli_check", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  let r; try { r = await api("/api/cmd", {action: "cli_check", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. רעננו את הדף (F5)."}; }
   if (cliRun.get(stat) !== run) return;
   if (r.found && app && app.math) app.math.cli = r.found;
   if (r.ok) { cmdText(stat, "✓ " + (r.text || "")); return onOk(r); }
   cmdText(stat, r.text || "");
   if (r.need === "install") cliButton(act, "התקנה", () => cliJob(id, "cli_install", stat, act, onOk));
   else if (r.need === "login") cliButton(act, "התחברות", () => cliJob(id, "cli_login", stat, act, onOk));
-  else cliButton(act, "לנסות שוב", () => cliFlow(id, stat, act, onOk));
+  else cliButton(act, "נסו שוב", () => cliFlow(id, stat, act, onOk));
 }
 function cliButton(act, label, fn) {
   act.textContent = "";
@@ -1727,18 +1727,18 @@ function cliButton(act, label, fn) {
 async function cliJob(id, action, stat, act, onOk) {
   const run = {}; cliRun.set(stat, run);
   act.textContent = "";
-  let r; try { r = await api("/api/cmd", {action, app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  let r; try { r = await api("/api/cmd", {action, app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. רעננו את הדף (F5)."}; }
   while (r.ok && r.job && r.job.state === "running") {
     if (cliRun.get(stat) !== run) return;
     cmdText(stat, r.job.text || "");
     await new Promise(ok => setTimeout(ok, 2000));
-    try { r = await api("/api/cmd", {action: "cli_job", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+    try { r = await api("/api/cmd", {action: "cli_job", app: id}); } catch (e) { r = {ok: false, text: "לא הצלחתי להגיע להבנתי. רעננו את הדף (F5)."}; }
   }
   if (cliRun.get(stat) !== run) return;
   if (r.found && app && app.math) app.math.cli = r.found;
   if (r.ok && r.job && r.job.state === "done") return cliFlow(id, stat, act, onOk);   // installed -> maybe sign in; signed in -> the answer
   cmdText(stat, (r.job && r.job.text) || r.text || "");
-  cliButton(act, "לנסות שוב", () => cliJob(id, action, stat, act, onOk));
+  cliButton(act, "נסו שוב", () => cliJob(id, action, stat, act, onOk));
 }
 async function mathSend(d, okText) {
   let r; try { r = await api("/api/cmd", Object.assign({action: "math_set"}, d)); } catch (e) { r = {ok: false}; }
@@ -1760,9 +1760,9 @@ $("#mathSave").addEventListener("click", async () => {
   const r = await mathSend({key: k, ask: true}, "המפתח תקין ונשמר. מעכשיו יש \"תשובה כאן\" בכל תיבת שאלה.");
   $("#mathSave").disabled = false;
   if (r.ok) $("#mathKey").value = "";
-  else { mathMsg = "המפתח לא נשמר: " + (r.error || "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5) ולנסות שוב."); mathSig = ""; drawMath(); }
+  else { mathMsg = "המפתח לא נשמר: " + (r.error || "לא הצלחתי להגיע להבנתי. רעננו את הדף (F5) ונסו שוב."); mathSig = ""; drawMath(); }
 });
-$("#mathOn").addEventListener("change", () => mathSend({on: $("#mathOn").checked}, $("#mathOn").checked ? "קריאת הנוסחאות פועלת." : "קריאת הנוסחאות כבויה. שקופיות לא נשלחות."));
+$("#mathOn").addEventListener("change", () => mathSend({on: $("#mathOn").checked}, $("#mathOn").checked ? "קריאת הנוסחאות פועלת." : "קריאת הנוסחאות כבויה. שקפים לא נשלחים."));
 $("#askOn").addEventListener("change", () => mathSend({ask: $("#askOn").checked}, $("#askOn").checked ? "תשובות בתוך הבנתי פועלות." : "תשובות בתוך הבנתי כבויות."));
 // ---------- the first time (the home page's first state, instead of the old popup): connect the answers, then a first lecture ----------
 // (30.11.2026) Then the Hebrew model (about 1.6GB, downloaded only when the student presses "הורדה"), then the NVIDIA card when
@@ -1841,9 +1841,9 @@ function drawSetOcr() {   // reading the slides (settings, צילום וטשטו
   const st = $("#setOcrStat"), g = $("#setOcrGo"); if (!st || !g) return;
   const o = (app && app.ocr) || {};
   st.textContent = o.state === "installing" ? "מתקין... אם Windows מבקשת אישור, צריך לאשר."
-    : o.ok ? "✓ הבנתי קורא את הטקסט בשקופיות."
+    : o.ok ? "✓ הבנתי קורא את הטקסט בשקפים."
     : o.state === "failed" ? "ההתקנה לא הצליחה" + (o.msg ? ": " + o.msg : ".")
-    : !o.checked ? "בודק..." : "לא מותקן. בלי זה הכול עובד, רק בלי חיפוש בטקסט של השקופיות.";
+    : !o.checked ? "בודק..." : "לא מותקן. בלי זה הכול עובד, רק בלי חיפוש בטקסט של השקפים.";
   g.hidden = !!o.ok || o.state === "installing" || !o.checked;
   g.textContent = o.state === "failed" ? "נסו שוב" : "התקנה";
   if (!o.checked && !drawSetOcr.asked && setTab === "cap") { drawSetOcr.asked = true; api("/api/cmd", {action: "check_ocr"}).catch(() => {}); }
@@ -1895,7 +1895,7 @@ $("#gpuSkip").addEventListener("click", () => setupSkip("gpu"));
 async function setupSaveKey() {
   const k = $("#setupKey").value.trim().replace(/\s+/g, ""); if (!k) return;
   $("#setupKeySave").disabled = true; $("#setupKeyStat").textContent = "בודק את המפתח...";
-  let r; try { r = await api("/api/cmd", {action: "math_set", key: k, ask: true}); } catch (e) { r = {ok: false, error: "לא הצלחתי להגיע להבנתי. לרענן את הדף (F5)."}; }
+  let r; try { r = await api("/api/cmd", {action: "math_set", key: k, ask: true}); } catch (e) { r = {ok: false, error: "לא הצלחתי להגיע להבנתי. רעננו את הדף (F5)."}; }
   $("#setupKeySave").disabled = false;
   if (r.ok) { $("#setupKey").value = ""; if (r.math && app) app.math = r.math; mathSig = ""; drawMath(); toast("המפתח תקין. מעכשיו יש \"תשובה כאן\" בכל תיבת שאלה."); drawSetup(); drawHome(); }
   else $("#setupKeyStat").textContent = "המפתח לא נשמר: " + (r.error || "בדקו שהעתקתם את כולו (Copy key).");
@@ -1949,7 +1949,7 @@ $("#pastMath").addEventListener("click", async () => {
   if (!pastFile) return;
   let r; try { r = await api("/api/cmd", {action: "math_lecture", f: pastFile}); } catch (e) { r = {ok: false}; }
   if (!r.ok) { toast(r.error || "לא הצלחתי."); return; }
-  toast(r.queued ? "נשלחו " + r.queued + " שקופיות לקריאה. זה לוקח בערך " + Math.max(1, Math.round(r.queued * 7 / 60)) + " דקות. אחר כך לפתוח שוב את ההרצאה." : "כל השקופיות כבר נקראו.");
+  toast(r.queued ? (r.queued === 1 ? "נשלח שקף אחד" : "נשלחו " + nSlide(r.queued)) + " לקריאה. זה לוקח בערך " + heN(Math.max(1, Math.round(r.queued * 7 / 60)), "דקה", "2 דקות", "דקות") + ". אחר כך פתחו שוב את ההרצאה." : "כל השקפים כבר נקראו.");
 });
 
 // A mark is made a moment AFTER the lecturer said it: opening a mark starts this many seconds before it
@@ -1957,7 +1957,7 @@ const MARK_LEAD_S = 8;
 // ---------- marking a moment in a live lecture: ★ (also Ctrl+Alt+M). Only ★ now: older "? לא הבנתי" marks are still read ----------
 async function markMoment(kind, say) {
   let r; try { r = await api("/api/cmd", {action: "mark", kind: "important"}); } catch (e) { r = {ok: false}; }
-  (say || toast)(r.ok ? "★ סומן. אחרי ההרצאה: \"הסבר לרגעים שסימנתי\"." : (r.error || "לא הצלחתי לסמן."));
+  (say || toast)(r.ok ? "★ סומן. אחרי ההרצאה: \"הסבר לכל הרגעים\"." : (r.error || "לא הצלחתי לסמן."));
 }
 $("#markImp").addEventListener("click", () => markMoment("important"));
 const MARK_RE = /^\[סימון: (.+)\]$/;
@@ -2018,7 +2018,7 @@ const setPanels = {};
   // are written (personal instructions) and what slides are read (formulas, handwriting) move to a tab of their own
   const optOf = t => [...mb.querySelectorAll(".optbox")].find(o => { const h = o.querySelector("h2"); return h && h.textContent.trim() === t; });
   const tune = setPanels.tune; tune.style.display = "grid"; tune.style.gap = "12px";
-  tune.append(el("h2", "", "התאמת התשובות"), el("p", "sub", "איך התשובות נכתבות, ואיזה שקופיות נקראות. הכל נשמר וחל על כל תיבת שאלה."), optOf("הוראות אישיות לתשובות"), optOf("קריאת נוסחאות וכתב יד"));
+  tune.append(el("h2", "", "התאמת התשובות"), el("p", "sub", "איך התשובות נכתבות, ואילו שקפים נקראים. הכל נשמר וחל על כל תיבת שאלה."), optOf("הוראות אישיות לתשובות"), optOf("קריאת נוסחאות וכתב יד"));
   setPanels.cap.appendChild($("#capHome"));
   const ml = el("label", "row miniopt"), mc = el("input"); mc.type = "checkbox"; mc.id = "miniAuto";
   mc.addEventListener("change", () => api("/api/cmd", {action: "mini_auto", on: mc.checked}));
@@ -2062,8 +2062,8 @@ const setPanels = {};
     st.id = "setOcrStat"; st.setAttribute("role", "status"); g.type = "button"; g.id = "setOcrGo"; g.hidden = true;
     g.addEventListener("click", async () => { g.disabled = true; let x; try { x = await api("/api/cmd", {action: "install_ocr"}); } catch (e) { x = {}; } g.disabled = false; if (x.ocr && app) app.ocr = x.ocr; drawSetOcr(); });
     r.append(g);
-    setPanels.cap.append(el("h3", "", "קריאת הטקסט בשקופיות"),
-      el("p", "sub", "הבנתי קורא את הטקסט בכל שקופית שנשמרה, כאן במחשב: אפשר לחפש בו, והמילים באנגלית עוזרות לתמלול. מתקינים פעם אחת, ומאשרים בחלון של Windows."), st, r); }
+    setPanels.cap.append(el("h3", "", "קריאת הטקסט בשקפים"),
+      el("p", "sub", "הבנתי קורא את הטקסט בכל שקף שנשמר, כאן במחשב: אפשר לחפש בו, והמילים באנגלית עוזרות לתמלול. מתקינים פעם אחת, ומאשרים בחלון של Windows."), st, r); }
   const pb = $("#privBox"); pb.open = true; setPanels.priv.appendChild(pb);
   setPanels.priv.insertBefore($("#checkUpd").closest("label"), pb);   // the update check: here (first), not in "AI connection"
   const card = $("#a11y .card");   // accessibility: its choices (not its own title and close button)
@@ -2089,11 +2089,11 @@ const setPanels = {};
   qwc.addEventListener("change", () => { try { if (qwc.checked) localStorage.removeItem("bzm.noQuitWarn"); else localStorage.setItem("bzm.noQuitWarn", "1"); } catch (e) {} });
   qwl.append(qwc, el("b", "", "לשאול אותי לפני שסוגרים את הטאב באמצע הרצאה חיה"));
   const mel = el("label", "row miniopt"), mec = el("input"); mec.type = "checkbox"; mec.id = "mathEvery";
-  mec.addEventListener("change", async () => { const r = await api("/api/cmd", {action: "math_every", on: mec.checked}); toast(r.ok ? (mec.checked ? "מעכשיו כל שקופית נשלחת ל-Gemini לקריאה." : "מעכשיו שקופיות עם טקסט מודפס ברור לא נשלחות ל-Gemini.") : "לא הצלחתי לשמור."); });
-  mel.append(mec, el("b", "", "לשלוח ל-Gemini כל שקופית, גם כזו שנראית כטקסט רגיל (מבזבז מכסה)"));
-  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקופית של טקסט מודפס ברור נקראת במחשב ולא נשלחת. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."), exl, el("p", "sub", "ברירת המחדל: התשובות מגיעות רק בתוך הבנתי (מפתח Gemini חינמי). כשזה פועל, תיבת השאלה מציגה גם כפתורים שמעתיקים את השאלה ל‑ChatGPT, Gemini או Claude."));
+  mec.addEventListener("change", async () => { const r = await api("/api/cmd", {action: "math_every", on: mec.checked}); toast(r.ok ? (mec.checked ? "מעכשיו כל שקף נשלח ל-Gemini לקריאה." : "מעכשיו שקפים עם טקסט מודפס ברור לא נשלחים ל-Gemini.") : "לא הצלחתי לשמור."); });
+  mel.append(mec, el("b", "", "לשלוח ל-Gemini כל שקף, גם כזה שנראה כטקסט רגיל (מבזבז מכסה)"));
+  ai.append(qwl, mel, el("p", "sub", "כשקריאת הנוסחאות פועלת, שקף של טקסט מודפס ברור נקרא במחשב ולא נשלח. כל השאר (נוסחאות, כתב יד, תמונות) נשלח."), exl, el("p", "sub", "ברירת המחדל: התשובות מגיעות רק בתוך הבנתי (מפתח Gemini חינמי). כשזה פועל, תיבת השאלה מציגה גם כפתורים שמעתיקים את השאלה ל‑ChatGPT, Gemini או Claude."));
   const row = el("div", "row"), go = el("button", "btn", "חיבור AI (Claude, ChatGPT, Gemini)"); go.type = "button"; go.addEventListener("click", () => { $("#connBtn").click(); });
-  row.appendChild(go); ai.append(el("h3", "", "חיבור האפליקציה של ה-AI שלך"), el("p", "sub", "אפשר לחבר גם את האפליקציה של Claude או של ChatGPT להבנתי: הם קוראים לבד מה נאמר ואת השקופית. כולל סנכרון לענן (כבוי כברירת מחדל)."), row);
+  row.appendChild(go); ai.append(el("h3", "", "חיבור האפליקציה של ה-AI שלך"), el("p", "sub", "אפשר לחבר גם את האפליקציה של Claude או של ChatGPT להבנתי: הם קוראים לבד מה נאמר ואת השקף. כולל סנכרון לענן (כבוי כברירת מחדל)."), row);
 })();
 function drawCorner(k) { document.querySelectorAll("#miniCorner button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k ? "true" : "false")); }
 // the settings are a page (#settings): opening a part of them from anywhere goes there (Back returns)
@@ -2310,7 +2310,7 @@ function drawHomeBars(d) {
   const inPlayer = !!(s && !s.done && s.kind === "rec" && !s.yt && s.detached);
   rb.hidden = !inPlayer;
   if (inPlayer) {
-    $("#runWhat").textContent = (s.bg_pct >= 100 ? "שומר שקופיות ברקע" : "מתמלל ברקע: " + (s.bg_pct || 0) + "%");
+    $("#runWhat").textContent = (s.bg_pct >= 100 ? "שומר שקפים ברקע" : "מתמלל ברקע: " + (s.bg_pct || 0) + "%");
     $("#runSub").textContent = s.title || "";
   }
   const ans = $("#homeAns"); ans.replaceChildren(); ans.className = "hstat";
@@ -2423,7 +2423,7 @@ function drawGpu(d) {
   // the capsule in the top bar: only when there is something to press (not while it installs), and not on the home page - there the bar below says it, with its own button
   const pill = $("#gpuPill");
   pill.hidden = !(needs && g.state !== "installing" && view !== "home");
-  if (!pill.hidden) $("#gpuPillGo").textContent = g.state === "failed" ? "לנסות שוב" : g.state === "done" ? "סגירה והפעלה מחדש" : "התקנה";
+  if (!pill.hidden) $("#gpuPillGo").textContent = g.state === "failed" ? "נסו שוב" : g.state === "done" ? "סגירה והפעלה מחדש" : "התקנה";
   if (g && (g.state || "") !== gpuClosedFor) gpuClosedFor = null;   // (a new state - an install started, finished or failed - shows the strip again)
   if (!needs || (g.state || "") === gpuClosedFor) { gpuWants = false; bar.hidden = true; if (view === "home") drawHomeBars(d); return; }
   gpuWants = true; txt.replaceChildren(); go.hidden = false; go.disabled = false; $("#gpuX").hidden = false;
@@ -2433,7 +2433,7 @@ function drawGpu(d) {
   else {
     title.textContent = "זיהינו כרטיס מסך של NVIDIA";
     txt.append(g.state === "failed" ? "ההתקנה הקודמת נכשלה" + (g.msg ? " (" + g.msg + ")" : "") + "." : "התקנה אחת (כ-1GB, כמה דקות), ואחריה התמלול מהיר בהרבה, גם בהרצאות ארוכות.");
-    go.textContent = g.state === "failed" ? "לנסות שוב" : "להתקין עכשיו"; go.dataset.act = "install";
+    go.textContent = g.state === "failed" ? "נסו שוב" : "להתקין עכשיו"; go.dataset.act = "install";
   }
   if (app && homeNow) drawHomeBars(app); else bar.hidden = false;   // (at home it is one of the bars: one at a time)
 }
@@ -2548,8 +2548,8 @@ document.querySelectorAll("[data-offer]").forEach(b => b.addEventListener("click
   const code = `(async()=>{const H=${JSON.stringify(location.origin)};const u=new URL(location.href);` +
     `const id=u.searchParams.get("id")||u.searchParams.get("tid");const tid=!u.searchParams.get("id")&&!!u.searchParams.get("tid");` +
     `if(!/panopto/i.test(location.hostname)||!id){const f=[...document.querySelectorAll("iframe")].map(x=>x.src||x.dataset.src||"").find(s=>/panopto/i.test(s)&&/[?&](id|tid)=/.test(s));` +
-    `if(f){alert("הבנתי: ההקלטה מוטמעת בתוך דף מודל. פותח אותה בלשונית חדשה: שם ללחוץ שוב על הסימנייה.");window.open(f,"_blank");return}` +
-    `alert("הבנתי: לפתוח קודם את ההקלטה בפנופטו עצמו (לא בתוך מודל), ואז ללחוץ שוב.");return}` +
+    `if(f){alert("הבנתי: ההקלטה מוטמעת בתוך דף מודל. פותח אותה בלשונית חדשה: שם לחצו שוב על הסימנייה.");window.open(f,"_blank");return}` +
+    `alert("הבנתי: פתחו קודם את ההקלטה בפנופטו עצמו (לא בתוך מודל), ואז לחצו שוב.");return}` +
     `try{const r=await fetch(location.origin+"/Panopto/Pages/Viewer/DeliveryInfo.aspx",{method:"POST",credentials:"include",` +
     `headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:(tid?"tid=":"deliveryId=")+encodeURIComponent(id)+"&isEmbed=true&responseType=json"});` +
     `const j=await r.json();const d=j.Delivery||{};const p=(d.PodcastStreams||[])[0]||(d.Streams||[])[0];` +
@@ -2558,7 +2558,7 @@ document.querySelectorAll("[data-offer]").forEach(b => b.addEventListener("click
     `catch(e){alert("הבנתי: לא הצלחתי לקבל את ההקלטה מפנופטו ("+e.message+").")}})()`;
   const a = $("#panoLink");
   a.href = "javascript:" + encodeURIComponent(code);
-  a.addEventListener("click", e => { e.preventDefault(); toast("לגרור את הכפתור לשורת הסימניות, ואז ללחוץ עליו כשההקלטה פתוחה בפנופטו."); });
+  a.addEventListener("click", e => { e.preventDefault(); toast("גררו את הכפתור לשורת הסימניות, ואז לחצו עליו כשההקלטה פתוחה בפנופטו."); });
 })();
 
 // ---------- starting ----------
@@ -2596,7 +2596,7 @@ async function waitStopped() {
     await new Promise(r => setTimeout(r, 400));
     if (Date.now() % 3000 < 400) toast("מסיים לתמלל את ההרצאה הקודמת... רגע");
   }
-  toast("ההרצאה הקודמת עוד מסיימת. לנסות שוב בעוד רגע.");
+  toast("ההרצאה הקודמת עוד מסיימת. נסו שוב בעוד רגע.");
   return false;
 }
 document.querySelectorAll("[data-start]").forEach(b => b.addEventListener("click", async () => {
@@ -2639,7 +2639,7 @@ function upload(file) {
   x.setRequestHeader("X-BZM", "1");
   x.upload.onprogress = e => { if (e.lengthComputable) $("#upBar").style.width = (100 * e.loaded / e.total) + "%"; };
   x.onload = () => { $("#upMeter").hidden = true; try { const r = JSON.parse(x.responseText); if (r.path) choose(r.path, file.name); else toast(r.error || "ההעתקה נכשלה"); } catch (e) { toast("ההעתקה נכשלה"); } };
-  x.onerror = () => { $("#upMeter").hidden = true; toast("ההעתקה נכשלה. לנסות שוב, או ללחוץ על בחירת קובץ."); };
+  x.onerror = () => { $("#upMeter").hidden = true; toast("ההעתקה נכשלה. נסו שוב, או לחצו על בחירת קובץ."); };
   x.send(file);
 }
 function isYoutube(u) { return /^(https?:\/\/)?([\w-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(String(u || "").trim()); }
@@ -2673,8 +2673,8 @@ async function stopSession() {
   }
   const secs = sk.secs;
   if (sk.kind === "short") {
-    const del = await confirmBox("עצרת מיד אחרי שהתחלת", "עברו רק " + Math.max(1, Math.round(secs)) +
-      " שניות, אז כמעט אין בה כלום. למחוק אותה?", "לעצור ולמחוק", "לעצור ולשמור");
+    const del = await confirmBox("עצרת מיד אחרי שהתחלת", (secs < 1.5 ? "עברה רק שנייה אחת" : "עברו רק " + heN(Math.round(secs), "", "שתי שניות", "שניות")) +
+      ", אז כמעט אין בה כלום. למחוק אותה?", "לעצור ולמחוק", "לעצור ולשמור");
     await api("/api/cmd", {action: "stop", discard: del});
     if (del) { toast("ההרצאה נעצרה ונמחקה."); location.hash = ""; }
     return;
@@ -2788,7 +2788,7 @@ function lecItem(e, withCourse) {
   const t = el("div", "t", e.title); t.title = e.title;   // (the name is cut with … when narrow: the whole one on hover)
   if (e.running) t.appendChild(el("span", "tag run", "פועל עכשיו"));
   else if (!e.complete) t.appendChild(el("span", "tag part", e.kind !== "rec" ? "לא הסתיים כרגיל" :
-    (e.progress != null ? "תומלל " + e.progress + "%" : "השקופיות לא הושלמו")));
+    (e.progress != null ? "תומלל " + e.progress + "%" : "השקפים לא הושלמו")));
   const bits = lecInfo(e);   // date, length, slides - nothing else (the language and the lines are on the lecture's page)
   const m = el("div", "m");
   const parts = [];   // each part keeps its dot and never breaks inside: on a narrow screen the "·" no longer hangs at the start of a line
@@ -2849,7 +2849,7 @@ async function runSearch() {
   for (const h of d.hits) { if (!groups.has(h.f)) groups.set(h.f, []); groups.get(h.f).push(h); }
   for (const [f, hs] of groups) {
     const li = el("li"); const head = el("div", "ht", hs[0].title);
-    head.append(" "); head.appendChild(el("span", "ctag", "· " + hs[0].course + " · " + hs.length + " מקומות"));
+    head.append(" "); head.appendChild(el("span", "ctag", "· " + hs[0].course + " · " + heN(hs.length, "מקום אחד", "שני מקומות", "מקומות")));
     const ol = el("ol");
     for (const h of hs.slice(0, 12)) {
       const it = el("li"), b = el("button"); b.type = "button";
@@ -2935,7 +2935,7 @@ async function newCourse(done) {
     const terms = (sug.terms || []).filter(t => chosen.has(t));
     const r = await api("/api/cmd", {action: "new_course", name: $("#ncName").value, terms});
     if (!r.ok) { toast(r.error || "לא הצלחתי"); return; }
-    close(); if (r.existed) toast("כבר יש קורס בשם \"" + r.course + "\". בחרתי אותו."); else if (r.renamed) toast("הקורס נוצר בשם \"" + r.course + "\" (תווים או רווחים שאי אפשר בשם תיקייה הוחלפו)."); else toast("הקורס \"" + r.course + "\" נוצר" + (terms.length ? " עם " + terms.length + " מונחים במילון." : ". אפשר להוסיף מונחים בדף הקורס."));
+    close(); if (r.existed) toast("כבר יש קורס בשם \"" + r.course + "\". בחרתי אותו."); else if (r.renamed) toast("הקורס נוצר בשם \"" + r.course + "\" (תווים או רווחים שאי אפשר בשם תיקייה הוחלפו)."); else toast("הקורס \"" + r.course + "\" נוצר" + (terms.length ? " עם " + nTerm(terms.length) + " במילון." : ". אפשר להוסיף מונחים בדף הקורס."));
     if (done) done(r.course);
   });
 }
@@ -2955,7 +2955,7 @@ function lectureMenu(e) {
   $("#lmFolder").onclick = () => api("/api/cmd", {action: "open_folder", what: "folder", f: e.f});
   $("#lmDelete").onclick = async () => {
     $("#lecMenu").hidden = true;
-    if (!(await confirmBox("למחוק את \"" + e.title + "\"?", "התמלול, השקופיות והסיכום שלה יימחקו. אפשר לשחזר מסל המחזור של Windows. אם הבנתי הוריד את ההקלטה, גם היא נמחקת, לצמיתות.", "מחיקה"))) { $("#lecMenu").hidden = false; return; }
+    if (!(await confirmBox("למחוק את \"" + e.title + "\"?", "התמלול, השקפים והסיכום שלה יימחקו. אפשר לשחזר מסל המחזור של Windows. אם הבנתי הוריד את ההקלטה, גם היא נמחקת, לצמיתות.", "מחיקה"))) { $("#lecMenu").hidden = false; return; }
     const r = await api("/api/cmd", {action: "delete_lecture", f: e.f});
     if (!r.ok) { toast(r.error || "לא הצלחתי"); return; }
     toast(r.where === "bin" ? "ההרצאה נמחקה. אפשר לשחזר אותה מסל המחזור." : "ההרצאה נמחקה (עותק נשמר בתיקייה deleted של הבנתי).");
@@ -3065,7 +3065,7 @@ async function sendSyllabus(file) {
     if (name !== courseName) return;
     if (!r.ok) { st.textContent = r.error || "לא הצלחתי לקרוא את הסילבוס."; return; }
     drawSyllabus({has: true, file: file.name});
-    st.textContent += r.terms.length ? " נוספו " + r.terms.length + " מונחים למילון, והתמלול ישתמש בהם מההרצאה הבאה." : " לא נוספו מונחים חדשים.";
+    st.textContent += r.terms.length ? (r.terms.length === 1 ? " נוסף מונח אחד למילון, והתמלול ישתמש בו" : " נוספו " + nTerm(r.terms.length) + " למילון, והתמלול ישתמש בהם") + " מההרצאה הבאה." : " לא נוספו מונחים חדשים.";
     const d = await api("/api/course?c=" + encodeURIComponent(name)); $("#glossIn").value = d.glossary || ""; drawGlCount(); courseTextCache = "";
     const t = await api("/api/course_text?c=" + encodeURIComponent(name)); courseTextCache = t.text;
     loadLib(true); drawCourseSuggest();
@@ -3103,14 +3103,14 @@ async function addGlossTerms(list) {
   if (!add.length) return;
   $("#glossIn").value = have.concat(add).join("\n");
   const r = await api("/api/cmd", {action: "save_glossary", course: courseName, text: $("#glossIn").value});
-  toast(r.ok ? (add.length === 1 ? "\"" + add[0] + "\" נוסף למילון." : "נוספו " + add.length + " מונחים למילון.") + " מההרצאה הבאה התמלול ישתמש בהם." : (r.error || "לא הצלחתי לשמור."));
+  toast(r.ok ? (add.length === 1 ? "\"" + add[0] + "\" נוסף למילון." : "נוספו " + nTerm(add.length) + " למילון.") + " מההרצאה הבאה התמלול ישתמש " + (add.length === 1 ? "בו." : "בהם.") : (r.error || "לא הצלחתי לשמור."));
   if (r.ok) loadLib(true);
   drawCourseSuggest();
 }
 $("#glossSave").addEventListener("click", async () => {
   let r; try { r = await api("/api/cmd", {action: "save_glossary", course: courseName, text: $("#glossIn").value}); } catch (e) { r = {ok: false}; }
   if (r.ok) $("#glossIn").value = r.text != null ? r.text : $("#glossIn").value;   // (what was really saved: no duplicates, at most 300)
-  toast(r.ok ? (r.dropped ? "נשמרו " + r.terms + " מונחים. עוד " + r.dropped + " לא נכנסו: המקסימום 300." : "נשמר: " + r.terms + " מונחים.") + " מההרצאה הבאה התמלול ישתמש בהם." : (r.error || "לא הצלחתי לשמור."));
+  toast(r.ok ? (r.dropped ? "נשמרו " + r.terms + " מונחים. " + (r.dropped === 1 ? "עוד אחד לא נכנס" : "עוד " + r.dropped + " לא נכנסו") + ": המקסימום 300." : r.terms ? "נשמר: " + nTerm(r.terms) + "." : "המילון נשמר ריק.") + (r.terms ? " מההרצאה הבאה התמלול ישתמש " + (r.terms === 1 ? "בו." : "בהם.") : "") : (r.error || "לא הצלחתי לשמור."));
   if (r.ok) { loadLib(true); drawCourseSuggest(); }
 });
 $("#cExport").addEventListener("click", async () => {
@@ -3139,7 +3139,7 @@ $("#cDelete").addEventListener("click", async () => {
   const name = courseName, n = libItems.filter(e => e.course === name).length;
   if (!name || name === NO_COURSE) return;
   if (!(await confirmBox("למחוק את הקורס \"" + name + "\"?",
-      (n ? n + " הרצאות, השקופיות שלהן ומילון המונחים של הקורס יימחקו. " : "מילון המונחים של הקורס יימחק. ") +
+      (n ? nLec(n) + ", השקפים " + (n === 1 ? "שלה" : "שלהן") + " ומילון המונחים של הקורס יימחקו. " : "מילון המונחים של הקורס יימחק. ") +
       "אפשר לשחזר אותו מסל המחזור של Windows. הקלטות שהבנתי הוריד להרצאות הקורס נמחקות לצמיתות.", "מחיקה"))) return;
   const r = await api("/api/cmd", {action: "delete_course", course: name});
   if (!r.ok) { toast(r.error || "לא הצלחתי"); return; }
@@ -3215,7 +3215,7 @@ function lineEl(x) {
   li.appendChild(el("span", "ts", x.c));
   if (x.img) {
     const im = el("img"); im.loading = "lazy"; im.src = shotUrl(x.img); im.alt = "צילום מסך מ-" + x.c; zoomable(im, "הגדלת צילום המסך מ-" + x.c); li.appendChild(im);
-    if (x.ocr) { const dt = el("details", "ocr"); dt.appendChild(el("summary", "", "הטקסט מהשקופית")); const pre = el("p", "", x.ocr); pre.dir = "auto"; dt.appendChild(pre); li.appendChild(dt); }
+    if (x.ocr) { const dt = el("details", "ocr"); dt.appendChild(el("summary", "", "הטקסט מהשקף")); const pre = el("p", "", x.ocr); pre.dir = "auto"; dt.appendChild(pre); li.appendChild(dt); }
     const dl = el("button", "shotdel", "מחיקת התמונה"); dl.type = "button"; dl.title = "מוחק את התמונה הזו לצמיתות. התמלול נשאר.";
     dl.onclick = async () => {
       const r = await delShots({action: "delete_shot", p: x.img}, "את הצילום הזה"); if (!r || !r.ok) return;
@@ -3377,7 +3377,7 @@ if (window.BZMAsk) liveAskBox = BZMAsk.mount($("#liveAsk"), {context: liveContex
   image: () => liveLast && liveLast.shot, where: () => "live", at: () => new Date().toLocaleTimeString("he-IL")});
 $("#shotCopy").addEventListener("click", async () => {
   const im = $("#shotSlot img"); if (!im) return;
-  toast((await copyImage(im.src)) ? "צילום המסך הועתק. להדביק בצ'אט (Ctrl+V)." : "לא הצלחתי להעתיק את התמונה.");
+  toast((await copyImage(im.src)) ? "צילום המסך הועתק. הדביקו בצ'אט (Ctrl+V)." : "לא הצלחתי להעתיק את התמונה.");
 });
 
 // ---------- a past lecture ----------
@@ -3497,7 +3497,7 @@ function drawPastMarkRows() {
     const done = markAnswered(m);
     const ex = el("button", "btn ghost small", done ? "הסבר נוסף" : "הסבר"); ex.type = "button"; ex.title = "הסבר לרגע הזה, לפי הדקות סביבו";
     ex.addEventListener("click", () => {
-      if (!pastAskBox || !pastAskBox.builtin()) { toast("כדי לקבל תשובה בתוך הבנתי צריך מפתח Gemini (בהגדרות). אפשר גם \"הסבר לכל הרגעים\" כאן למעלה."); return; }
+      if (!pastAskBox || !pastAskBox.builtin()) { toast("כדי לקבל תשובה בתוך הבנתי צריך לחבר מפתח או מנוי (הגדרות ← מפתח). אפשר גם \"הסבר לכל הרגעים\" כאן למעלה."); return; }
       setPTab("study"); $("#pastAskFold").open = true;
       pastAskBox.askHere(markQuestion(m), {title: markTitle(m), at: m.x.c, context: async () => markContext(m),
         onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
@@ -3573,8 +3573,8 @@ function runStudy(k, title) {
   if (studyWhere() === "here" && pastAskBox.builtin() && big >= STUDY_BIG && studyArmed !== k) {
     studyArmed = k; clearTimeout(studyArmT); studyArmT = setTimeout(studyDisarm, 8000);
     const h = $("#studyHint"); h.hidden = false;
-    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה ל‑Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום. כדי להמשיך, לוחצים שוב. " +
-      "לא על חשבון המכסה: באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי (הגדרות ← מתקדם).";
+    h.textContent = "ההרצאה הזו ארוכה (בערך " + Math.round(big / 1000) + " אלף תווים), ו\"" + title + "\" שולח את כולה " + (m.cli_ok ? "ל‑" + (((m.cli_apps || {})[m.via] || {}).name || "חברה של המנוי") + " ועלול לנצל חלק גדול ממגבלת השימוש במנוי" : "ל‑Gemini ועלול לצרוך חלק גדול מהמכסה החינמית של היום") + ". כדי להמשיך, לוחצים שוב. " +
+      (m.cli_ok ? "אפשר גם:" : "לא על חשבון המכסה:") + " באפליקציית ה‑AI שלך, אחרי שמחברים אותה להבנתי (הגדרות ← מתקדם).";
     return;
   }
   clearTimeout(studyArmT); studyArmed = ""; drawStudyWhere();
@@ -3589,7 +3589,7 @@ function runStudy(k, title) {
   let last = ""; try { last = localStorage.getItem("bzm.ai") || ""; } catch (e) {}
   if (last) $("#pastAskFold").open = true;
   if (last) ta.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", ctrlKey: true, bubbles: true, cancelable: true}));   // the AI used last
-  else { $("#pastAskFold").open = true; $("#pastAsk").scrollIntoView({block: "center"}); ta.focus(); toast("עכשיו לבחור לאיזה AI לשלוח: ChatGPT, Gemini או Claude."); }
+  else { $("#pastAskFold").open = true; $("#pastAsk").scrollIntoView({block: "center"}); ta.focus(); toast("עכשיו בחרו לאיזה AI לשלוח: ChatGPT, Gemini או Claude."); }
 }
 $("#pastDelShots").addEventListener("click", async () => {
   if (!pastFile) return;
@@ -3649,7 +3649,7 @@ async function ytOpen() {
   $("#ytLines").replaceChildren();
   if (!$("#ytFrame")) { const d = el("div"); d.id = "ytFrame"; $(".ytscreen").prepend(d); }
   $("#ytWait").hidden = false; $("#ytWait").textContent = "טוען את הנגן של יוטיוב...";
-  try { await ytApi(); } catch (e) { ytProblem("לא הצלחתי לטעון את הנגן של יוטיוב. לבדוק את החיבור לאינטרנט ולנסות שוב."); return; }
+  try { await ytApi(); } catch (e) { ytProblem("לא הצלחתי לטעון את הנגן של יוטיוב. בדקו את החיבור לאינטרנט ונסו שוב."); return; }
   ytPlayer = new YT.Player("ytFrame", {
     videoId: s.yt.id, width: "100%", height: "100%",
     playerVars: {start: Math.max(0, Math.floor(s.yt.start || 0)), rel: 0, playsinline: 1, iv_load_policy: 3, hl: "he", origin: location.origin},
@@ -3661,9 +3661,9 @@ async function ytOpen() {
 }
 function ytError(code) {
   const link = ytInfo.url || ("https://www.youtube.com/watch?v=" + ytVid);
-  if (code === 101 || code === 150 || code === 153) ytProblem("בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. אפשר לפתוח אותו ביוטיוב, ולבחור במסך הבית \"הרצאה חיה\": הבנתי יתמלל אותו תוך כדי צפייה.", link);
+  if (code === 101 || code === 150 || code === 153) ytProblem("בעל הסרטון לא מאפשר לנגן אותו מחוץ ליוטיוב. פתחו אותו ביוטיוב, ולחצו במסך הבית על \"התחלת הרצאה\": הבנתי יתמלל אותו תוך כדי צפייה.", link);
   else if (code === 100) ytProblem("הסרטון לא נמצא, או שהוא פרטי.", link);
-  else if (code === 2) ytProblem("הקישור לא תקין. להעתיק שוב את הקישור מיוטיוב.");
+  else if (code === 2) ytProblem("הקישור לא תקין. העתיקו שוב את הקישור מיוטיוב.");
   else ytProblem("הנגן של יוטיוב לא מצליח לנגן את הסרטון כאן (שגיאה " + code + ").", link);
 }
 // the tool is ready to transcribe -> play (until then the overlay says what is happening)
@@ -3762,7 +3762,7 @@ $("#ytFollow").addEventListener("click", () => { ytFollow = true; $("#ytFollow")
 $("#ytFind").addEventListener("input", () => filterLines("#ytLines", "#ytFind"));
 $("#ytStop").addEventListener("click", stopSession);
 $("#ytCover").addEventListener("click", e => { const r = $("#ytCover").getBoundingClientRect(), D = ytDur(); if (D) ytSeek(D * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))); });
-$("#ytShotCopy").addEventListener("click", async () => { if (ytShot) toast((await copyImage(shotUrl(ytShot))) ? "השקופית הועתקה. להדביק בצ'אט (Ctrl+V)." : "לא הצלחתי להעתיק את התמונה."); });
+$("#ytShotCopy").addEventListener("click", async () => { if (ytShot) toast((await copyImage(shotUrl(ytShot))) ? "השקף הועתק. הדביקו בצ'אט (Ctrl+V)." : "לא הצלחתי להעתיק את התמונה."); });
 async function ytContext(q) {
   const pos = ytPos(), D = ytDur(), from = pos - 300;
   let out = `אני צופה בסרטון ביוטיוב: "${ytTitle() || "סרטון"}" (${ytInfo.url || ""}). אני עכשיו ב-${hms(pos)}${D ? " מתוך " + hms(D) : ""}.\n` +
@@ -3772,7 +3772,7 @@ async function ytContext(q) {
   if (!n) out += "(החלק הזה עוד לא תומלל)\n";
   return out + ANSWER_HINT + "\nהשאלה שלי: " + q;
 }
-if (window.BZMAsk) BZMAsk.mount($("#ytAsk"), {context: ytContext, toast, hasImage: () => !!ytShot, imageName: "השקופית", example: "מה הוא הסביר עכשיו?",
+if (window.BZMAsk) BZMAsk.mount($("#ytAsk"), {context: ytContext, toast, hasImage: () => !!ytShot, imageName: "השקף", example: "מה הוא הסביר עכשיו?",
   image: () => ytShot, where: () => "yt", at: () => hms(ytPos())});
 window.addEventListener("pagehide", () => { if (view === "yt") { try { ytPlayer.pauseVideo(); } catch (e) {} ytReport(true); } });
 // closing the Hevanti tab closes Hevanti completely (the floating window and button too). The program waits a few seconds
@@ -3885,7 +3885,7 @@ function floatDraw(isYt) {
   pipList.replaceChildren(...lis);
   pipList.scrollTop = pipList.scrollHeight;
   pipShot.replaceChildren();
-  if (shot) { const im = mk("img"); im.src = location.origin + shotUrl(shot); im.alt = "השקופית האחרונה"; pipShot.appendChild(im); }
+  if (shot) { const im = mk("img"); im.src = location.origin + shotUrl(shot); im.alt = "השקף האחרון"; pipShot.appendChild(im); }
 }
 
 // ---------- "how to use" is a static page (the steps are in #vHow) ----------

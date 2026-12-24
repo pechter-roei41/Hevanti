@@ -292,7 +292,7 @@ stopBtn.addEventListener("click", async () => {
   const sk = BZMAsk.stopKind(curS);   // (the same rule as in the app: ask.js)
   if (sk.kind === "cancel") { await doStop(true); toast("בוטל. לא נשמר כלום."); return; }
   if (sk.kind === "short") {   // almost empty: the same question as in the app
-    $("#shortInfo").textContent = "עברו רק " + Math.max(1, Math.round(sk.secs)) + " שניות, אז כמעט אין בה כלום. למחוק אותה?";
+    $("#shortInfo").textContent = (sk.secs < 1.5 ? "עברה רק שנייה אחת" : "עברו רק " + heN(Math.round(sk.secs), "", "שתי שניות", "שניות")) + ", אז כמעט אין בה כלום. למחוק אותה?";
     $("#short").hidden = false; stopBtn.hidden = true; $("#shortSave").focus();
     return;
   }
@@ -334,7 +334,7 @@ function drawSaved(s) {   // the lecture this window saw running is saved: a car
   $("#saved").hidden = !show;
   if (show) {
     $("#saved").dataset.f = sv.f;
-    $("#savedInfo").textContent = (sv.course && sv.course !== "ללא קורס" ? "בקורס \"" + sv.course + "\", " : "") + heN(sv.minutes, "דקה אחת", "שתי דקות", "דקות") + ", " + sv.slides + (sv.slides === 1 ? " שקף" : " שקפים") + ".";
+    $("#savedInfo").textContent = (sv.course && sv.course !== "ללא קורס" ? "בקורס \"" + sv.course + "\", " : "") + heN(sv.minutes, "דקה אחת", "שתי דקות", "דקות") + ", " + heN(sv.slides, "שקף אחד", "שני שקפים", "שקפים", "0 שקפים") + ".";
     $("#miss").hidden = true; $("#sug").hidden = true; $("#box").hidden = true;
   } else { $("#box").hidden = false; }
 }

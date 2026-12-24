@@ -266,7 +266,7 @@ with sync_playwright() as p:
     one_green(pg, "background transcription")
     shot(pg, "background-transcription")
     state.update(session=dict(LIVE, kind="rec", title="שיעור 5", detached=True, bg_pct=100))
-    pg.wait_for_function("document.querySelector('#runWhat').textContent === 'שומר שקופיות ברקע'", timeout=6000)
+    pg.wait_for_function("document.querySelector('#runWhat').textContent === 'שומר שקפים ברקע'", timeout=6000)
     state.update(session=dict(ENDED))
     pg.wait_for_function("document.querySelector('#goLecture').hidden", timeout=6000)
     pg.wait_for_function("document.querySelector('#runBanner').hidden", timeout=6000)   # (the line of the recording above: the page has the ended state now)
@@ -633,7 +633,7 @@ with sync_playwright() as p:
             ok = wait_js(pg, "!document.querySelector('#keyNag').hidden")
             pg.wait_for_timeout(300)
             n = pg.evaluate(NAG_JS)
-            check(f"key dialog {scheme} {w}px: open, the focus on 'להדבקת המפתח', the page behind it inert", ok and n["focus"] == "keyNagGo" and n["inert"], n)
+            check(f"key dialog {scheme} {w}px: open, the focus on 'לחיבור התשובות', the page behind it inert", ok and n["focus"] == "keyNagGo" and n["inert"], n)
             check(f"key dialog {scheme} {w}px: one solid green, no sideways scroll", n["greens"] == ["keyNagGo"] and n["wide"] <= 0, n)
             if SHOTS:
                 shot(pg, f"keynag-{scheme}-{w}")
@@ -651,7 +651,7 @@ with sync_playwright() as p:
     ctx, pg = page()
     wait_js(pg, "!document.querySelector('#keyNag').hidden")
     pg.click("#keyNagGo")
-    check("key dialog: 'להדבקת המפתח' opens the key tab of the settings, the cursor in the key box",
+    check("key dialog: 'לחיבור התשובות' opens the key tab of the settings, the cursor in the key box",
           wait_js(pg, "location.hash === '#settings' && !document.querySelector('#set-key').hidden && document.querySelector('#keyNag').hidden")
           and wait_js(pg, "document.activeElement && document.activeElement.id === 'mathKey'"), pg.evaluate("[location.hash, document.activeElement && document.activeElement.id]"))
     ctx.close()

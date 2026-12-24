@@ -361,20 +361,20 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const hint = mk("p", "hint", COPY_HINT);
     // the small window with no key: one line and one button to get it (the way is in the window, not in a paragraph)
     const keyrow = mk("div", "keyrow"); keyrow.hidden = true;
-    const keyBtn = mk("button", "", "הדבקת מפתח (בערך דקה)"); keyBtn.type = "button";
+    const keyBtn = mk("button", "", "חיבור לתשובות (בערך דקה)"); keyBtn.type = "button";
     keyBtn.addEventListener("click", () => {   // the app: its settings, on the key tab; the small window: its own way (it opens the app there)
       if (opts.onKey) opts.onKey(); else if (typeof window.openSettings === "function") window.openSettings("key");
     });
-    keyrow.append(mk("span", "", "אין עדיין מפתח Gemini, אז אי אפשר לענות כאן."), keyBtn);
+    keyrow.append(mk("span", "", "כדי לקבל תשובות צריך לחבר מפתח או מנוי."), keyBtn);
     const buttons = {};
     // ---- the answer inside Hevanti (built-in, free Gemini key) ----
     const here = mk("button", "here", "תשובה כאן"); here.type = "button";
     const SEND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';   // (an arrow to the left: the way a line of Hebrew goes)
     const STOP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-    const hereTitle = () => AI.who + " עונה כאן, בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית שעל המסך" : "") + ". Enter לשליחה, Shift+Enter לשורה חדשה";
+    const hereTitle = () => AI.who + " עונה כאן, בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקף שעל המסך" : "") + ". Enter לשליחה, Shift+Enter לשורה חדשה";
     here.title = hereTitle();
     const chips = mk("div", "chips2"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "שאלות מוכנות");
-    for (const c of opts.chips || ["תסביר בפשטות את מה שנאמר עכשיו", "תן דוגמה", "מה כתוב בשקופית?", "למה זה חשוב?"]) {
+    for (const c of opts.chips || ["תסביר בפשטות את מה שנאמר עכשיו", "תן דוגמה", "מה כתוב בשקף?", "למה זה חשוב?"]) {
       const b = mk("button", "", c); b.type = "button";
       b.addEventListener("click", () => { if (hereDefault()) askHere(c); else { ta.value = c; syncTa(); ta.focus(); } });
       chips.appendChild(b);
@@ -468,7 +468,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       body2.id = "basis" + (++basisN); tog.setAttribute("aria-controls", body2.id);
       tog.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>');
       tog.addEventListener("click", () => { const open = body2.hidden; body2.hidden = !open; tog.setAttribute("aria-expanded", String(open)); });
-      if (url) { const im = doc.createElement("img"); im.src = url; im.alt = "השקופית שהתשובה מתבססת עליה"; im.loading = "lazy"; im.addEventListener("error", () => im.remove()); body2.appendChild(im); }
+      if (url) { const im = doc.createElement("img"); im.src = url; im.alt = "השקף שהתשובה מתבססת עליה"; im.loading = "lazy"; im.addEventListener("error", () => im.remove()); body2.appendChild(im); }
       // each line is a framed card: the time in its own frame (a clock, left to right) and what was said then (its own direction);
       // where the page can open the transcript, the whole card is a button that goes to that line
       for (const l of lines) {
@@ -477,7 +477,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         tm.dir = "ltr"; tx.dir = "auto"; row.append(tm, tx); bl.appendChild(row);
         if (go) { row.type = "button"; row.title = "לפתוח בתמלול ברגע הזה"; row.addEventListener("click", () => src.go(t)); }
       }
-      if (!lines.length) bl.appendChild(mk("span", "bnone", "השקופית שעל המסך"));
+      if (!lines.length) bl.appendChild(mk("span", "bnone", "השקף שעל המסך"));
       body2.appendChild(bl); bx.append(tog, body2); qa.appendChild(bx);
     }
     // ask Gemini through Hevanti; the answer appears here as it is written
@@ -554,7 +554,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       hint.textContent = lone ? "הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את ה-AI. שם Ctrl+V ושליחה."
         : shut ? ""
         : !AI.builtin ? "כדי לקבל תשובה כאן, בתוך הבנתי: בהגדרות ← מפתח (בערך דקה). עד אז אפשר להעתיק את השאלה ל-AI אחר. " + COPY_HINT
-        : hereDefault() ? "\"תשובה כאן\": " + AI.who + " עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקופית" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
+        : hereDefault() ? "\"תשובה כאן\": " + AI.who + " עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקף" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
         : COPY_HINT + ' "תשובה כאן" עונה במכסה החינמית.';
       const names = connectedNames();
       conn.hidden = !names.length || opts.noConnHint || !AI.external;
@@ -595,29 +595,29 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
           : opts.copyContext ? await opts.copyContext(q, extra && extra.minutes || 0) : await opts.context(q);
       } catch (e) { text = q; bare = "לא הצלחתי לצרף את ההרצאה, הועתקה רק השאלה. "; }
       const ok = await copyText(text, opts.win);
-      if (!ok) { opts.toast("לא הצלחתי להעתיק. לנסות שוב."); return false; }
+      if (!ok) { opts.toast("לא הצלחתי להעתיק. נסו שוב."); return false; }
       setLast(a.id); refresh();
       leaveMini();   // (the copy is done: the small window goes away now, not after the AI opened - the AI opens on its own, in front)
       // (not the "noopener" feature: with it window.open always returns null, and a blocked popup looks the same)
-      const img = opts.hasImage && opts.hasImage() ? " צריך גם את המסך? \"העתקת " + (opts.imageName || "צילום המסך") + "\" ולהדביק שוב." : "";
+      const img = opts.hasImage && opts.hasImage() ? " צריך גם את המסך? \"העתקת " + (opts.imageName || "צילום המסך") + "\" והדביקו שוב." : "";
       // the course's own project when it has one; else the app when it is installed, otherwise the website
       const link = (await linksP)[a.id] || "";
       const appFirst = AI.apps[a.id] && (!link || (a.id === "claude" && AI.connected.claude));
       if (link && !appFirst) {
         const {w} = openAi(a, opts.win, link);
-        opts.toast(bare + (w === null ? "הועתק. לפתוח את הפרויקט של הקורס ב-" + a.name + " ולהדביק (Ctrl+V)."
+        opts.toast(bare + (w === null ? "הועתק. פתחו את הפרויקט של הקורס ב-" + a.name + " והדביקו (Ctrl+V)."
           : "נפתח הפרויקט של הקורס ב-" + a.name + " בשליש המסך. השאלה הועתקה (Ctrl+V), או פשוט לשאול שם."));
         return true;
       }
       if (appFirst && await openApp(a)) {
-        opts.toast(bare + "הועתק ונפתחה האפליקציה של " + a.name + ". להדביק (Ctrl+V) ולשלוח." +
+        opts.toast(bare + "הועתק ונפתחה האפליקציה של " + a.name + ". הדביקו (Ctrl+V) ושלחו." +
           (AI.connected[a.id] ? " היא מחוברת להבנתי, אז אפשר גם פשוט לשאול שם" + (link ? ", בפרויקט של הקורס." : ".") : "") + img);
         return true;
       }
       const {w, reused} = openAi(a, opts.win);
-      opts.toast(bare + (w === null ? "הועתק. לפתוח את " + a.name + " ולהדביק (Ctrl+V)."
-        : reused ? "הועתק. להדביק (Ctrl+V) בחלון של " + a.name + " - השיחה שם ממשיכה."
-        : "הועתק ונפתח " + a.name + " בשליש המסך. להדביק (Ctrl+V) ולשלוח.") + img);
+      opts.toast(bare + (w === null ? "הועתק. פתחו את " + a.name + " והדביקו (Ctrl+V)."
+        : reused ? "הועתק. הדביקו (Ctrl+V) בחלון של " + a.name + " - השיחה שם ממשיכה."
+        : "הועתק ונפתח " + a.name + " בשליש המסך. הדביקו (Ctrl+V) ושלחו.") + img);
       return true;
     }
     async function send(a) { const q = ta.value.trim(); if (await sendQ(a, q)) { ta.value = ""; syncTa(); typing = false; } }
@@ -657,7 +657,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       for (const c of opts.emptyChips || ["מה הנושא המרכזי עד עכשיו?", "תסביר שוב את מה שנאמר עכשיו"]) {
         const b = mk("button", "", c); b.type = "button"; b.addEventListener("click", () => askHere(c)); exs.appendChild(b);
       }
-      emptyBox.append(mk("b", "", "שאל כל דבר על מה שנאמר בהרצאה"), mk("p", "", "או לחץ על אחת מהשאלות האלה:"), exs);
+      emptyBox.append(mk("b", "", "אפשר לשאול כל דבר על מה שנאמר בהרצאה"), mk("p", "", "או לבחור שאלה:"), exs);
       convWrap.append(conv, emptyBox);
       let scT = 0;
       conv.addEventListener("scroll", () => {   // the fade shows once the text is scrolled; the thin bar shows while one scrolls

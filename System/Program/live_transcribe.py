@@ -244,8 +244,8 @@ def lag_warning(state, lag, now, on_gpu, nvidia_cards, limit=None):
                 "כדאי לסגור תוכנות כבדות (משחקים, עריכת וידאו, הרבה לשוניות בדפדפן).")
     msg = f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות כבר יותר מדקה: הוא עובד על המעבד, והמחשב לא עומד בקצב. "
     if nvidia_cards:
-        msg += ("יש במחשב כרטיס מסך של NVIDIA: לעדכן את הדרייבר שלו, להפעיל מחדש את המחשב ולהריץ install_gpu "
-                "(בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: להתקין אותו מחדש). ")
+        msg += ("יש במחשב כרטיס מסך של NVIDIA: עדכנו את הדרייבר שלו, הפעילו מחדש את המחשב והריצו install_gpu "
+                "(בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: התקינו אותו מחדש). ")
     return msg + "כדאי לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען."
 
 
@@ -636,8 +636,8 @@ def block_text(tb):
     if sac:
         out.append(f"מצב Smart App Control במחשב הזה: {sac}")
     out += ["מה אפשר לעשות:",
-            "1. לשלוח את הקובץ error_log.txt (או צילום מסך) למי ששיתף איתך את הכלי. לפעמים אפשר לעקוף את הרכיב החסום.",
-            "2. לכבות את Smart App Control: אבטחת Windows ← בקרת אפליקציות ודפדפן ← הגדרות Smart App Control ← כבוי.",
+            "1. שלחו את הקובץ error_log.txt (או צילום מסך) למי ששיתף איתך את הכלי. לפעמים אפשר לעקוף את הרכיב החסום.",
+            "2. כבו את Smart App Control: אבטחת Windows ← בקרת אפליקציות ודפדפן ← הגדרות Smart App Control ← כבוי.",
             "   במחשב מעודכן אפשר להדליק אותו שוב אחר כך באותו מקום. ההחלטה שלך."]
     return out
 
@@ -1676,7 +1676,7 @@ def setup_download_models(quiet_s=SETUP_QUIET_S):
     installed, in a window of their own with the progress, so that the first launch only asks how to answer. A download that cannot
     finish here (no internet, the window closed) is not an error: what came down stays, and Hevanti goes on from it when it opens.
     Returns 0 always (the setup goes on)."""
-    show("הבנתי מוריד עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת). אפשר לסגור את החלון: ההורדה תמשיך כשהבנתי תיפתח.")
+    show("הבנתי מוריד עכשיו את מודל התמלול בעברית (כ-1.6GB, פעם אחת). אפשר לסגור את החלון: ההורדה תמשיך כשהבנתי ייפתח.")
     if not model_on_disk("he"):
         model_download("he")
         moved, since = DL_BYTES[0], time.monotonic()
@@ -1831,7 +1831,7 @@ def load_model(stub_av=True):
             if gpus > 0 and not _cuda_libs_ok():
                 # an NVIDIA card but no cuBLAS/cuDNN (Hevanti-Setup's own Python has none until install_gpu):
                 # trying the GPU then can hang for ever - straight to the CPU
-                log("טיפ: יש במחשב כרטיס מסך של NVIDIA. כדי שהתמלול יהיה מהיר יותר, להריץ פעם אחת את install_gpu "
+                log("טיפ: יש במחשב כרטיס מסך של NVIDIA. כדי שהתמלול יהיה מהיר יותר, הריצו פעם אחת את install_gpu "
                     "(בתיקייה System של הבנתי). עד אז: על המעבד.")
                 gpus = 0
             log("טוען את מודל התמלול (" + ("כרטיס מסך" if gpus > 0 else "מעבד") + ")...")
@@ -1848,7 +1848,7 @@ def load_model(stub_av=True):
                 if has_cuda_libs:
                     log(f"כרטיס מסך לא זמין ({err.__class__.__name__}) - עובד על המעבד.")
                 else:
-                    log("טיפ: יש במחשב כרטיס מסך של NVIDIA. כדי שהתמלול יהיה מהיר יותר, להריץ פעם אחת את install_gpu (בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: להתקין אותו מחדש).")
+                    log("טיפ: יש במחשב כרטיס מסך של NVIDIA. כדי שהתמלול יהיה מהיר יותר, הריצו פעם אחת את install_gpu (בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: התקינו אותו מחדש).")
             m = WhisperModel(path, device="cpu", compute_type="int8",
                              download_root=MODEL_DIR, cpu_threads=int(os.environ.get("LT_CPU_THREADS") or 0) or os.cpu_count() or 4)   # (LT_CPU_THREADS: for trying fewer threads on a laptop with fast and slow cores)
             list(m.transcribe(test, language=LANG)[0])
@@ -2697,7 +2697,7 @@ def lecture_monitor(mons, force=False):
             wins = []
         st["idx"], st["at"] = pick_lecture_monitor(mons, wins, before), now
         if st["idx"] != before and before:
-            log(f"צילום השקופיות עבר למסך {st['idx']}, שם נמצאת ההרצאה.")
+            log(f"צילום השקפים עבר למסך {st['idx']}, שם נמצאת ההרצאה.")
     return mons[st["idx"] if 0 < st["idx"] < len(mons) else 1]
 
 
@@ -3268,7 +3268,7 @@ class OcrWorker(threading.Thread):
             self.cfg = ocr_config(self.exe) if self.exe else None
             self.ready = self.cfg is not None
             if not self.ready:
-                log("טיפ: כדי שהבנתי יקרא את הטקסט בשקופיות (חיפוש בשקופיות, מילים באנגלית לתמלול), "
+                log("טיפ: כדי שהבנתי יקרא את הטקסט בשקפים (חיפוש בשקפים, מילים באנגלית לתמלול), "
                     "להריץ פעם אחת את install_ocr בתיקייה System.")
         return self.ready
 
@@ -3462,7 +3462,7 @@ class SecretError(Exception):
     """The key could not be encrypted: it is not saved."""
 
 
-SECRET_ERROR = "לא הצלחתי להצפין את המפתח. לנסות שוב, ואם זה חוזר: \"דיווח על תקלה\" בתחתית מסך הבית."
+SECRET_ERROR = "לא הצלחתי להצפין את המפתח. נסו שוב, ואם זה חוזר: \"דיווח על תקלה\" בתחתית מסך הבית."
 
 
 def keep_secret(s):
@@ -3563,9 +3563,9 @@ def gemini_call(path, key, body=None, timeout=90):
     except urllib.error.HTTPError as e:
         raise _gemini_http_error(e)
     except TimeoutError:
-        raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", 60, other=True)
+        raise MathError("Gemini לא ענה בזמן. נסו שוב עוד רגע.", 60, other=True)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise _net_error(e) or MathError("אין חיבור לאינטרנט. לנסות שוב כשהחיבור יחזור.", 60, kind="net")
+        raise _net_error(e) or MathError("אין חיבור לאינטרנט. נסו שוב כשהחיבור יחזור.", 60, kind="net")
 
 
 def _net_error(e):
@@ -3575,7 +3575,7 @@ def _net_error(e):
     reason = getattr(e, "reason", e)
     if isinstance(reason, ssl.SSLError) or "CERTIFICATE" in str(reason).upper() or "proxy" in str(reason).lower():
         return MathError("הרשת מתערבת בחיבור המאובטח ל-Google (למשל רשת של מוסד או סינון). אם הרשת מבקשת להתחבר, "
-                         "להתחבר אליה בדפדפן ולנסות שוב. אפשר גם לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.", 60, kind="net")
+                         "התחברו אליה בדפדפן ונסו שוב. אפשר גם לנסות רשת אחרת, או להעתיק את השאלה לאפליקציית ה-AI שלך.", 60, kind="net")
     return None
 
 
@@ -3618,19 +3618,19 @@ def _gemini_error(code, raw):
         return MathError("המודל הזה של Gemini כבר לא זמין.", other=True)
     key_bad = "API_KEY_INVALID" in reasons or "api key not valid" in low or "api key expired" in low or "api_key_invalid" in raw.lower()
     if code in (400, 401, 403) and (key_bad or code == 401):
-        return MathError("Gemini לא קיבל את המפתח. לבדוק אותו (aistudio.google.com/apikey).")
+        return MathError("Gemini לא קיבל את המפתח. בדקו אותו (aistudio.google.com/apikey).")
     if "location is not supported" in low or "user location" in low:   # (Google's 400 FAILED_PRECONDITION, or a 403)
         return MathError("Gemini לא זמין באזור שבו המחשב נמצא (" + _short(msg) + ").")
     if code == 403:   # a key that is fine, and Google still says no: say why, in Google's words
         if "SERVICE_DISABLED" in reasons or "has not been used in project" in low or "is disabled" in low:
-            return MathError("Gemini לא מופעל בחשבון Google של המפתח. להפעיל אותו ב-Google AI Studio ולנסות שוב (" + _short(msg) + ").")
+            return MathError("Gemini לא מופעל בחשבון Google של המפתח. הפעילו אותו ב-Google AI Studio ונסו שוב (" + _short(msg) + ").")
         if "model" in low or "resource" in low:   # (this model, not the key: another model may answer)
             return MathError("אין למפתח הרשאה למודל הזה של Gemini (" + _short(msg) + ").", other=True)
         if not msg and not status:   # not Google's own answer: something on the way (a school or office network, a proxy) said no
             return MathError("משהו ברשת חסם את הבקשה ל-Google (למשל מסנן של מוסד או של רשת ציבורית). אפשר לנסות רשת אחרת, ואז לשמור שוב: המפתח עצמו לא נבדק.")
         return MathError("Gemini סירב (403): " + (_short(msg) or status) + ".")
     if code >= 500:
-        return MathError(f"Gemini עמוס כרגע ({code}). לנסות שוב עוד רגע.", 60, other=True)
+        return MathError(f"Gemini עמוס כרגע ({code}). נסו שוב עוד רגע.", 60, other=True)
     return MathError(f"Gemini החזיר שגיאה {code}: {_short(msg, 160)}")
 
 
@@ -3641,7 +3641,7 @@ def gemini_models(key, timeout=30):
     for _ in range(5):
         left = end - time.monotonic()
         if left <= 1:
-            raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", other=True)
+            raise MathError("Gemini לא ענה בזמן. נסו שוב עוד רגע.", other=True)
         d = gemini_call("models?pageSize=200" + (f"&pageToken={token}" if token else ""), key, timeout=min(30, left))
         names += [m.get("name", "") for m in d.get("models") or []
                   if "generateContent" in (m.get("supportedGenerationMethods") or [])]
@@ -3719,7 +3719,7 @@ class MathReader(threading.Thread):
         if not self.model:
             if self.quota_err is not None:
                 raise MathError(str(self.quota_err), max(1, int(self.quota_until - time.time()) + 1), kind="quota")
-            raise MathError("לא נמצא ב-Gemini מודל שעונה כרגע. לנסות שוב עוד כמה דקות.", other=True)
+            raise MathError("לא נמצא ב-Gemini מודל שעונה כרגע. נסו שוב עוד כמה דקות.", other=True)
         return self.model
 
     def probe(self, key, timeout=20):
@@ -3889,7 +3889,7 @@ class MathReader(threading.Thread):
                     time.sleep(e.wait)
                 except Exception:
                     save_error("math reader")
-                    self.set_error("קריאת הנוסחאות נכשלה בשקופית אחת. פרטים ב-error_log.txt.")
+                    self.set_error("קריאת הנוסחאות נכשלה בשקף אחד. פרטים ב-error_log.txt.")
                     break
 
 
@@ -4001,7 +4001,7 @@ def math_set(d):
             except MathError as e:
                 return {"ok": False, "error": str(e)}
             if not model:
-                return {"ok": False, "error": "המפתח תקין, אבל כרגע אף מודל של Gemini לא עונה (עומס). לנסות שוב עוד כמה דקות."}
+                return {"ok": False, "error": "המפתח תקין, אבל כרגע אף מודל של Gemini לא עונה (עומס). נסו שוב עוד כמה דקות."}
             with math_reader().lock:
                 math_reader().error = ""
         s["key"] = secret
@@ -4275,7 +4275,7 @@ def _stream_warning(text_seen, block, finish):
     if not why_code:
         if text_seen and not finish:
             log("Gemini סיים את התשובה בלי סיבת סיום: היא נקטעה באמצע")
-            return "התשובה נקטעה: Gemini הפסיק באמצע. לנסות שוב."
+            return "התשובה נקטעה: Gemini הפסיק באמצע. נסו שוב."
         return None if text_seen else "Gemini לא החזיר תשובה."
     why = _FINISH_WHY.get(why_code, "Gemini עצר אותה")
     log("Gemini עצר את התשובה, הקוד של Google: " + why_code)   # (the code is for the log, not for the student)
@@ -4689,7 +4689,7 @@ def cli_stream(app, body, usage=None, start_timeout=CLI_START_S, info=None, read
             except queue.Empty:
                 if wrote:
                     raise MathError(f"{name['app']} הפסיק באמצע התשובה.", other=True)
-                raise MathError(f"{name['app']} לא התחיל לענות בזמן. לנסות שוב עוד רגע.", other=True)
+                raise MathError(f"{name['app']} לא התחיל לענות בזמן. נסו שוב עוד רגע.", other=True)
             if line is None:   # the CLI ended
                 try:
                     p.wait(timeout=5)
@@ -4780,13 +4780,13 @@ def cli_install(app):
                                creationflags=0x08000000 if os.name == "nt" else 0)
             out = (p.stdout + p.stderr).decode("utf-8", "replace")
         except subprocess.TimeoutExpired:
-            return _cli_job_end(app, False, f"ההתקנה של {info['app']} לקחה יותר מדי זמן. לנסות שוב, או להתקין מהאתר: {info['site']}")
+            return _cli_job_end(app, False, f"ההתקנה של {info['app']} לקחה יותר מדי זמן. נסו שוב, או התקינו מהאתר: {info['site']}")
         except (OSError, subprocess.SubprocessError) as e:
             return _cli_job_end(app, False, f"לא הצלחתי להפעיל את ההתקנה ({e.__class__.__name__}). אפשר להתקין מהאתר: {info['site']}")
         if cli_found("now").get(app):
             return _cli_job_end(app, True, f"{info['app']} הותקן.")
         log(f"winget {info['winget']}: exit {p.returncode}: " + " ".join(out.split())[-300:])
-        _cli_job_end(app, False, f"ההתקנה של {info['app']} לא הצליחה. לנסות שוב, או להתקין מהאתר: {info['site']}")
+        _cli_job_end(app, False, f"ההתקנה של {info['app']} לא הצליחה. נסו שוב, או התקינו מהאתר: {info['site']}")
 
     threading.Thread(target=run, daemon=True, name="cli-install").start()
     return {"ok": True}
@@ -4942,11 +4942,11 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
     except urllib.error.HTTPError as e:
         raise _gemini_http_error(e)
     except TimeoutError:
-        raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", other=True)
+        raise MathError("Gemini לא ענה בזמן. נסו שוב עוד רגע.", other=True)
     except (urllib.error.URLError, OSError) as e:
         if isinstance(getattr(e, "reason", None), TimeoutError):
-            raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", other=True)
-        raise _net_error(e) or MathError("אין חיבור לאינטרנט. לנסות שוב כשהחיבור יחזור.", kind="net")
+            raise MathError("Gemini לא ענה בזמן. נסו שוב עוד רגע.", other=True)
+        raise _net_error(e) or MathError("אין חיבור לאינטרנט. נסו שוב כשהחיבור יחזור.", kind="net")
     text_seen, block, finish = False, "", ""
     with r:
         lines = iter(r)
@@ -4955,14 +4955,14 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
                 raw = next(lines)
             except StopIteration:
                 if getattr(r, "length", None):   # (an answer of a known size that ended before its size: the connection was cut)
-                    raise MathError("החיבור ל-Gemini נותק באמצע התשובה. לנסות שוב.", other=not text_seen)
+                    raise MathError("החיבור ל-Gemini נותק באמצע התשובה. נסו שוב.", other=not text_seen)
                 break
             except TimeoutError:
                 if text_seen:
-                    raise MathError("Gemini הפסיק לענות באמצע. לנסות שוב.")
-                raise MathError("Gemini לא ענה בזמן. לנסות שוב עוד רגע.", other=True)
+                    raise MathError("Gemini הפסיק לענות באמצע. נסו שוב.")
+                raise MathError("Gemini לא ענה בזמן. נסו שוב עוד רגע.", other=True)
             except (http.client.HTTPException, OSError):
-                raise MathError("החיבור ל-Gemini נותק באמצע התשובה. לנסות שוב.", other=not text_seen)
+                raise MathError("החיבור ל-Gemini נותק באמצע התשובה. נסו שוב.", other=not text_seen)
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):
                 continue
@@ -4980,7 +4980,7 @@ def gemini_stream(key, model, body, usage=None, timeout=None, read_timeout=None,
                     code = 500
                 log(f"Gemini שלח שגיאה באמצע התשובה: {code} {err.get('status') or ''}".rstrip())
                 if text_seen:   # (500/503...: Google's servers are busy right now - another model may answer the question whole)
-                    raise MathError("Gemini הפסיק באמצע התשובה. לנסות שוב.", kind="busy" if code >= 500 else "")
+                    raise MathError("Gemini הפסיק באמצע התשובה. נסו שוב.", kind="busy" if code >= 500 else "")
                 raise _gemini_error(code, json.dumps(d))
             if usage is not None and isinstance(d.get("usageMetadata"), dict):
                 usage.update(d["usageMetadata"])
@@ -5345,7 +5345,7 @@ class ScreenWatcher(threading.Thread):
                                 if self.mask_fails >= 5:
                                     self.mask_ok = False
                                     log("לא הצלחתי להסתיר את חלונות ה-AI ואת החלונות של הבנתי בצילומי המסך במחשב הזה. "
-                                        "כדי שתשובות לא יישמרו כשקופיות: לבחור בהגדרות 'חלון אחד' לצילום, או להשהות את הצילום (Ctrl+Alt+P) כשה-AI על המסך.")
+                                        "כדי שתשובות לא יישמרו כשקפים: בחרו בהגדרות 'חלון אחד' לצילום, או השהו את הצילום (Ctrl+Alt+P) כשה-AI על המסך.")
                                 self._idle()
                                 continue
                         hide = [] if self.region_fn is not None else screen_boxes(blur, mon) + cover
@@ -6534,7 +6534,7 @@ def silenced_notice(state, silenced, now):
         state["silenced_since"] = now
     if now - state["silenced_since"] < SILENCED_WARN_S:
         return None
-    return "הרמקולים מושתקים במחשב, אז הבנתי לא שומע את ההרצאה. להחזיר את הקול (אפשר גם עם אוזניות)."
+    return "הרמקולים מושתקים במחשב, אז הבנתי לא שומע את ההרצאה. החזירו את הקול (אפשר גם עם אוזניות)."
 
 
 class AudioInput:
@@ -7031,7 +7031,7 @@ def gemini_generate(key, parts, timeout=120):
                 raise
             last = e
             reader.failed(model, e)
-    raise last or MathError("Gemini עמוס כרגע. לנסות שוב עוד רגע.", 60)
+    raise last or MathError("Gemini עמוס כרגע. נסו שוב עוד רגע.", 60)
 
 
 def import_syllabus(course, filename, data):
@@ -7060,7 +7060,7 @@ def import_syllabus(course, filename, data):
     except MathError as e:
         return {"ok": False, "error": str(e)}
     except ValueError:
-        return {"ok": False, "error": "Gemini לא החזיר תשובה מסודרת. לנסות שוב."}
+        return {"ok": False, "error": "Gemini לא החזיר תשובה מסודרת. נסו שוב."}
     summary = str(d.get("summary") or "").strip()[:6000]
     terms = [" ".join(str(t).split())[:60] for t in (d.get("terms") or []) if isinstance(t, str)]
     terms = [t for t in terms if t][:60]
@@ -7258,8 +7258,8 @@ def claude_installed():
 def claude_set(on):
     paths = [p for p in claude_config_paths() if os.path.isdir(os.path.dirname(p))]
     if on and not paths:
-        return {"ok": False, "error": "לא מצאתי את Claude למחשב. להתקין אותו מ-claude.ai/download, להיכנס לחשבון, "
-                                      "ואז ללחוץ שוב על \"חיבור\"."}
+        return {"ok": False, "error": "לא מצאתי את Claude למחשב. התקינו אותו מ-claude.ai/download, היכנסו לחשבון, "
+                                      "ואז לחצו שוב על \"חיבור\"."}
     for p in paths:
         d = _read_json(p)
         if d is None:
@@ -7277,7 +7277,7 @@ def claude_set(on):
             _write_text(p, json.dumps(d, ensure_ascii=False, indent=2) + "\n")
         except OSError:
             save_error("claude config")
-            return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של Claude. לסגור את Claude ולנסות שוב."}
+            return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של Claude. סגרו את Claude ונסו שוב."}
     return {"ok": True}
 
 
@@ -7336,7 +7336,7 @@ def chatgpt_set(on):
         _write_text(path, new)
     except OSError:
         save_error("codex config")
-        return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של ChatGPT. לסגור את ChatGPT ולנסות שוב."}
+        return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של ChatGPT. סגרו את ChatGPT ונסו שוב."}
     return {"ok": True}
 
 
@@ -7346,12 +7346,12 @@ def connect_status():
 
 
 CONNECT_NEXT = {
-    "claude": "מחובר. עכשיו לסגור את Claude למחשב לגמרי (גם מהאייקון ליד השעון) ולפתוח אותו שוב. "
-              "מהפעם הבאה אפשר פשוט לשאול אותו \"מה המרצה אמר עכשיו?\" או \"מה כתוב בשקופית?\".",
-    "chatgpt": "מחובר. עכשיו לסגור את ChatGPT למחשב ולפתוח אותו שוב, לעבור למצב Codex, ולשאול שם "
+    "claude": "מחובר. עכשיו סגרו את Claude למחשב לגמרי (גם מהאייקון ליד השעון) ופתחו אותו שוב. "
+              "מהפעם הבאה אפשר פשוט לשאול אותו \"מה המרצה אמר עכשיו?\" או \"מה כתוב בשקף?\".",
+    "chatgpt": "מחובר. עכשיו סגרו את ChatGPT למחשב ופתחו אותו שוב, עברו למצב Codex, ושאלו שם "
                "\"מה המרצה אמר עכשיו?\". (צריך את ChatGPT ל-Windows מ-chatgpt.com/download.)",
     "gemini": "מחובר ל-Antigravity CLI (Gemini בחלון פקודות, agy). בדף של כל קורס יש \"פתיחת Gemini בקורס\": "
-              "חלון פקודות נפתח בשליש המסך, כבר בתוך הקורס. בפעם הראשונה הוא שואל אם לאשר את הכלים של הבנתי - לאשר תמיד. "
+              "חלון פקודות נפתח בשליש המסך, כבר בתוך הקורס. בפעם הראשונה הוא שואל אם לאשר את הכלים של הבנתי - אשרו תמיד. "
               "אין עדיין Antigravity CLI? פעם אחת ב-PowerShell: irm https://antigravity.google/cli/install.ps1 | iex . "
               "(האפליקציה והאתר של Gemini עוד לא קוראים מהמחשב ב-Windows: בשבילם יש \"סנכרון לענן\".)",
 }
@@ -7364,7 +7364,7 @@ def connect_app(app, on=True):
     out = {"claude": claude_set, "chatgpt": chatgpt_set, "gemini": gemini_set}[app](on)
     out["status"] = connect_status()
     if out.get("ok"):
-        out["next"] = CONNECT_NEXT[app] if on else "החיבור הוסר. כדי שזה ייכנס לתוקף: לסגור ולפתוח שוב את " + \
+        out["next"] = CONNECT_NEXT[app] if on else "החיבור הוסר. כדי שזה ייכנס לתוקף: סגרו ופתחו שוב את " + \
             {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini (agy)"}[app] + "."
     return out
 
@@ -9752,7 +9752,7 @@ def _write_settings(d):
             time.sleep(0.05)
 
 
-SAVE_FAIL_MSG = "לא הצלחתי לשמור את ההגדרות. לנסות שוב."
+SAVE_FAIL_MSG = "לא הצלחתי לשמור את ההגדרות. נסו שוב."
 _SAVE_FAIL = {"n": 0, "at": 0.0}   # how many saves failed, and when the last one did: the pages show it (save_failed in /api/app)
 
 
@@ -9928,7 +9928,7 @@ def diag_text():
         f"דפדפן: {os.path.basename((_default_chromium_exe() if os.name == 'nt' else '') or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
         f"מפתח Gemini: {'יש' if m.get('key') else 'אין'} · קריאת נוסחאות: {'פועלת' if math_on(m) else 'כבויה'}",
         f"צילום: {(s.get('capture') or {}).get('mode') or 'screen'}",
-        f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקופיות, {u['failed']} ניסיונות שנכשלו (מתוכם {u['quota']} מכסה)",
+        f"Gemini היום: {u['asks']} שאלות, {u['reads']} שקפים, {u['failed']} ניסיונות שנכשלו (מתוכם {u['quota']} מכסה)",
     ]
     tail = ""
     try:
@@ -10008,7 +10008,7 @@ def save_download(resp, url):
         return path  # downloaded before
     if size and not _room_for(size):
         resp.close()
-        problem(f"אין מספיק מקום פנוי בדיסק להקלטה הזו ({size >> 20}MB). לפנות מקום ולנסות שוב.")
+        problem(f"אין מספיק מקום פנוי בדיסק להקלטה הזו ({size >> 20}MB). פנו מקום ונסו שוב.")
         return None
     part, got, t0 = path + ".part", 0, time.time()
     try:
@@ -10028,11 +10028,11 @@ def save_download(resp, url):
                     _progress_line(f"מוריד את ההקלטה: {got >> 20}MB")
     except Exception as e:
         _progress_line("", end=True)
-        problem("ההורדה נקטעה באמצע. להפעיל שוב.")
+        problem("ההורדה נקטעה באמצע. נסו שוב.")
         return None
     _progress_line("", end=True)
     if size and got < size:
-        problem("ההורדה נקטעה באמצע. להפעיל שוב.")
+        problem("ההורדה נקטעה באמצע. נסו שוב.")
         return None
     os.replace(part, path)
     return path
@@ -10047,7 +10047,7 @@ SITE_HOSTS = ("vimeo.com", "zoom.us", "panopto", "kaltura", "facebook.com", "fb.
 YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com",
                  "yewtu.be", "piped.video", "piped.kavin.rocks", "invidio.us", "invidious.io", "inv.nadeko.net")   # (YouTube front-ends: the same videos)
 YOUTUBE_MSG = ("הבנתי לא מוריד סרטונים מיוטיוב (התנאים של יוטיוב לא מתירים). אפשר להדביק כאן את הקישור של הסרטון ביוטיוב: "
-               "הוא ייפתח בנגן של יוטיוב בתוך הבנתי, והבנתי יתמלל ותצלם את השקופיות תוך כדי צפייה.")   # (10.12.2026: it said to open
+               "הוא ייפתח בנגן של יוטיוב בתוך הבנתי, והבנתי יתמלל ויצלם את השקפים תוך כדי צפייה.")   # (10.12.2026: it said to open
                # the video in YouTube and choose "live lecture"; a YouTube link pasted here opens in the official player since 2.x)
 
 
@@ -10083,7 +10083,7 @@ def _fetch_link(url):
     try:
         resp = _http(direct_link(url), headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
     except Exception as e:
-        problem("לא הצלחתי להוריד מהקישור. לבדוק את הקישור ואת החיבור לאינטרנט.")
+        problem("לא הצלחתי להוריד מהקישור. בדקו את הקישור ואת החיבור לאינטרנט.")
         return None
     ctype = (resp.headers.get("Content-Type") or "").lower()
     if "text/html" in ctype:
@@ -10176,14 +10176,14 @@ def link_problem(text):
 
 
 LINK_MESSAGES = {
-    "login": "ההקלטה הזו דורשת התחברות לאתר (למשל הקלטה של קורס). אם יש באתר כפתור הורדה: להוריד את הקובץ ולגרור "
-             "אותו לכאן. אם אין: לפתוח את ההקלטה באתר ולהתחיל בדף של הכלי הרצאה חיה - הכלי יתמלל אותה תוך כדי הצפייה.",
-    "unsupported": "הקישור לא מוביל לסרטון שהכלי מכיר. אפשר להוריד את הקובץ ולגרור אותו לכאן.",
+    "login": "ההקלטה הזו דורשת התחברות לאתר (למשל הקלטה של קורס). אם יש באתר כפתור הורדה: הורידו את הקובץ וגררו "
+             "אותו לכאן. אם אין: פתחו את ההקלטה באתר ולחצו בהבנתי על \"התחלת הרצאה\": הבנתי יתמלל אותה תוך כדי הצפייה.",
+    "unsupported": "הקישור לא מוביל לסרטון שהבנתי מכיר. אפשר להוריד את הקובץ ולגרור אותו לכאן.",
     "bot": "האתר חוסם כרגע הורדות מהרשת שלך (בדיקת \"לא רובוט\"). אפשר לנסות שוב בעוד כמה שעות, או לפתוח את "
-           "ההקלטה באתר ולהתחיל בדף של הכלי הרצאה חיה - הכלי יתמלל אותה תוך כדי הצפייה.",
-    "live": "זה שידור חי. לשידור חי מתחילים בדף של הכלי הרצאה חיה.",
-    "network": "אין חיבור לאתר. לבדוק את האינטרנט ולנסות שוב.",
-    "other": "לא הצלחתי להוריד מהקישור. אם יש באתר כפתור הורדה: להוריד את הקובץ ולגרור אותו לכאן. "
+           "ההקלטה באתר וללחוץ בהבנתי על \"התחלת הרצאה\": הבנתי יתמלל אותה תוך כדי הצפייה.",
+    "live": "זה שידור חי. פתחו אותו באתר, ולחצו בהבנתי על \"התחלת הרצאה\".",
+    "network": "אין חיבור לאתר. בדקו את האינטרנט ונסו שוב.",
+    "other": "לא הצלחתי להוריד מהקישור. אם יש באתר כפתור הורדה: הורידו את הקובץ וגררו אותו לכאן. "
              "(הפרטים נשמרו ב-error_log.txt)",
 }
 
@@ -10308,8 +10308,8 @@ def site_download(url):
         problem(YOUTUBE_MSG)
         return None
     if not ensure_ytdlp():
-        problem("לא הצלחתי להתקין את רכיב ההורדה מאתרים. לבדוק את החיבור לאינטרנט ולנסות שוב, "
-             "או להוריד את הסרטון ולגרור את הקובץ לכאן.")
+        problem("לא הצלחתי להתקין את רכיב ההורדה מאתרים. בדקו את החיבור לאינטרנט ונסו שוב, "
+             "או הורידו את הסרטון וגררו את הקובץ לכאן.")
         return None
     show_status("בודק את הקישור...")
     info, password = _ytdlp_info(url)
@@ -10342,9 +10342,9 @@ def site_download(url):
         return Media(audio, title=title)
     if not has_picture:
         return Media(audio, video=None, title=title)
-    video = _ytdlp_get(url, YTDLP_VIDEO, stem + ".picture", "את התמונה (בשביל השקופיות)", password)
+    video = _ytdlp_get(url, YTDLP_VIDEO, stem + ".picture", "את התמונה (בשביל השקפים)", password)
     if not video:
-        log("את התמונה לא הצלחתי להוריד - ממשיך רק עם הקול (בלי שקופיות).")
+        log("את התמונה לא הצלחתי להוריד - ממשיך רק עם הקול (בלי שקפים).")
         return Media(audio, video=None, title=title)
     if has_stream(video, "audio"):  # the site gave one file with both
         _remove_quietly(audio)
@@ -10358,7 +10358,7 @@ def site_download(url):
     except Exception:
         draft_clear()
         save_error("merge")
-        log("לא הצלחתי לחבר את הקול והתמונה. בנגן יהיה הקול, והשקופיות יופיעו כתמונות.")
+        log("לא הצלחתי לחבר את הקול והתמונה. בנגן יהיה הקול, והשקפים יופיעו כתמונות.")
         return Media(audio, video=video, title=title)
 
 
@@ -11595,7 +11595,7 @@ class App:
             if ld is None:
                 return {"ok": False, "error": "ההרצאה לא נמצאה."}
             if not math_reader().status()["on"]:
-                return {"ok": False, "error": "קריאת הנוסחאות כבויה. מפעילים אותה במסך הבית."}
+                return {"ok": False, "error": "קריאת הנוסחאות כבויה. מפעילים אותה בהגדרות ← התאמת התשובות."}
             return {"ok": True, "queued": math_lecture(ld)}
         if a == "mark":
             return self.mark_moment(d.get("kind"))
@@ -11889,8 +11889,8 @@ RUN_ID = str(int(time.time() * 1000))   # this run of Hevanti: a small window th
 APP = App()
 
 
-MISSING_PARTS = ("רכיבי התמלול לא מותקנים במחשב הזה (או שההתקנה לא הסתיימה). להריץ את Install בתיקייה של הבנתי, "
-                 "לחכות ל-Installed OK, ואז לפתוח שוב את הבנתי מהקיצור (או מ-Hevanti.bat).")
+MISSING_PARTS = ("רכיבי התמלול לא מותקנים במחשב הזה (או שההתקנה לא הסתיימה). הריצו את Install בתיקייה של הבנתי, "
+                 "חכו ל-Installed OK, ואז פתחו שוב את הבנתי מהקיצור (או מ-Hevanti.bat).")
 
 
 def friendly_error(tb):
@@ -11899,7 +11899,7 @@ def friendly_error(tb):
     if "No module named" in tb or "ModuleNotFoundError" in tb:
         return MISSING_PARTS
     if "Could not load any transcription model" in tb:
-        return ("לא הצלחתי להוריד או לטעון את מודל התמלול. לבדוק שיש חיבור לאינטרנט ולנסות שוב - "
+        return ("לא הצלחתי להוריד או לטעון את מודל התמלול. בדקו שיש חיבור לאינטרנט ונסו שוב - "
                 "ההורדה ממשיכה מאיפה שעצרה.")
     last = [x for x in tb.strip().splitlines() if x.strip()][-1:] or ["שגיאה"]
     return f"שגיאה: {last[0][:300]}\nהפרטים נשמרו בקובץ error_log.txt בתיקייה System."
@@ -12438,7 +12438,7 @@ def search(q, course="", limit=300):
                     shown = x["x"][:400]
                 else:   # a slide: the line of its text with the words
                     ln = next((l for l in x["ocr"].splitlines() if any(w in l.lower() for w in words)), x["ocr"])
-                    shown = "[בשקופית] " + ln[:380]
+                    shown = "[בשקף] " + ln[:380]
                 hits.append({"f": e["f"], "course": e["course"], "title": e["title"], "kind": e["kind"],
                              "has_media": e["has_media"], "t": x["t"], "c": x["c"], "x": shown,
                              **({"slide": x["img"]} if x.get("img") else {})})
@@ -12600,7 +12600,7 @@ def _app_handler():
 
         def _no_token_page(self):
             body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
-                    "הבנתי נפתח רק מהקיצור שלו (או מהכפתור העגול), לא מכתובת שהועתקה. לסגור את הלשונית ולפתוח את הבנתי משם."
+                    "הבנתי נפתח רק מהקיצור שלו (או מהכפתור העגול), לא מכתובת שהועתקה. סגרו את הלשונית ופתחו את הבנתי משם."
                     # a Panopto bookmark dragged before 2.27 still opens /#rec=...: pass the link on to SEND_PATH (the part after # never reaches the server)
                     "<script>if(/^#rec=/.test(location.hash))location.replace('" + SEND_PATH + "?'+location.hash.slice(1))</script>").encode("utf-8")
             self.close_connection = True
@@ -12726,7 +12726,7 @@ def _app_handler():
                 if p == SEND_PATH:
                     ok = self.command == "GET" and APP.receive_link((q.get("rec") or [""])[0], (q.get("name") or [""])[0])
                     msg = ("ההקלטה נשלחה להבנתי. אפשר לסגור את הלשונית ולאשר בחלון של הבנתי." if ok else
-                           "זה לא נראה כמו קישור להקלטה. לפתוח את ההקלטה בפנופטו וללחוץ שוב על הסימנייה.")
+                           "זה לא נראה כמו קישור להקלטה. פתחו את ההקלטה בפנופטו ולחצו שוב על הסימנייה.")
                     body = ("<!doctype html><meta charset=utf-8><title>הבנתי</title><body dir=rtl style='font:18px sans-serif;padding:32px'>"
                             + msg + ("<script>setTimeout(function(){window.close()},2500)</script>" if ok else "")).encode("utf-8")
                     return self._send(200 if ok else 400, body, "text/html; charset=utf-8",
@@ -12870,7 +12870,7 @@ def _app_handler():
                     d = self._body_json(limit=8 << 20)
                     if d.get("_too_big"):   # (not an empty question: say it)
                         self.close_connection = True
-                        return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-8MB). לשאול על קטע קצר יותר."}, 413)
+                        return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר."}, 413)
                     return self._ask(d)
                 if p == "/api/mini_context":   # the small window: the text to COPY to another AI app - the question with the last minutes. Sends nothing.
                     d = self._body_json()
@@ -13064,7 +13064,7 @@ def _app_handler():
             import hashlib
             size = int(self.headers.get("Content-Length") or 0)
             if size <= 0:
-                return {"path": "", "error": "הקובץ ריק. לנסות שוב."}
+                return {"path": "", "error": "הקובץ ריק. נסו שוב."}
             stem, ext = os.path.splitext(os.path.basename(name or "recording"))
             ext = ext.lower() if ext.lower() in RECORDING_EXTS else ".mp4"
             stem = safe_stem(stem) or "recording"
@@ -13080,7 +13080,7 @@ def _app_handler():
                     if not buf:
                         break
                     left -= len(buf)
-                return {"path": "", "error": f"אין מספיק מקום פנוי בדיסק להקלטה הזו ({size >> 20}MB). לפנות מקום ולנסות שוב."}
+                return {"path": "", "error": f"אין מספיק מקום פנוי בדיסק להקלטה הזו ({size >> 20}MB). פנו מקום ונסו שוב."}
             part, left, h = os.path.join(VIDEO_DIR, stem + ext + f".{os.getpid()}.part"), size, hashlib.sha256()
             try:
                 with open(part, "wb") as f:
@@ -13097,7 +13097,7 @@ def _app_handler():
                 return {"path": "", "error": "לא הצלחתי לשמור את הקובץ."}
             if left:
                 _remove_quietly(part)
-                return {"path": "", "error": "ההעלאה נקטעה באמצע. לנסות שוב."}
+                return {"path": "", "error": "ההעלאה נקטעה באמצע. נסו שוב."}
 
             def same(p):
                 if os.path.getsize(p) != size:
@@ -13663,11 +13663,11 @@ def run_recording(sess, source, lang, course=""):
         tb = traceback.format_exc()
         save_error_text("PyAV", tb)
         sess.error = ("\n".join(block_text(tb)) if is_blocked(tb) else
-                      "רכיב קריאת ההקלטות (PyAV) לא נטען. להריץ שוב את Install בתיקייה של הבנתי (אם התקנת עם Hevanti-Setup.exe: להתקין אותו מחדש).") + \
+                      "רכיב קריאת ההקלטות (PyAV) לא נטען. הריצו שוב את Install בתיקייה של הבנתי (אם התקנת עם Hevanti-Setup.exe: התקינו אותו מחדש).") + \
             "\nבינתיים אפשר לנגן את ההקלטה בנגן אחר ולהשתמש בהרצאה חיה."
         return
     if SCREEN_ENABLED:
-        _ensure_packages([("PIL", "pillow")], "לשמירת השקופיות")
+        _ensure_packages([("PIL", "pillow")], "לשמירת השקפים")
     media = source if isinstance(source, Media) else video_source(source)
     if sess.stop.is_set():
         return
@@ -13774,7 +13774,7 @@ def run_recording(sess, source, lang, course=""):
                 eta = ""
                 if pct - start_pct >= 3:
                     eta = _fmt_eta((time.time() - started) * (100 - pct) / (pct - start_pct))
-                head = f"מתמלל: {pct}% {eta}".strip() if worker is not None and worker.is_alive() else "שומר שקופיות מההקלטה"
+                head = f"מתמלל: {pct}% {eta}".strip() if worker is not None and worker.is_alive() else "שומר שקפים מההקלטה"
                 show_status(f"{head} | {where}")
             else:
                 show_status(where)
@@ -13932,7 +13932,7 @@ def main():
             except Exception:
                 save_error("relaunch")
                 open_start_window(make_link(url, token), act)   # (an older copy that does not know "relaunch")
-            log(f"{PRODUCT} כבר פועל. הבאתי את החלון שלו לקדמה.")
+            log(f"{PRODUCT} כבר פועל. העברתי את החלון שלו לחזית.")
             return "forwarded"
         log("שים לב: נראה שהכלי כבר פתוח בחלון אחר (אולי גרסה ישנה). כדאי לסגור אותו - שני חלונות מתמללים פעמיים.")
     server = AppServer()
@@ -14091,7 +14091,7 @@ def run_live(sess, lang, course=""):
             if is_blocked(e) or isinstance(e, ImportError):
                 raise
             if not told:
-                log(f"לא נמצא התקן שמע פעיל ({e.__class__.__name__}). לחבר רמקולים או אוזניות - ממשיך לנסות...")
+                log(f"לא נמצא התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 told = True
             sess.stop.wait(5)
     if sess.stop.is_set():
@@ -14265,9 +14265,9 @@ def run_live(sess, lang, course=""):
     sess.closing = closing
     if yt:
         log(f"מוכן לתמלול {'באנגלית' if LANG == 'en' else 'בעברית'}. הסרטון מתנגן בנגן של הבנתי - "
-            "מה שמתנגן בו מתומלל, ושקופיות נשמרות מהחלק של הנגן במסך.")
+            "מה שמתנגן בו מתומלל, ושקפים נשמרים מהחלק של הנגן במסך.")
     else:
-        log(f"מוכן לתמלול {'באנגלית' if LANG == 'en' else 'בעברית'}{' (על כרטיס המסך)' if on_gpu else ''}. תפעיל את ההרצאה.")
+        log(f"מוכן לתמלול {'באנגלית' if LANG == 'en' else 'בעברית'}{' (על כרטיס המסך)' if on_gpu else ''}. אפשר להפעיל את ההרצאה.")
     sess.ready_at = time.time()
     with APP.lock:
         sess.ready = True
@@ -14383,7 +14383,7 @@ def run_live(sess, lang, course=""):
             save_error("live chunk")
             state["chunk_fails"] = state.get("chunk_fails", 0) + 1
             if state["chunk_fails"] <= 3 or state["chunk_fails"] % 20 == 0:
-                log(f"לא הצלחתי לתמלל קטע של ההרצאה ({ex.__class__.__name__}) - ממשיך. אם זה חוזר: לסגור תוכנות כבדות ולבדוק מקום פנוי בדיסק.")
+                log(f"לא הצלחתי לתמלל קטע של ההרצאה ({ex.__class__.__name__}) - ממשיך. אם זה חוזר: סגרו תוכנות כבדות ובדקו מקום פנוי בדיסק.")
             note("קטע לא תומלל")
             draft_clear()
             now_file.set_draft("")
@@ -14577,7 +14577,7 @@ def run_live(sess, lang, course=""):
             audio.open()
         except Exception as e:
             if not state.get("down"):
-                log(f"{reason} - אין כרגע התקן שמע פעיל ({e.__class__.__name__}). לחבר רמקולים או אוזניות - ממשיך לנסות...")
+                log(f"{reason} - אין כרגע התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 state["down"] = True
             return False
         sr, ch = audio.sr, audio.ch
@@ -14654,7 +14654,7 @@ def run_live(sess, lang, course=""):
                 # (only when nothing waits in the queue: while a slow piece is transcribed the loop does not read, so "last_audio" gets old although the sound arrives. A reconnect then threw away everything that waited - audit 12.11.2026, #1)
                 reconnect("משהו מתנגן אבל לא מגיע סאונד", False); last_reconnect = now
                 if not warned_silent and now - last_audio > 40:
-                    log("לא מגיע סאונד למרות שמשהו מתנגן. לבדוק שההרצאה לא מושתקת ושהסאונד יוצא מהרמקולים/האוזניות של המחשב.")
+                    log("לא מגיע סאונד למרות שמשהו מתנגן. בדקו שההרצאה לא מושתקת ושהסאונד יוצא מהרמקולים/האוזניות של המחשב.")
                     warned_silent = True
             elif now - last_audio > 45 and now - last_reconnect > 45 and q.qsize() == 0:
                 reconnect("בדיקה שקטה", False); last_reconnect = now
@@ -14896,7 +14896,7 @@ def uninstall():
             if gb < 0.01 or _ask(f"למחוק גם הקלטות שהורדו מקישורים או נגררו לאפליקציה, את התיקייה deleted (הרצאות שמחקת, שעוד אפשר לשחזר) ואת קבצי ה-OCR ({gb:.1f}GB, ב-{local})?"):
                 shutil.rmtree(local, ignore_errors=True)
                 show("ההקלטות שהורדו נמחקו.")
-    for d, label in ((LIB_DIR, "ההרצאות שלך (תמלולים ושקופיות)"), (OUT_DIR, "התמלולים הישנים"),
+    for d, label in ((LIB_DIR, "ההרצאות שלך (תמלולים ושקפים)"), (OUT_DIR, "התמלולים הישנים"),
                      (SCREEN_DIR, "צילומי המסך הישנים")):
         if os.path.isdir(d) and os.listdir(d):
             if _ask(f"למחוק גם את {label}? הם יימחקו לתמיד. ({d})"):
@@ -14979,7 +14979,7 @@ if __name__ == "__main__":
             show_lines(tb)
             print()
             if "Could not load any transcription model" in tb:
-                show("לא הצלחתי להוריד או לטעון את מודל התמלול. לבדוק שיש חיבור לאינטרנט ולהפעיל שוב - ההורדה ממשיכה מאיפה שעצרה.")
+                show("לא הצלחתי להוריד או לטעון את מודל התמלול. בדקו שיש חיבור לאינטרנט והפעילו שוב - ההורדה ממשיכה מאיפה שעצרה.")
         print()
         show("שגיאה. הפרטים נשמרו בקובץ error_log.txt")
         wait_key()

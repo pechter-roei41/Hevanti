@@ -102,7 +102,7 @@ with sync_playwright() as p:
     check("the fade at the top does not block clicks, and is off until the text is scrolled", pg.evaluate("""() => { const w = document.querySelector('.convwrap'), f = getComputedStyle(w, '::before');
         return f.pointerEvents === 'none' && f.opacity === '0' && f.height === '20px' && f.backgroundImage.includes('linear-gradient'); }"""))
     check("empty state: a question mark, the sentence, the small line and two example questions", pg.evaluate("""() => { const e = document.querySelector('.empty'); return !e.hidden && !!e.querySelector('svg')
-        && e.textContent.includes('שאל כל דבר על מה שנאמר בהרצאה') && e.textContent.includes('או לחץ על אחת מהשאלות האלה:')
+        && e.textContent.includes('אפשר לשאול כל דבר על מה שנאמר בהרצאה') && e.textContent.includes('או לבחור שאלה:')
         && [...e.querySelectorAll('.ex button')].map(b => b.textContent).join('|') === 'מה הנושא המרכזי עד עכשיו?|תסביר שוב את מה שנאמר עכשיו'; }"""))
     check("empty state is in the middle of the area", pg.evaluate("""() => { const e = document.querySelector('.empty').getBoundingClientRect(), c = document.querySelector('.convwrap').getBoundingClientRect(); return Math.abs((e.top + e.bottom) / 2 - (c.top + c.bottom) / 2) < 30; }"""))
     check("the small window's transparency starts at 80%", L.mini_opacity() == 80, L.mini_opacity())
