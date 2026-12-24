@@ -122,7 +122,10 @@ check("no half-written file is left anywhere", not leftovers(TMP), leftovers(TMP
 # ---------------------------------------------------------------------------------------------------------------- the cloud copy
 C = "פיזיקה 1"
 L.create_course(C)
-m = L.Mirror()
+# One writer, as in the app: set_mirror() works on this copy, and its thread is not started (the test calls write_now itself). With the
+# app's own thread running as well, both wrote the same עכשיו.txt.tmp at once and one of them lost its write (24.12.2026).
+m = L.MIRROR = L.Mirror()
+m.start = lambda: None
 m.now_changed(C)
 m.lectures_changed(C)
 check("cloud off: nothing is queued", not m.due and not m.full_due)
