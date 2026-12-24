@@ -1,6 +1,6 @@
 ---
 name: Hevanti (הבנתי)
-description: A lecture companion in two looks while it is being redesigned. Home, my courses and a saved lecture are drawn by time (white ground, a pale green band, the lecture as a time axis); the other screens are still the open notebook (cream paper, white cards). One green action, yellow only for marks.
+description: A lecture companion drawn by time. The app has a cream ground, a pale green band on top, lines instead of cards, and the lecture as a time axis; the small windows (floating window, quick start, player) keep the older open-notebook look (cream paper, white cards). One green action, yellow only for marks.
 colors:
   paper: "#F6F3E9"
   sheet: "#FFFFFF"
@@ -30,12 +30,13 @@ colors:
   night-highlighter: "#E8C547"
   night-recording: "#FF7A63"
   night-mark-line: "#594E25"
-  axis-ground: "#FFFFFF"
-  axis-sunk: "#EEF1F4"
-  axis-ink: "#14202B"
-  axis-muted: "#4D5B68"
-  axis-line: "#DBE1E6"
-  axis-edge: "#7F8D9A"
+  axis-ground: "#F6F3E9"
+  axis-surface: "#FFFFFF"
+  axis-sunk: "#ECE7D8"
+  axis-ink: "#17261F"
+  axis-muted: "#56625B"
+  axis-line: "#DDD7C4"
+  axis-edge: "#857F6B"
   axis-head: "#DCEBDF"
   axis-track: "#BFD9C9"
   axis-tick: "#1B6E4B"
@@ -122,14 +123,14 @@ components:
 
 ## Two Looks
 
-Since 24.12.2026 the app is being redesigned in stages, so two looks live side by side:
+The app was redesigned on 24.12.2026; the small windows were left as they were, so there are two looks:
 
 | Look | Where | Section |
 |---|---|---|
-| **The time axis** | home, my courses, a saved lecture (`html[data-look="axis"]`, set by `show()` in `app.html`) | "The Time Axis" |
-| **The open notebook** | every other screen of the app, the floating window, the quick-start window, the player | everything else |
+| **The time axis** | the whole app (`app.html`) | "The Time Axis" |
+| **The open notebook** | the floating window (`mini.html`, and `body.pipbody` in `app.html`, the one the browser opens), the quick-start window (`quick.html`), the player (`player.html`) | everything else |
 
-Shared by both, and not up for change: the logo, Board Green, yellow for the ★ mark only, the two fonts, Hebrew right to left, the dark theme, the accessibility options, one solid green per screen. Where the two disagree (ground, cards, corners, sizes, spacing), "The Time Axis" wins on its three screens. A screen that moves to the new look moves whole, in one change with this file.
+Shared by both, and not up for change: the logo, Board Green, yellow for the ★ mark only, the two fonts, Hebrew right to left, the dark theme, the accessibility options, one solid green per screen. The sections after "The Time Axis" also say how parts of the app behave; that holds, but where they disagree with it on how the app looks (ground, cards, corners, sizes, selected states), "The Time Axis" wins.
 
 ## The Time Axis
 
@@ -143,20 +144,26 @@ Shared by both, and not up for change: the logo, Board Green, yellow for the ★
 - **The band** (`timeBand`) is the same drawing at 10 px, a picture only: in the week and in the ledger. In the ledger its width is the length of the lecture against the longest one in the library.
 
 ### Colour
-White ground and cool greys, so slides and yellow marks are the only colourful things on the page.
-- **Axis Ground** (#FFFFFF, night #14181C), **Axis Sunk** (#EEF1F4, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#14202B, night #EAEFF3), **Axis Muted** (#4D5B68, night #A6B2BD), **Axis Line** (#DBE1E6, night #2F3840: rules between rows), **Axis Edge** (#7F8D9A, night #6E7B87: the edge of a field or a choice group, at least 3:1).
+Cream ground and warm greys by day, the same as the small windows (Roei, 24.12.2026: a white ground was tried first and felt less like Hevanti). Slides and yellow marks stay the only colourful things on the page. The night is a neutral blue-grey.
+- **Axis Ground** (#F6F3E9, night #14181C), **Axis Surface** (#FFFFFF, night #1C2227: only what floats over the page, such as a dialog, a menu or the pointing card, and small raised things such as a shortcut key), **Axis Sunk** (#ECE7D8, night #272E35: the slots of the week, quiet buttons), **Axis Ink** (#17261F, night #EAEFF3), **Axis Muted** (#56625B, night #A6B2BD), **Axis Line** (#DDD7C4, night #2F3840: rules between rows), **Axis Edge** (#857F6B, night #6E7B87: the edge of a field or a choice group, at least 3:1).
 - **Axis Head** (#DCEBDF, night #1D3228): the band across the top. The current tab is a piece of the ground colour in it.
 - **Axis Track** and **Axis Tick** (#BFD9C9 and Board Green, night #2F5241 and #7FDDB4): the axis itself.
 - A line opened from a mark or a search is Board Green Soft here, not the pale yellow of the Now Line: yellow is only the ★.
 
 ### Layout and shape
-- One column, at most 1320 px, 32 px at the sides (14 px on a narrow window). Sections are 30 px apart on home.
-- **Lines, not cards.** Parts are divided by a 1 px rule; nothing sits in a rounded box. Corners are 4 px, on controls and slots only. No shadow except on what floats (the pointing card, a menu, a dialog).
+- At most 1320 px wide, 32 px at the sides (14 px on a narrow window). Sections are 30 px apart on home.
+- **Lines, not cards.** Parts are divided by a 1 px rule; nothing sits in a rounded box, except a dialog. Corners are 4 px, on controls and slots only. No shadow except on what floats (the pointing card, a menu, a dialog).
 - Page title 28 px Secular One; section titles 18 px, 800; text 16 px; the transcript stays 17 px.
 - **Home, a regular day:** the title with its two ghost buttons; "להמשיך מאיפה שעצרת" with the lecture's name (Secular One 26 px, a press opens its first mark), the axis, and the one solid green ("לעבור על הסימונים ←", or "פתיחה" when it has no marks); "הרצאות אחרונות" as a week of a timetable; the courses as rows.
 - **The week:** Sunday to Thursday, with Friday and Saturday only when they have a lecture. This week, and while it is still empty the last week that has lectures; the title says which ("השבוע", "השבוע הקודם", "השבוע של 29.11"). Below 720 px the days go one under the other and empty days are left out.
 - **My courses, the ledger:** the course's name at the right, its lectures as rows: date, name, band, actions. All the row's buttons are ghost; the solid green is "לדף הקורס" when one course is chosen.
 - **A saved lecture:** the axis, the tabs, and in "ההרצאה" the transcript beside a 340 px column with the question, the summary and the line about the AI app. Below 1000 px it is one column and the transcript is folded, as before.
+- **Selected is one shape:** Board Green Soft with ink and 800, for a tab, a course filter and a settings part. (The top tabs are the exception: a piece of the ground in the green band. A small choice such as the language also has a green ring.) Tabs that belong together are one strip with an Axis Edge outline: a saved lecture, a course, the course filter.
+- **A lecture that runs:** the title with its actions, then the transcript over the whole width; the side column (340 px: question, last picture, what is photographed) opens beside it, its parts divided by lines. "מקליט" is a red outline on the ground colour, never a red tint on the green band.
+- **YouTube:** the player and the question in the wide column, the transcript beside them. The bar under the player is what was already transcribed, in Board Green on Axis Track; it runs left to right, as the player does.
+- **A course:** a strip of three tabs; the lectures are the ledger's rows with their bands. In "סימונים" the solid green is "הסבר לכל הרגעים", in "סילבוס ומילון" it is "שמירה"; the others there are ghosts.
+- **Settings:** the parts at the side, the chosen one beside them, at most 860 px wide, its sections divided by lines.
+- **The first time:** the steps at the right, and beside them the video and what stays on the computer.
 
 ## Overview
 
@@ -272,7 +279,7 @@ Sunk Paper pills with muted text. The recording pill is tinted red with a pulsin
 A pill-shaped top bar on a Sheet: logo and name on the right, tabs (בית, הקורסים שלי, איך משתמשים, הגדרות) in the middle, theme switch and status pills on the left. The current tab is a Sunk Paper pill with 800 weight. Below 700px the tabs wrap onto their own row.
 
 
-**Selected states have two shapes (design round 3; on the time-axis screens see there).** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
+**Selected states have two shapes (design round 3; the small windows. In the app see "The Time Axis").** "Where am I" (the top tabs, the settings menu, the course and lecture tabs) is a Sunk Paper pill or panel with Ink and weight 800. "A choice inside a group" (the course filter, a segmented control, the kind of lecture, a suggested term) is Green Soft with Ink, a green edge and weight 800. Neither is ever solid green or solid ink, because solid green is the one action of the screen.
 
 ### The Saved Lecture
 Its tabs: "ההרצאה" (a free question on the lecture and the whole transcript, plus a summary saved before 2.29), "הסימונים שלי" and, when there are questions, "שאלות ותשובות". There are no study cards since 6.12.2026: one muted line above the folds says that a summary, a mock exam or a formula sheet is made in the student's own AI app through the connection, with a "איך מחברים" link. The student's marks are in one place only, the "הסימונים שלי" tab: a row per mark with "בתמלול" and "הסבר" ghost buttons and one "הסבר לכל הרגעים" on top (a long lecture inside Hevanti asks once more before it spends the free quota: the first press shows the warning under the button, the second press goes). The first-time settings tip shows on the home page only.
@@ -316,7 +323,7 @@ One mark, everywhere: a green bubble with a short tail at its lower right and th
 ### Do:
 - **Do** keep one solid-green action per screen and make every other action a ghost button or a text link.
 - **Do** design right-to-left first: empty boxes start at the right and shortcut keys are isolated left-to-right.
-- **Do** use Hairline `#DDD7C4` (night `#3E3A2E`) for every card edge and divider of the notebook, and Axis Line on the time-axis screens.
+- **Do** use Hairline `#DDD7C4` (night `#3E3A2E`) for every card edge and divider of the notebook, and Axis Line in the app.
 - **Do** keep muted text at 4.5:1 or better on every surface, in both themes.
 - **Do** draw icons as 2px-stroke line icons and keep the logo identical at every size.
 - **Do** show a missing state with its fix: no key is the home page's "בואו נתחיל" state with "יצירת מפתח והדבקה" (and "חסר מפתח" in the top bar), "יש כרטיס NVIDIA" is a bar with an install button.

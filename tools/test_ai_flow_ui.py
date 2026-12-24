@@ -429,7 +429,7 @@ with sync_playwright() as p:
     reset()
     MODE["stream"] = "ok"
     sp.click("#sumLive button.again")
-    sp.wait_for_function("document.querySelector('#sumLive').textContent === ''", timeout=15000)
+    sp.wait_for_function("document.querySelector('#sumLive').textContent === '' && !document.querySelector('#sumGo').textContent.includes('עצירה')", timeout=15000)   # (the text is empty also at the start of the run: wait for its end)
     # through a subscription: its name and its limit, not Gemini's quota; sound still waiting to be transcribed is said
     sp.evaluate("""() => { clearInterval(window.__none); app.math = Object.assign({}, app.math, {cli_ok: true, via: 'claude', cli_apps: {claude: {name: 'Claude'}}, ask: true}); app.catchup = {left_s: 120}; drawSumGo(); }""")
     s = sp.evaluate(SUM)

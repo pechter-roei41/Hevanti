@@ -57,6 +57,13 @@ VAR_TO_TOKEN = {
     "--accent": ("board-green", "night-green"), "--accent-soft": ("board-green-soft", "night-green-soft"),
     "--rec": ("recording-red", "night-recording"), "--mark-line": ("mark-line", "night-mark-line"), "--warn-bg": ("caution-paper", None), "--warn-fg": ("caution-ink", None),
 }
+# the app (app.html) has the time-axis look; the floating window, the quick-start window and the player keep the notebook colours above
+APP_VAR_TO_TOKEN = dict(VAR_TO_TOKEN, **{
+    "--bg": ("axis-ground", "night-axis-ground"), "--surface": ("axis-surface", "night-axis-surface"), "--sunk": ("axis-sunk", "night-axis-sunk"),
+    "--fg": ("axis-ink", "night-axis-ink"), "--muted": ("axis-muted", "night-axis-muted"), "--line": ("axis-line", "night-axis-line"),
+    "--edge": ("axis-edge", "night-axis-edge"), "--head": ("axis-head", "night-axis-head"), "--track": ("axis-track", "night-axis-track"),
+    "--tick": ("axis-tick", "night-axis-tick"), "--now": ("board-green-soft", "night-green-soft"), "--now-ink": ("axis-ink", "night-axis-ink"),
+})
 
 
 if __name__ == "__main__":

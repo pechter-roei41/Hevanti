@@ -936,13 +936,13 @@ with sync_playwright() as p:
     pg.reload()   # (the library is read when the page opens: the lectures above were made after it)
     pg.wait_for_function("document.querySelectorAll('#cLib li').length === 2", timeout=8000)
     pg.wait_for_timeout(600)
-    meta = pg.evaluate("[...document.querySelectorAll('#cLib li')].map(li => [li.querySelector('.t').textContent, li.querySelector('.m').textContent])")
+    meta = pg.evaluate("[...document.querySelectorAll('#cLib li')].map(li => [li.querySelector('.t').textContent, li.querySelector('.m').textContent, li.querySelector('.ld').textContent])")
     auto = [m for m in meta if m[0].startswith("הרצאה 02.11.2026")]
     named = [m for m in meta if m[0] == "מבוא לגבולות"]
     check("a lecture whose title is its date and time: the line under it has only the length (not the date and time again, not the language, not the lines)",
           len(auto) == 1 and auto[0][1] == "אורך 00:00:05", meta)
-    check("a lecture with a name of its own: the date in one format (09.11.2026), the length, the slides - and no time, language or lines",
-          len(named) == 1 and named[0][1] == "09.11.2026 · אורך 00:00:05 · שני שקפים", meta)
+    check("a lecture with a name of its own: the date in its own column (09.11), the length, the slides - and no time, language or lines",
+          len(named) == 1 and named[0][1] == "אורך 00:00:05 · שני שקפים" and named[0][2] == "09.11", meta)
     check("the line under a lecture has no ISO date and no 'lines'", all("2026-" not in m[1] and "שורה" not in m[1] and "עברית" not in m[1] for m in meta), meta)
     check("the course page: 'two lectures', not '2 lectures'", "שתי הרצאות" in pg.inner_text("#cSub") and "שתי הרצאות" in pg.inner_text("#ctLec"), (pg.inner_text("#cSub"), pg.inner_text("#ctLec")))
     check("the summary line is built from the same list as the lectures (and is not 'no lectures' above a list)",
