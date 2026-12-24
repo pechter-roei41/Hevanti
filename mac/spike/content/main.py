@@ -35,16 +35,16 @@ def finish(**r):
 
 def permissions():
     """What macOS says about this app, without opening any prompt (0 allowed, 1 refused, 2 not asked yet)."""
-    import objc
     import Quartz
-    from Foundation import NSString
+    cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+    cf.CFStringCreateWithCString.restype = ctypes.c_void_p
     tcc = ctypes.CDLL("/System/Library/PrivateFrameworks/TCC.framework/TCC")
     tcc.TCCAccessPreflight.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
     tcc.TCCAccessPreflight.restype = ctypes.c_int
     out = {"screen": bool(Quartz.CGPreflightScreenCaptureAccess())}
     for short, name in (("screen_tcc", "kTCCServiceScreenCapture"), ("audio_tcc", "kTCCServiceAudioCapture")):
-        s = NSString.stringWithString_(name)
-        out[short] = tcc.TCCAccessPreflight(objc.pyobjc_id(s), None)
+        out[short] = tcc.TCCAccessPreflight(cf.CFStringCreateWithCString(None, name.encode(), 0x08000100), None)
     return out
 
 

@@ -443,29 +443,37 @@ def check9():
     time.sleep(2)
     sh("open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security")
     time.sleep(8)
-    picture("9b-settings")
-    press = '''tell application "System Events" to tell process "System Settings"
- set found to "not found"
+    picture("9b-settings-open-anyway")
+    # System Settings gives its buttons no plain name, so every attribute is looked at
+    find = '''tell application "System Events" to tell process "System Settings"
+ set report to ""
  repeat with e in (entire contents of window 1)
   try
-   if (role of e is "AXButton") and ((name of e contains "Open Anyway") or (description of e contains "Open Anyway")) then
-    perform action "AXScrollToVisible" of e
-    set found to "found"
-    exit repeat
+   if role of e is "AXButton" then
+    set t to ""
+    repeat with a in {"AXTitle", "AXDescription", "AXValue", "AXHelp", "AXIdentifier"}
+     try
+      set t to t & "|" & (value of attribute a of e)
+     end try
+    end repeat
+    set {x, y} to position of e
+    set {w, h} to size of e
+    set report to report & t & " @ " & x & "," & y & "," & w & "," & h & linefeed
    end if
   end try
  end repeat
- return found
+ return report
 end tell'''
-    found = osa(press, 60)[1]
-    time.sleep(1)
-    picture("9c-settings-open-anyway")
-    clicked = osa(press.replace('perform action "AXScrollToVisible" of e', "click e"), 60)[1]
-    time.sleep(4)
+    found = osa(find, 60)[1]
+    (RESULTS / "9-settings-buttons.txt").write_text(found, encoding="utf-8")
+    line = next((x for x in found.splitlines() if "Open Anyway" in x or "OpenAnyway" in x), None)
+    where = [int(float(v)) for v in line.rsplit("@", 1)[1].split(",")] if line else [745, 401, 107, 24]   # seen on macOS 27, 1024x768
+    clicked = osa(f'tell application "System Events" to click at {{{where[0] + where[2] // 2}, {where[1] + where[3] // 2}}}')
+    time.sleep(5)
     picture("9d-after-open-anyway")
     texts["second"] = dialog_text("CoreServicesUIAgent")
     record(9, "first open after a download", "see pictures" if "enabled" in status and not ran else "failed" if "enabled" in status
-           else "not tested", gatekeeper=status, verdict=verdict, ran_without_asking=ran, buttons=buttons, open_anyway=[found, clicked],
+           else "not tested", gatekeeper=status, verdict=verdict, ran_without_asking=ran, buttons=buttons, open_anyway=[line, where, clicked],
            texts=texts)
     kill(out)
 
