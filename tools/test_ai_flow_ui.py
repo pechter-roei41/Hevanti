@@ -1,7 +1,6 @@
 """The page's side of the question flow, in a real browser: the answer is written under the question, and when Gemini's free quota
-is used up the page says so and offers the student's own AI apps (ChatGPT, Gemini, Claude) with the same question, the one used
-last first - in the app's ask box and in the floating window. Against a made-up Gemini on this computer; the AI sites are not
-opened for real. Needs Playwright and Edge or Chrome; skips when missing. To use another Chromium: HEVANTI_TEST_CHROMIUM=<path>.
+is used up the page says so and offers to connect a subscription - in the app's ask box and in the floating window. Against a
+made-up Gemini on this computer. Needs Playwright and Edge or Chrome; skips when missing. To use another Chromium: HEVANTI_TEST_CHROMIUM=<path>.
   python3 tools/test_ai_flow_ui.py"""
 import json
 import time
@@ -107,7 +106,6 @@ L.save_settings(math={"key": L.keep_secret("AQ.fake"), "ask": True})
 reader = L.math_reader()
 # No AI app counts as installed: on a computer that has Claude Desktop (this one) the page opens the app and not a window, the test waits for a
 # window that never comes - and the test would start the real app. (Found 12.11.2026: it failed only on that computer.)
-L._AI_APPS.update(ids={}, at=time.time() + 10 ** 9, busy=False)
 L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
 srv = L.AppServer()
 assert srv.start()
@@ -138,7 +136,7 @@ with sync_playwright() as p:
     if b is None:
         import _browser
         _browser.skip_or_fail("no browser for Playwright")
-    ctx = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL", permissions=["clipboard-read", "clipboard-write"])
+    ctx = b.new_context(viewport={"width": 1100, "height": 900}, locale="he-IL")
     # the AI sites are not opened for real: whatever is not this computer gets an empty page
     ctx.route(re.compile(r"^https?://(?!127\.0\.0\.1)"), lambda r: r.fulfill(status=200, content_type="text/html", body="<html></html>"))
 
@@ -150,21 +148,19 @@ with sync_playwright() as p:
         pg.goto(url + path)
         pg.wait_for_timeout(1200)
         pg.evaluate("document.querySelectorAll('.modal').forEach(m => { m.hidden = true })")
-        pg.evaluate("localStorage.removeItem('bzm.ai')")
         return pg
 
     # ---------------------------------------------------------------- the app's ask box
     pg = page()
     pg.evaluate("""() => { window.__d = document.createElement('div'); document.body.appendChild(window.__d);
       window.__a = BZMAsk.mount(window.__d, {context: q => 'הקשר מההרצאה: ' + q, toast() {}}); BZMAsk.setBuiltin(true); }""")
-    alt = "() => [...__d.querySelectorAll('.alt-box .ais button')].map(b => b.textContent)"
 
     reset()
     MODE["stream"] = "ok"
     pg.evaluate("__a.askHere('מה זה גבול?')")
     ans = pg.evaluate("[...__d.querySelectorAll('.qa .a')].map(x => x.textContent)")
     check("an answer is written under the question", ans == ["שלום לכולם"], ans)
-    check("...and no other AI is offered", pg.evaluate("__d.querySelectorAll('.alt-box').length") == 0)
+    check("...and nothing else is offered", pg.evaluate("__d.querySelectorAll('.alt-box').length") == 0)
 
     reset()
     MODE["stream"] = "quota-min"
@@ -172,30 +168,23 @@ with sync_playwright() as p:
     err = pg.evaluate("[...__d.querySelectorAll('.qa.err .a')].map(x => x.textContent)")
     check("the quota is used up: the page says so", len(err) == 1 and "מכסה" in err[0], err)
     box = pg.evaluate("(__d.querySelector('.alt-box') || {}).textContent || ''")
-    check("...and offers to go on in another AI app, with the same question and context",
-          "להמשיך עכשיו באפליקציית AI אחרת" in box and "עוד כ-" in box and "שניות" in box, box)
-    check("...ChatGPT, Gemini and Claude", pg.evaluate(alt) == ["ChatGPT", "Gemini", "Claude"], pg.evaluate(alt))
-    with pg.expect_popup() as pop:
-        pg.click(".alt-box .ais button:has-text('Claude')")
-    popup = pop.value
-    pg.wait_for_timeout(500)
-    copied = pg.evaluate("navigator.clipboard.readText()")
-    check("a click copies the question with its context", copied == "הקשר מההרצאה: מה זה גבול?", copied)
-    check("...and opens that AI", popup.url.startswith("https://claude.ai/"), popup.url)
-    check("...and Hevanti remembers it was the last one used", pg.evaluate("localStorage.getItem('bzm.ai')") == "claude")
-    popup.close()
-
-    reset()
-    pg.evaluate("__a.askHere('שאלה נוספת')")
-    names = pg.evaluate("[...[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box .ais button')].map(b => b.textContent)")
-    last_cls = pg.evaluate("[...__d.querySelectorAll('.qa')].pop().querySelector('.alt-box .ais button').className")
-    check("the next time the AI used last is first", names[:1] == ["Claude"] and "last" in last_cls, (names, last_cls))
+    check("...and offers to connect a subscription, says how long until the quota is back, and sends nobody to another app",
+          "לחבר אותו" in box and "עוד כ-" in box and "שניות" in box and pg.evaluate("[...__d.querySelectorAll('.alt-box button')].map(b => b.textContent)") == ["לחיבור מנוי", "נסו שוב"], box)
+    pg.click(".alt-box button")
+    pg.wait_for_timeout(300)
+    check("...the button opens the settings on the choice of how Hevanti answers", pg.evaluate("location.hash") == "#settings" and pg.is_visible("#viaBox"), pg.evaluate("location.hash"))
+    check("...and the same question can be sent again after connecting", pg.evaluate("__d.querySelectorAll('.qa button.again').length") == 1)
+    pg.evaluate("BZMAsk.setWho({cli_ok: true, via: 'claude', cli_apps: {claude: {name: 'Claude'}}})")
+    pg.evaluate("__a.askHere('שאלה דרך מנוי')")
+    sub = pg.evaluate("[...[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box *')].map(e => e.textContent).join('|')")
+    check("a subscription at its limit: a Gemini key is offered, not a subscription", "לחיבור מפתח Gemini" in sub and "לחיבור מנוי" not in sub, sub)
+    pg.evaluate("BZMAsk.setWho({})")
 
     reset()
     MODE["stream"] = "quota-day"
     pg.evaluate("__a.askHere('עוד שאלה')")
     box = pg.evaluate("[...__d.querySelectorAll('.alt-box')].pop().textContent")
-    check("the day's quota: it says it is for today, not for a moment", "של היום נגמרה" in box and "שניות" not in box, box)
+    check("the day's quota: a subscription is offered, with no count of seconds", "לחבר אותו" in box and "שניות" not in box, box)
 
     reset()
     MODE["stream"] = "503"
@@ -204,7 +193,7 @@ with sync_playwright() as p:
     err = pg.evaluate("[...__d.querySelectorAll('.qa.err .a')].pop().textContent")
     check("Gemini busy (not the quota): the page says so", "עמוס" in err, err)
     # (asking again drops the earlier failed blocks, with their offers: 17.12.2026 - so the new block itself is what is checked)
-    check("...and offers no other AI (it is not the quota)", pg.evaluate("[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box').length") == 0, before)
+    check("...and offers no subscription (it is not the quota)", pg.evaluate("[...__d.querySelectorAll('.qa')].pop().querySelectorAll('.alt-box').length") == 0, before)
     AGAIN = "[...__d.querySelectorAll('.qa')].pop().querySelectorAll('button.again').length"
     check("...and a button asks the same question again (24.12.2026)", pg.evaluate(AGAIN) == 1)
     reset()
@@ -238,26 +227,14 @@ with sync_playwright() as p:
     check("the ask box: no script errors", pg.errs == [], pg.errs)
 
     # ---------------------------------------------------------------- the floating window
-    # It does not keep the lecture: what is copied to ChatGPT / Gemini / Claude is asked from Hevanti (/api/mini_context) - the
-    # question with the last minutes, the same text the lecture page copies. (The text itself is tested in test_ai_flow.py; here
-    # the page's side: what it asks for, and what lands in the clipboard.)
-    mini_state = {"ask": True, "ctx": "ok"}
-    ctx_asked = []
+    mini_state = {"ask": True}
 
     def mini_app(route):   # (the window follows what Hevanti says: a lecture is running, and "answer here" is on or off)
         resp = route.fetch()
         d = resp.json()
         d["session"] = {"kind": "live", "done": False, "course": "פיזיקה"}
-        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"], external=bool(mini_state.get("external")))
+        d["math"] = dict(d.get("math") or {}, ask=mini_state["ask"])
         route.fulfill(response=resp, body=json.dumps(d))
-
-    def mini_ctx(route):
-        body = json.loads(route.request.post_data or "{}")
-        ctx_asked.append(body)
-        if mini_state["ctx"] == "down":
-            return route.fulfill(status=500, content_type="application/json", body="{}")
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(
-            {"context": f"הקשר מההרצאה ({body.get('minutes') or 5} דקות): [00:01:02] המרצה אמר שהנגזרת היא קצב שינוי\nהשאלה שלי: {body.get('question')}"}))
 
     reset()
     MODE["stream"] = "quota-min"
@@ -267,87 +244,22 @@ with sync_playwright() as p:
     mini.on("request", lambda r: mini.cmds.append(r.post_data) if r.url.endswith("/api/cmd") and r.post_data else None)
     mini.on("request", lambda r: mini.asks.append(r.url) if r.url.endswith("/api/ask") else None)
     mini.route("**/api/app*", mini_app)
-    mini.route("**/api/mini_context", mini_ctx)
     mini.goto(url + "/mini")
-    mini.evaluate("localStorage.removeItem('bzm.ai')")
     mini.wait_for_selector("textarea")
     mini.wait_for_function("[...document.querySelectorAll('button.here')].some(b => !b.hidden && b.getAttribute('aria-label') === 'שליחה')", timeout=8000)
 
-    def last_alt():
-        return "[...document.querySelectorAll('.alt-box')].pop()"
-
-    # a typed question; the quota is used up; the student goes on in ChatGPT
+    # a typed question; the quota is used up; the student connects a subscription
     mini.fill("textarea", "שאלה מהחלון הצף")
     mini.press("textarea", "Enter")
     mini.wait_for_selector(".alt-box", timeout=15000)
-    check("floating window: the quota is used up - it offers the AI apps too",
-          mini.evaluate(f"[...{last_alt()}.querySelectorAll('.ais button')].map(b => b.textContent)") == ["ChatGPT", "Gemini", "Claude"])
-    with mini.expect_popup() as pop:
-        mini.click(".alt-box .ais button:has-text('ChatGPT')")
-    pop.value.close()
-    mini.wait_for_timeout(1200)
-    copied = mini.evaluate("navigator.clipboard.readText()")
-    check("floating window: the copy asks Hevanti for the question with the last minutes (the question, over the usual minutes)",
-          ctx_asked and ctx_asked[-1] == {"question": "שאלה מהחלון הצף", "minutes": 0}, ctx_asked)
-    check("floating window: what is copied is the question WITH the lecture's last minutes, not the bare question",
-          "[00:01:02] המרצה אמר שהנגזרת היא קצב שינוי" in copied and copied.endswith("השאלה שלי: שאלה מהחלון הצף"), copied)
-    check("floating window: it goes away so the AI's window is not opened behind it",
-          any('"hide_mini"' in (c or "") for c in mini.cmds), mini.cmds)
-
-    # "what I missed" (7 minutes), the quota again: the copy has those minutes
-    reset()
-    del ctx_asked[:]
-    mini.wait_for_selector("#miss button[data-m='7']", state="visible", timeout=10000)
-    mini.evaluate("document.querySelectorAll('.alt-box').forEach(b => b.dataset.old = '1')")   # (a new failure replaces the old block: wait for a new offer)
-    mini.click("#miss button[data-m='7']")
-    mini.wait_for_function("document.querySelector('.alt-box:not([data-old])')", timeout=15000)
-    with mini.expect_popup() as pop:
-        mini.evaluate(f"{last_alt()}.querySelector('.ais button:nth-child(2)').click()")
-    pop.value.close()
-    mini.wait_for_timeout(1200)
-    copied = mini.evaluate("navigator.clipboard.readText()")
-    check("floating window: 'what I missed' (7): the copy asks for those 7 minutes", ctx_asked and ctx_asked[-1].get("minutes") == 7, ctx_asked)
-    check("floating window: ...and what is copied is that text", copied.startswith("הקשר מההרצאה (7 דקות)") and "[00:01:02]" in copied, copied)
-
-    # no key, and copying to another AI turned on in the settings (off by default since 13.12.2026): the copy buttons carry the minutes too
-    mini_state["ask"], mini_state["external"] = False, True
-    del ctx_asked[:]
-    mini.evaluate("pollApp()")
-    mini.wait_for_selector("button[data-ai=claude]", state="visible", timeout=10000)
-    mini.fill("textarea", "מה זה אינטגרל?")
-    asks_before = len(mini.asks)
-    with mini.expect_popup() as pop:
-        mini.click("button[data-ai=claude]")
-    pop.value.close()
-    mini.wait_for_timeout(1200)
-    copied = mini.evaluate("navigator.clipboard.readText()")
-    check("floating window without a key: the copy button also copies the question with the last minutes",
-          "[00:01:02]" in copied and copied.endswith("השאלה שלי: מה זה אינטגרל?") and ctx_asked[-1] == {"question": "מה זה אינטגרל?", "minutes": 0}, (copied, ctx_asked))
-    check("floating window: copying sends nothing to Gemini or anywhere (no /api/ask for the copy buttons)", len(mini.asks) == asks_before, mini.asks)
-
-    # the same, with nothing made up: the window talks to the real Hevanti (the address, the page's header, the shape of the answer)
-    mini.unroute("**/api/mini_context")
-    mini.fill("textarea", "שאלה אמיתית")
-    with mini.expect_popup() as pop:
-        mini.click("button[data-ai=claude]")
-    pop.value.close()
-    mini.wait_for_timeout(1200)
-    copied = mini.evaluate("navigator.clipboard.readText()")
-    check("floating window, the real Hevanti: the copy is Hevanti's text (the hint, the question) and not the bare question",
-          copied.endswith("השאלה שלי: שאלה אמיתית") and "לענות בעברית" in copied and copied != "שאלה אמיתית", copied)
-    mini.route("**/api/mini_context", mini_ctx)
-
-    # Hevanti cannot give the context: the question is still copied (a copy never fails for that)
-    mini_state["ctx"] = "down"
-    mini.fill("textarea", "שאלה בלי הקשר")
-    with mini.expect_popup() as pop:
-        mini.click("button[data-ai=gemini]")
-    pop.value.close()
-    mini.wait_for_timeout(1200)
-    check("floating window: if the context cannot be had, the bare question is still copied", mini.evaluate("navigator.clipboard.readText()") == "שאלה בלי הקשר")
-    toast_txt = mini.evaluate("document.querySelector('#toast').textContent")
-    check("...and the student is told, in words, that only the question was copied (the docs say the lecture comes with it)",
-          toast_txt.startswith("לא הצלחתי לצרף את ההרצאה, הועתקה רק השאלה."), toast_txt)
+    names = mini.evaluate("[...document.querySelectorAll('.alt-box button')].map(b => b.textContent)")
+    check("floating window: the quota is used up - it offers to connect a subscription, and nothing else", names == ["לחיבור מנוי", "נסו שוב"], names)
+    if os.environ.get("ASK_SHOTS"):
+        mini.screenshot(path=os.path.join(os.environ["ASK_SHOTS"], "mini-quota.png"))
+    mini.click(".alt-box button")
+    mini.wait_for_timeout(500)
+    check("floating window: the button opens the app on the settings, and the window steps aside",
+          any('"open_settings"' in (c or "") for c in mini.cmds) and any('"hide_mini"' in (c or "") for c in mini.cmds), mini.cmds)
     check("floating window: no script errors", mini.errs == [], mini.errs)
 
     # ---------------------------------------------------------------- "סיכום ההרצאה" in a saved lecture (24.12.2026)
@@ -417,14 +329,14 @@ with sync_playwright() as p:
     sp.wait_for_selector("#sumLive .alt-box", timeout=15000)
     s = sp.evaluate(SUM)
     shot("sum-3-quota")
-    check("the quota ran out: said in the card, another AI app is offered, and the summary from before stays",
-          "של היום נגמרה" in s["live"] and s["other"] == 1 and "שלום לכולם" in s["text"] and "שלום לכולם" in open(summ, encoding="utf-8").read(), s)
+    check("the quota ran out: said in the card, a subscription is offered, and the summary from before stays",
+          "נגמרה להיום" in s["live"] and "לחיבור מנוי" in s["live"] and s["other"] == 1 and "שלום לכולם" in s["text"] and "שלום לכולם" in open(summ, encoding="utf-8").read(), s)
     check("...and the light model was not asked to summarize", HIT and not any("lite" in m for m in HIT), HIT)
     # a cut summary: a button to try again, and the saved one is not replaced
     reset()
     MODE["stream"] = "cut"
     sp.evaluate("document.querySelector('#sumGo').click()")
-    sp.wait_for_selector("#sumLive button.again", timeout=15000)
+    sp.wait_for_function("(() => { const l = document.querySelector('#sumLive'); return l.textContent.includes('נקטעה') && l.querySelector('button.again'); })()", timeout=15000)   # (the quota's message had a button of its own)
     check("a cut summary: 'try again', and the saved one is not replaced", "שלום לכולם" in open(summ, encoding="utf-8").read() and "שלום לכולם" in sp.evaluate(SUM)["text"])
     reset()
     MODE["stream"] = "ok"

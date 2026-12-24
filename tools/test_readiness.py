@@ -98,7 +98,7 @@ def launch(p):
 
 
 STUDY = """() => { const q = s => document.querySelector(s); const shown = e => !!e && !e.hidden && e.getClientRects().length > 0;
-  return {cards: document.querySelectorAll('[data-study], .tile').length, line: shown(q('#studyLine')), ask: q('#pastAskFold').open}; }"""
+  return {cards: document.querySelectorAll('[data-study], .tile').length, ask: q('#pastAskFold').open}; }"""
 
 with sync_playwright() as p:
     b = launch(p)
@@ -127,10 +127,10 @@ with sync_playwright() as p:
         pg.wait_for_timeout(300)
         return pg.evaluate(STUDY)
 
-    # 2. the study cards were removed (6.12.2026): no lecture shows them, every lecture shows the line about the AI app
+    # 2. the study cards were removed (6.12.2026): no lecture shows them
     for name in ("ריקה", "קצרה", "ארוכה"):
         s = open_lecture(name)
-        check(f"lecture '{name}': no study cards, and the line about the AI app", s["cards"] == 0 and s["line"], s)
+        check(f"lecture '{name}': no study cards", s["cards"] == 0, s)
         check(f"lecture '{name}': the free question is open (the tab's main action since the cards left)", s["ask"], s)
 
     # 3. no doubled lecture title

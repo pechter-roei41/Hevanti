@@ -1,18 +1,8 @@
 // Hevanti (הבנתי) - the "ask the AI" box, shared by the app, the floating window and the player - (c) 2026 Hevanti. MIT License, see LICENSE.txt
-// A course may have a project of its own in each AI (its link is saved on the course page): the buttons then open
-// THAT project, on a third of the screen - where the AI already reads the course by itself.
-// Three buttons, the same for every AI: a click copies the question together with what was said in the lecture
-// and opens that AI's site in a new tab - there one pastes (Ctrl+V) and sends. No account or key passes through
-// Hevanti. An AI app that is connected to Hevanti ("חיבור AI" on the home screen) needs no copying at all:
-// one asks it straight in its own window, and it reads the lecture by itself.
+// The answer is written here, inside Hevanti: by Gemini with the student's key, or by the student's own subscription.
+// When Gemini's free quota is used up, the box offers to connect a subscription; the question never leaves for another app or site.
 "use strict";
 (function () {
-  const AIS = [
-    {id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/", app: "ChatGPT למחשב"},
-    {id: "gemini", name: "Gemini", url: "https://gemini.google.com/app", app: "Gemini (agy)"},
-    {id: "claude", name: "Claude", url: "https://claude.ai/new", app: "Claude למחשב"},
-  ];
-  const KEY = "bzm.ai";
   const css = `
 .askp{display:grid;gap:8px}
 .askp .head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -24,11 +14,7 @@
 .askp .ais{display:flex;gap:6px;flex-wrap:wrap}
 .askp .ais button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:10px;padding:5px 13px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .askp .ais button:hover{background:var(--accent-soft)}
-.askp .ais button.last{border-width:2px;font-weight:800}   /* the AI used last: a ghost button with a thicker edge and the word, not a second solid green */
-.askp .ais button.last::after{content:"· אחרון";font-weight:400;font-size:.82em;margin-inline-start:6px}
 .askp .hint{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
-.askp .conn{background:var(--accent-soft);color:var(--fg);border-radius:10px;padding:7px 11px;font-size:14px;line-height:1.5;margin:0}
-.askp .conn b{color:var(--accent)}
 .askp .ais button.here{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:800}
 .askp .ais button.here.stop{background:transparent;color:var(--accent)}
 .askp .ais button.here:not(:disabled):hover{background:var(--accent);filter:brightness(1.07)}
@@ -166,13 +152,10 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     return f;
   }
   // builtin: answers inside Hevanti with the student's free Gemini key (set from Hevanti's state)
-  // (the key is a must since 12.12.2026: there is no "paid AI plan" way any more; the copy buttons stay for a used-up quota
-  // and for "external AI" in the settings)
   // who: who writes the answers here - "Gemini" with the key, or the subscription's name ("Claude", "ChatGPT") through its CLI (17.12.2026)
-  const AI = {connected: {}, apps: {}, courseFn: null, builtin: false, external: false, who: "Gemini"};
+  const AI = {builtin: false, who: "Gemini", sub: false};
   // the default way to ask: inside Hevanti, whenever there is a key and "answer here" is on
   const hereDefault = () => AI.builtin;
-  const DEF_Q = "תסביר בפשטות את מה שנאמר בדקות האחרונות";
   // The sources of an answer: a time in square brackets, as in the transcript ("[00:20:44]"). It becomes a chip; where the page can
   // open the transcript at that line (src.go), and the time really is one of those that were sent with the question
   // (src.known), a click goes there. A time the AI made up stays plain text - it is never a link to nowhere.
@@ -273,76 +256,13 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const first = [...box.children].find(x => x.className !== "sp");
     if (first && !first.className && first.textContent.trim().length <= 140) first.classList.add("lead");
   }   // apps: the AI apps installed on this computer (from Hevanti)
-  // the project links of the course the page is about now: {claude: "https://claude.ai/project/...", ...}
-  async function courseLinks() {
-    const c = AI.courseFn && AI.courseFn();
-    if (!c) return {};
-    try {
-      const r = await fetch("/api/course?c=" + encodeURIComponent(c), {cache: "no-store", signal: AbortSignal.timeout(3000)});
-      if (!r.ok) return {};
-      const d = await r.json();
-      return (d.ai && d.ai.links) || {};
-    } catch (e) { return {}; }
-  }
-  // Ask Hevanti (the local server) to open the installed app - the browser itself cannot start programs
-  async function openApp(a) {
-    try {
-      const r = await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"},
-        body: JSON.stringify({action: "open_ai_app", app: a.id}), signal: AbortSignal.timeout(4000)}).then(r => r.json());
-      return !!r.ok;
-    } catch (e) { return false; }
-  }
-  function setApps(info) { AI.apps = info || {}; }
   const boxes = [];
-  const aiWins = {}, aiUrls = {};   // the small window opened for each AI - reused, so the conversation there goes on
-  // Open the AI's site in a window on a third of the screen (not a tab), so the lecture stays in view.
-  // If that window is still open, only bring it forward: navigating it would start a new chat - unless another
-  // course's project is wanted now.
-  function openAi(a, from, url) {
-    url = url || a.url;
-    const old = aiWins[a.id];
-    if (old && !old.closed) {
-      if (aiUrls[a.id] !== url) { try { old.location.href = url; aiUrls[a.id] = url; } catch (e) {} }
-      try { old.focus(); } catch (e) {}
-      return {w: old, reused: aiUrls[a.id] === url && url === a.url};
-    }
-    const S = (from || window).screen || window.screen;
-    // a third of the screen, full height, at the side: the lecture keeps the other two thirds
-    const width = Math.max(420, Math.round((S.availWidth || 1440) / 3)), height = Math.max(400, (S.availHeight || 860) - 8);
-    const feats = `popup=yes,width=${width},height=${height},left=${S.availLeft || 0},top=${S.availTop || 0}`;
-    let w = null;
-    // from the main page first; a click inside the floating window may only allow its own window.open
-    for (const src of from && from !== window ? [window, from] : [window]) {
-      try { w = src.open(url, "hevanti-" + a.id, feats); } catch (e) { w = null; }
-      if (w) break;
-    }
-    if (w) { try { w.opener = null; } catch (e) {} aiWins[a.id] = w; aiUrls[a.id] = url; }
-    return {w, reused: false};
-  }
-  function getLast() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
-  function setLast(id) { try { localStorage.setItem(KEY, id); } catch (e) {} }
-  async function copyText(t, win) {
-    const W = win || window;
-    try { await W.navigator.clipboard.writeText(t); return true; }
-    catch (e) {
-      const d = W.document, ta = d.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
-      d.body.appendChild(ta); ta.select(); let ok = false;
-      try { ok = d.execCommand("copy"); } catch (e2) {}
-      ta.remove(); return ok;
-    }
-  }
-  // the AI apps connected to Hevanti: {claude: true, chatgpt: false, gemini: false}
-  function setConnected(info) {
-    AI.connected = info || {};
-    for (const b of boxes) b();
-  }
-  function connectedNames() { return AIS.filter(a => AI.connected[a.id]).map(a => a.app); }
   function addCss(doc) {
     if (!doc.getElementById("askp-css")) {
       const st = doc.createElement("style"); st.id = "askp-css"; st.textContent = css; doc.head.appendChild(st);
     }
   }
-  // opts: copyContext(question, minutes) -> the text to copy, when it is not context(question) (the small window); context(question) -> the text for an AI site; toast(text); hasImage() -> true when there is a
+  // opts: context(question) -> what is sent with the question; toast(text); hasImage() -> true when there is a
   //       screenshot/slide the person may want to add; win: the window the box lives in (the floating window);
   //       onSource(label) -> open the transcript at the line with that time label (the sources in an answer)
   function mount(box, opts) {
@@ -353,21 +273,19 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const head = mk("div", "head");
     head.append(mk("b", "", opts.title || "שאלה ל-AI"), mk("small", "", opts.sub || "עם מה שנאמר בהרצאה"));
-    const conn = mk("p", "conn"); conn.hidden = true;
     const ta = mk("textarea"); ta.rows = opts.compact ? 1 : (opts.rows || 2); ta.dir = "auto"; ta.autocomplete = "off";   // (no list of earlier entries under the box; Edge's text prediction is off for the whole page: writingsuggestions="false" on <html>)
     ta.placeholder = opts.placeholder || "מה לא ברור?";
     ta.setAttribute("aria-label", "השאלה");
     const row = mk("div", "ais"); row.setAttribute("role", "group"); row.setAttribute("aria-label", "לאן לשלוח");
-    const COPY_HINT = "הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את האפליקציה (אם היא מותקנת) או את האתר בשליש המסך - שם Ctrl+V ושליחה.";
-    const hint = mk("p", "hint", COPY_HINT);
+    const hint = mk("p", "hint");
     // the small window with no key: one line and one button to get it (the way is in the window, not in a paragraph)
     const keyrow = mk("div", "keyrow"); keyrow.hidden = true;
     const keyBtn = mk("button", "", "חיבור לתשובות (בערך דקה)"); keyBtn.type = "button";
-    keyBtn.addEventListener("click", () => {   // the app: its settings, on the key tab; the small window: its own way (it opens the app there)
+    const openKey = () => {   // the app: its settings, on the key tab; the small window: its own way (it opens the app there)
       if (opts.onKey) opts.onKey(); else if (typeof window.openSettings === "function") window.openSettings("key");
-    });
+    };
+    keyBtn.addEventListener("click", openKey);
     keyrow.append(mk("span", "", "כדי לקבל תשובות צריך לחבר מפתח או מנוי."), keyBtn);
-    const buttons = {};
     // ---- the answer inside Hevanti (built-in, free Gemini key) ----
     const here = mk("button", "here", "תשובה כאן"); here.type = "button";
     const SEND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';   // (an arrow to the left: the way a line of Hebrew goes)
@@ -427,18 +345,15 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       ta.style.height = Math.min(need, maxH) + "px";
       ta.style.overflowY = need > maxH + 1 ? "auto" : "hidden";
     }
-    // The free quota is used up: the same question, with what was said, goes on in the student's own AI app
-    // (the last one used first) - a click copies it and opens that AI, like the three buttons above.
-    function offerElsewhere(qa, q, extra, wait) {
-      const when = wait >= 600 ? "המכסה החינמית של היום נגמרה." : wait ? "המכסה החינמית נגמרה לרגע (עוד כ-" + wait + " שניות)." : "";
-      const bx = mk("div", "alt-box"), rw = mk("div", "ais"), last = getLast();
-      bx.append(mk("span", "", (when ? when + " " : "") + "להמשיך עכשיו באפליקציית AI אחרת, עם אותה שאלה ואותו הקשר:"));
-      for (const a of [...AIS].sort((x, y) => (y.id === last) - (x.id === last))) {
-        const b = mk("button", a.id === last ? "last" : "", a.name); b.type = "button";
-        b.addEventListener("click", () => sendQ(a, q, extra));
-        rw.appendChild(b);
-      }
-      bx.appendChild(rw); qa.appendChild(bx);
+    // The free quota is used up: connect a subscription, and the answers go on here (Roei, 24.12.2026). "Ask again" sends the same question,
+    // after connecting or once the minute has passed. A subscription at its limit: the other way is a Gemini key.
+    function offerConnect(qa, q, extra, wait) {
+      const bx = mk("div", "alt-box"), rw = mk("div", "ais");
+      if (!AI.sub) bx.append(mk("span", "", (wait && wait < 600 ? "המכסה מתחדשת בעוד כ-" + wait + " שניות. " : "") +
+        "יש לך מנוי ל-Claude או ל-ChatGPT? אפשר לחבר אותו, והתשובות ימשיכו להגיע כאן."));
+      const b = mk("button", "connect", AI.sub ? "לחיבור מפתח Gemini" : "לחיבור מנוי"); b.type = "button"; b.addEventListener("click", openKey);
+      rw.appendChild(b); bx.appendChild(rw); qa.appendChild(bx);
+      offerAgain(qa, q, extra); rw.appendChild(qa.lastChild);   // (beside it, not on a line of its own)
     }
     // "What it is based on": under the answer, a small picture of the slide that was sent and the transcript lines with their times.
     // The lines are the ones the answer cited (its times left the text, see renderAnswer), each with what was said then, and only
@@ -545,7 +460,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         else {
           qa.classList.add("err"); ae.classList.remove("wait"); ae.textContent = e.message || "לא הצלחתי לקבל תשובה."; sayReady(ae.textContent);
           if (!extra.into) follow2.hidden = true;   // ("עוד פרטים" / "תן דוגמה" under a failure read as if they were about it: they are about the answer before it)
-          if (e.quota) offerElsewhere(qa, q || DEF_Q, extra, e.wait);   // the free quota is used up
+          if (e.quota) offerConnect(qa, q, extra, e.wait);   // the free quota is used up
           else if (e.again !== false) offerAgain(qa, q, extra);   // (not after "no key" and the like; undefined: the connection to Hevanti broke)
         }
       } finally { setBusy(false); ctl = null; if (extra.onBusy) extra.onBusy(false); if (opts.compact) { try { ta.focus(); } catch (e) {} } }
@@ -557,89 +472,17 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     function refresh() {
       here.hidden = !AI.builtin; updEmpty();
       if (!opts.compact) here.title = hereTitle();   // (the floating window's round button is just "שליחה (Enter)")
-      // no key: the answers come from Gemini with the key (Roei, 13.12.2026), so the box says to paste one; copying the question to another
-      // AI is only for a used-up quota, or for a student who turned on "external AI" in the settings (off by default)
-      const noKey = !AI.builtin, shut = noKey && !AI.external;
-      const lone = !!(opts.compact && noKey && AI.external);   // the small window, no key, copying chosen in the settings
-      keyrow.hidden = !noKey;
+      // no key and no subscription: nothing to ask with, so the box is one line that says to connect (Roei, 13.12.2026)
+      const shut = !AI.builtin;
+      keyrow.hidden = !shut;
       (inbox || ta).hidden = shut;
-      ta.placeholder = lone ? "כותבים שאלה ובוחרים לאן להעתיק" : shut ? "" : (opts.placeholder || "מה לא ברור?");
-      hint.textContent = lone ? "הלחיצה מעתיקה את השאלה עם מה שנאמר ופותחת את ה-AI. שם Ctrl+V ושליחה."
-        : shut ? ""
-        : !AI.builtin ? "כדי לקבל תשובה כאן, בתוך הבנתי: בהגדרות ← מפתח (בערך דקה). עד אז אפשר להעתיק את השאלה ל-AI אחר. " + COPY_HINT
-        : hereDefault() ? "\"תשובה כאן\": " + AI.who + " עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקף" : "") + (AI.external ? ". הכפתורים האחרים מעתיקים את השאלה ל-AI אחר." : ".")
-        : COPY_HINT + ' "תשובה כאן" עונה במכסה החינמית.';
-      const names = connectedNames();
-      conn.hidden = !names.length || opts.noConnHint || !AI.external;
-      conn.replaceChildren();
-      if (names.length) {
-        conn.append(mk("b", "", names.join(" ו-") + (names.length > 1 ? " מחוברים" : " מחובר") + " להבנתי: "),
-          "אפשר פשוט לשאול " + (names.length > 1 ? "אותם" : "אותו") + " בחלון " + (names.length > 1 ? "שלהם" : "שלו") +
-          " (למשל \"" + (opts.example || "מה הוא אמר עכשיו?") + "\"), בלי להעתיק.");
-      }
-      const l = getLast();
-      for (const a of AIS) { buttons[a.id].classList.toggle("last", a.id === l); buttons[a.id].hidden = !AI.external; }   // the answer is inside Hevanti; copying only when chosen
+      ta.placeholder = shut ? "" : (opts.placeholder || "מה לא ברור?");
+      hint.textContent = shut ? "" : "\"תשובה כאן\": " + AI.who + " עונה בתוך הבנתי, עם מה שנאמר" + (opts.hasImage ? " והשקף" : "") + ".";
       hint.hidden = !hint.textContent;
       chips.hidden = shut;   // (the ready questions need somewhere to go)
-      if (opts.compact) {   // the small window: only "תשובה כאן" (the other buttons only with no key and copying chosen in the settings)
-        for (const a of AIS) buttons[a.id].hidden = AI.builtin || !AI.external;
-        chips.hidden = true; hint.hidden = AI.builtin || !hint.textContent;
-      }
+      if (opts.compact) chips.hidden = hint.hidden = true;   // the small window: only the box itself
     }
     boxes.push(refresh);
-    // The small window stays on top of everything, so the AI that was just opened would open behind it:
-    // the small window goes away (its button comes back) and the AI's window stays.
-    function leaveMini() {
-      if (!opts.compact) return;
-      fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json", "X-BZM": "1"},
-        body: JSON.stringify({action: "hide_mini"})}).catch(() => {});   // at once, as soon as the question is copied: the AI that opens after it is not behind the window
-    }
-    async function sendQ(a, q, extra) {   // true when the question was copied (and the AI opened)
-      return sendQ0(a, q, extra);
-    }
-    async function sendQ0(a, q, extra) {
-      let text = "";
-      // (may read the slides' text first). The small window does not keep the lecture: copyContext asks Hevanti for the question
-      // with the last minutes - the same text the lecture page copies. Nothing is sent anywhere; it is only copied.
-      let bare = "";   // said in the message when only the question could be copied (the lecture could not be attached)
-      const linksP = courseLinks();   // (asked at the same time as the context: one wait, not two)
-      try {
-        text = extra && extra.context ? await extra.context()
-          : opts.copyContext ? await opts.copyContext(q, extra && extra.minutes || 0) : await opts.context(q);
-      } catch (e) { text = q; bare = "לא הצלחתי לצרף את ההרצאה, הועתקה רק השאלה. "; }
-      const ok = await copyText(text, opts.win);
-      if (!ok) { opts.toast("לא הצלחתי להעתיק. נסו שוב."); return false; }
-      setLast(a.id); refresh();
-      leaveMini();   // (the copy is done: the small window goes away now, not after the AI opened - the AI opens on its own, in front)
-      // (not the "noopener" feature: with it window.open always returns null, and a blocked popup looks the same)
-      const img = opts.hasImage && opts.hasImage() ? " צריך גם את המסך? \"העתקת " + (opts.imageName || "צילום המסך") + "\" והדביקו שוב." : "";
-      // the course's own project when it has one; else the app when it is installed, otherwise the website
-      const link = (await linksP)[a.id] || "";
-      const appFirst = AI.apps[a.id] && (!link || (a.id === "claude" && AI.connected.claude));
-      if (link && !appFirst) {
-        const {w} = openAi(a, opts.win, link);
-        opts.toast(bare + (w === null ? "הועתק. פתחו את הפרויקט של הקורס ב-" + a.name + " והדביקו (Ctrl+V)."
-          : "נפתח הפרויקט של הקורס ב-" + a.name + " בשליש המסך. השאלה הועתקה (Ctrl+V), או פשוט לשאול שם."));
-        return true;
-      }
-      if (appFirst && await openApp(a)) {
-        opts.toast(bare + "הועתק ונפתחה האפליקציה של " + a.name + ". הדביקו (Ctrl+V) ושלחו." +
-          (AI.connected[a.id] ? " היא מחוברת להבנתי, אז אפשר גם פשוט לשאול שם" + (link ? ", בפרויקט של הקורס." : ".") : "") + img);
-        return true;
-      }
-      const {w, reused} = openAi(a, opts.win);
-      opts.toast(bare + (w === null ? "הועתק. פתחו את " + a.name + " והדביקו (Ctrl+V)."
-        : reused ? "הועתק. הדביקו (Ctrl+V) בחלון של " + a.name + " - השיחה שם ממשיכה."
-        : "הועתק ונפתח " + a.name + " בשליש המסך. הדביקו (Ctrl+V) ושלחו.") + img);
-      return true;
-    }
-    async function send(a) { const q = ta.value.trim(); if (await sendQ(a, q)) { ta.value = ""; syncTa(); typing = false; } }
-    for (const a of AIS) {
-      const bt = mk("button", "", a.name); bt.type = "button"; bt.dataset.ai = a.id;
-      bt.title = "מעתיק את השאלה עם ההקשר ופותח את " + a.name + " (האפליקציה אם היא מותקנת, אחרת האתר)";
-      bt.addEventListener("click", () => send(a));
-      buttons[a.id] = bt; row.appendChild(bt);
-    }
     // The first key of a question: Hevanti keeps a picture of the screen of this moment (a live lecture) - the slide the
     // question is about may not have been saved yet, or the lecturer may move on while one types.
     ta.addEventListener("input", () => {
@@ -654,9 +497,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
       // Enter sends (Shift+Enter is a new line); Ctrl+Enter sends too
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        if (!AI.builtin && !AI.external) return;   // (no key and no copying: nothing to send to)
-        if (hereDefault()) { if (busy) return; const q = ta.value.trim(); ta.value = ""; syncTa(); askHere(q); }
-        else send(AIS.find(a => a.id === getLast()) || AIS[0]);
+        if (!AI.builtin || busy) return;   // (nothing to answer with, or an answer is being written)
+        const q = ta.value.trim(); ta.value = ""; syncTa(); askHere(q);
       }
     });
     let inbox = null;
@@ -681,7 +523,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     refresh();
     // like a chat: the conversation first (it grows downward), the box to write in under it
     if (opts.noHead) head.hidden = true;   // (design 3: a box inside a fold whose title already says it does not repeat the title)
-    box.append(head, conn, convWrap || conv, ready, ...(opts.compact ? [inbox] : [follow2, ta]), keyrow, row, convbar, chips, hint);
+    box.append(head, convWrap || conv, ready, ...(opts.compact ? [inbox] : [follow2, ta]), keyrow, row, convbar, chips, hint);
     if (opts.compact) {
       syncTa(); updEmpty();
       if (window.ResizeObserver) { let lastW = 0; new ResizeObserver(() => { if (ta.offsetWidth !== lastW) { lastW = ta.offsetWidth; syncTa(); } }).observe(ta); }   // (the box is hidden until a lecture runs, and its width changes with the window)
@@ -689,18 +531,6 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // a question made ready (a button of the page): for the built-in answer straight away, otherwise written in the box
     function ask(q, extra) { if (hereDefault()) askHere(q, extra); else { ta.value = q; syncTa(); ta.focus(); } }
     return {focus: () => ta.focus(), textarea: ta, refresh, askHere, ask, builtin: hereDefault, reset: resetChat, stop: () => { if (ctl) ctl.abort(); }, hasChat: () => conv.children.length > 0};   // (hasChat: a question was asked in this box and the conversation was not reset: the small window's menu offers "שיחה חדשה" then)
-  }
-  // open an AI for the course page's "פתיחה בשליש": the course's project link, the connected app, or the site
-  async function openFor(id, link) {
-    const a = AIS.find(x => x.id === id);
-    if (!a) return;
-    if (AI.apps[id] && (!link || (id === "claude" && AI.connected.claude)) && await openApp(a)) return;
-    openAi(a, window, link || a.url);
-  }
-  function setCourseFn(fn) { AI.courseFn = fn; }
-  function setExternal(on) {
-    on = !!on;
-    if (on !== AI.external) { AI.external = on; for (const b of boxes) b(); }
   }
   function setBuiltin(on) {
     on = !!on;
@@ -710,6 +540,7 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
   function setWho(math) {
     const m = math || {}, app = m.cli_ok && (m.cli_apps || {})[m.via];
     const who = (app && app.name) || "Gemini";
+    AI.sub = !!app;
     if (who !== AI.who) { AI.who = who; for (const b of boxes) b(); }
   }
   // Stopping a lecture: one rule for the app and the small window. "cancel" = still loading (nothing recorded: cancel at once, no question);
@@ -721,5 +552,5 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     const secs = s.ready_at ? (now || Date.now() / 1000) - s.ready_at : 1e9;
     return secs <= (s.quick_stop_s || 10) ? {kind: "short", secs} : {kind: "normal", secs};
   }
-  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, AIS, copyText, setConnected, setApps, addCss, openFor, setCourseFn, setBuiltin, setExternal, setWho};
+  window.BZMAsk = {stopKind, render: renderAnswer, answerText, inlineMath, mount, addCss, setBuiltin, setWho};
 })();
