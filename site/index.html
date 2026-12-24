@@ -35,8 +35,10 @@
  .phone{display:inline-flex}
  .desk{display:none!important}
  .sticky{display:block}
- .sticky button{width:100%;min-height:48px;border-radius:6px;border:0;background:#3DDC97;color:#06140E;font-family:Assistant,Arial,sans-serif;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+ .sticky button{width:100%;min-height:48px;border-radius:12px;border:0;background:#3DDC97;color:#06140E;font-family:Assistant,Arial,sans-serif;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
 }
+.priv3{display:grid;gap:0 40px}
+@media (min-width:900px){.priv3{grid-template-columns:repeat(3,minmax(0,1fr))}}   /* three side by side, or one under the other: never two and an empty place */
 @media (min-width:1000px){.vid{grid-template-columns:minmax(0,820px) minmax(0,1fr)!important;align-items:start}}
 .axs{position:absolute;top:8px;width:28px;height:28px;margin-right:-14px;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
 .axs.off{opacity:0;transform:scale(.5)}
@@ -107,12 +109,12 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <span style="display:inline-block;margin-top:6px;background:#FFD93D;color:#0D1B16;padding:0 12px 4px;border-radius:4px">שעונה על מה שפספסת.</span></h1>
 <p class="hero-sub" style="margin:0;font-size:19px;line-height:1.6;max-width:540px;color:#C9D8CF;text-wrap:pretty">הבנתי מתמלל את הרצאת הזום או ההקלטה שלך, ופותח חלון צף שנשאר מעל ההרצאה, גם במסך מלא. כותבים שאלה ומקבלים תשובה מהדקות האחרונות ומהשקף שעל המסך, בלי להחליף חלון ובלי לאבד את החוט.</p>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px">
-<button type="button" class="send phone" style="background:#3DDC97;color:#06140E;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:6px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
+<button type="button" class="send phone" style="background:#3DDC97;color:#06140E;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:12px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
 שליחת הקישור למחשב</button>
-<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#3DDC97;color:#06140E;text-decoration:none;font-weight:800;font-size:20px;padding:15px 28px;border-radius:6px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;box-shadow:0 12px 26px -12px rgba(0,0,0,0.6)">
+<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#3DDC97;color:#06140E;text-decoration:none;font-weight:800;font-size:20px;padding:15px 28px;border-radius:12px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px;box-shadow:0 12px 26px -12px rgba(0,0,0,0.6)">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06140E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
 הורדה ל-Windows</a>
-<a href="#video" style="color:#F6F3E9;text-decoration:none;font-weight:700;font-size:17px;padding:12px 20px;border-radius:6px;border:1.5px solid #4C6B5B;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px">
+<a href="#video" style="color:#F6F3E9;text-decoration:none;font-weight:700;font-size:17px;padding:12px 20px;border-radius:12px;border:1.5px solid #4C6B5B;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6F3E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
 צפו בסרטון</a>
 </div>
@@ -193,8 +195,8 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 </div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px 40px" class="vid">
 <div style="min-width:0">
-<div style="background:#0D1B16;border-radius:6px;padding:8px">
-<video controls preload="none" poster="assets/teaser-poster.jpg" src="assets/teaser.mp4" aria-label="סרטון קצר של הבנתי, 40 שניות, בלי קול" style="display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#000000"></video>
+<div style="background:#0D1B16;border-radius:12px;padding:8px">
+<video controls preload="none" poster="assets/teaser-poster.jpg" src="assets/teaser.mp4" aria-label="סרטון קצר של הבנתי, 40 שניות, בלי קול" style="display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:4px;background:#000000"></video>
 </div>
 </div>
 <div style="min-width:0;display:flex;flex-direction:column;gap:12px;border-top:1px solid #DDD7C4;padding-top:16px">
@@ -355,15 +357,12 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <h2 id="h-priv" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;text-wrap:balance">נשאר <span style="color:#3DDC97">אצלך</span></h2>
 <p style="margin:0;font-size:19px;color:#C9D8CF;text-wrap:pretty">אין שרת של הבנתי ואין מודל משלו. התמלולים והתמונות נשמרים במחשב שלך. החוצה יוצא רק מה שמפורט כאן ובמדיניות הפרטיות.</p>
 </div>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 56px">
-<div>
+<div class="priv3">
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #2A4437">
 <div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">נשלח רק לשירות שבחרת</h3>
 <p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">כששואלים, השאלה והדקות האחרונות נשלחות לשירות שבחרת, ועם מפתח Gemini גם השקף. שקפים עם נוסחאות או כתב יד נשלחים לקריאה גם בלי לחיצה, ואפשר לכבות את זה בהגדרות. <a href="https://github.com/pechter-roei41/hevanti/blob/main/PRIVACY.md" style="color:#8EF0C3;font-weight:700">כל הפירוט במדיניות הפרטיות</a></p></div>
 </div>
-</div>
-<div>
 <div style="display:flex;gap:18px;align-items:flex-start;padding:24px 0;border-top:1px solid #2A4437">
 <div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">שמע המחשב, לא המיקרופון</h3>
@@ -373,7 +372,6 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <div style="width:48px;height:48px;flex:none;border-radius:6px;background:#0D1B16;border:1px solid #2F6B50;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></div>
 <div style="min-width:0"><h3 style="margin:0 0 4px;font-size:21px;font-weight:800;line-height:1.3;color:#F6F3E9">קוד פתוח, ברישיון MIT</h3>
 <p style="margin:0;color:#C9D8CF;font-size:17px;line-height:1.6;text-wrap:pretty">כל הקוד ב-GitHub. אפשר לקרוא אותו, לבדוק מה הוא עושה, ולהציע תיקון.</p></div>
-</div>
 </div>
 </div>
 </div>
@@ -444,9 +442,9 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 <svg width="64" height="64" viewBox="0 0 120 120" aria-hidden="true"><path d="M30 8H90A24 24 0 0 1 114 32V70A24 24 0 0 1 90 94H92L100 114L68 94H30A24 24 0 0 1 6 70V32A24 24 0 0 1 30 8Z" fill="#1B6E4B"/><path d="M41.5 26H78.5A7.5 7.5 0 0 1 86 33.5V66.5A7.5 7.5 0 0 1 71 66.5V41H41.5A7.5 7.5 0 0 1 41.5 26Z" fill="#FFFFFF"/><rect x="34" y="50" width="15" height="24" rx="7.5" fill="#DCEBDF"/></svg>
 <h2 id="h-cta" style="margin:0;font-family:'Secular One',Assistant,sans-serif;font-weight:400;font-size:clamp(30px,3.6vw,42px);line-height:1.08;text-wrap:balance">מוכנים להרצאה הבאה?</h2>
 <p style="margin:0;max-width:540px;font-size:19px;color:#0F3326;text-wrap:pretty">מתקינים, בוחרים קורס ולוחצים &quot;התחלת הרצאה&quot;. בפעם הבאה שמשהו לא ברור, שואלים בחלון ולא מחכים לסוף השיעור.</p>
-<button type="button" class="send phone" style="background:#0D1B16;color:#F6F3E9;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:6px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
+<button type="button" class="send phone" style="background:#0D1B16;color:#F6F3E9;border:0;font-family:inherit;font-weight:800;font-size:19px;padding:15px 24px;border-radius:12px;min-height:44px;cursor:pointer;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L3.5 10.5l6.5 3 3 6.5z"/><path d="M20 4L10 13.5"/></svg>
 שליחת הקישור למחשב</button>
-<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#0D1B16;color:#F6F3E9;text-decoration:none;font-weight:800;font-size:20px;padding:16px 32px;border-radius:6px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px">
+<a class="desk" href="https://github.com/pechter-roei41/hevanti/releases/latest/download/Hevanti-Setup.exe" style="background:#0D1B16;color:#F6F3E9;text-decoration:none;font-weight:800;font-size:20px;padding:16px 32px;border-radius:12px;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:10px">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
 הורדה ל-Windows</a>
 <div style="color:#0F3326;font-size:15px;font-weight:700">Hevanti-Setup.exe, <bdi>כ-100MB</bdi>, ובהתקנה יורד גם מודל התמלול (<bdi>כ-1.6GB</bdi>)</div>
