@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, xcode-27]
+        os: [xcode-27]   # all nine checks ran on macos-15, macos-26 and xcode-27; this run only looks into the blank page on 27
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -33,6 +33,7 @@ jobs:
           python/bin/python3.12 -m pip install --quiet --only-binary=:all: --target tools --no-deps pillow pyobjc-framework-Vision==13.1 pyobjc-framework-CoreML==13.1
           python/bin/python3.12 -m compileall -q --invalidation-mode unchecked-hash python/lib/python3.12 || true
       - name: The Hebrew model
+        if: false   # not needed for the blank page
         run: |
           cd "$WORK"
           curl -fsSL --retry 3 -o ggml-model.part "https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/2130c78e4a9cb4914cc4df91a1c3031407789705/ggml-model.bin"
@@ -40,7 +41,7 @@ jobs:
           mv ggml-model.part ggml-model.bin
         continue-on-error: true
       - name: The nine checks
-        run: PYTHONPATH="$WORK/tools" "$WORK/python/bin/python3.12" -B mac/spike/run_checks.py "$WORK" "$RUNNER_TEMP/results"
+        run: PYTHONPATH="$WORK/tools" "$WORK/python/bin/python3.12" -B mac/spike/run_checks.py "$WORK" "$RUNNER_TEMP/results" blank
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -293,12 +293,27 @@ def panel():
     root = win.contentView()
     # "early": the page is made while the window is hidden, as a warm start would. "late": only once the window is on the screen.
     late = "late" in ARGS
+    # To find out why macOS 27 shows the page blank: an ordinary window of an ordinary app, the page as the window's whole content,
+    # and a size change after the window is shown
+    plain, whole, nudge = "plain" in ARGS, "whole" in ARGS, "nudge" in ARGS
+    if plain:
+        app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+        win = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(80, 160, 380, 260), AppKit.NSWindowStyleMaskTitled | AppKit.NSWindowStyleMaskClosable,
+            AppKit.NSBackingStoreBuffered, False)
+        win.setTitle_("Hevanti Spike Panel")
+        win.setReleasedWhenClosed_(False)
+        root = win.contentView()
+    html = PANEL_HTML.replace("<p>", "<p>page text ") if plain or whole or nudge else PANEL_HTML
     webs = []
 
     def make_web():
         view = WebKit.WKWebView.alloc().initWithFrame_(NSMakeRect(0, 0, 380, 220))
-        view.loadHTMLString_baseURL_(PANEL_HTML, None)
-        root.addSubview_(view)
+        view.loadHTMLString_baseURL_(html, None)
+        if whole:
+            win.setContentView_(view)
+        else:
+            root.addSubview_(view)
         webs.append(view)
     if not late:
         make_web()
@@ -319,16 +334,22 @@ def panel():
     band.setBoxType_(AppKit.NSBoxCustom)
     band.setBorderWidth_(0)
     band.setFillColor_(AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(1, 0, 0.8, 1))
-    root.addSubview_(band)
+    if not whole:
+        root.addSubview_(band)
 
     def show(why):
         log("show:", why)
         win.makeKeyAndOrderFront_(None)
         win.orderFrontRegardless()
+        if plain:
+            app.activateIgnoringOtherApps_(True)
         if not webs:
             make_web()
         win.makeFirstResponder_(webs[0])
         webs[0].evaluateJavaScript_completionHandler_("document.getElementById('q') && document.getElementById('q').focus()", None)
+        if nudge:
+            webs[0].setFrame_(NSMakeRect(0, 0, 379, 219))
+            webs[0].setNeedsDisplay_(True)
 
     # The shortcut: the old Carbon call, which needs no permission from the student
     carbon = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")

@@ -334,6 +334,30 @@ def check4_5(kind="early"):
     close_chrome()
 
 
+def check_blank():
+    """Why is the page blank on macOS 27? Apple's own browser first, then our window in a few forms. No full screen, no typing."""
+    sh("open", "-a", "Safari", HERE / "slide.html")
+    time.sleep(12)
+    seen, colours = slide_visible(picture("b-safari"))
+    record("b", "Apple's own browser shows the slide", "passed" if seen else "failed", colours=colours)
+    sh("pkill", "-x", "Safari")
+    time.sleep(2)
+    for kind in ("plain", "whole", "nudge"):
+        out = start(f"b-{kind}", "panel", kind)
+        began = time.time()
+        while not (out / "ready").exists() and time.time() - began < 20:
+            time.sleep(0.2)
+        (out / "show").write_text("")
+        time.sleep(6)
+        text = text_seen(picture(f"b-{kind}"), "page text")
+        (out / "look").write_text("")
+        time.sleep(3)
+        record("b", f"our window shows its page: {kind}", "passed" if text else "failed", log=(out / "log.txt").read_text())
+        (out / "quit").write_text("")
+        time.sleep(2)
+        kill(out)
+
+
 def check6():
     save = app_run("6-save", "keychain", "save")
     read = app_run("6-read", "keychain", "read")
@@ -507,7 +531,10 @@ def main():
     say(sh("sw_vers")[1], "|", sh("sysctl", "-n", "machdep.cpu.brand_string", "hw.memsize", "hw.ncpu")[1], "|", sh("csrutil", "status")[1])
     # Chrome came to this machine with a download mark, and its own "are you sure" covered the slide (seen on 24.12.2026)
     sh("sudo", "xattr", "-dr", "com.apple.quarantine", "/Applications/Google Chrome.app", timeout=120)
-    if guarded(1, "the app opens", check1):
+    if "blank" in sys.argv[3:]:
+        if guarded(1, "the app opens", check1):
+            guarded("b", "blank page", check_blank)
+    elif guarded(1, "the app opens", check1):
         ok6 = guarded(6, "keychain", check6) or (False, {}, {})
         guarded(2, "permission", grant, APP, BUNDLE, "kTCCServiceScreenCapture", "kTCCServiceAudioCapture")
         guarded(2, "screenshot", check2)
@@ -521,7 +548,8 @@ def main():
         gone = guarded(6, "keychain", app_run, "6-delete", "keychain", "delete") or {}
         record(6, "a secret in the Mac's keychain: saved, read by a new run, deleted", "passed" if ok6[0] and gone.get("ok") else "failed",
                save=ok6[1], read=ok6[2], delete=gone)
-    guarded(9, "first open after a download", check9)
+    if "blank" not in sys.argv[3:]:
+        guarded(9, "first open after a download", check9)
     lines = [f"## macOS {sh('sw_vers', '-productVersion')[1]}", "", "| # | check | result |", "|---|---|---|"]
     lines += [f"| {n} | {c['name']} | {c['status']} |" for n, items in sorted(CHECKS.items()) for c in items]
     table = "\n".join(lines) + "\n"
