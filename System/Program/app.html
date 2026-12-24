@@ -34,7 +34,7 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
   --warn-bg:#FBF0DA; --warn-fg:#6B5020; --now:#DCEBDF; --now-ink:#17261F; --mark-line:#F7DD7B;
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif; --f-display:"Secular One","Assistant","Segoe UI",sans-serif;
   --f-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
-  --r:4px;
+  --r:4px; --r-control:12px; --r-small:8px; --r-axis:0px;   /* what one presses or writes in is round (12; 8 for a small button inside a row of a list); what shows time is straight. The same names in app, player, quick start and floating window */
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#14181C; --surface:#1C2227; --sunk:#272E35; --fg:#EAEFF3; --muted:#A6B2BD; --line:#2F3840; --edge:#6E7B87;
@@ -64,7 +64,7 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .brand{display:flex;align-items:center;gap:9px;font-family:var(--f-display);font-weight:400;font-size:22px;cursor:pointer;background:none;border:0;padding:0 6px}
 .nav{display:flex;gap:2px;flex-wrap:wrap;margin-inline-end:auto}
 .mp{white-space:nowrap}
-.nav button{color:var(--muted);background:transparent;border:0;font:inherit;cursor:pointer;font-weight:600;font-size:15.5px;padding:5px 13px;border-radius:4px;white-space:nowrap}   /* buttons, not links: the browser then shows no address bubble on hover */
+.nav button{color:var(--muted);background:transparent;border:0;font:inherit;cursor:pointer;font-weight:600;font-size:15.5px;padding:5px 13px;border-radius:var(--r-control);white-space:nowrap}   /* buttons, not links: the browser then shows no address bubble on hover */
 .nav button:hover{color:var(--fg);background:var(--sunk)}
 .nav button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .nav button[aria-current="page"]{color:var(--fg);background:var(--sunk);font-weight:800}
@@ -83,7 +83,7 @@ header{position:sticky;top:0;z-index:5;padding:10px 16px 0;background:linear-gra
 .pill.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rec);margin-inline-end:7px;vertical-align:1px}
 @media (prefers-reduced-motion:no-preference){.pill.live::before{animation:pulse 1.4s ease-in-out infinite}}
 @keyframes pulse{50%{opacity:.25}}
-.btn{border:0;border-radius:4px;padding:9px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
+.btn{border:0;border-radius:var(--r-control);padding:9px 18px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);white-space:nowrap}
 .btn:hover{filter:brightness(1.07)}
 .btn.ghost:hover{background:var(--accent-soft);filter:none}
 .btn.quiet:hover{background:var(--line);filter:none}
@@ -176,9 +176,9 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--fg)}
 .drop b{color:var(--fg)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.row input[type=url],.row input[type=text],.row input[type=search],.row input[type=password]{flex:1;min-width:0;padding:9px 14px;border-radius:4px;border:1px solid var(--line);background:var(--bg)}
-.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:4px;overflow:hidden}   /* the padding keeps the selected ring whole at both ends */
-.seg button{border:0;background:var(--surface);padding:7px 16px;cursor:pointer;border-radius:4px}
+.row input[type=url],.row input[type=text],.row input[type=search],.row input[type=password]{flex:1;min-width:0;padding:9px 14px;border-radius:var(--r-control);border:1px solid var(--line);background:var(--bg)}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r-control);overflow:hidden}   /* the padding keeps the selected ring whole at both ends */
+.seg button{border:0;background:var(--surface);padding:7px 16px;cursor:pointer;border-radius:calc(var(--r-control) - 3px)}
 .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--fg);font-weight:800;box-shadow:inset 0 0 0 1.5px var(--accent)}   /* design 3: a choice is soft green with ink, never the heaviest thing on the screen */
 .chosen{font-weight:600;word-break:break-all}
 .meter{height:8px;border-radius:4px;background:var(--sunk);overflow:hidden}
@@ -191,7 +191,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .libhead h1{margin-bottom:0}
 /* home (2.14): a big title, the course, and the three ways to start - nothing else */
 .hero{font-size:clamp(28px,4.2vw,40px);margin:10px 0 10px;letter-spacing:-.01em}
-.libhead input{padding:7px 14px;border-radius:4px;border:1px solid var(--line);background:var(--bg);min-width:0;width:min(280px,100%)}
+.libhead input{padding:7px 14px;border-radius:var(--r-control);border:1px solid var(--line);background:var(--bg);min-width:0;width:min(280px,100%)}
 .lib{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lib .ctag{font-size:14px;color:var(--accent);font-weight:700;text-decoration:none}
 .lib a.ctag:hover,.lib a.ctag:focus-visible{text-decoration:underline}
@@ -221,7 +221,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 @media (max-width:560px){.lib li{grid-template-columns:auto minmax(0,1fr)}.lib .acts{grid-row:auto;grid-column:1 / -1;justify-content:flex-start}}
 /* course picker, course tabs, search hits, course page */
 .coursebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
-.coursebar select{padding:8px 12px;border-radius:4px;border:1.5px solid var(--line);background:var(--surface);min-width:0;max-width:100%;font-weight:600}
+.coursebar select{padding:8px 12px;border-radius:var(--r-control);border:1.5px solid var(--line);background:var(--surface);min-width:0;max-width:100%;font-weight:600}
 .coursebar .hint{color:var(--muted);font-size:15px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
 .tabs button{border:1.5px solid var(--line);background:var(--surface);border-radius:4px;padding:4px 13px;cursor:pointer;font-size:15px;font-weight:600}
@@ -233,7 +233,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hits > li{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px}
 .hits .ht{font-weight:700}
 .hits ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
-.hits ol button{all:unset;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:3px 6px;border-radius:4px}
+.hits ol button{all:unset;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:3px 6px;border-radius:var(--r-small)}
 .hits ol button:hover,.hits ol button:focus-visible{background:var(--sunk)}
 mark{background:var(--accent-soft);color:var(--fg);border-radius:3px;padding:0 1px;box-shadow:inset 0 -2px 0 var(--accent)}   /* a search match: soft green with a green underline (yellow is only the student's ★ mark) */
 .card h2{margin-bottom:6px}
@@ -245,13 +245,13 @@ mark{background:var(--accent-soft);color:var(--fg);border-radius:3px;padding:0 1
 .sug .shead .btn{margin-inline-start:auto}
 .sug p{margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow-y:auto;padding:2px}
-.chips button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:4px;padding:2px 11px;font-size:14px;font-weight:600;cursor:pointer;line-height:1.5}
+.chips button{border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:var(--r-control);padding:2px 11px;font-size:14px;font-weight:600;cursor:pointer;line-height:1.5}
 .chips button:hover{background:var(--accent-soft)}
 .chips button[aria-pressed="true"]{background:var(--accent-soft);color:var(--fg)}
 #newCourse .card{max-height:92vh;overflow-y:auto}
-textarea.gloss{width:100%;min-height:220px;resize:vertical;padding:10px 12px;border-radius:4px;border:1.5px solid var(--line);background:var(--bg);line-height:1.55}
-select.small{padding:6px 10px;border-radius:4px;border:1.5px solid var(--line);background:var(--surface);min-width:0;max-width:100%}
-.modal select,.modal input[type=text]{width:100%;padding:9px 12px;border-radius:4px;border:1.5px solid var(--line);background:var(--bg)}
+textarea.gloss{width:100%;min-height:220px;resize:vertical;padding:10px 12px;border-radius:var(--r-control);border:1.5px solid var(--line);background:var(--bg);line-height:1.55}
+select.small{padding:6px 10px;border-radius:var(--r-control);border:1.5px solid var(--line);background:var(--surface);min-width:0;max-width:100%}
+.modal select,.modal input[type=text]{width:100%;padding:9px 12px;border-radius:var(--r-control);border:1.5px solid var(--line);background:var(--bg)}
 .menu{display:grid;gap:8px}
 .sumtext{line-height:1.7;margin-top:8px}
 .sumtext:empty,#sumLive:empty,#sumState:empty{display:none}
@@ -323,8 +323,8 @@ select.small{padding:6px 10px;border-radius:4px;border:1.5px solid var(--line);b
 .moremenu{position:relative}
 .moremenu summary{list-style:none;cursor:pointer}
 .moremenu summary::-webkit-details-marker{display:none}
-.moremenu .menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:20;min-width:230px;display:grid;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
-.moremenu .menu button{border:0;background:none;color:var(--fg);text-align:start;font:inherit;font-size:15px;padding:9px 12px;border-radius:4px;cursor:pointer}
+.moremenu .menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:20;min-width:230px;display:grid;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-control);padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.moremenu .menu button{border:0;background:none;color:var(--fg);text-align:start;font:inherit;font-size:15px;padding:9px 12px;border-radius:var(--r-small);cursor:pointer}
 .moremenu .menu button:hover,.moremenu .menu button:focus-visible{background:var(--sunk)}
 .moremenu .menu button[hidden]{display:none}
 .moremenu .menu .menusep{border:0;border-top:1px solid var(--line);margin:4px 2px}
@@ -350,7 +350,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acce
 .livebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .livebar .what{margin-inline-end:auto;min-width:0}
 .courserow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 12px;font-size:15px}
-.courserow select{padding:6px 10px;border:1.5px solid var(--line);border-radius:4px;background:var(--surface);font:inherit;min-height:36px}
+.courserow select{padding:6px 10px;border:1.5px solid var(--line);border-radius:var(--r-control);background:var(--surface);font:inherit;min-height:36px}
 .courserow .sub{margin:0}
 .sugbox{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 10px;border-radius:4px;background:var(--sunk)}
 .livebar .acts{display:flex;align-items:center;gap:10px;flex:none;margin-inline-start:auto}   /* the actions stay one row: they wrap together, never "stop" alone */
@@ -377,7 +377,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--acce
 .btn.jump:hover{background:var(--accent-soft)}
 .tbox{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
 .tbox .tools{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
-.tbox .tools input{flex:1;min-width:0;padding:6px 12px;border-radius:4px;border:1px solid var(--line);background:var(--bg)}
+.tbox .tools input{flex:1;min-width:0;padding:6px 12px;border-radius:var(--r-control);border:1px solid var(--line);background:var(--bg)}
 .lines{list-style:none;margin:0;padding:8px 6px;overflow-y:auto;height:calc(100vh - 330px);min-height:300px}
 .lines li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:5px 8px;border-radius:4px;align-items:start}
 .lines li.shot img{max-width:min(100%,260px);border-radius:4px;border:1px solid var(--line);display:block;cursor:zoom-in}
@@ -412,8 +412,8 @@ li.shot details.ocr p{white-space:pre-wrap;margin:4px 0 0;color:var(--fg)}
 .ytscreen iframe,.ytscreen #ytFrame{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ytwait{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.6);text-align:center;padding:16px;font-weight:600}
 .ytcol{display:grid;gap:10px;min-width:0}
-.ycover{position:relative;height:8px;border-radius:4px;background:var(--sunk);direction:ltr}
-.ycover i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:4px}
+.ycover{position:relative;height:8px;border-radius:var(--r-axis);background:var(--sunk);direction:ltr}
+.ycover i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:var(--r-axis)}
 .ycover b{position:absolute;top:-3px;width:3px;height:14px;background:var(--fg);border-radius:2px}
 #ytLines{height:calc(100vh - 250px)}
 #ytLines li{cursor:pointer}
@@ -431,7 +431,7 @@ body.pipbody{min-height:0;font-size:15px;line-height:1.6;padding:10px;display:gr
 .pipbody .card{padding:10px 12px;background:none;border-color:var(--edge)}
 .pipbody .askp .qa .a:not(.wait){border:0;border-inline-start:2px solid var(--track);border-radius:0;padding:2px 12px 2px 0;justify-self:stretch;max-width:100%}   /* an answer has no box, only a thin line beside it */
 .pipbody .askp .qa.err .a{border-color:var(--rec)}
-.pipbody .askp textarea{border-radius:4px;border-color:var(--edge)}
+.pipbody .askp textarea{border-radius:var(--r-control);border-color:var(--edge)}
 .pipbody .askp .keyrow button{border-radius:12px}
 .pipbody .ptoast{position:fixed;bottom:8px;left:8px;right:8px;background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:4px;font-weight:600;font-size:14px;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 .pipbody .ptoast.on{opacity:1}
@@ -454,7 +454,7 @@ body.pipbody{min-height:0;font-size:15px;line-height:1.6;padding:10px;display:gr
 .capcard .btn{white-space:normal;text-align:start;max-width:100%}
 .capcard.paused{border-color:var(--rec);box-shadow:0 0 0 2px var(--rec) inset}
 .capcard .sub2{color:var(--muted);font-size:14px;margin:0;line-height:1.5}
-.capcard select,.capcard input[type=text]{padding:7px 12px;border-radius:4px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);min-width:0;font:inherit;font-size:14.5px}
+.capcard select,.capcard input[type=text]{padding:7px 12px;border-radius:var(--r-control);border:1.5px solid var(--line);background:var(--bg);color:var(--fg);min-width:0;font:inherit;font-size:14.5px}
 .capcard .row input[type=text]{flex:1}
 .capcanvas{position:relative;direction:ltr;width:100%;aspect-ratio:16/9;background:var(--sunk);border:1px solid var(--line);border-radius:4px;overflow:hidden;touch-action:none;cursor:crosshair;user-select:none}
 .capcanvas img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}
@@ -505,7 +505,7 @@ label.miniopt{align-items:flex-start;flex-wrap:nowrap}label.miniopt>input[type="
 .setpanel>p.sub{font-size:15px;margin:0}
 /* the guide inside the app (2.14) */
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
-.chips button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:4px;padding:4px 14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.chips button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:var(--r-control);padding:4px 14px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .chips button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .guide{max-width:70ch;display:grid;gap:8px;margin-top:20px}   /* about 70 characters a line (DESIGN.md: 65 to 75); it was 720px, about 98 */
 .guide .gpart{border-top:1px solid var(--line);scroll-margin-top:90px}   /* each part folds (design review: the guide was 35 points, 4,160px): the titles are the table of contents */
@@ -569,7 +569,7 @@ html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!impor
 /* settings page (2.14): a menu at the side, the chosen part beside it */
 .setlayout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start;margin-top:14px}
 .settabs{display:grid;gap:2px;position:sticky;top:84px}
-.settabs button{border:0;background:transparent;color:var(--muted);border-radius:4px;padding:8px 14px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;text-align:start}
+.settabs button{border:0;background:transparent;color:var(--muted);border-radius:var(--r-control);padding:8px 14px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;text-align:start}
 .settabs button:hover{background:var(--sunk);color:var(--fg)}
 .settabs button[aria-selected="true"]{background:var(--sunk);color:var(--fg);font-weight:800}
 #setBody{display:grid;gap:12px;min-height:200px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px}
@@ -608,12 +608,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .glide-box{position:relative}
 .glide-box > button{position:relative;z-index:1}
 .glide{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:0}
-.nav .glide{background:var(--sunk);border-radius:4px}
+.nav .glide{background:var(--sunk);border-radius:var(--r-control)}
 .nav.glide-on button[aria-current="page"]{background:transparent}
 .nav.glide-on button[aria-current="page"]:hover{background:transparent}
 #vHome:not([data-mode]),#vHome:not([data-mode]) ~ .quitrow,main:has(#vHome:not([data-mode])) > .tip{visibility:hidden}   /* home shows once it knows its state: before, a half-built home showed for a moment and then jumped down (8.12.2026) */
 .seg.glide-box{background:var(--surface)}
-.seg .glide{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:4px}
+.seg .glide{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);border-radius:calc(var(--r-control) - 3px)}
 .seg.glide-on button,.seg.glide-on button[aria-pressed="true"]{background:transparent;box-shadow:none}
 /* hover (17.12.2026): a button never moves or casts a shadow under the mouse; it is coloured instead. An outline button fills
    with the soft green (as the home "התחלת הרצאה"), a solid one gets a little brighter. Same with motion on or off. */
@@ -627,6 +627,7 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 .ctabs button:not([aria-selected="true"]):hover{border-color:var(--accent);background:var(--accent-soft)}
 .linkish:not(:disabled):hover{background:var(--accent-soft);border-radius:4px}
 .pano summary:hover,.log summary:hover,.shotdelbox summary:hover,li.shot details.ocr summary:hover,.fold>summary:hover,.moremenu summary:hover{background:var(--sunk);border-radius:4px}
+.moremenu summary.btn:hover{border-radius:var(--r-control)}
 /* ---------- the time-axis look (24.12.2026, DESIGN.md "The Time Axis"): the whole app. It comes last, over the older rules above ---------- */
 body{font-size:16px;line-height:1.55}
 html.a-read body{line-height:1.95}
@@ -636,18 +637,19 @@ header{padding:0;background:var(--head)}
 .brand{padding:0}
 .brand:hover{background:none;text-decoration:underline;text-underline-offset:5px}
 .brand small,#statePill:not(.live,.warn){background:none;padding:0;color:var(--fg)}
-.nav button{font-size:16px;padding:7px 14px;border-radius:4px;color:var(--fg)}
+.nav button{font-size:16px;padding:7px 14px;border-radius:var(--r-control);color:var(--fg)}
 .nav button:hover{background:color-mix(in srgb,var(--bg) 55%,transparent)}
-.nav button[aria-current="page"],.nav .glide{background:var(--bg);border-radius:4px}
+.nav button[aria-current="page"],.nav .glide{background:var(--bg);border-radius:var(--r-control)}
 .nav.glide-on button[aria-current="page"]{background:transparent}
 header .iconbtn{color:var(--fg)}
 main{max-width:1320px;padding:26px 32px 80px}
 /* controls: small corners, one line weight */
-.btn{border-radius:4px}
-.iconbtn{border-radius:4px}
+.btn{border-radius:var(--r-control)}
+.iconbtn{border-radius:var(--r-control)}
 .btn.quiet:hover{background:var(--line)}
-:is(.coursebar select,.row input,.libhead input,.tbox .tools input,.modal select,.modal input[type=text]){border-radius:4px;border:1px solid var(--edge);background:var(--bg)}
-:is(.seg,.seg button,.seg .glide,.drop,.pill,.tip,.toast,.cbar,.connbar){border-radius:4px}
+:is(.coursebar select,.row input,.libhead input,.tbox .tools input,.modal select,.modal input[type=text]){border-radius:var(--r-control);border:1px solid var(--edge);background:var(--bg)}
+:is(.drop,.pill,.tip,.toast,.cbar,.connbar){border-radius:4px}
+:is(.hits,.lib,.lgroup,.mk) .btn.small{border-radius:var(--r-small)}
 :is(.seg,.drop){border-color:var(--edge)}
 .hero,.libhead h1,.livebar .what h1{font-size:28px;letter-spacing:0;margin:0}
 .hhead .hero{margin-inline-end:auto}
@@ -657,7 +659,7 @@ main{max-width:1320px;padding:26px 32px 80px}
 .stars.none{color:var(--muted);font-weight:400}
 .stars.none .star{fill:none;stroke:var(--muted)}
 /* the band and the axis */
-.band{position:relative;display:block;height:10px;background:var(--track);min-width:0}
+.band{position:relative;display:block;height:10px;background:var(--track);min-width:0;border-radius:var(--r-axis)}
 .ticks{position:absolute;inset:0;width:100%;height:100%}
 .ticks path{stroke:var(--tick);stroke-width:2px;vector-effect:non-scaling-stroke;fill:none}
 .band .ticks path{stroke-width:1.5px;opacity:.75}
@@ -668,7 +670,7 @@ main{max-width:1320px;padding:26px 32px 80px}
 .axbar{position:relative;cursor:pointer;touch-action:manipulation}
 .axbar.asked{padding-top:26px}
 .axbar:focus-visible{outline-offset:4px}
-.axstrip{position:relative;display:block;height:44px;background:var(--track)}
+.axstrip{position:relative;display:block;height:44px;background:var(--track);border-radius:var(--r-axis)}
 .axstrip .bm{top:8px;inset-inline-start:clamp(0px,calc(var(--x) - 14px),calc(100% - 28px))}
 .axstrip .star{width:28px;height:28px}
 .bq{top:0;inset-inline-start:clamp(0px,calc(var(--x) - 11px),calc(100% - 22px));color:var(--accent)}
@@ -719,10 +721,15 @@ main{max-width:1320px;padding:26px 32px 80px}
 /* my courses: the ledger */
 #vCourses{display:grid;gap:18px}
 #vCourses>*{margin:0;min-width:0}
-.tabs{gap:0;width:fit-content;max-width:100%;border:1px solid var(--edge);border-radius:4px;overflow:hidden}
-.tabs button{border:0;border-inline-start:1px solid var(--edge);border-radius:0;background:none;padding:8px 15px;font-size:16px}
-.tabs button:first-child{border-inline-start:0}
-.tabs button:focus-visible{outline-offset:-3px}
+/* a strip of choices (the courses, the parts of a lecture, the parts of a course) is one joined piece: round only at its four outer corners, which cut the
+   background of the items. When it wraps, every row is filled to its end, so the corners stay whole and a line divides the rows. */
+:is(.tabs,main .ptabs,.ctabs){display:flex;flex-wrap:wrap;gap:0;width:fit-content;max-width:100%;border:1px solid var(--edge);border-radius:var(--r-control);overflow:hidden}
+:is(.tabs,main .ptabs,.ctabs) button{position:relative;flex:1 1 auto;margin:-1px 0 0;margin-inline-start:-1px;border:0 solid var(--edge);border-top-width:1px;border-inline-start-width:1px;border-radius:0;background:none}
+:is(.tabs,main .ptabs,.ctabs) button:focus-visible{outline:0!important}   /* (the ring is drawn inside the item and round, so the corners do not cut it) */
+:is(.tabs,main .ptabs,.ctabs) button:focus-visible::after{content:"";position:absolute;inset:3px;border:2px solid var(--accent);border-radius:calc(var(--r-control) - 4px);pointer-events:none}
+html.a-contrast :is(.tabs,main .ptabs,.ctabs) button:focus-visible::after{border:3px solid var(--fg)}
+.tabs button{padding:8px 15px;font-size:16px}
+.tabs button.add{border-style:solid;border-inline-start-style:dashed}
 .tabs button[aria-pressed="true"]{background:var(--accent-soft)}
 #libCbar{background:none;padding:0}
 .lgroup{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 20px;border-top:1px solid var(--edge);padding:6px 0 20px}
@@ -744,16 +751,13 @@ main{max-width:1320px;padding:26px 32px 80px}
 .lgroup .tag{border-radius:4px}
 .hits{gap:0}
 .hits>li{border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0}
-.hits ol button{border-radius:4px}
+.hits ol button{border-radius:var(--r-small)}
 .hits ol button:is(:hover,:focus-visible){background:var(--accent-soft)}
 /* a saved lecture */
 #vPast{display:flex;flex-direction:column;gap:18px}   /* (not a grid: a sticky axis inside a grid sticks only within its own row) */
 #vPast>*{min-width:0}
-main .ptabs{gap:0;width:fit-content;max-width:100%;border:1px solid var(--edge);border-radius:4px;overflow:hidden}
-main .ptabs button{border:0;border-inline-start:1px solid var(--edge);border-radius:0;background:none;padding:8px 20px;font-weight:600}
-main .ptabs button:first-child,main .ptabs button[hidden]:first-child + button{border-inline-start:0}
+main .ptabs button{padding:8px 20px;font-weight:600}
 main .ptabs button:hover{background:var(--sunk)}
-main .ptabs button:focus-visible{outline-offset:-3px}
 main .ptabs button[aria-selected="true"]{background:var(--accent-soft);font-weight:800}
 main .card,main .fold,main .tbox{border:0;border-radius:0;background:none;padding:0;overflow:visible}
 main .card h2{font-size:18px;font-weight:800}
@@ -770,9 +774,10 @@ main .lines li.shot img{border-radius:0;max-width:min(100%,280px)}
 main .lines li.shot>:nth-child(n+3){grid-column:2;justify-self:start}
 #vPast #pastSum{padding-top:18px;border-top:1px solid var(--line)}
 main .msg{border-radius:4px}
-main .askp :is(textarea,.qa){border-radius:4px}
+main .askp .qa{border-radius:4px}
+main .askp textarea{border-radius:var(--r-control)}
 main .askp textarea{font-size:16px;border-color:var(--edge)}
-main .askp :is(.ais,.chips2,.keyrow) button{border-radius:4px}
+main .askp :is(.ais,.chips2,.keyrow) button{border-radius:var(--r-control)}
 main .askp .chips2 button{font-size:14px;padding:4px 11px;border-color:var(--edge)}
 #vPast .qalist{gap:0}
 #vPast .qalist .qa{gap:4px;padding:18px 0;border-top:1px solid var(--line);scroll-margin:160px}
@@ -815,8 +820,9 @@ main .mk .sa{color:var(--fg);font-size:16px;max-width:68ch}
   .hcourses b{grid-column:1/-1}
   .hcourses small+small{grid-row:3}
   .axscale .ts:nth-child(even):not(:last-child){display:none}
-  .tabs{gap:6px;width:100%;border:0;border-radius:0;overflow:visible}   /* (wrapped rows: each course has its own edge) */
-  .tabs button,.tabs button:first-child{border:1px solid var(--edge);border-radius:4px;padding:6px 12px}
+  main .tabs{gap:6px;width:100%;border:0;border-radius:0;overflow:visible}   /* (wrapped rows: each course has its own edge) */
+  main .tabs button{flex:none;margin:0;border:1px solid var(--edge);border-radius:var(--r-control);padding:6px 12px}
+  main .tabs button.add{border-style:dashed}
   main .ptabs{width:100%}
   main .ptabs button{flex:1 1 auto;padding:8px 10px}
   main .lines li{grid-template-columns:minmax(0,1fr);gap:0}
@@ -828,14 +834,12 @@ main h1{font-size:28px}
 .drop,.seg.glide-box,.seg button:not([aria-pressed="true"]){background:transparent}
 .pill.live{background:var(--surface);border:1px solid var(--rec)}   /* (red on a mix of red and the green band was too faint) */
 /* fields and choices of the other screens */
-:is(.courserow select,select.small,main textarea,.capcard select,.capcard input[type=text],.optbox textarea,.optbox2 textarea){border:1px solid var(--edge);border-radius:4px;background:var(--bg)}
+:is(.courserow select,select.small,#shotDelMin,main textarea,.capcard select,.capcard input[type=text],.optbox textarea,.optbox2 textarea){border:1px solid var(--edge);border-radius:var(--r-control);background:var(--bg)}
 .chips button{border-color:var(--edge)}
 /* a course: the same strip of tabs as a saved lecture */
-.ctabs{display:flex;gap:0;width:fit-content;max-width:100%;margin:0 0 18px;border:1px solid var(--edge);border-radius:4px;overflow:hidden}
-.ctabs button{display:flex;align-items:center;gap:8px;border:0;border-inline-start:1px solid var(--edge);border-radius:0;background:none;padding:8px 18px}
-.ctabs button:first-child{border-inline-start:0}
+.ctabs{margin:0 0 18px}
+.ctabs button{display:flex;align-items:center;gap:8px;padding:8px 18px}
 .ctabs button:hover{background:var(--sunk)}
-.ctabs button:focus-visible{outline-offset:-3px}
 .ctabs button .ic{width:20px;height:20px;background:none;border-radius:0}
 .ctabs button .ic svg{width:18px;height:18px}
 .ctabs button[aria-selected="true"]{background:var(--accent-soft)}
@@ -1073,7 +1077,7 @@ main .setpanel>.capcard.paused{padding:14px}
         <div class="optbox">
           <h2>הוראות אישיות לתשובות</h2>
           <p>מה שכתוב כאן נוסף להוראות של הבנתי בכל "תשובה כאן": אורך, שפה, איך להסביר. למשל: <button class="linkish" type="button" data-note="תענה בשורה או שתיים.">שורה או שתיים</button> <button class="linkish" type="button" data-note="תסביר כמו למתחיל, עם דוגמה.">כמו למתחיל</button> <button class="linkish" type="button" data-note="תענה באנגלית.">באנגלית</button> <button class="linkish" type="button" data-note="בלי נוסחאות, רק במילים.">בלי נוסחאות</button>. נוסחאות נכתבות ב-LaTeX כברירת מחדל, ואפשר לשנות גם את זה. דבר אחד לא משתנה: הבנתי לא ימציא מה המרצה אמר.</p>
-          <textarea id="notesIn" maxlength="500" rows="3" dir="auto" placeholder="למשל: תענה בעברית פשוטה, עד 4 שורות, ותוסיף דוגמה אם יש." aria-label="הוראות אישיות לתשובות" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:4px;padding:8px 12px"></textarea>
+          <textarea id="notesIn" maxlength="500" rows="3" dir="auto" placeholder="למשל: תענה בעברית פשוטה, עד 4 שורות, ותוסיף דוגמה אם יש." aria-label="הוראות אישיות לתשובות" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:var(--r-control);padding:8px 12px"></textarea>
           <div class="row"><button class="btn small" id="notesSave" type="button">שמירה</button><span class="sub" id="notesCount" style="color:var(--muted)">0/500</span></div>
           <p class="warn">הטקסט נשלח ל‑Google עם כל שאלה. לא לכתוב כאן מידע אישי.</p>
         </div>

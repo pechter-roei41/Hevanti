@@ -82,9 +82,10 @@ typography:
     fontWeight: 400
     lineHeight: 1.4
 rounded:
-  sm: "5px"
+  axis: "0px"
+  box: "4px"
+  sm: "8px"
   md: "12px"
-  lg: "14px"
   pill: "999px"
 spacing:
   xs: "6px"
@@ -105,7 +106,7 @@ components:
   card:
     backgroundColor: "{colors.sheet}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.box}"
     padding: "16px 18px"
   time-axis:
     backgroundColor: "{colors.axis-track}"
@@ -146,7 +147,13 @@ Cream ground and warm greys by day (Roei, 24.12.2026: a white ground was tried f
 
 ### Layout and shape
 - At most 1320 px wide, 32 px at the sides (14 px on a narrow window). Sections are 30 px apart on home.
-- **Lines, not cards.** Parts are divided by a 1 px rule; nothing sits in a rounded box, except a dialog. Corners are 4 px, on controls and slots only. No shadow except on what floats (the pointing card, a menu, a dialog).
+- **Lines, not cards.** Parts are divided by a 1 px rule; nothing sits in a rounded box, except a dialog. No shadow except on what floats (the pointing card, a menu, a dialog).
+- **What one presses or writes in is round; what shows time is straight** (Roei, 24.12.2026). The app, the player and the quick-start window use the same variables:
+  - `--r-control`, 12 px: buttons (solid, ghost, quiet, icon), text boxes, search boxes and lists to choose from, the tabs of the top bar, the settings parts, a menu.
+  - `--r-small`, 8 px: a small button inside a row of a list (a lecture's "מעבר על ההרצאה" and "⋯", a mark's "הסבר"), an item of a menu.
+  - `--r-axis`, 0: the axis and the bands, everywhere.
+  - Notices, dialogs, the week's slots and pictures stay at 4 px.
+- **A strip** (the courses, the parts of a lecture, the parts of a course) is one joined piece: 12 px at its four outer corners only, none between the items. The strip cuts the background of an item at the corner, and the keyboard ring is drawn inside the item, so it is whole. When the strip wraps, each row is filled to its end and a line divides the rows. On a narrow window (up to 720 px) the courses are separate buttons, each with its own 12 px.
 - Page title 28 px Secular One; section titles 18 px, 800; text 16 px; the transcript stays 17 px.
 - **Home, a regular day:** the title with its two ghost buttons; "להמשיך מאיפה שעצרת" with the lecture's name (Secular One 26 px, a press opens its first mark), the axis, and the one solid green ("לעבור על הסימונים ←", or "פתיחה" when it has no marks); "הרצאות אחרונות" as a week of a timetable; the courses as rows.
 - **The week:** Sunday to Thursday, with Friday and Saturday only when they have a lecture. This week, and while it is still empty the last week that has lectures; the title says which ("השבוע", "השבוע הקודם", "השבוע של 29.11"). Below 720 px the days go one under the other and empty days are left out.
@@ -160,9 +167,9 @@ Cream ground and warm greys by day (Roei, 24.12.2026: a white ground was tried f
 - **The first time:** the steps at the right, and beside them the video and what stays on the computer.
 
 ### The small windows
-- **The floating window** changes gently: it is small and used in the middle of a lecture. The ground is cream all over, the title row too, with an Axis Edge line under it. An answer has no box, only a 2 px Axis Track line beside it (Recording Red when it failed). The text box, notices and cards have 4 px corners. **Every button keeps its round corners** (Roei, 24.12.2026): the 3/7/15 pills, ★, "⋯", the send button, the example questions, "עוד פרטים" and "תן דוגמה", the buttons of the cards and the items of the menu; so do the question bubble and the menu itself, which holds round items.
-- **The quick-start window:** its title sits in the green band. The kinds of lecture are one row divided by lines, the chosen one Board Green Soft with a green ring. All corners are 4 px.
-- **The player:** the green band on top; the transcript is a column of rows divided by hairlines, with no card around it. The line that plays is Board Green Soft; a marked line that plays stays yellow with a green ring.
+- **The floating window** changes gently: it is small and used in the middle of a lecture. The ground is cream all over, the title row too, with an Axis Edge line under it. An answer has no box, only a 2 px Axis Track line beside it (Recording Red when it failed). Notices and cards have 4 px corners, the text box 12 px. **Every button keeps its round corners** (Roei, 24.12.2026): the 3/7/15 pills, ★, "⋯", the send button, the example questions, "עוד פרטים" and "תן דוגמה", the buttons of the cards and the items of the menu; so do the question bubble and the menu itself, which holds round items.
+- **The quick-start window:** its title sits in the green band. Buttons and boxes are 12 px. The kinds of lecture are one row divided by lines, 12 px at its outer corners only, the chosen one Board Green Soft with a green ring. A notice is 4 px.
+- **The player:** the green band on top; buttons and the search box are 12 px, as in the app; the transcript is a column of rows divided by hairlines, with no card around it. The line that plays is Board Green Soft; a marked line that plays stays yellow with a green ring.
 - **The player's axis** sits right under the video and always shows. It runs **from left to right**, as the video's own controls do, unlike the axis in the app. Axis Track is what is already transcribed, Axis Sunk what is not yet; a slide, a ★ and the pointing card are drawn as in the app, and a 3 px line in Ink is the place now. Pressing plays from there (a ★ from 8 seconds before it). It is one slider: the right arrow goes on in time to the next slide or mark, the left arrow goes back, Enter plays, Esc hides the card.
 
 ## Overview
@@ -248,12 +255,12 @@ Flat by default. Depth comes from tone (paper, sheet, sunk paper) and a 1px hair
 
 ## Shapes
 
-4px corners on controls, notices and slots, in the app and in its windows. The one exception is the buttons of the floating window, which are round (12px, the pills 999px), with its menu and the question bubble. Edges are always a 1px hairline (1.5px on ghost buttons, 2px in high-contrast mode). No side stripes: a state is shown with a dot, a tint or an icon, never with a thick border on one side. Icons are drawn line icons in one stroke weight (2px), never emoji.
+What one presses or writes in is 12px (8px for a small button in a row of a list), what shows time is 0, and notices, dialogs and slots are 4px: the values and their variables are in "The Time Axis". The floating window keeps the round corners it had: 12px, the pills 999px, with its menu and the question bubble. Edges are always a 1px hairline (1.5px on ghost buttons, 2px in high-contrast mode). No side stripes: a state is shown with a dot, a tint or an icon, never with a thick border on one side. Icons are drawn line icons in one stroke weight (2px), never emoji.
 
 ## Components
 
 ### Buttons
-- **Shape:** 4px radius (12px in the floating window), 9px 18px padding, 700 weight.
+- **Shape:** 12px radius (8px in a row of a list), 9px 18px padding, 700 weight.
 - **Primary:** Board Green fill with white text. Used once per screen.
 - **Ghost:** transparent with a 1.5px green outline and green text; the default for every other action.
 - **Quiet:** Sunk Paper fill with ink text, for low-priority actions (report a problem, close the app).
@@ -270,7 +277,7 @@ Flat by default. Depth comes from tone (paper, sheet, sunk paper) and a 1px hair
 Sunk Paper pills with muted text. The recording pill is tinted red with a pulsing dot (static when motion is reduced). A status line shows a green dot when answers are ready; with no key the home page is its "let's start" state and the top bar says "חסר מפתח" in a Caution pill.
 
 ### Inputs / Fields
-- **Style:** Paper fill, 1px Axis Edge, 4px radius.
+- **Style:** Paper fill, 1px Axis Edge, 12px radius.
 - **Direction:** an empty box starts right-to-left (caret and placeholder at the right); typed text follows its own language. Key fields stay left-to-right but their placeholder is right-aligned.
 - **Focus:** 2px green outline.
 

@@ -821,6 +821,8 @@ check("closing Hevanti also force-stops the browsers of the quick-start and floa
 _q = open(os.path.join(L.SCRIPT_DIR, "quick.html"), encoding="utf-8").read()
 check("quick window: a new course's name box takes the place of the list (no growing, no scroll bar)",
       '$("#course").hidden = true; $("#newc").hidden = false' in _q and '$("#newc").hidden = true; $("#course").hidden = false' in _q)
+_radii = [dict(__import__("re").findall(r"(--r-(?:control|small|axis)):([0-9a-z]+);", open(os.path.join(L.SCRIPT_DIR, f + ".html"), encoding="utf-8").read())) for f in ("app", "player", "quick")]
+check("corners: the same names and values in the app, the player and the quick-start window", _radii == [{"--r-control": "12px", "--r-small": "8px", "--r-axis": "0px"}] * 3, _radii)
 check("quick window: the title is one even weight of the body font", __import__("re").search(r"\.top\{[^}]*font-family:var\(--f-body\);[^}]*font-weight:800", _q))
 _m = open(os.path.join(L.SCRIPT_DIR, "mini.html"), encoding="utf-8").read()
 check("small window: after stop and delete no saved card is drawn", "!discardedHere ? s.saved : null" in _m)
@@ -1082,7 +1084,7 @@ check("start: open_start_window says it opened the quick-start window, and clear
 check("light/dark and no-motion reach the small window within a second: /api/theme answers and the window asks every second",
       'p == "/api/theme"' in _src and "setInterval(pollTheme, 1000)" in _mini_src and 'getJson("/api/theme")' in _mini_src)
 check("the top bar is not a half circle (999px cut its chips when it wrapped), and a choice group keeps its selected ring whole at both ends",
-      "999px" not in _app_src.split(".bar{", 1)[1].split("}", 1)[0] and ".seg{display:inline-flex;gap:2px;padding:2px;" in _app_src and ".seg button{border:0;background:var(--surface);padding:7px 16px;cursor:pointer;border-radius:4px}" in _app_src)
+      "999px" not in _app_src.split(".bar{", 1)[1].split("}", 1)[0] and ".seg{display:inline-flex;gap:2px;padding:2px;" in _app_src and ".seg button{border:0;background:var(--surface);padding:7px 16px;cursor:pointer;border-radius:calc(var(--r-control) - 3px)}" in _app_src)
 
 check("the live screen buttons (mark, small window, stop) stay at the left end even when a narrow window wraps them onto their own row",
       ".livebar .acts{display:flex;align-items:center;gap:10px;flex:none;margin-inline-start:auto}" in _app_src)

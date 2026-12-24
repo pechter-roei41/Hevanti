@@ -270,6 +270,8 @@ if sync_playwright:
             pg.evaluate("(window.went = [], seek = t => { went.push(Math.round(t)); }, 0)")
             ax = pg.evaluate("""[document.querySelector('#bar .ticks path').getAttribute('d').split('M').length - 1, bar.getBoundingClientRect().height,
               [...document.querySelectorAll('#barScale span')].map(x => x.textContent)[0], bar.getAttribute('role'), document.querySelector('.legend #k1').hidden]""")
+            rad = pg.evaluate("['.home', '.tipX', '.btn', '#find', '#bar', '#strip'].map(s => getComputedStyle(document.querySelector(s)).borderRadius)")
+            check("the player's corners: buttons and the search box 12 px, the axis straight, as in the app", rad == ["12px"] * 4 + ["0px"] * 2, rad)
             check("the axis: a line for each slide and the star, on a transcribed recording too", ax == [3, 44, "00:00:00", "slider", True], ax)
             r = pg.evaluate("(r => [r.x, r.y, r.width])(bar.getBoundingClientRect())")
 

@@ -28,6 +28,7 @@ try { bzmTheme(localStorage.getItem("bzm.theme") || ""); } catch (e) {}</script>
 :root{
   --bg:#F6F3E9; --surface:#FFFFFF; --sunk:#ECE7D8; --fg:#17261F; --muted:#56625B; --line:#DDD7C4; --edge:#857F6B; --track:#BFD9C9;
   --accent:#1B6E4B; --accent-ink:#FFFFFF; --accent-soft:#DCEBDF; --mark:#F7D44C; --rec:#C2412D; --warn-bg:#FBF0DA; --warn-fg:#6B5020; --mark-line:#F7DD7B;
+  --r-control:12px;   /* the writing box, as every box one writes in (the buttons here have their own round corners) */
   --f-body:"Assistant","Segoe UI","Arial Hebrew",Arial,system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -133,7 +134,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 #box.askp .conv{flex:1;min-height:0;max-height:none;align-content:safe end}   /* (in .convwrap, which takes the free height) */   /* the conversation sits just above the question box, not hanging from the title */
 #box.askp .head{display:none}
 #box.askp textarea{font-size:17px}   /* (one line to start; the ask box grows it to 4 lines, with the round send button inside the box at its left) */
-#box.askp .inbox{border-radius:4px;border-color:var(--edge);margin-top:auto}   /* with no answer yet the box still sits at the bottom */
+#box.askp .inbox{border-radius:var(--r-control);border-color:var(--edge);margin-top:auto}   /* with no answer yet the box still sits at the bottom */
 /* an answer has no box: a thin line beside it, in the green of the axis */
 #box.askp .qa .a:not(.wait){border:0;border-inline-start:2px solid var(--track);border-radius:0;padding:2px 12px 2px 0;justify-self:stretch;max-width:100%}
 #box.askp .qa.err .a{border-color:var(--rec)}
