@@ -191,6 +191,77 @@ if MAC:
         except Exception as e:
             print("     NOT CHECKED: the real tap did not open here:", type(e).__name__, e)
 
+# ---------- 4. transcription
+check("the Mac's models are pinned: a fixed version and a SHA-256", all(re.fullmatch(r"[0-9a-f]{40}", M.MODEL_PINS[r][0]) and re.fullmatch(r"[0-9a-f]{64}", M.MODEL_PINS[r][1])
+      and r in M.MODEL_REMOTE for r in M.MODEL_NAMES.values()) and set(M.MODEL_PINS) == set(M.MODEL_NAMES.values()))
+check("only the model itself is downloaded, as model.bin", M.model_files("ggerganov/whisper.cpp", {"README.md": 5, "ggml-tiny.bin": 7, "ggml-large-v3-turbo.bin": 9}) == {"model.bin": 9}
+      and M.model_files("ggerganov/whisper.cpp", {"ggml-tiny.bin": 7}) == {})
+if MAC:
+    import hashlib
+    import json
+    import threading
+    import time
+    import urllib.request
+    import wave
+    # the download, as the app does it, from a made-up server: the name on Hugging Face, the name on the disk, the check
+    repo, body = M.MODEL_NAMES["he"], b"ggml" * 5000
+    asked, keep = [], (L._http, L._fetch_big, L.MODEL_PINS[repo], L.ensure_space)
+
+    class Reply:
+        def __init__(self, b):
+            self.b = b
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def read(self, *a):
+            return self.b
+
+    def fetch(repo, rev, fname, dest, size, label, cancel=None):
+        asked.append((rev, fname))
+        with open(dest, "wb") as f:
+            f.write(body)
+    L._http = lambda url, *a, **k: Reply(json.dumps({"siblings": [{"rfilename": "ggml-model.bin", "size": len(body)}, {"rfilename": "README.md", "size": 3}]}).encode())
+    L._fetch_big, L.ensure_space = fetch, lambda *a: None
+    L.MODEL_PINS[repo] = (keep[2][0], hashlib.sha256(body).hexdigest())
+    d = L.model_path(L.model_name("he"))
+    check("the model is downloaded at its fixed version, and is then on the disk", asked == [(keep[2][0], "ggml-model.bin")] and os.path.isfile(os.path.join(d, "model.bin"))
+          and L.model_on_disk("he") is True, asked)
+    L.MODEL_PINS[repo] = keep[2]
+    check("a file that is not the pinned one is never used", L.model_on_disk("he") is False)
+    L._http, L._fetch_big, _, L.ensure_space = keep
+    # a real transcription, with whisper.cpp's smallest model (English) and the Mac's own voice
+    tiny, sound, SAY = os.path.join(TMP, "tiny.bin"), os.path.join(TMP, "en.wav"), "Good morning. Today we will talk about the moment of inertia."
+    urllib.request.urlretrieve("https://huggingface.co/ggerganov/whisper.cpp/resolve/" + M.MODEL_PINS["ggerganov/whisper.cpp"][0] + "/ggml-tiny.bin", tiny)
+    check("the small model for the test is the expected file", L._sha256_file(tiny) == "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21")
+    subprocess.run(["say", "-v", "Samantha", "-o", os.path.join(TMP, "en.aiff"), SAY], check=True, timeout=60)
+    subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", os.path.join(TMP, "en.aiff"), sound], check=True, timeout=60)
+    with wave.open(sound) as w:
+        voice = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768
+    model = M.WhisperModel(tiny, gpu=False)
+    beats, stop = [], threading.Event()
+
+    def beat():
+        while not stop.wait(0.02):
+            beats.append(time.monotonic())
+    threading.Thread(target=beat, daemon=True).start()
+    L.set_language("en")
+    late = np.concatenate([np.zeros(16000 * 4, np.float32), voice])
+    segs = list(model.transcribe(late, language="en", vad_filter=True, initial_prompt="A lecture in physics.")[0])
+    stop.set()
+    text = " ".join(s.text for s in segs)
+    print("     heard:", text, [round(s.start, 1) for s in segs])
+    check("real speech is transcribed", "inertia" in text.lower() and "morning" in text.lower(), text)
+    check("its time is in the original sound, not after the silence was taken out", segs and 3.5 <= segs[0].start <= 5.0, [s.start for s in segs])
+    check("the rest of Hevanti goes on meanwhile", beats and max(b - a for a, b in zip(beats, beats[1:])) < 1.0, len(beats))
+    check("through Hevanti's own function", "inertia" in L.transcribe(model, 1, voice, "").lower())
+    check("silence gives no words", L.transcribe(model, 1, np.zeros(16000 * 5, np.float32), "") == "")
+    check("a very short piece is not an error", isinstance(L.transcribe(model, 1, voice[:6000], ""), str))
+    L.set_language("he")
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
