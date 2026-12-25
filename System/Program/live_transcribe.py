@@ -3445,6 +3445,8 @@ MATH_PROMPT = (
 
 def _dpapi(data, protect):
     """Windows: encrypt/decrypt bytes so only this Windows user on this computer can read them."""
+    if MAC:
+        return MAC.protect(data, protect)   # (the same, with a secret in the Mac's keychain)
     import ctypes
     from ctypes import wintypes
 
@@ -3463,7 +3465,7 @@ def _dpapi(data, protect):
         k32.LocalFree(ctypes.cast(out.pbData, ctypes.c_void_p))
 
 
-DPAPI_REQUIRED = os.name == "nt"   # Hevanti is for Windows. (Elsewhere - tests, development - there is no DPAPI, and the key stays plain.)
+DPAPI_REQUIRED = os.name == "nt" or bool(MAC)   # (Elsewhere - tests, development - there is no DPAPI, and the key stays plain.)
 
 
 class SecretError(Exception):
@@ -3961,6 +3963,8 @@ def remove_settings_files():
     """The uninstall: the settings, with the key, and every copy of them. Whatever the student answers about the recordings."""
     for f in settings_secret_files():
         _remove_quietly(f)
+    if MAC:
+        MAC.forget_secret()
 
 
 def math_reader():
