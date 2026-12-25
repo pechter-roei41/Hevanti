@@ -3102,6 +3102,8 @@ def tessdata_dir():
 
 def find_tesseract():
     import shutil
+    if MAC:
+        return MAC.slide_reader()
     cands = [os.environ.get("HEVANTI_TESSERACT", ""), shutil.which("tesseract") or ""]
     if os.name == "nt":
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", ""),
@@ -3124,6 +3126,8 @@ def _quiet_proc():
 def ocr_config(exe):
     """(extra args, languages) - Hevanti's tessdata when it has Hebrew, else Tesseract's own. None: no Hebrew/English."""
     import subprocess
+    if MAC:
+        return MAC.slide_languages()
     for extra in ([["--tessdata-dir", tessdata_dir()]] if os.path.isdir(tessdata_dir()) else []) + [[]]:
         try:
             r = subprocess.run([exe, "--list-langs", *extra], capture_output=True, timeout=30, **_quiet_proc())
@@ -3303,14 +3307,16 @@ class OcrWorker(threading.Thread):
             self.cfg = ocr_config(self.exe) if self.exe else None
             self.ready = self.cfg is not None
             if not self.ready:
-                log("טיפ: כדי שהבנתי יקרא את הטקסט בשקפים (חיפוש בשקפים, מילים באנגלית לתמלול), "
-                    "להריץ פעם אחת את install_ocr בתיקייה System.")
+                log("טיפ: כדי שהבנתי יקרא את הטקסט בשקפים (חיפוש בשקפים, מילים באנגלית לתמלול), " + (MAC.READER_TIP if MAC else
+                    "להריץ פעם אחת את install_ocr בתיקייה System."))
         return self.ready
 
     def read(self, path):
         import subprocess
         import tempfile
         extra, langs = self.cfg
+        if MAC:
+            return MAC.read_slide(path, langs)
         try:   # the text and, from the same pass, how sure Tesseract was (_OCR_STATS: does this slide need Gemini?)
             with tempfile.TemporaryDirectory() as td:
                 base = os.path.join(td, "o")
@@ -3387,6 +3393,10 @@ def ocr_fail_note(out):
 def ocr_install():
     """One click: install_ocr.ps1 (the language files, and Tesseract, whose installer asks Windows for permission once)."""
     if OCR_INSTALL["state"] == "installing":
+        return
+    if MAC:
+        OCR_INSTALL.update(state="installing", msg="")
+        threading.Thread(target=MAC.install_reader, daemon=True).start()
         return
     if os.name != "nt":
         OCR_INSTALL.update(state="failed", msg="ההתקנה מכאן עובדת רק ב-Windows.")
@@ -4812,6 +4822,8 @@ def cli_install(app):
         _cli_job_end(app, True, f"{info['app']} כבר מותקן.")
         return {"ok": True}
     test = os.environ.get("HEVANTI_WINGET")   # (tests: a made-up winget)
+    if MAC and not test:
+        return MAC.cli_install(app)
     winget = test.split("|") if test else ([shutil.which("winget")] if shutil.which("winget") else None)
     if not winget:
         return {"ok": False, "text": f"אין במחשב הזה את מתקין התוכנות של Windows (winget). אפשר להתקין את {info['app']} מהאתר: {info['site']}"}
@@ -4853,13 +4865,15 @@ def cli_login(app):
         return {"ok": True}
     try:
         test = bool(os.environ.get("HEVANTI_CLI_" + app.upper()))   # (tests: no window on the screen)
-        proc = subprocess.Popen(argv0 + info["login_args"], cwd=cli_dir(), stdin=subprocess.DEVNULL if test else None,
+        proc = MAC.TerminalWindow(argv0 + info["login_args"], cli_dir()) if MAC and not test else subprocess.Popen(argv0 + info["login_args"], cwd=cli_dir(), stdin=subprocess.DEVNULL if test else None,
                                 creationflags=(0x08000000 if test else 0x00000010) if os.name == "nt" else 0)   # CREATE_NEW_CONSOLE: a window of its own
     except OSError as e:
         return {"ok": False, "text": f"לא הצלחתי לפתוח את ההתחברות ({e.__class__.__name__})."}
     CLI_PROCS.add(proc)
     _cli_job(app, "login", f"נפתח דפדפן: מתחברים שם עם החשבון של המנוי ב-{info['name']}, ואז חוזרים לכאן. "
                            "אם נפתח גם חלון שחור שמבקש קוד, מעתיקים את הקוד מהדפדפן ומדביקים בחלון השחור.")
+    if MAC:
+        CLI_JOBS[app]["text"] = MAC.LOGIN_TEXT.format(name=info["name"])
 
     def wait():
         t0 = time.time()
@@ -9980,7 +9994,7 @@ def diag_text():
     ram = _ram_gb()
     lines = [
         f"הבנתי {VERSION} ({VERSION_DATE})",
-        f"Windows: {platform.platform()}",
+        f"{'Mac' if MAC else 'Windows'}: {platform.platform()}",
         f"מעבד: {cpu_name() or os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
         (f" · {ram}GB זיכרון" if ram else ""),
         f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד', 'Mac': 'המנוע של Mac'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",

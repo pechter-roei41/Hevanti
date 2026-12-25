@@ -70,6 +70,7 @@ separate files, and you may replace them with another build of the same librarie
   - Tesseract OCR and the tessdata_fast language files  -  Apache-2.0
     (installed on request, from https://github.com/tesseract-ocr/tesseract and
     https://github.com/tesseract-ocr/tessdata_fast)
+  - tesserocr (the Mac version only; Tesseract and Leptonica are inside it)  -  MIT / Apache-2.0 / BSD-2-Clause
   - KaTeX  -  MIT (System\Program\katex\LICENSE.txt)
   - The fonts Assistant and Secular One  -  SIL Open Font License 1.1
     (System\Program\fonts\OFL-*.txt)
