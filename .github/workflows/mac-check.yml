@@ -1,0 +1,40 @@
+# The whole of Hevanti on a GitHub Mac, as a signed app (mac/check/run.py). A check of stage 2 only: this branch is not for merging.
+name: mac-check
+on:
+  push:
+    branches: [claude/mac-check]
+permissions:
+  contents: read
+concurrency:
+  group: mac-check
+  cancel-in-progress: true
+jobs:
+  whole:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      WORK: ${{ github.workspace }}/../check-work
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python for inside the app, and the packages
+        run: |
+          mkdir -p "$WORK" && cd "$WORK"
+          curl -fsSL --retry 3 -o python.tar.gz "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz"
+          echo "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255  python.tar.gz" | shasum -a 256 -c
+          tar xzf python.tar.gz
+          python/bin/python3.12 -m pip install --quiet --require-hashes --only-binary=:all: -r "$GITHUB_WORKSPACE/System/requirements-mac.txt"
+          python/bin/python3.12 -m compileall -q --invalidation-mode unchecked-hash python/lib/python3.12 || true
+      - name: A lecture, from beginning to end
+        run: python3 mac/check/run.py "$WORK" "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.os }}
+          path: ${{ runner.temp }}/results
+          retention-days: 30
