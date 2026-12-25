@@ -2315,6 +2315,8 @@ CAPTURE_MODES = ("screen", "window", "region")
 PAUSE_HOTKEY = "Ctrl+Alt+P"
 MARK_HOTKEY = "Ctrl+Alt+M"    # mark ★ in a live lecture (2.2; only ★ since 2.13 - "לא הבנתי" marks of older lectures are still read)
 MINI_HOTKEY = "Ctrl+Alt+Q"    # the small question window: show / hide, over a full-screen lecture too
+if MAC:   # the same keys, by the names a Mac's keyboard gives them
+    PAUSE_HOTKEY, MARK_HOTKEY, MINI_HOTKEY = "Control+Option+P", "Control+Option+M", "Control+Option+Q"
 SHELL_TITLES = {"program manager", "windows input experience", "microsoft text input application", "settings"}
 
 
@@ -2525,8 +2527,8 @@ class CaptureControl:
     def public(self):
         with self.lock:
             return {"mode": self.mode, "window": self.window, "region": self.region, "blur": list(self.blur),
-                    "paused": self.paused, "found": self.found, "hotkey": PAUSE_HOTKEY if os.name == "nt" else "",
-                    "mark_hotkey": MARK_HOTKEY if os.name == "nt" else ""}
+                    "paused": self.paused, "found": self.found, "hotkey": PAUSE_HOTKEY if os.name == "nt" or MAC else "",
+                    "mark_hotkey": MARK_HOTKEY if os.name == "nt" or MAC else ""}
 
     def update(self, d):
         with self.lock:
@@ -2574,6 +2576,8 @@ class PauseHotkey(threading.Thread):
         paused = capture_control().set_paused(not capture_control().paused)
         log("צילום המסך הושהה. לא נשמר שום צילום עד שממשיכים (" + PAUSE_HOTKEY + " או הכפתור בדף)." if paused
             else "צילום המסך חזר.")
+        if MAC:
+            return MAC.beep("Basso" if paused else "Tink")
         try:
             import winsound
             winsound.Beep(500 if paused else 1000, 130)
@@ -2583,6 +2587,8 @@ class PauseHotkey(threading.Thread):
     def _mark(self):
         r = APP.mark_moment("important")
         log("סומן ★. אחרי ההרצאה אפשר לבקש מה-AI הסבר לכל הרגעים שסימנת." if r.get("ok") else r.get("error", ""))
+        if MAC:
+            return MAC.beep("Pop")
         try:
             import winsound
             winsound.Beep(800, 90)
@@ -2590,6 +2596,8 @@ class PauseHotkey(threading.Thread):
             pass
 
     def run(self):
+        if MAC:
+            return MAC.lecture_keys(self)
         if os.name != "nt":
             return
         try:
@@ -2633,6 +2641,8 @@ class MiniHotkey(threading.Thread):
     (a live lecture, a recording or a video)."""
 
     def run(self):
+        if MAC:
+            return MAC.mini_key()
         if os.name != "nt":
             return
         try:
@@ -12714,6 +12724,8 @@ def _app_handler():
         def _page(self, path):
             with open(path, "rb") as f:
                 body = f.read().replace(b"__RUN__", RUN_ID.encode("ascii"))   # (the small window knows which run of Hevanti gave it the page)
+                if MAC:
+                    body = MAC.page(body)
                 return self._send(200, body, "text/html; charset=utf-8",
                                   {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame-ancestors 'none'"})
 
@@ -14006,7 +14018,7 @@ def main():
     start_close_watch()   # (the small window's and the quick-start window's browsers go with Hevanti, also when the black window is closed with X)
     threading.Thread(target=probe_gpu, daemon=True).start()   # an NVIDIA card? (home page banner)
     model_check_async()   # are the transcription models on the disk? (the quick-start decision below waits a moment for it)
-    if os.name == "nt":
+    if os.name == "nt" or MAC:
         MiniHotkey(daemon=True).start()   # Ctrl+Alt+Q (the round button and the small window's browser come after the first window: _after_first_window)
     on_window_close(APP.emergency_close)
     os.makedirs(LIB_DIR, exist_ok=True)
