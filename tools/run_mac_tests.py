@@ -12,11 +12,12 @@ import subprocess
 import sys
 import tempfile
 
+NO_KEYCHAIN = "it runs with a home folder of its own, and a home folder with no keychain makes the Mac ask on the screen"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import list_tests  # noqa: E402
 
-SHARED = {}
+SHARED = {**dict.fromkeys(("test_ai_flow", "test_gemini", "test_gemini_limits", "test_quota"), NO_KEYCHAIN)}
 ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
 
 
@@ -42,7 +43,7 @@ def main(argv):
         if code:
             bad.append(name)
             lines = [ln for ln in out.splitlines() if re.search(r"FAIL|Error|failed|Traceback|File \"", ln)]
-            print("\n".join("        " + ln[:400] for ln in lines[-25:]), flush=True)
+            print("\n".join("        " + ln[:400] for ln in lines[-25:] or out.splitlines()[-6:]), flush=True)
     print(f"\n{len(results)} tests: " + ("all passed" if not bad else f"{len(bad)} failed: {', '.join(bad)}"))
     return 1 if bad else 0
 
