@@ -6588,8 +6588,6 @@ def silenced_notice(state, silenced, now):
         state["silenced_since"] = now
     if now - state["silenced_since"] < SILENCED_WARN_S:
         return None
-    if MAC:   # (a Mac hears muted speakers too; what it cannot hear without is the student's permission)
-        return MAC.NO_SOUND_NOTICE
     return "הרמקולים מושתקים במחשב, אז הבנתי לא שומע את ההרצאה. החזירו את הקול (אפשר גם עם אוזניות)."
 
 
@@ -14699,6 +14697,8 @@ def run_live(sess, lang, course=""):
             if speakers.ok and now - last_mute_check >= 2.0:
                 last_mute_check = now
                 msg = silenced_notice(mute_state, speakers.silenced(), now)
+                if msg and MAC:   # (a Mac hears muted speakers too; what it cannot hear without is the student's permission)
+                    msg = MAC.NO_SOUND_NOTICE
                 if msg != now_file.info.get("sound_warn"):
                     now_file.info["sound_warn"] = msg   # (the floating window shows it: /api/live info)
                     if msg:
