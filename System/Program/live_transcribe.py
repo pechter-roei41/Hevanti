@@ -720,6 +720,9 @@ MEDIA_STATUS = None  # "Playing" / "Paused" ... of the current media in Windows,
 
 def media_status_loop():
     global MEDIA_PROC, MEDIA_STATUS
+    while MAC:
+        MEDIA_STATUS = MAC.media_status()
+        time.sleep(2)
     if os.name != "nt":
         return
     import base64
@@ -6585,6 +6588,8 @@ def silenced_notice(state, silenced, now):
         state["silenced_since"] = now
     if now - state["silenced_since"] < SILENCED_WARN_S:
         return None
+    if MAC:   # (a Mac hears muted speakers too; what it cannot hear without is the student's permission)
+        return MAC.NO_SOUND_NOTICE
     return "הרמקולים מושתקים במחשב, אז הבנתי לא שומע את ההרצאה. החזירו את הקול (אפשר גם עם אוזניות)."
 
 
@@ -6653,6 +6658,10 @@ class AudioInput:
             except Exception:
                 pass
         self.p = self.stream = None
+
+
+if MAC:   # the same two, over a Core Audio tap
+    DefaultSpeakers, AudioInput = MAC.DefaultSpeakers, MAC.AudioInput
 
 
 # ---------- recorded lecture: all of it in advance, then a player that knows where you are ----------
@@ -14694,7 +14703,7 @@ def run_live(sess, lang, course=""):
                     now_file.info["sound_warn"] = msg   # (the floating window shows it: /api/live info)
                     if msg:
                         log("אזהרה: " + msg)
-                        note("הרמקולים מושתקים")
+                        note(MAC.NO_SOUND_NOTE if MAC else "הרמקולים מושתקים")
             last_loop = now
             try:
                 g, t, data = q.get(timeout=0.5)
