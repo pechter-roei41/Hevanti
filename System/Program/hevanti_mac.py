@@ -127,3 +127,73 @@ def another_running():
         return True
     _LOCK.append(f)
     return False
+
+
+# ---------- the key: encrypted, as on Windows ----------
+# Windows' DPAPI encrypts with a secret that only this user's Windows holds. Here that secret is 32 random bytes in the Mac's keychain,
+# and the settings file holds the key encrypted with it (AES-256, and an HMAC that refuses a changed text), both from Apple's own library.
+# So settings.json, its copies and every check on them work as on Windows, and a copy of the file on another computer opens nothing.
+_SECRET = {}
+_NOT_FOUND, _DUPLICATE = -25300, -25299   # errSecItemNotFound, errSecDuplicateItem
+
+
+def _keychain_item():
+    import Security as S
+    return S, {S.kSecClass: S.kSecClassGenericPassword, S.kSecAttrAccount: "settings",
+               S.kSecAttrService: "Hevanti (test)" if os.environ.get("BZM_DATA_DIR") else "Hevanti"}
+
+
+def _secret(create):
+    """The 32 bytes from the keychain; made once, only when there are none. A keychain that refuses is an error, never "none"."""
+    if "key" in _SECRET:
+        return _SECRET["key"]
+    S, item = _keychain_item()
+
+    def look():
+        status, data = S.SecItemCopyMatching({**item, S.kSecReturnData: True, S.kSecMatchLimit: S.kSecMatchLimitOne}, None)
+        return status, bytes(data) if status == 0 else b""
+    status, key = look()
+    if status == _NOT_FOUND and create:
+        added, _ = S.SecItemAdd({**item, S.kSecAttrLabel: "Hevanti", S.kSecValueData: os.urandom(32)}, None)
+        if added not in (0, _DUPLICATE):
+            raise OSError(f"keychain: {added}")
+        status, key = look()   # (what the keychain really holds, not what was sent to it)
+    if status != 0 or len(key) != 32:
+        raise OSError(f"keychain: {status}")
+    _SECRET["key"] = key
+    return key
+
+
+def _aes(data, key, iv, encrypt):
+    import ctypes
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    size = ctypes.c_size_t
+    lib.CCCrypt.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_char_p, size, ctypes.c_char_p, ctypes.c_char_p, size,
+                            ctypes.c_void_p, size, ctypes.POINTER(size)]
+    out, n = ctypes.create_string_buffer(len(data) + 16), size()
+    if lib.CCCrypt(0 if encrypt else 1, 0, 1, key, len(key), iv, data, len(data), out, len(out), ctypes.byref(n)):   # AES, CBC with PKCS7 padding
+        raise OSError("CCCrypt")
+    return out.raw[:n.value]
+
+
+def protect(data, on):
+    """Encrypt (on) or decrypt bytes, for this user on this Mac only. OSError when it cannot be done."""
+    import hashlib
+    import hmac
+    key = _secret(create=on)
+    for_text, for_seal = (hmac.new(key, b, hashlib.sha256).digest() for b in (b"text", b"seal"))
+    if on:
+        iv = os.urandom(16)
+        body = iv + _aes(data, for_text, iv, True)
+        return body + hmac.new(for_seal, body, hashlib.sha256).digest()
+    body, seal = data[:-32], data[-32:]
+    if len(body) < 32 or not hmac.compare_digest(seal, hmac.new(for_seal, body, hashlib.sha256).digest()):
+        raise OSError("not encrypted on this Mac")
+    return _aes(body[16:], for_text, body[:16], False)
+
+
+def forget_secret():
+    """Hevanti is removed: its secret leaves the keychain, and whatever was encrypted with it can never be read again."""
+    _SECRET.clear()
+    S, item = _keychain_item()
+    return S.SecItemDelete(item) in (0, _NOT_FOUND)

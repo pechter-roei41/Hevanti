@@ -80,6 +80,36 @@ if MAC:
     M._LOCK.pop().close()
     check("... and once it has ended, that none is", L.another_window_open() is False)
 
+# ---------- 2. the key
+if MAC:
+    KEY = "AQ.a-made-up-key-for-the-test-0123456789"
+    one, two = L.keep_secret(KEY), L.keep_secret(KEY)
+    check("the key is encrypted, differently each time, and read again", one.startswith("dpapi:") and one != two and KEY not in one
+          and L.read_secret(one) == L.read_secret(two) == KEY, one[:20])
+    M._SECRET.clear()
+    check("... also by the next run, from the keychain", L.read_secret(one) == KEY)
+    raw = bytearray(M.protect(b"abc", True))
+    raw[20] ^= 1
+    try:
+        M.protect(bytes(raw), False)
+        check("a changed text is refused", False)
+    except OSError:
+        check("a changed text is refused", True)
+    keep = M._secret
+
+    def refuses(create):
+        raise OSError("keychain: -128")
+    M._secret = refuses
+    try:
+        L.keep_secret(KEY)
+        check("a keychain that refuses: the key is not saved", False)
+    except L.SecretError:
+        check("a keychain that refuses: the key is not saved", True)
+    M._secret = keep
+    L.save_settings(math={"key": one})
+    L.remove_settings_files()
+    check("Hevanti removed: the secret is gone, and an old copy of the settings opens nothing", L.read_secret(one) == "")
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
