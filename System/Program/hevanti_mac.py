@@ -427,3 +427,167 @@ def load_model():
     model = WhisperModel(path, gpu=os.environ.get("LT_MAC_GPU", "1") != "0")
     model.transcribe(np.zeros(16000, dtype=np.float32), language=L.LANG)
     return model, 1, name + " / Mac"
+
+
+# ---------- windows and screenshots ----------
+# All places are in points, from the top left corner of the main screen (what Quartz gives for windows and for screens). A picture of a
+# Retina screen has more pixels than points; live_transcribe already works that out from the size of the picture.
+NO_SCREEN_NOTICE = ("אין להבנתי אישור לצלם את המסך, אז לא יישמרו שקפים. לאישור: הגדרות המערכת, פרטיות ואבטחה, הקלטת מסך ושמע "
+                    "(Screen & System Audio Recording), להדליק ליד הבנתי, ולפתוח את הבנתי מחדש. התמלול ממשיך כרגיל.")
+NO_SHOT_ERROR = "לא הצלחתי לצלם את המסך. אולי חסר אישור: הגדרות המערכת, פרטיות ואבטחה, הקלטת מסך ושמע."
+OWN = "hevanti"               # the "program" of Hevanti's own windows, whatever the Mac calls the process: always painted grey
+SYSTEM_OWNERS = {"window server", "dock", "control center", "notification center", "spotlight", "systemuiserver", "wallpaper", "screencaptureui"}
+SHOT_MAX_W = 2560             # pixels: a slide is saved no wider than this (a Retina screen is far wider, and the text is as clear)
+BROWSER_TAIL = r"\s[-–—]\s(?:Google Chrome|Microsoft Edge|Brave|Mozilla Firefox|Vivaldi|Opera)(?:\s[-–—(].*)?$"
+
+
+def screen_allowed(ask=False):
+    """May Hevanti photograph the screen? ask: when it may not, macOS shows its own question (once)."""
+    import Quartz
+    return bool(Quartz.CGPreflightScreenCaptureAccess() or (ask and Quartz.CGRequestScreenCaptureAccess()))
+
+
+def pick_windows(raw, own_pid):
+    """The Mac's list of windows -> [(title, program, (left, top, right, bottom))], top first, like Windows' list. A window with no title
+    stays in it: it hides what is under it, and an AI's window is known by its program."""
+    out = []
+    for w in raw:
+        owner = str(w.get("kCGWindowOwnerName") or "")
+        own = w.get("kCGWindowOwnerPID") == own_pid
+        prog = OWN if own else owner
+        if owner.lower() in SYSTEM_OWNERS or float(w.get("kCGWindowAlpha", 1)) <= 0.01:
+            continue
+        # layer 0: ordinary windows. Above it: menus, tooltips, floating windows - only Hevanti's own and the AI's matter
+        if w.get("kCGWindowLayer", 0) != 0 and not own and prog.lower() not in L.MASK_EXE:
+            continue
+        b = w.get("kCGWindowBounds") or {}
+        x, y, wd, h = (float(b.get(k, 0)) for k in ("X", "Y", "Width", "Height"))
+        out.append((str(w.get("kCGWindowName") or ""), prog, (round(x), round(y), round(x + wd), round(y + h))))
+    return out
+
+
+def visible_windows():
+    import Quartz
+    raw = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements, Quartz.kCGNullWindowID)
+    if raw is None:
+        raise OSError("no list of windows")
+    return pick_windows(raw, os.getpid())
+
+
+def page_windows():
+    """The windows that show Hevanti's page (its own window, or a browser's)."""
+    import re
+    return [rc for title, _prog, rc in visible_windows() if L.is_page_title(re.sub(BROWSER_TAIL, "", title.strip(L._DIR_MARKS)))]
+
+
+def page_rect(v, wins=None, backing=None):
+    """live_transcribe.screen_rect on a Mac. The page reports CSS pixels and the ratio to real pixels; the screen here is in points. When
+    the numbers do not fit the window (a side bar, a zoom that the browser does not report) there is no picture: never a guess."""
+    if wins is None:
+        try:
+            wins = page_windows()
+        except Exception:
+            wins = []
+    win = L.pick_page_window(v, wins)
+    if win is None:
+        return None
+    zoom = float(v.get("dpr") or 1) / (backing or _scale_at(win))
+    if abs(float(v["iw"]) * zoom - (win[2] - win[0])) > 4:
+        return None
+    return L.rect_in_window(dict(v, dpr=zoom), win)
+
+
+def _displays():
+    """[(id, (left, top, width, height) in points, pixels per point)], the main screen first."""
+    import Quartz
+    _err, ids, n = Quartz.CGGetActiveDisplayList(16, None, None)
+    out = []
+    for d in list(ids or [])[:n]:
+        b, mode = Quartz.CGDisplayBounds(d), Quartz.CGDisplayCopyDisplayMode(d)
+        px, pt = Quartz.CGDisplayModeGetPixelWidth(mode) if mode else 0, Quartz.CGDisplayModeGetWidth(mode) if mode else 0
+        out.append((d, (int(b.origin.x), int(b.origin.y), int(b.size.width), int(b.size.height)), px / pt if px and pt else 1.0))
+    return out
+
+
+def _scale_at(rc):
+    shown = _displays()
+    mons = [None] + [dict(zip(("left", "top", "width", "height"), b)) for _d, b, _s in shown]
+    return shown[L.monitor_of_rect(mons, rc, 1) - 1][2] if shown else 1.0
+
+
+def wait_for(call, seconds=15):
+    """A macOS call that answers later, through a handler(value, error): its value."""
+    box, done = [], threading.Event()
+
+    def handler(value, error):   # (must return nothing: a value here ends the program)
+        box.append((value, error))
+        done.set()
+    call(handler)
+    if not done.wait(seconds):
+        raise TimeoutError("macOS did not answer")
+    value, error = box[0]
+    if error is not None or value is None:
+        raise OSError(str(error))
+    return value
+
+
+class Shot:
+    """The names that ScreenWatcher reads from a picture."""
+
+    def __init__(self, bgra, width, height):
+        self.bgra, self.width, self.height, self.size = bgra, width, height, (width, height)
+
+    @property
+    def rgb(self):
+        import numpy as np
+        return np.frombuffer(self.bgra, np.uint8).reshape(-1, 4)[:, 2::-1].tobytes()
+
+
+class Screen:
+    """In place of mss, which uses a call that new versions of macOS no longer allow: ScreenCaptureKit, in the same shape."""
+
+    def __init__(self):
+        rects = [b for _d, b, _s in _displays()]
+        if not rects:
+            raise OSError("no screen")
+        left, top = min(r[0] for r in rects), min(r[1] for r in rects)
+        whole = (left, top, max(r[0] + r[2] for r in rects) - left, max(r[1] + r[3] for r in rects) - top)
+        self.monitors = [dict(zip(("left", "top", "width", "height"), r)) for r in [whole] + rects]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def grab(self, area):
+        import objc
+        import Quartz
+        import ScreenCaptureKit as SCK
+        with objc.autorelease_pool():
+            shown = _displays()
+            mons = [None] + [dict(zip(("left", "top", "width", "height"), b)) for _d, b, _s in shown]
+            rc = (area["left"], area["top"], area["left"] + area["width"], area["top"] + area["height"])
+            number, (dl, dt, dw, dh), scale = shown[L.monitor_of_rect(mons, rc, 1) - 1]
+            if not (dl <= rc[0] and dt <= rc[1] and rc[2] <= dl + dw and rc[3] <= dt + dh):
+                raise ValueError("the area is not on one screen")
+            content = wait_for(lambda h: SCK.SCShareableContent.getShareableContentExcludingDesktopWindows_onScreenWindowsOnly_completionHandler_(
+                False, True, h))
+            display = next((d for d in content.displays() if d.displayID() == number), None)
+            if display is None:
+                raise OSError("the screen is gone")
+            scale = max(1.0, min(scale, SHOT_MAX_W / area["width"]))
+            w, h = round(area["width"] * scale), round(area["height"] * scale)
+            conf = SCK.SCStreamConfiguration.alloc().init()
+            conf.setSourceRect_(Quartz.CGRectMake(rc[0] - dl, rc[1] - dt, area["width"], area["height"]))
+            conf.setWidth_(w)
+            conf.setHeight_(h)
+            conf.setShowsCursor_(False)
+            image = wait_for(lambda h: SCK.SCScreenshotManager.captureImageWithFilter_configuration_completionHandler_(
+                SCK.SCContentFilter.alloc().initWithDisplay_excludingWindows_(display, []), conf, h))
+            data = bytearray(w * h * 4)
+            ctx = Quartz.CGBitmapContextCreate(data, w, h, 8, w * 4, Quartz.CGColorSpaceCreateWithName(Quartz.kCGColorSpaceSRGB),
+                                               Quartz.kCGImageAlphaNoneSkipFirst | Quartz.kCGBitmapByteOrder32Little)   # (B, G, R, unused)
+            Quartz.CGContextDrawImage(ctx, Quartz.CGRectMake(0, 0, w, h), image)
+            Quartz.CGContextFlush(ctx)
+            return Shot(bytes(data), w, h)
