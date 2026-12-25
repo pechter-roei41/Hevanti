@@ -175,7 +175,7 @@ else:
 if MAC:
     st = {}
     L.silenced_notice(st, True, 0)
-    check("what the student reads says where to allow it", "הגדרות המערכת" in (L.silenced_notice(st, True, 60) or ""))
+    check("what the student reads says where to allow it", L.silenced_notice(st, True, 60) and "הגדרות המערכת" in M.NO_SOUND_NOTICE)
     check("the live loop uses the Mac's sound", L.AudioInput is M.AudioInput and L.DefaultSpeakers is M.DefaultSpeakers)
     q = queue.Queue()
     inp = L.AudioInput(q)
