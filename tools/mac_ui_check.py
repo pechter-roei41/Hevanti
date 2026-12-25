@@ -68,6 +68,8 @@ def command(action, **more):
 
 
 def steps():
+    for _ in range(4 if os.environ.get("GITHUB_ACTIONS") else 0):   # (questions about the sound and the screen, left from the tests before, cover the windows)
+        osa('tell application "System Events" to tell process "UserNotificationCenter" to click button "Don’t Allow" of window 1')
     check("the app opens in a window of its own", until(lambda: M.UI["app"] is not None, 40))
     check("... and draws its page", until(lambda: js("app", "document.readyState") == "complete" and js("app", "document.body.innerText.length") > 50))
     title = until(lambda: next((t for t, _ in own() if L.is_page_title(t)), None))
