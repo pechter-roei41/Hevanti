@@ -8167,7 +8167,7 @@ def quick_start_wanted(act=None):
     is running, a file or a view that was asked for, something already running, and a student who turned the window off."""
     if os.environ.get("BZM_NO_BROWSER") == "1":
         return False, "אין דפדפן"
-    if os.name != "nt" and os.environ.get("BZM_QUICK") != "1":
+    if os.name != "nt" and not MAC and os.environ.get("BZM_QUICK") != "1":
         return False, "רק ב-Windows"
     if act and (act.get("kind") != "home" or act.get("view")):
         return False, "התבקש קובץ או מסך מסוים"
@@ -11486,7 +11486,7 @@ class App:
             except Exception:
                 save_error("hide the small window for a new lecture")
             if self.url and os.environ.get("BZM_NO_BROWSER") != "1":
-                if os.name == "nt":
+                if os.name == "nt" or MAC:
                     try:
                         if _find_quick(_mini_user32()):
                             if d.get("if_closed"):   # ("התחלת הרצאה" in the small window with nothing running): the quick-start window is already open, so no second one opens; the small window has gone back to the round button, and the quick-start window is brought up (it may sit minimized on the taskbar)
@@ -11675,6 +11675,8 @@ class App:
                         subprocess.Popen(["explorer.exe", "/select," + r["path"]], close_fds=True)
                     except OSError:
                         pass
+                if r.get("ok") and MAC:
+                    MAC.reveal(r["path"])
             threading.Thread(target=work, daemon=True).start()
             return {"ok": True, "state": "running"}
         if a == "backup_status":
@@ -13661,7 +13663,7 @@ def _after_first_window(quick):
     at the same moment made the quick-start window come up later (9.12.2026, Roei: "it looks amateurish")."""
     if quick:
         QUICK_READY.wait(QUICK_FIRST_WAIT_S)
-    if os.name == "nt":
+    if os.name == "nt" or MAC:
         MiniButton(mini_button_wanted, _mini_button_click).start()   # the floating button
         threading.Timer(0.3 if not quick else 1.5, prewarm_mini).start()   # (after the quick window: a moment more, so it is not slowed while the student looks at it)
     threading.Thread(target=write_all_course_ai_files, daemon=True).start()   # also courses made before 2.1
@@ -14980,6 +14982,7 @@ def hard_exit(code=0):
 
 if MAC:
     MAC.bind(sys.modules[__name__])
+    MAC.take_over()   # the windows: Hevanti's own, not a browser's
 
 if __name__ == "__main__":
     if "--set-update-check" in sys.argv:   # Hevanti-Setup: the "check for updates" box of the installer
@@ -15008,7 +15011,7 @@ if __name__ == "__main__":
         wait_enter("Enter לסגירה...")
         sys.exit(0)
     try:
-        result = main()
+        result = MAC.run(main) if MAC else main()
         if result == "forwarded":
             time.sleep(2)  # the page of the running tool opens - this window closes by itself
         if result == "closed":

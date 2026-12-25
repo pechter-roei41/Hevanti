@@ -39,3 +39,12 @@ jobs:
           python -c "import time; a = time.time(); [time.sleep(0.001) for _ in range(500)]; print('a wait of 1 ms takes', round((time.time() - a) * 2, 2), 'ms')"
       - name: The Mac side, and the tests every system shares
         run: python tools/run_mac_tests.py
+      - name: The windows, on a real screen (with pictures)
+        if: ${{ !cancelled() }}
+        run: python tools/mac_ui_check.py mac-ui
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-ui-${{ matrix.os }}
+          path: mac-ui
+          retention-days: 14

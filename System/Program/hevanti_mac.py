@@ -66,6 +66,11 @@ def open_path(path):
     subprocess.run(["open", path], check=True, timeout=20)
 
 
+def reveal(path):
+    """Show a file in Finder."""
+    subprocess.Popen(["open", "-R", path])
+
+
 PICK_SCRIPT = ('activate\n'
                'POSIX path of (choose file with prompt "בחירת הקלטה" of type {"public.movie", "public.audio", "public.data"})')
 
@@ -591,3 +596,714 @@ class Screen:
             Quartz.CGContextDrawImage(ctx, Quartz.CGRectMake(0, 0, w, h), image)
             Quartz.CGContextFlush(ctx)
             return Shot(bytes(data), w, h)
+
+
+# ---------- the app, the quick start, the floating window and the round button ----------
+# On Windows these are windows of Edge or Chrome. A Mac has neither for sure, and a floating window over a full-screen lecture has to be the
+# app's own, so here every window is Hevanti's own, showing the same pages with the Mac's web view (WebKit). AppKit works only on the main
+# thread: run() gives it that thread and moves live_transcribe.main() to another; on_main() is how everything else reaches a window.
+WINDOW_NAMES = (   # these names of live_transcribe (Windows' windows) are answered here: see take_over()
+    "open_app_window", "show_open_app_window", "app_window_is_open", "app_window_closed", "minimize_app_window", "close_our_windows",
+    "quick_window_to_front", "_front_quick_window", "_minimize_app_then_front_quick", "hide_quick_window", "close_quick_window",
+    "_hide_quick_when_app_born", "_mini_user32", "_find_quick", "toggle_mini", "prewarm_mini", "set_mini_opacity", "MiniButton",
+    "_windows_dark", "_windows_animations_on", "_button_keeps_running", "on_window_close")
+UI = {"on": False, "app": None, "quick": None, "mini": None, "closed": False, "classes": None, "keep": [], "quit": []}
+APP_SIZE = (1180, 820)
+OVER_ALL = (1 << 0) | (1 << 4) | (1 << 8) | (1 << 18)   # on every desktop, does not move with them, over a full-screen app, whatever app is in front
+
+
+def take_over():
+    for name in WINDOW_NAMES:
+        setattr(L, name, globals()[name])
+
+
+def on_main(fn, wait=True):
+    """Run fn on the main thread. wait: its answer (an error in it is raised here)."""
+    if threading.current_thread() is threading.main_thread():
+        return fn()
+    from PyObjCTools import AppHelper
+    box, done = {}, threading.Event()
+
+    def call():
+        try:
+            box["value"] = fn()
+        except Exception as e:
+            box["error"] = e
+            if not wait:
+                L.save_error("window")
+        finally:
+            done.set()
+    AppHelper.callAfter(call)
+    if not wait:
+        return None
+    if not done.wait(20):
+        raise TimeoutError("the window did not answer")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
+
+def _with_ui(fn, otherwise=False):
+    """fn() on the main thread, or `otherwise` when there are no windows (tests, no screen) or it failed (written to the error log)."""
+    if not UI["on"]:
+        return otherwise
+    try:
+        return on_main(fn)
+    except Exception:
+        L.save_error("window")
+        return otherwise
+
+
+def own_page(url):
+    """Is this address a page of this Hevanti? (Anything else opens in the student's browser, never inside Hevanti's window.)"""
+    import urllib.parse
+    try:
+        a, b = urllib.parse.urlsplit(str(url)), urllib.parse.urlsplit(str(L.APP.url or ""))
+        return bool(b.netloc) and (a.scheme, a.netloc) == (b.scheme, b.netloc)
+    except ValueError:
+        return False
+
+
+def _open_outside(url):
+    import AppKit
+    from Foundation import NSURL
+    if str(url).split(":", 1)[0].lower() in ("http", "https", "mailto"):
+        AppKit.NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(str(url)))
+
+
+def _classes():
+    """The Mac classes behind the windows (made once: a name can be registered only once in a process)."""
+    if UI["classes"]:
+        return UI["classes"]
+    import AppKit
+    import objc
+    import WebKit
+    from Foundation import NSObject
+
+    def typed(protocol, selector):   # (a yes/no answer has two spellings in Apple's libraries, and the wrong one is refused: Apple's own is asked for)
+        found = objc.protocolNamed(protocol).descriptionForInstanceMethod_(selector)
+        return objc.typedSelector(found["typestr"] if isinstance(found, dict) else found[1])
+
+    class HevantiPanel(AppKit.NSPanel):
+        def canBecomeKeyWindow(self):   # (a question is typed in it, while the lecture stays the active app)
+            return True
+
+    class HevantiWindows(NSObject, protocols=[objc.protocolNamed("WKNavigationDelegate"), objc.protocolNamed("WKUIDelegate"),
+                                              objc.protocolNamed("NSWindowDelegate"), objc.protocolNamed("NSApplicationDelegate")]):
+        # --- the page
+        def webView_decidePolicyForNavigationAction_decisionHandler_(self, _web, action, answer):
+            url, frame = str(action.request().URL().absoluteString()), action.targetFrame()
+            if frame is not None and frame.isMainFrame() and not own_page(url) and not url.startswith("about:"):
+                _open_outside(url)
+                answer(WebKit.WKNavigationActionPolicyCancel)
+            else:
+                answer(WebKit.WKNavigationActionPolicyAllow)
+
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _web, _conf, action, _features):
+            url = str(action.request().URL().absoluteString())   # (a link to a new window)
+            if own_page(url):
+                _show_app(url)
+            else:
+                _open_outside(url)
+            return None
+
+        def webView_runOpenPanelWithParameters_initiatedByFrame_completionHandler_(self, web, params, _frame, answer):
+            panel = AppKit.NSOpenPanel.openPanel()
+            panel.setAllowsMultipleSelection_(params.allowsMultipleSelection())
+            panel.beginSheetModalForWindow_completionHandler_(web.window(), lambda r: answer(panel.URLs() if r == AppKit.NSModalResponseOK else None))
+
+        def webViewWebContentProcessDidTerminate_(self, web):
+            web.reload()
+
+        # --- the windows
+        @typed("NSWindowDelegate", b"windowShouldClose:")
+        def windowShouldClose_(self, win):
+            if win is UI["mini"]:   # (hidden, not closed: the next press of the button shows it at once)
+                threading.Thread(target=lambda: toggle_mini(hide_only=True), daemon=True).start()
+                return False
+            return True
+
+        def windowWillClose_(self, note):
+            _forget(note.object())
+
+        # --- the app
+        def applicationShouldTerminate_(self, _app):
+            L.APP.quit_evt.set()   # (main() saves the lecture, closes the windows and ends the program)
+            return AppKit.NSTerminateCancel
+
+        @typed("NSApplicationDelegate", b"applicationShouldHandleReopen:hasVisibleWindows:")
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _visible):   # a click on the icon in the Dock
+            threading.Thread(target=_reopen, daemon=True).start()
+            return False
+
+        @typed("NSApplicationDelegate", b"applicationShouldTerminateAfterLastWindowClosed:")
+        def applicationShouldTerminateAfterLastWindowClosed_(self, _app):
+            return False
+
+        def tick_(self, _timer):
+            _tick()
+
+    class HevantiButtonView(AppKit.NSImageView):
+        def acceptsFirstMouse_(self, _event):
+            return True
+
+        def mouseDown_(self, _event):
+            pass
+
+        def mouseUp_(self, _event):
+            UI["button"].clicked()
+
+        def mouseEntered_(self, _event):
+            UI["button"].hover(1.0)
+
+        def mouseExited_(self, _event):
+            UI["button"].hover(0.0)
+
+        def resetCursorRects(self):
+            self.addCursorRect_cursor_(self.bounds(), AppKit.NSCursor.pointingHandCursor())
+    UI["classes"] = (HevantiPanel, HevantiWindows, HevantiButtonView)
+    return UI["classes"]
+
+
+def _reopen():
+    if not show_open_app_window() and not quick_window_to_front():
+        L.open_start_window(L.APP.link, {"kind": "home"})
+
+
+def _tick():
+    """Ten times a second: a window is named like its page (the page changes its name, and choosing a window goes by it)."""
+    for kind in ("app", "quick", "mini"):
+        win = UI[kind]
+        if win is not None:
+            title = win.contentView().title()
+            if title and title != win.title():
+                win.setTitle_(title)
+
+
+def _forget(win):
+    for kind in ("app", "quick"):
+        if win is UI[kind]:
+            UI[kind] = None
+            if kind == "app":
+                UI["closed"] = True
+            web = win.contentView()
+            web.stopLoading()
+            web.setNavigationDelegate_(None)
+            web.setUIDelegate_(None)
+
+
+def _work_area():
+    """(left, top, right, bottom) of the main screen without the menu bar and the Dock, from the top left; and the screen's height."""
+    import AppKit
+    screen = AppKit.NSScreen.screens()[0]
+    f, high = screen.visibleFrame(), screen.frame().size.height
+    return (int(f.origin.x), int(high - f.origin.y - f.size.height), int(f.origin.x + f.size.width), int(high - f.origin.y)), high
+
+
+def _make_window(url, size, floating=False):
+    import AppKit
+    import WebKit
+    from Foundation import NSURL, NSMakeRect, NSURLRequest
+    panel_class, _d, _v = _classes()
+    style = (AppKit.NSWindowStyleMaskTitled | AppKit.NSWindowStyleMaskClosable | AppKit.NSWindowStyleMaskResizable
+             | (AppKit.NSWindowStyleMaskNonactivatingPanel if floating else AppKit.NSWindowStyleMaskMiniaturizable))
+    kind = panel_class if floating else AppKit.NSWindow
+    (left, top, right, bottom), high = _work_area()
+    w, h = min(size[0], right - left), min(size[1], bottom - top)
+    x, y = left + (right - left - w) // 2, top + (bottom - top - h) // 2
+    win = kind.alloc().initWithContentRect_styleMask_backing_defer_(NSMakeRect(0, 0, w, h), style, AppKit.NSBackingStoreBuffered, False)
+    win.setReleasedWhenClosed_(False)
+    win.setFrame_display_(NSMakeRect(x, high - y - h, w, h), False)
+    win.setTitle_("הבנתי")
+    win.setDelegate_(UI["delegate"])
+    conf = WebKit.WKWebViewConfiguration.alloc().init()
+    conf.preferences().setElementFullscreenEnabled_(True)
+    conf.setMediaTypesRequiringUserActionForPlayback_(WebKit.WKAudiovisualMediaTypeNone)
+    web = WebKit.WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, w, h), conf)
+    web.setNavigationDelegate_(UI["delegate"])
+    web.setUIDelegate_(UI["delegate"])
+    win.setContentView_(web)
+    web.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(url)))
+    if floating:
+        win.setLevel_(AppKit.NSStatusWindowLevel)
+        win.setHidesOnDeactivate_(False)
+        win.setCollectionBehavior_(OVER_ALL)
+        win.setMinSize_((280, 320))
+    else:
+        win.setMinSize_((360, 420))
+    return win
+
+
+def _front(win):
+    import AppKit
+    if win.isMiniaturized():
+        win.deminiaturize_(None)
+    AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+    win.makeKeyAndOrderFront_(None)
+    win.makeFirstResponder_(win.contentView())
+
+
+def _show_app(url):
+    if UI["app"] is not None:
+        UI["app"].close()
+    win = _make_window(url, APP_SIZE)
+    win.setFrameAutosaveName_("HevantiApp")   # (the size and the place the student left it in)
+    UI["app"], UI["closed"] = win, False
+    _front(win)
+
+
+def open_app_window(url, size=None, center=False, profile=None, track=True):
+    """The app, or (with a size) the quick-start window."""
+    def show():
+        if size is None:
+            _show_app(url)
+        else:
+            if UI["quick"] is not None:
+                UI["quick"].close()
+            UI["quick"] = _make_window(url, size)
+            _front(UI["quick"])
+        return True
+    return _with_ui(show)
+
+
+def app_window_is_open():
+    return _with_ui(lambda: UI["app"] is not None)
+
+
+def show_open_app_window():
+    def show():
+        if UI["app"] is None:
+            return False
+        _front(UI["app"])
+        return True
+    return _with_ui(show)
+
+
+def app_window_closed():
+    """True once, after the student closed the app's window."""
+    was, UI["closed"] = UI["closed"], False
+    return was
+
+
+def minimize_app_window():
+    def small():
+        if UI["app"] is None:
+            return False
+        UI["app"].miniaturize_(None)
+        return True
+    return _with_ui(small)
+
+
+def _mini_user32():
+    return None
+
+
+def _find_quick(_u=None):
+    return UI["quick"]
+
+
+def quick_window_to_front():
+    def show():
+        if UI["quick"] is None:
+            return False
+        _front(UI["quick"])
+        return True
+    return _with_ui(show)
+
+
+def _front_quick_window():
+    quick_window_to_front()
+
+
+def _minimize_app_then_front_quick():
+    L.QUICK_READY.wait(L.QUICK_READY_WAIT_S)   # (its page is drawn: only then the app steps aside)
+    minimize_app_window()
+    quick_window_to_front()
+
+
+def hide_quick_window():
+    def hide():
+        if UI["quick"] is None:
+            return False
+        UI["quick"].orderOut_(None)
+        return True
+    return _with_ui(hide)
+
+
+def close_quick_window():
+    def close():
+        if UI["quick"] is None:
+            return False
+        UI["quick"].close()
+        return True
+    return _with_ui(close)
+
+
+def _hide_quick_when_app_born(_before, wait=0, poll=0):
+    close_quick_window()   # (the app's window is already there: it is made in this program)
+
+
+def close_our_windows(wait=True):
+    def close():
+        for kind in ("app", "quick", "mini"):
+            win = UI[kind]
+            if win is not None:
+                if kind == "mini":
+                    win.orderOut_(None)
+                    UI["mini"] = None
+                else:
+                    win.close()
+        UI["closed"] = False
+        if UI.get("button"):
+            UI["button"].hide()
+    _with_ui(close)
+
+
+# --- the floating window
+def _mini_shown():
+    return UI["mini"] is not None and bool(UI["mini"].isVisible())
+
+
+def _make_mini():
+    UI["mini"] = _make_window(L.APP.link("mini"), L.MINI_SIZE, floating=True)
+    UI["mini"].setAlphaValue_(L.mini_opacity() / 100.0)
+
+
+def _fade(win, start, end, then=None):
+    import AppKit
+    if not L._motion_allowed():
+        win.setAlphaValue_(end)
+        if then:
+            then()
+        return
+    win.setAlphaValue_(start)
+
+    def change(ctx):
+        ctx.setDuration_(L.MINI_ANIM_S)
+        win.animator().setAlphaValue_(end)
+    AppKit.NSAnimationContext.runAnimationGroup_completionHandler_(change, then or (lambda: None))
+
+
+def toggle_mini(hide_only=False, show_only=False):
+    """Show or hide the floating window. It never makes Hevanti the active app, so a full-screen lecture stays where it is."""
+    def turn():
+        solid = L.mini_opacity() / 100.0
+        if _mini_shown() and not show_only:
+            win = UI["mini"]
+
+            def gone():
+                win.orderOut_(None)
+                win.setAlphaValue_(solid)
+            _fade(win, win.alphaValue(), 0.0, gone)
+            return {"ok": True, "shown": False}
+        if hide_only:
+            return {"ok": True, "shown": False}
+        if UI["mini"] is None:
+            _make_mini()
+        win, was = UI["mini"], _mini_shown()
+        key, on_screen = L._mini_session_key(), win.screen() is not None or not was
+        if key != L._MINI_STATE["key"] or not UI.get("mini_placed") or not on_screen:   # the first time in a lecture: above the round button
+            L._MINI_STATE["key"], UI["mini_placed"] = key, True
+            area, high = _work_area()
+            size = win.frame().size
+            x, y = L._mini_xy_above(area, L.mini_btn_corner(), MiniButton.SIZE, 12, int(size.width), int(size.height), 8)
+            win.setFrameTopLeftPoint_((x, high - y))
+        if not was:
+            _fade(win, 0.0, solid)
+        win.orderFrontRegardless()
+        win.makeKeyWindow()
+        win.makeFirstResponder_(win.contentView())
+        return {"ok": True, "shown": True}
+    return _with_ui(turn, {"ok": False, "error": "החלון הצף לא נפתח. אפשר לנסות שוב."})
+
+
+def prewarm_mini():
+    """The floating window's page is loaded before it is asked for, so the first press shows it at once."""
+    def make():
+        if UI["mini"] is not None or not L.APP.url:
+            return False
+        _make_mini()
+        return True
+    return _with_ui(make)
+
+
+def set_mini_opacity(value):
+    try:
+        pct = max(30, min(100, int(value)))
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "מספר בין 30 ל-100."}
+    L.save_settings(mini_opacity=pct)
+    _with_ui(lambda: UI["mini"] is not None and UI["mini"].setAlphaValue_(pct / 100.0))
+    return {"ok": True, "opacity": pct}
+
+
+def _windows_dark():
+    try:
+        import AppKit
+        look = AppKit.NSApplication.sharedApplication().effectiveAppearance()
+        return "dark" in str(look.name()).lower()
+    except Exception:
+        return False
+
+
+def _windows_animations_on():
+    try:
+        import AppKit
+        return not AppKit.NSWorkspace.sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+    except Exception:
+        return True
+
+
+def _button_keeps_running():
+    return UI["on"]
+
+
+def on_window_close(fn):
+    """fn() saves the lecture when the Mac ends Hevanti from outside (a shutdown, "force quit" is not one of them)."""
+    UI["quit"].append(fn)
+
+
+# --- the round button
+class MiniButton:
+    """The round button at the edge of the screen: the pictures are drawn by live_transcribe (_button_image, _button_shadow, _toast_image), here
+    they are only shown. Three small windows that never take the keyboard: the shadow, the button, and the message above it."""
+    SIZE = 56
+    PAD, SHADOW, MARGIN = 9, 14, 12
+
+    def __init__(self, wanted, on_click):
+        self.wanted, self.on_click = wanted, on_click
+        self.turn, self.halo, self.halo_to, self.last = 0.0, 0.0, 0.0, 0.0
+        self.sig = self.corner = self.pulsed = None
+        self.pulse_until, self.toast_until, self.toast_kind, self.failed = 0.0, 0.0, "", False
+        self.seen = {}
+
+    def start(self):
+        if UI["on"]:
+            on_main(self._make, wait=False)
+
+    def _panel(self, side, clicks, view):
+        import AppKit
+        from Foundation import NSMakeRect
+        win = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
+            NSMakeRect(0, 0, side, side), AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel, AppKit.NSBackingStoreBuffered, False)
+        win.setReleasedWhenClosed_(False)
+        win.setOpaque_(False)
+        win.setBackgroundColor_(AppKit.NSColor.clearColor())
+        win.setHasShadow_(False)
+        win.setLevel_(AppKit.NSStatusWindowLevel)
+        win.setHidesOnDeactivate_(False)
+        win.setCollectionBehavior_(OVER_ALL)
+        if not clicks:
+            win.setIgnoresMouseEvents_(True)
+        win.setContentView_(view)
+        return win
+
+    def _make(self):
+        import AppKit
+        from Foundation import NSMakeRect, NSRunLoop, NSRunLoopCommonModes, NSTimer
+        _p, delegate, view_class = _classes()
+        self.scale = max(1, int(round(AppKit.NSScreen.screens()[0].backingScaleFactor())))
+        W, SW = self.SIZE + 2 * self.PAD, self.SIZE + 2 * self.SHADOW
+        self.view = view_class.alloc().initWithFrame_(NSMakeRect(0, 0, W, W))
+        self.view.addTrackingArea_(AppKit.NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(
+            NSMakeRect(self.PAD, self.PAD, self.SIZE, self.SIZE), AppKit.NSTrackingMouseEnteredAndExited | AppKit.NSTrackingActiveAlways, self.view, None))
+        self.view.setAccessibilityRole_(AppKit.NSAccessibilityButtonRole)
+        self.view.setAccessibilityLabel_("הבנתי: החלון הצף")
+        shadow = AppKit.NSImageView.alloc().initWithFrame_(NSMakeRect(0, 0, SW, SW))
+        shadow.setImage_(self._image(L._button_shadow(self.SIZE * self.scale, self.SHADOW * self.scale)))
+        self.toast_view = AppKit.NSImageView.alloc().initWithFrame_(NSMakeRect(0, 0, 10, 10))
+        self.under, self.win, self.toast = self._panel(SW, False, shadow), self._panel(W, True, self.view), self._panel(10, False, self.toast_view)
+        self.win.setTitle_("הבנתי - כפתור שאלות")
+        self.seen = {k: getattr(L.APP, k) for k in ("mark_n", "saved_n", "idle_n")}
+        UI["button"] = self
+        self.target_class = _button_timer_class()
+        self.target = self.target_class.alloc().init()
+        self.timer = NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(1 / 30.0, self.target, b"tick:", None, True)
+        NSRunLoop.mainRunLoop().addTimer_forMode_(self.timer, NSRunLoopCommonModes)
+
+    def _image(self, picture):
+        import io
+        import AppKit
+        from Foundation import NSData
+        buf = io.BytesIO()
+        picture.save(buf, "PNG", compress_level=1)
+        data = buf.getvalue()
+        im = AppKit.NSImage.alloc().initWithData_(NSData.dataWithBytes_length_(data, len(data)))
+        im.setSize_((picture.width / self.scale, picture.height / self.scale))
+        return im
+
+    def hover(self, to):
+        self.halo_to = to
+
+    def clicked(self):
+        threading.Thread(target=self.on_click, daemon=True).start()
+
+    def hide(self):
+        for w in (self.under, self.win, self.toast):
+            w.orderOut_(None)
+        self.timer.invalidate()
+
+    def _look(self):
+        """What it shows: (recording: the red dot / a recording in the player / nothing, which side, light or night)."""
+        s = L.APP.session
+        rec = bool(s is not None and not s.done and s.kind == "live" and not s.stop.is_set())
+        if not rec and s is not None and not s.done and s.kind == "rec" and s.ready and not s.stop.is_set() and not getattr(s, "detached", False):
+            rec = "play"
+        return rec, "right" if self.corner in ("br", "tr") else "left", _windows_dark() if not L.ui_theme() else L.ui_theme() == "dark"
+
+    def _place(self):
+        import types
+        area, high = _work_area()
+        self.area = types.SimpleNamespace(left=area[0], top=area[1], right=area[2], bottom=area[3])
+        self.x, self.y = L._mini_btn_xy(self.area, self.corner, self.SIZE, self.MARGIN)
+        for w, pad in ((self.win, self.PAD), (self.under, self.SHADOW)):
+            w.setFrameTopLeftPoint_((self.x - pad, high - self.y + pad))
+
+    def step(self):
+        """30 times a second. Most of the time nothing has changed and nothing is drawn."""
+        try:
+            self._step()
+        except Exception:
+            if not self.failed:
+                self.failed = True
+                L.save_error("floating button")
+
+    def _step(self):
+        now, up, still = time.time(), _mini_shown(), not L._motion_allowed() if int(time.time() * 30) % 10 == 0 or not hasattr(self, "still") else self.still
+        self.still = still
+        dt, self.last = min(0.1, now - self.last), now
+        corner, area = L.mini_btn_corner(), _work_area()[0]
+        if (corner, area) != getattr(self, "place", None):   # (the corner was changed, the Dock moved, another screen)
+            self.place, self.corner = (corner, area), corner
+            self._place()
+        shown = bool(self.win.isVisible())
+        if not self.wanted():
+            if shown:
+                self.win.orderOut_(None)
+                self.under.orderOut_(None)
+            return
+        if not shown:
+            self.under.orderFrontRegardless()
+            self.win.orderFrontRegardless()
+        key = L._mini_session_key()
+        if key is not None and key != self.pulsed and not up:   # the first time in each lecture: it blinks for a few seconds
+            self.pulse_until = now + 3.6
+        if key is not None:
+            self.pulsed = key
+        to = 1.0 if up else 0.0
+        self.turn = to if still else min(to, self.turn + dt / L.MINI_ANIM_S) if to > self.turn else max(to, self.turn - dt / L.MINI_ANIM_S)
+        self.halo = self.halo_to if still else (min(1.0, self.halo + dt / 0.16) if self.halo_to else max(0.0, self.halo - dt / 0.16))
+        rec, side, dark = self._look()
+        dot = round(L._rec_dot_scale(now), 4) if rec is True and not still else 1.0
+        blink = now < self.pulse_until and not up and int((self.pulse_until - now) * 2.5) % 2 == 0
+        sig = (round(self.turn, 3), rec, side, dark, dot, round(self.halo * 8) / 8.0)
+        if sig != self.sig:
+            self.sig = sig
+            k = self.scale
+            self.view.setImage_(self._image(L._button_image(self.SIZE * k, L._bezier_ease(sig[0]), rec, side, dark, dot, pad=self.PAD * k, hover=sig[5])))
+        alpha = 0.27 if blink else 1.0
+        if self.win.alphaValue() != alpha:
+            self.win.setAlphaValue_(alpha)
+            self.under.setAlphaValue_(alpha)
+        self._messages(now, up, dark)
+
+    def _messages(self, now, up, dark):
+        for name, text, glyph, secs in (("mark_n", "סומן", "star", 2.4), ("saved_n", "ההרצאה נשמרה", "check", 4.5),
+                                        ("idle_n", "ההרצאה נגמרה? לעצירה: כאן", "pause", 60)):
+            n = getattr(L.APP, name)
+            if n != self.seen[name]:
+                self.seen[name] = n
+                if not up:   # (the floating window, when it is open, says it itself)
+                    im, w, h = L._toast_image(text, float(self.scale), dark, glyph)
+                    w, h = w // self.scale, h // self.scale
+                    x, y = L._toast_xy(self.x, self.y, self.SIZE, w, h, self.corner, self.area)
+                    self.toast_view.setImage_(self._image(im))
+                    self.toast.setContentSize_((w, h))
+                    self.toast.setFrameTopLeftPoint_((x, _work_area()[1] - y))
+                    self.toast.orderFrontRegardless()
+                    self.toast_until = now + secs
+        if self.toast_until and (now > self.toast_until or up):
+            self.toast_until = 0.0
+            self.toast.orderOut_(None)
+
+
+def _button_timer_class():
+    if UI.get("timer_class") is None:
+        from Foundation import NSObject
+
+        class HevantiButtonTimer(NSObject):
+            def tick_(self, _timer):
+                UI["button"].step()
+        UI["timer_class"] = HevantiButtonTimer
+    return UI["timer_class"]
+
+
+# --- the program itself
+def _menu(app):
+    """The menu bar. Without an Edit menu Cmd+C, Cmd+V and Cmd+A do nothing in a page."""
+    import AppKit
+    bar = AppKit.NSMenu.alloc().init()
+    for title, items in (("הבנתי", (("הסתרת הבנתי", "hide:", "h"), None, ("יציאה מהבנתי", "terminate:", "q"))),
+                         ("עריכה", (("ביטול", "undo:", "z"), ("ביצוע מחדש", "redo:", "Z"), None, ("גזירה", "cut:", "x"), ("העתקה", "copy:", "c"),
+                                    ("הדבקה", "paste:", "v"), ("בחירת הכול", "selectAll:", "a"))),
+                         ("חלון", (("מזעור", "performMiniaturize:", "m"), ("סגירה", "performClose:", "w")))):
+        menu = AppKit.NSMenu.alloc().initWithTitle_(title)
+        for it in items:
+            menu.addItem_(AppKit.NSMenuItem.separatorItem() if it is None else
+                          AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(*it))
+        holder = AppKit.NSMenuItem.alloc().init()
+        holder.setSubmenu_(menu)
+        bar.addItem_(holder)
+    app.setMainMenu_(bar)
+
+
+def run(main):
+    """live_transcribe.main() with the Mac's windows around it. Its answer (or its error) comes back here when it ends. With no windows
+    (BZM_NO_BROWSER: the tests) main() simply runs."""
+    if os.environ.get("BZM_NO_BROWSER") == "1":
+        return main()
+    import signal
+    import AppKit
+    from Foundation import NSRunLoop, NSRunLoopCommonModes, NSTimer
+    from PyObjCTools import AppHelper
+    app = AppKit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+    UI["delegate"] = _classes()[1].alloc().init()
+    app.setDelegate_(UI["delegate"])
+    _menu(app)
+    timer = NSTimer.timerWithTimeInterval_target_selector_userInfo_repeats_(0.1, UI["delegate"], b"tick:", None, True)
+    NSRunLoop.mainRunLoop().addTimer_forMode_(timer, NSRunLoopCommonModes)
+
+    def ended(_sig, _frame):   # the Mac is shutting down, or the terminal was closed
+        for fn in UI["quit"]:
+            _quietly(fn)
+        os._exit(0)
+    for name in ("SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), ended)
+    signal.signal(signal.SIGINT, lambda *_: L.APP.quit_evt.set())
+    box = {}
+
+    def work():
+        try:
+            box["value"] = main()
+        except BaseException as e:   # noqa: BLE001 - raised again below, on the main thread
+            box["error"] = e
+        finally:
+            AppHelper.callAfter(leave)
+
+    def leave():
+        UI["on"] = False
+        app.stop_(None)   # (takes effect after the next event: here is one)
+        app.postEvent_atStart_(AppKit.NSEvent.otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2_(
+            AppKit.NSEventTypeApplicationDefined, (0, 0), 0, 0, 0, None, 0, 0, 0), True)
+    UI["on"] = True
+    threading.Thread(target=work, name="hevanti", daemon=True).start()
+    app.run()
+    if "error" in box:
+        if installed() and not isinstance(box["error"], (KeyboardInterrupt, SystemExit)):   # (the app has no black window to say it in)
+            alert = AppKit.NSAlert.alloc().init()
+            alert.setMessageText_("הבנתי לא הצליח להיפתח")
+            alert.setInformativeText_(f"{type(box['error']).__name__}: {box['error']}\n\nהפרטים נשמרו בקובץ error_log.txt")
+            alert.runModal()
+        raise box["error"]
+    return box.get("value")

@@ -306,6 +306,9 @@ else:
     else:
         print("     NOT CHECKED: this computer does not allow a screenshot")
 
+if MAC:
+    check("the classes behind the windows are accepted by the Mac", len(M._classes()) == 3 and M._classes()[1].alloc().init() is not None and M._button_timer_class())
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
