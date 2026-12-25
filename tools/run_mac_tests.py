@@ -10,13 +10,14 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import list_tests  # noqa: E402
 
 SHARED = {}
-ALONE = set()     # needs the computer for itself (measures times)
+ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
 
 
 def one(name):
@@ -27,6 +28,7 @@ def one(name):
 
 
 def main(argv):
+    os.environ["TMPDIR"] = os.path.realpath(tempfile.gettempdir())   # (a Mac's temp folder is behind a link: the same folder, two names)
     jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 3
     with open(list_tests.WORKFLOW, encoding="utf-8") as f:
         names = [t for t, _what, where in list_tests.steps(f.read()) if where != "Windows"]
