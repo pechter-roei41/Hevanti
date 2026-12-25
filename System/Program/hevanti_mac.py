@@ -27,6 +27,10 @@ def setup_env():
     os.environ.setdefault("APPDATA", support)
     if os.environ.get("USER"):
         os.environ.setdefault("USERNAME", os.environ["USER"])   # (taken out of a problem report: scrub_user)
+    home = os.path.expanduser("~")   # an app opened from Finder gets a PATH with none of the folders that programs are installed to
+    have = os.environ.get("PATH", "").split(os.pathsep)
+    os.environ["PATH"] = os.pathsep.join(have + [d for d in (os.path.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin",
+                                                             os.path.join(home, ".npm-global", "bin")) if d not in have])
 
 
 def installed():
@@ -613,6 +617,7 @@ OVER_ALL = (1 << 0) | (1 << 4) | (1 << 8) | (1 << 18)   # on every desktop, does
 
 
 def take_over():
+    L.CONNECT_NEXT.update(CONNECT_NEXT)
     for name in WINDOW_NAMES:
         setattr(L, name, globals()[name])
 
@@ -1334,7 +1339,8 @@ def beep(name):
 PAGE_WORDS = (   # what the pages call by its Windows name (the pages themselves are one for both; the longer ones first)
     ("<kbd>Ctrl</kbd>+<kbd>Alt</kbd>", "<kbd>Control</kbd>+<kbd>Option</kbd>"), ("Ctrl+Alt+", "Control+Option+"),
     ("Ctrl+Shift+B", "Command+Shift+B"), ("Ctrl+V", "Command+V"), ("<b>קיצורים מכל תוכנה</b> (Windows):", "<b>קיצורים מכל תוכנה</b>:"),
-    ("מסל המחזור של Windows", "מפח האשפה של ה-Mac"), ("פותחת ב-Windows את התיקייה", "פותחת ב-Finder את התיקייה"))
+    ("מסל המחזור של Windows", "מפח האשפה של ה-Mac"),
+    (", ומאשרים בחלון של Windows", ""), ("מתקין... אם Windows מבקשת אישור, צריך לאשר.", "מתקין..."), ("פותחת ב-Windows את התיקייה", "פותחת ב-Finder את התיקייה"))
 
 
 def page(body):
@@ -1342,6 +1348,136 @@ def page(body):
     for here, there in PAGE_WORDS:
         body = body.replace(here.encode("utf-8"), there.encode("utf-8"))
     return body
+
+
+# ---------- reading the slides ----------
+# The same Tesseract and the same language files as on Windows (Apple's own reader does not know Hebrew), but as a Python package, so nothing
+# is installed on the Mac itself. It runs in a process of its own, at a low priority: the transcription comes first, and a picture
+# that breaks it does not take the lecture down.
+READER_TIP = "ללחוץ פעם אחת על התקנה: הגדרות, צילום וטשטוש."
+READER_URL = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/{}.traineddata"
+READER_PINS = {"heb": "11f9e43ab227f786352a50f75c94c2e9906f1baba86d93276da19da7ce0904db",   # (as in install_ocr.ps1)
+               "eng": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"}
+READER_CODE = ("import os, sys; os.nice(10); import tesserocr as t; a = t.PyTessBaseAPI(path=sys.argv[1], lang=sys.argv[2], psm=t.PSM.AUTO); "
+               "a.SetImageFile(sys.argv[3]); w = sys.stdout.buffer.write; w(a.GetUTF8Text().encode()); w(b'\\0'); w(a.GetTSVText(0).encode())")
+
+
+def slide_reader():
+    import importlib.util
+    return "tesserocr" if importlib.util.find_spec("tesserocr") else None
+
+
+def slide_languages():
+    have = [x for x in ("heb", "eng") if os.path.isfile(os.path.join(L.tessdata_dir(), x + ".traineddata"))]
+    return ([], "+".join(have)) if have else None
+
+
+def read_slide(path, langs):
+    r = subprocess.run([sys.executable, "-c", READER_CODE, L.tessdata_dir(), langs, path], capture_output=True, timeout=120,
+                       env=dict(os.environ, OMP_THREAD_LIMIT="1"))
+    if r.returncode:
+        L.save_error_text("ocr", r.stderr.decode("utf-8", "replace")[-1000:])
+        return None
+    text, _, tsv = r.stdout.decode("utf-8", "replace").partition("\0")
+    L._OCR_STATS[path] = L.ocr_stats("(a line of names, as Tesseract's own program writes)\n" + tsv)
+    while len(L._OCR_STATS) > 200:
+        L._OCR_STATS.pop(next(iter(L._OCR_STATS)), None)
+    return L.clean_ocr(text)
+
+
+def install_reader():
+    """The two language files (about 5 MB), each checked before it is used."""
+    import hashlib
+    import urllib.request
+    try:
+        os.makedirs(L.tessdata_dir(), exist_ok=True)
+        for lang, pin in READER_PINS.items():
+            path = os.path.join(L.tessdata_dir(), lang + ".traineddata")
+            for wait in (5, 15, None):
+                try:
+                    with urllib.request.urlopen(READER_URL.format(lang), timeout=60) as r:
+                        data = r.read()
+                    break
+                except OSError:
+                    if wait is None:
+                        raise
+                    time.sleep(wait)
+            if hashlib.sha256(data).hexdigest() != pin:
+                raise ValueError(f"The file {lang} is not the expected one (SHA-256)")
+            with open(path + ".part", "wb") as f:
+                f.write(data)
+            os.replace(path + ".part", path)
+        if not L.ocr_ok(refresh=True):
+            raise ValueError("tesserocr is missing")
+        if L._OCR is not None:
+            L._OCR.ready = None   # (the reader looks again on its next slide)
+        L.OCR_INSTALL.update(state="done", msg="")
+    except Exception as e:
+        L.save_error("OCR install failed")
+        L.OCR_INSTALL.update(state="failed", msg=L.ocr_fail_note(f"{type(e).__name__}: {e}"))
+
+
+# ---------- the student's own subscription (Claude Code, Codex) ----------
+BREW = {"claude": "claude-code", "codex": "codex"}
+LOGIN_TEXT = ("נפתח דפדפן: מתחברים שם עם החשבון של המנוי ב-{name}, ואז חוזרים לכאן. "
+              "אם החלון של Terminal שנפתח מבקש קוד, מעתיקים את הקוד מהדפדפן ומדביקים שם.")
+
+
+def cli_install(app):
+    """With Homebrew (a Mac has no installer of its own that a program may use): its package. Without: the company's page."""
+    import shutil
+    info, brew = L.CLI_APPS[app], shutil.which("brew")
+    if not brew or app not in BREW:
+        return {"ok": False, "text": f"ב-Mac מתקינים את {info['app']} מהאתר: {info['site']}. אחרי ההתקנה חוזרים לכאן ולוחצים \"התחברות\"."}
+    L._cli_job(app, "install", f"מתקין את {info['app']}... זה יכול לקחת כמה דקות.")
+
+    def run():
+        try:
+            p = subprocess.run([brew, "install", "--cask", BREW[app]], stdin=subprocess.DEVNULL, capture_output=True, timeout=L.CLI_INSTALL_S,
+                               env=dict(os.environ, NONINTERACTIVE="1"))
+            out = f"exit {p.returncode}: " + " ".join((p.stdout + p.stderr).decode("utf-8", "replace").split())[-300:]
+        except (OSError, subprocess.SubprocessError) as e:
+            out = type(e).__name__
+        if L.cli_found("now").get(app):
+            return L._cli_job_end(app, True, f"{info['app']} הותקן.")
+        L.log(f"brew {BREW[app]}: {out}")
+        L._cli_job_end(app, False, f"ההתקנה של {info['app']} לא הצליחה. נסו שוב, או התקינו מהאתר: {info['site']}")
+    threading.Thread(target=run, daemon=True, name="cli-install").start()
+    return {"ok": True}
+
+
+class TerminalWindow:
+    """A command in a window of Terminal (the subscription's sign-in may ask there for a code). Like a subprocess, as far as cli_login needs."""
+
+    def __init__(self, argv, folder):
+        import shlex
+        import tempfile
+        self.dir = tempfile.mkdtemp(prefix="login-", dir=folder)
+        script = os.path.join(self.dir, "hevanti-login.command")   # (Terminal opens a file with this ending, and asks for no permission)
+        with open(script, "w", encoding="utf-8") as f:
+            f.write("#!/bin/bash\ncd " + shlex.quote(folder) + "\necho $$ > " + shlex.quote(os.path.join(self.dir, "pid"))
+                    + "\ntrap 'touch " + shlex.quote(os.path.join(self.dir, "done")) + "' EXIT\n" + shlex.join(argv) + "\n")
+        os.chmod(script, 0o700)
+        subprocess.run(["open", script], check=True, timeout=20)
+
+    def poll(self):
+        return 0 if os.path.exists(os.path.join(self.dir, "done")) else None
+
+    def terminate(self):
+        try:
+            with open(os.path.join(self.dir, "pid")) as f:
+                pid = str(int(f.read()))
+        except (OSError, ValueError):
+            return
+        subprocess.run(["pkill", "-TERM", "-P", pid], timeout=10)   # (the sign-in; the script then ends by itself)
+    kill = terminate
+
+
+CONNECT_NEXT = {
+    "claude": "מחובר. עכשיו סגרו את Claude לגמרי (Command+Q) ופתחו אותו שוב. "
+              "מהפעם הבאה אפשר פשוט לשאול אותו \"מה המרצה אמר עכשיו?\" או \"מה כתוב בשקף?\".",
+    "chatgpt": "מחובר. עכשיו סגרו את ChatGPT לגמרי (Command+Q) ופתחו אותו שוב, עברו למצב Codex, ושאלו שם "
+               "\"מה המרצה אמר עכשיו?\". (צריך את ChatGPT ל-Mac מ-chatgpt.com/download.)"}
 
 
 # --- the program itself

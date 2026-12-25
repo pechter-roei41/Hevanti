@@ -318,6 +318,43 @@ check("... and has its answer", all(callable(getattr(M, n)) for n in M.WINDOW_NA
 check("with no windows, a request to open one says no, and nothing breaks", M.open_app_window("http://127.0.0.1:1/") is False
       and M.toggle_mini()["ok"] is False and M.show_open_app_window() is False and M.prewarm_mini() is False and M.add_key(M.KEY_Q, print) is None)
 
+# reading the slides, and the student's own subscription
+ps = read("System", "install_ocr.ps1")
+check("the language files are the ones that Windows pins", all(f"'{k}' = '{v.upper()}'" in ps for k, v in M.READER_PINS.items()) and "tessdata_fast/4.1.0/" in ps
+      and "tessdata_fast/4.1.0/" in M.READER_URL)
+check("the slide reader is pinned for the Mac", "tesserocr==" in read("System", "requirements-mac.txt") and "tesserocr" not in read("System", "requirements.txt"))
+if MAC:
+    from PIL import Image, ImageDraw, ImageFont
+    check("before the language files are there, a slide is not read", L.ocr_ok(refresh=True) is False)
+    M.install_reader()
+    check("one click brings the language files", L.OCR_INSTALL["state"] == "done" and L.ocr_ok(), L.OCR_INSTALL)
+    slide = os.path.join(TMP, "slide.png")
+    im = Image.new("RGB", (1600, 900), "white")
+    font = ImageFont.truetype(os.path.join(ROOT, "System", "Program", "fonts", "Assistant-Variable.ttf"), 80)
+    ImageDraw.Draw(im).text((100, 120), "Angular momentum", font=font, fill="black")
+    ImageDraw.Draw(im).text((100, 320), "מומנט התמד של דיסקה"[::-1], font=font, fill="black")   # (drawn left to right: turned around)
+    im.save(slide)
+    w = L.OcrWorker()
+    got = w.read(slide) if w.setup() else None
+    check("a slide in Hebrew and English is read", got and "Angular momentum" in got and "מומנט" in got, got)
+    check("... with how sure the reader was", (L._OCR_STATS.get(slide) or {}).get("words", 0) >= 4 and L._OCR_STATS[slide]["mean"] > 50, L._OCR_STATS)
+    check("a file that is not a picture is not read, and nothing breaks", w.read(__file__) is None)
+    check("programs of Homebrew are found, also from Finder", "/opt/homebrew/bin" in L.cli_search_path().split(":"))
+    win = M.TerminalWindow(["/bin/sleep", "60"], L.cli_dir())
+    import time
+    end = time.time() + 25
+    while time.time() < end and not os.path.exists(os.path.join(win.dir, "pid")):
+        time.sleep(0.2)
+    time.sleep(1)
+    running = win.poll() is None and os.path.exists(os.path.join(win.dir, "pid"))
+    win.terminate()
+    end = time.time() + 10
+    while time.time() < end and win.poll() is None:
+        time.sleep(0.2)
+    check("the sign-in runs in a window of Terminal, and ends when it is told to", running and win.poll() == 0, (running, win.poll()))
+    check("Claude's settings are looked for where the Mac keeps them", L.claude_config_paths() and L.claude_config_paths()[0].endswith("/Claude/claude_desktop_config.json"))
+    check("a problem report does not carry the user's name", os.environ.get("USER", "?") not in L.scrub_user("in /x/" + os.environ.get("USER", "?") + " here"))
+
 if MAC:
     check("the classes behind the windows are accepted by the Mac", len(M._classes()) == 3 and M._classes()[1].alloc().init() is not None and M._button_timer_class())
 
