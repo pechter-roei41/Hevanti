@@ -1239,6 +1239,7 @@ _KEYS = {"carbon": None, "do": {}, "next": 1}
 
 
 def _carbon():
+    import ctypes
     if _KEYS["carbon"]:
         return _KEYS["carbon"]
     c = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")
@@ -1276,6 +1277,8 @@ def _carbon():
 
 def add_key(code, fn):
     """Control+Option+this key runs fn (in a thread), from any program. What to give remove_key, or None: another program holds the key."""
+    import ctypes
+
     def add():
         c, target, KeyID, _keep = _carbon()
         n, ref = _KEYS["next"], ctypes.c_void_p()
