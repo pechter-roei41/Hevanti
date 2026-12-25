@@ -108,6 +108,28 @@ def steps():
     command("mini_opacity", value=80)
     r = command("toggle_mini")
     check("it closes", r.get("shown") is False and until(lambda: not M._mini_shown(), 5), r)
+    # the shortcuts, pressed as on a keyboard, while another program is in front
+    def press(code):
+        return osa(f'tell application "System Events" to key code {code} using {{control down, option down}}')
+    said = press(M.KEY_Q)
+    check("Control+Option+Q opens the floating window", until(M._mini_shown, 6), said)
+    press(M.KEY_Q)
+    check("... and closes it", until(lambda: not M._mini_shown(), 6))
+    keys = L.PauseHotkey()
+    did = []
+    keys.toggle, keys.mark = lambda: did.append("pause"), lambda: did.append("mark")
+    keys.start()
+    time.sleep(1)
+    press(M.KEY_P)
+    press(M.KEY_M)
+    check("the pause and the mark keys work during a lecture", until(lambda: did == ["pause", "mark"], 6), did)
+    keys.stop()
+    keys.join(5)
+    press(M.KEY_M)
+    time.sleep(1)
+    check("... and are given back after it", len(did) == 2 and not keys.is_alive(), did)
+    page = js("app", "document.documentElement.innerHTML") or ""
+    check("the page names the keys of a Mac", "Control+Option+Q" in page and "Ctrl+Alt" not in page)
     L.APP.mark_n += 1
     picture("3-mark")
     check("the message of a mark is shown", M.on_main(lambda: M.UI["button"].toast.isVisible()))

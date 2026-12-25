@@ -1231,6 +1231,109 @@ def _button_timer_class():
     return UI["timer_class"]
 
 
+# ---------- the shortcuts ----------
+# The old Carbon call: it works from any program and over a full-screen lecture, and asks the student for no permission (reading the
+# keyboard any other way would). By the place of the key, so a Hebrew keyboard works too. The presses arrive on the main thread.
+KEY_P, KEY_M, KEY_Q = 35, 46, 12
+_KEYS = {"carbon": None, "do": {}, "next": 1}
+
+
+def _carbon():
+    if _KEYS["carbon"]:
+        return _KEYS["carbon"]
+    c = ctypes.CDLL("/System/Library/Frameworks/Carbon.framework/Carbon")
+
+    class Kind(ctypes.Structure):
+        _fields_ = [("cls", ctypes.c_uint32), ("kind", ctypes.c_uint32)]
+
+    class KeyID(ctypes.Structure):
+        _fields_ = [("sig", ctypes.c_uint32), ("id", ctypes.c_uint32)]
+    handler = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+    c.GetApplicationEventTarget.restype = ctypes.c_void_p
+    c.InstallEventHandler.argtypes = [ctypes.c_void_p, handler, ctypes.c_ulong, ctypes.POINTER(Kind), ctypes.c_void_p, ctypes.c_void_p]
+    c.RegisterEventHotKey.argtypes = [ctypes.c_uint32, ctypes.c_uint32, KeyID, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
+    c.UnregisterEventHotKey.argtypes = [ctypes.c_void_p]
+    c.GetEventParameter.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p]
+
+    @handler
+    def pressed(_call, event, _data):
+        try:
+            which = KeyID()
+            c.GetEventParameter(event, 0x2D2D2D2D, 0x686B6964, None, ctypes.sizeof(which), None, ctypes.byref(which))   # '----', 'hkid'
+            fn = _KEYS["do"].get(which.id)
+            if fn:
+                threading.Thread(target=fn, daemon=True).start()
+        except Exception:
+            L.save_error("shortcut")
+        return 0
+    target = ctypes.c_void_p(c.GetApplicationEventTarget())
+    kind = Kind(0x6B657962, 5)   # 'keyb', pressed
+    if c.InstallEventHandler(target, pressed, 1, ctypes.byref(kind), None, None):
+        raise OSError("the shortcuts' handler was not installed")
+    _KEYS["carbon"] = (c, target, KeyID, pressed)
+    return _KEYS["carbon"]
+
+
+def add_key(code, fn):
+    """Control+Option+this key runs fn (in a thread), from any program. What to give remove_key, or None: another program holds the key."""
+    def add():
+        c, target, KeyID, _keep = _carbon()
+        n, ref = _KEYS["next"], ctypes.c_void_p()
+        _KEYS["next"] += 1
+        if c.RegisterEventHotKey(code, 0x1000 | 0x0800, KeyID(0x48565450, n), target, 0, ctypes.byref(ref)):
+            return None
+        _KEYS["do"][n] = fn
+        return n, ref
+    return _with_ui(add, None)
+
+
+def remove_key(key):
+    if key:
+        _KEYS["do"].pop(key[0], None)
+        _with_ui(lambda: _carbon()[0].UnregisterEventHotKey(key[1]))
+
+
+def lecture_keys(keys):
+    """PauseHotkey's work: the pause and the mark, as long as the lecture runs."""
+    if not UI["on"]:
+        return
+    pause, mark = add_key(KEY_P, keys.toggle), add_key(KEY_M, keys.mark)
+    if not pause:
+        L.log("הקיצור " + L.PAUSE_HOTKEY + " להשהיית הצילום תפוס בתוכנה אחרת. אפשר להשהות בכפתור בדף.")
+    if not mark:
+        L.log("הקיצור " + L.MARK_HOTKEY + " לסימון רגע תפוס בתוכנה אחרת. אפשר לסמן בכפתור בדף.")
+    keys.stop_evt.wait()
+    remove_key(pause)
+    remove_key(mark)
+
+
+def mini_key():
+    if UI["on"] and not add_key(KEY_Q, L.toggle_mini):
+        L.log("הקיצור " + L.MINI_HOTKEY + " לחלון הצף תפוס בתוכנה אחרת. אפשר לפתוח אותו בכפתור בדף.")
+
+
+def beep(name):
+    """A short sound of the Mac's own (paused, goes on, marked)."""
+    def play():
+        import AppKit
+        sound = AppKit.NSSound.soundNamed_(name)
+        return bool(sound and sound.play())
+    _with_ui(play)
+
+
+PAGE_WORDS = (   # what the pages call by its Windows name (the pages themselves are one for both; the longer ones first)
+    ("<kbd>Ctrl</kbd>+<kbd>Alt</kbd>", "<kbd>Control</kbd>+<kbd>Option</kbd>"), ("Ctrl+Alt+", "Control+Option+"),
+    ("Ctrl+Shift+B", "Command+Shift+B"), ("Ctrl+V", "Command+V"), ("<b>קיצורים מכל תוכנה</b> (Windows):", "<b>קיצורים מכל תוכנה</b>:"),
+    ("מסל המחזור של Windows", "מפח האשפה של ה-Mac"), ("פותחת ב-Windows את התיקייה", "פותחת ב-Finder את התיקייה"))
+
+
+def page(body):
+    """A page as a Mac shows it: the keys and the places by their names here."""
+    for here, there in PAGE_WORDS:
+        body = body.replace(here.encode("utf-8"), there.encode("utf-8"))
+    return body
+
+
 # --- the program itself
 def _menu(app):
     """The menu bar. Without an Edit menu Cmd+C, Cmd+V and Cmd+A do nothing in a page."""

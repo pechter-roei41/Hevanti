@@ -306,6 +306,18 @@ else:
     else:
         print("     NOT CHECKED: this computer does not allow a screenshot")
 
+# the windows and the shortcuts (the real ones are tried on a screen by tools/mac_ui_check.py)
+here = [open(os.path.join(ROOT, "System", "Program", n), "rb").read() for n in ("app.html", "mini.html", "quick.html", "player.html")]
+there = [M.page(b).decode("utf-8") for b in here]
+check("the pages name a Mac's keys, and no key of Windows", all("Ctrl+Alt" not in t and "<kbd>Ctrl</kbd>" not in t and "Ctrl+V" not in t for t in there)
+      and "<kbd>Control</kbd>+<kbd>Option</kbd>+<kbd>Q</kbd>" in there[0])
+for old, _new in M.PAGE_WORDS:
+    check(f"the pages still say {old!r} (else the Mac's word for it is never used)", any(old.encode("utf-8") in b for b in here))
+check("every window function that the Mac answers exists in live_transcribe", all(hasattr(L, n) for n in M.WINDOW_NAMES))
+check("... and has its answer", all(callable(getattr(M, n)) for n in M.WINDOW_NAMES))
+check("with no windows, a request to open one says no, and nothing breaks", M.open_app_window("http://127.0.0.1:1/") is False
+      and M.toggle_mini()["ok"] is False and M.show_open_app_window() is False and M.prewarm_mini() is False and M.add_key(M.KEY_Q, print) is None)
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
