@@ -110,6 +110,87 @@ if MAC:
     L.remove_settings_files()
     check("Hevanti removed: the secret is gone, and an old copy of the settings opens nothing", L.read_secret(one) == "")
 
+# ---------- 3. sound (a made-up tap, on every system; the real one is checked below, on a Mac)
+import queue  # noqa: E402
+import types  # noqa: E402
+import numpy as np  # noqa: E402
+
+
+class FakeSession:
+    is_recording, capture_failed = True, False
+
+    def __init__(self, on_buffer):
+        self.cb = on_buffer
+
+    def start(self):
+        self.send(np.zeros(1024))
+
+    def send(self, mono, kind="float", bits=32):
+        x = np.repeat(np.asarray(mono)[:, None], 2, axis=1).ravel()
+        fmt = types.SimpleNamespace(sample_rate=48000.0, num_channels=2, sample_type=kind, bits_per_sample=bits)
+        self.cb(types.SimpleNamespace(data=x.astype("<f4" if kind == "float" else "<i2").tobytes(), format=fmt, frame_count=len(mono)))
+
+    def close(self):
+        self.is_recording = False
+
+
+real_catap, playing = sys.modules.get("catap"), []
+sys.modules["catap"] = types.SimpleNamespace(record_system_audio=lambda on_buffer: FakeSession(on_buffer), list_audio_devices=lambda: [],
+                                             list_audio_processes=lambda: playing)
+q = queue.Queue()
+inp = M.AudioInput(q)
+inp.open()
+check("the tap opens with its own rate and channels", (inp.sr, inp.ch, inp.alive()) == (48000, 2, True), (inp.sr, inp.ch))
+for _ in range(200):
+    inp.session.send(np.zeros(1024))
+silent = q.qsize()
+check("nothing plays: after a second nothing is sent, as on Windows", silent <= 48000 * M.TAP_IDLE_S / M.TAP_FRAMES + 1, silent)
+allowed, M.sound_allowed = M.sound_allowed, lambda: None
+check("... and with nothing playing, no word about a permission", M.no_sound() is False)
+playing.append(types.SimpleNamespace(is_outputting=True, pid=1, bundle_id="us.zoom.xos", name="zoom"))
+check("something plays and only zeros come: the permission is probably missing", M.no_sound() is True and M.media_status() is None)
+M.sound_allowed = lambda: True
+check("... unless macOS says it is allowed", M.no_sound() is False)
+M.sound_allowed = lambda: False
+check("... and when macOS says it is not, also before anything plays", M.no_sound() is True)
+playing.append(types.SimpleNamespace(is_outputting=True, pid=2, bundle_id="com.google.Chrome.helper", name="x"))
+check("a browser that plays counts as playing", M.media_status() == "Playing")
+while not q.empty():
+    q.get()
+inp.session.send(np.full(1024, 0.5))
+inp.session.send(np.full(1024, 2.0))
+g, t, data = q.get(timeout=1)
+got = np.frombuffer(data, "<i2")
+check("sound comes as whole pieces of int16, with nothing wrapped around", g == 1 and len(got) == 4096 and got[0] == 16383 and got[-1] == 32767, (g, len(got), got[0], got[-1]))
+check("once anything was heard there is no warning", M.no_sound() is False)
+inp.open()
+check("opened again: a new generation, and what was heard is remembered", inp.gen == 2 and M.no_sound() is False)
+inp.close()
+check("closed: not alive", inp.alive() is False)
+M.sound_allowed = allowed
+if real_catap is None:
+    del sys.modules["catap"]
+else:
+    sys.modules["catap"] = real_catap
+if MAC:
+    st = {}
+    L.silenced_notice(st, True, 0)
+    check("what the student reads says where to allow it", L.silenced_notice(st, True, 60) and "הגדרות המערכת" in M.NO_SOUND_NOTICE)
+    check("the live loop uses the Mac's sound", L.AudioInput is M.AudioInput and L.DefaultSpeakers is M.DefaultSpeakers)
+    q = queue.Queue()
+    inp = L.AudioInput(q)
+    speakers = L.DefaultSpeakers()
+    print("     the speakers here:", speakers.current(), speakers.name(), "| allowed:", M.sound_allowed())
+    if speakers.ok:
+        try:
+            inp.open()
+            print("     the real tap:", inp.sr, inp.ch, inp.name)
+            check("the real tap opens and is alive", inp.alive() and inp.sr >= 8000 and inp.ch >= 1)
+            inp.close()
+            check("... and closes", not inp.alive())
+        except Exception as e:
+            print("     NOT CHECKED: the real tap did not open here:", type(e).__name__, e)
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

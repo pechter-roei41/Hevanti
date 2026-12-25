@@ -7,6 +7,8 @@ where Windows' own code cannot work it has a short branch to a function here. Th
 import os
 import subprocess
 import sys
+import threading
+import time
 
 L = None   # live_transcribe, once it has loaded
 
@@ -197,3 +199,165 @@ def forget_secret():
     _SECRET.clear()
     S, item = _keychain_item()
     return S.SecItemDelete(item) in (0, _NOT_FOUND)
+
+
+# ---------- sound: a Core Audio tap ----------
+# macOS gives an app a copy of what the other apps play (a "process tap", through the catap package), after the student allows it once.
+# Only what the computer plays: a tap has no microphone in it. The tap takes the sound before the volume of the speakers, so a muted Mac
+# is still heard. When the student did not allow it macOS gives no error, only zeros: that is what no_sound() looks for.
+SOUND = {"heard": False}   # has this lecture heard anything but zeros?
+TAP_FRAMES = 2048          # collected to pieces of this size, like Windows' buffers (the queue's ceiling counts pieces)
+TAP_IDLE_S = 1.0           # exact zeros for longer than this are not passed on: Windows sends nothing when nothing plays, and the live loop relies on it
+NO_SOUND_NOTICE = ("לא מגיע להבנתי שום קול מהמחשב. כנראה חסר אישור: הגדרות המערכת, פרטיות ואבטחה, הקלטת מסך ושמע "
+                   "(Screen & System Audio Recording), ולהדליק ליד הבנתי.")
+NO_SOUND_NOTE = "לא מגיע קול מהמחשב: כנראה חסר אישור"
+PLAYERS = ("com.apple.webkit", "com.apple.safari", "com.google.chrome", "com.microsoft.edgemac", "org.mozilla.", "com.brave.", "company.thebrowser",
+           "com.operasoftware", "com.vivaldi", "com.apple.quicktime", "com.apple.tv", "com.apple.music", "com.apple.podcasts", "org.videolan.")
+
+
+def _playing():
+    """The other apps that hold the speakers open right now: [bundle id or name]."""
+    import catap
+    return [str(p.bundle_id or p.name or "").lower() for p in catap.list_audio_processes() if p.is_outputting and p.pid != os.getpid()]
+
+
+def sound_allowed():
+    """True / False: may Hevanti hear the computer's sound; None when macOS cannot tell (not asked yet). Only asks, never opens a question."""
+    try:
+        import ctypes
+        cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        cf.CFStringCreateWithCString.argtypes, cf.CFStringCreateWithCString.restype = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32], ctypes.c_void_p
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        tcc = ctypes.CDLL("/System/Library/PrivateFrameworks/TCC.framework/TCC")
+        tcc.TCCAccessPreflight.argtypes, tcc.TCCAccessPreflight.restype = [ctypes.c_void_p, ctypes.c_void_p], ctypes.c_int
+        name = cf.CFStringCreateWithCString(None, b"kTCCServiceAudioCapture", 0x08000100)
+        try:
+            return {0: True, 1: False}.get(tcc.TCCAccessPreflight(name, None))
+        finally:
+            cf.CFRelease(name)
+    except Exception:
+        return None
+
+
+def no_sound():
+    """True when nothing but zeros has come although something plays: the permission is probably missing. False when all is well."""
+    if SOUND["heard"]:
+        return False
+    allowed = sound_allowed()
+    if allowed is not None:
+        return not allowed
+    try:
+        return bool(_playing())
+    except Exception:
+        return None
+
+
+def media_status():
+    """"Playing" when a browser or a player holds the speakers open, else None (a meeting app holds them open all along, so it says nothing)."""
+    try:
+        return "Playing" if any(p.startswith(PLAYERS) for p in _playing()) else None
+    except Exception:
+        return None
+
+
+class DefaultSpeakers:
+    """The Mac's default output, as on Windows: a change is noticed within a second and the tap is opened again."""
+
+    def __init__(self):
+        self.ok = self.current() is not None
+
+    def current(self):
+        try:
+            from catap.bindings import _coreaudio as ca
+            device = int.from_bytes(ca.get_property_bytes(ca.kAudioObjectSystemObject, int.from_bytes(b"dOut", "big")), sys.byteorder)
+            return ca.get_property_cfstring(device, int.from_bytes(b"uid ", "big")) if device else None
+        except Exception:
+            return None
+
+    def name(self):
+        try:
+            import catap
+            return next((d.name for d in catap.list_audio_devices() if d.is_default_output), None)
+        except Exception:
+            return None
+
+    def silenced(self):
+        return no_sound()
+
+
+class AudioInput:
+    """What the computer plays, in the same shape as on Windows: (generation, time, int16 interleaved bytes) in the queue."""
+
+    def __init__(self, q):
+        self.q = q
+        self.gen = 0
+        self.session = None
+        self.sr = self.ch = None
+        self.name = None
+        self.opened_at = 0.0
+        SOUND["heard"] = False
+
+    def open(self):
+        self.close()
+        import catap
+        import numpy as np
+        self.gen += 1
+        gen, q, waiting, ready, zeros = self.gen, self.q, [], [0], [0]
+        form = {}
+        first = threading.Event()
+
+        def on_buffer(b):
+            f = b.format
+            if not form:
+                form.update(sr=int(round(f.sample_rate)), ch=f.num_channels)
+                first.set()
+            x = np.frombuffer(b.data, {("float", 32): "<f4", ("float", 64): "<f8", ("signed_integer", 16): "<i2", ("signed_integer", 32): "<i4"}[
+                (f.sample_type, f.bits_per_sample)])
+            if x.any():
+                zeros[0] = 0
+                SOUND["heard"] = True
+            else:
+                zeros[0] += b.frame_count
+                if zeros[0] > TAP_IDLE_S * f.sample_rate:
+                    waiting.clear()
+                    ready[0] = 0
+                    return
+            if x.dtype.kind == "f":
+                x = (np.clip(x, -1.0, 1.0) * 32767).astype("<i2")
+            elif x.dtype != np.dtype("<i2"):
+                x = (x >> 16).astype("<i2")
+            waiting.append(x.tobytes())
+            ready[0] += b.frame_count
+            if ready[0] >= TAP_FRAMES:
+                q.put((gen, time.time(), b"".join(waiting)))
+                waiting.clear()
+                ready[0] = 0
+        session = catap.record_system_audio(on_buffer=on_buffer)
+        try:
+            session.start()
+            if not first.wait(10):   # (the rate and the channels come with the first buffer; zeros come also when nothing plays)
+                raise OSError("the tap gives no buffers")
+        except BaseException:
+            _quietly(session.close)
+            raise
+        self.session, self.sr, self.ch = session, form["sr"], form["ch"]
+        self.name = DefaultSpeakers().name() or "Mac"
+        self.opened_at = time.time()
+
+    def alive(self):
+        try:
+            return self.session is not None and self.session.is_recording and not self.session.capture_failed
+        except Exception:
+            return False
+
+    def close(self):
+        s, self.session = self.session, None
+        if s is not None:
+            _quietly(s.close)
+
+
+def _quietly(fn):
+    try:
+        fn()
+    except Exception:
+        pass
