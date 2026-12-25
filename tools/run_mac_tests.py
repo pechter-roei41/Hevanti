@@ -42,7 +42,7 @@ def main(argv):
         if code:
             bad.append(name)
             lines = [ln for ln in out.splitlines() if re.search(r"FAIL|Error|failed|Traceback|File \"", ln)]
-            print("\n".join("        " + ln[:400] for ln in lines[-25:]), flush=True)
+            print("\n".join("        " + ln[:400] for ln in lines[-25:] or out.splitlines()[-6:]), flush=True)
     print(f"\n{len(results)} tests: " + ("all passed" if not bad else f"{len(bad)} failed: {', '.join(bad)}"))
     return 1 if bad else 0
 
