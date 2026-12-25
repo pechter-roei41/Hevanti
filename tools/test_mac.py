@@ -318,6 +318,9 @@ check("... and has its answer", all(callable(getattr(M, n)) for n in M.WINDOW_NA
 check("with no windows, a request to open one says no, and nothing breaks", M.open_app_window("http://127.0.0.1:1/") is False
       and M.toggle_mini()["ok"] is False and M.show_open_app_window() is False and M.prewarm_mini() is False and M.add_key(M.KEY_Q, print) is None)
 
+if MAC:
+    check("the classes behind the windows are accepted by the Mac", len(M._classes()) == 3 and M._classes()[1].alloc().init() is not None and M._button_timer_class())
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
