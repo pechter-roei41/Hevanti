@@ -685,6 +685,10 @@ def _classes():
     import WebKit
     from Foundation import NSObject
 
+    def typed(protocol, selector):   # (a yes/no answer has two spellings in Apple's libraries, and the wrong one is refused: Apple's own is asked for)
+        found = objc.protocolNamed(protocol).descriptionForInstanceMethod_(selector)
+        return objc.typedSelector(found["typestr"] if isinstance(found, dict) else found[1])
+
     class HevantiPanel(AppKit.NSPanel):
         def canBecomeKeyWindow(self):   # (a question is typed in it, while the lecture stays the active app)
             return True
@@ -717,6 +721,7 @@ def _classes():
             web.reload()
 
         # --- the windows
+        @typed("NSWindowDelegate", b"windowShouldClose:")
         def windowShouldClose_(self, win):
             if win is UI["mini"]:   # (hidden, not closed: the next press of the button shows it at once)
                 threading.Thread(target=lambda: toggle_mini(hide_only=True), daemon=True).start()
@@ -731,10 +736,12 @@ def _classes():
             L.APP.quit_evt.set()   # (main() saves the lecture, closes the windows and ends the program)
             return AppKit.NSTerminateCancel
 
+        @typed("NSApplicationDelegate", b"applicationShouldHandleReopen:hasVisibleWindows:")
         def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _visible):   # a click on the icon in the Dock
             threading.Thread(target=_reopen, daemon=True).start()
             return False
 
+        @typed("NSApplicationDelegate", b"applicationShouldTerminateAfterLastWindowClosed:")
         def applicationShouldTerminateAfterLastWindowClosed_(self, _app):
             return False
 

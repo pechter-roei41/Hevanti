@@ -355,6 +355,9 @@ if MAC:
     check("Claude's settings are looked for where the Mac keeps them", L.claude_config_paths() and L.claude_config_paths()[0].endswith("/Claude/claude_desktop_config.json"))
     check("a problem report does not carry the user's name", os.environ.get("USER", "?") not in L.scrub_user("in /x/" + os.environ.get("USER", "?") + " here"))
 
+if MAC:
+    check("the classes behind the windows are accepted by the Mac", len(M._classes()) == 3 and M._classes()[1].alloc().init() is not None and M._button_timer_class())
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
