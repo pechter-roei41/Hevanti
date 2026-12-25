@@ -127,6 +127,8 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
 .askp .mx.d{display:block;text-align:center;margin:4px 0;overflow-x:auto;overflow-y:hidden}   /* (10.12.2026: a fraction gave the box a few px of phantom height, so a vertical scrollbar showed beside it and a wheel scrolled the formula out of view) */
 .askp .mx.d math{font-size:1.12em}   /* (only a formula on a line of its own is a little larger) */
 .askp .mx :is(mi,mn,mo,mtext){font-family:var(--f-body,"Assistant","Segoe UI",sans-serif),"Cambria Math",math}   /* letters, numbers and signs of a formula in the text's font, not the browser's math font: one font for the whole answer (14.12.2026) */
+@media (prefers-reduced-motion: no-preference){html:not(.a-still) .fresh{animation:hv-fresh .2s cubic-bezier(.2,.8,.2,1) backwards}}   /* a word of an answer that has just come: it only gets clear, it never moves (freshen) */
+@keyframes hv-fresh{from{opacity:0}}
 .askp .mx mo:is([fence=true],[stretchy=true],[largeop=true]){font-family:"Cambria Math",math}   /* (brackets that grow, an integral, a sum: they need the math font to stretch; fractions and roots are laid out by it too) */
 `;
   // formulas ($...$ inline, $$...$$ on a line of their own) are drawn by KaTeX (MathML: no fonts or style sheet to carry)
@@ -255,7 +257,60 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
     // the gist: a short first line of plain text (no heading, list or warning) is marked; the floating window shows it bold (design review)
     const first = [...box.children].find(x => x.className !== "sp");
     if (first && !first.className && first.textContent.trim().length <= 140) first.classList.add("lead");
-  }   // apps: the AI apps installed on this computer (from Hevanti)
+  }
+  // An answer comes in pieces, and every piece draws the whole answer again (renderAnswer). The words that were not shown before get clear
+  // one after the other: 0.2 s each, a whole piece within 0.4 s. All the text is in the page from the first moment; only its opacity is late.
+  // `was` is what was shown last time: a list of words as the student sees them, each with the moment it began to get clear. A word still on
+  // its way goes on from where it was. Returns the new list. When the last one is clear the spans are taken out, and the answer is the plain one.
+  const FRESH_MS = 200, PIECE_MS = 400, WORD_MS = 40;
+  function still(doc) {
+    return [doc, document].some(d => d.documentElement.classList.contains("a-still")) || (doc.defaultView || window).matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  const plainWord = w => /^[-*•]$/.test(w) ? "•" : w.replace(/\*/g, "");
+  function wordsOf(box) {   // [word, where it is]: a formula or a time is one word; an error line is not here (it shows at once)
+    const out = [];
+    const walk = n => {
+      if (n.nodeType === 3) { for (const m of n.data.matchAll(/\S+/g)) { const w = plainWord(m[0]); if (w) out.push({w, node: n, at: m.index, len: m[0].length}); } return; }   // (a "**" that has no partner yet is not a word)
+      if (n.nodeType !== 1 || n.classList.contains("warn") || n.textContent === RETRY_LINE) return;
+      if (n.classList.contains("mx") || n.classList.contains("src")) { out.push({w: "\u0001" + n.textContent, el: n}); return; }
+      n.childNodes.forEach(walk);
+    };
+    box.childNodes.forEach(walk); return out;
+  }
+  function freshen(doc, box, was) {
+    if (still(doc)) return wordsOf(box).map(x => ({w: x.w, t: 0}));
+    const now = performance.now(), words = wordsOf(box);
+    // how many of the words were there already. A piece may end inside a formula or a time: what was shown raw ("$x^2", "[00:2")
+    // is then drawn as one thing or leaves the text, so the count goes on from the place where the two part
+    let same = 0; while (same < was.length && same < words.length && was[same].w === words[same].w) same++;
+    let seen = was.length;
+    if (same < was.length) {
+      const a = was[same].w, b = words[same];
+      if (b && b.el && /^[$\\[]/.test(a)) seen = same + 1;
+      else if (/^[$\\[(#]/.test(a) && !(b && b.w[0] === a[0])) seen = same;
+    }
+    const n = words.length - seen, step = n > 1 ? Math.min(WORD_MS, (PIECE_MS - FRESH_MS) / (n - 1)) : 0;
+    const list = words.map((x, i) => ({w: x.w, t: i < seen ? was[i].t : now + (i - seen) * step}));
+    let last = 0;
+    for (let i = words.length - 1; i >= 0; i--) {   // (from the end: cutting a text node leaves the places before it as they were)
+      const x = words[i], wait = list[i].t - now; if (wait <= -FRESH_MS) continue;
+      last = Math.max(last, wait + FRESH_MS);
+      let e = x.el;
+      if (!e) { const t = x.node.splitText(x.at); t.splitText(x.len); e = doc.createElement("span"); t.replaceWith(e); e.appendChild(t); e.dataset.word = ""; }
+      e.classList.add("fresh"); e.style.animationDelay = wait.toFixed(0) + "ms";
+    }
+    clearTimeout(box.freshT);
+    if (last) box.freshT = setTimeout(() => plain(box), last + 40);
+    return list;
+  }
+  function plain(box) {
+    for (const e of box.querySelectorAll(".fresh")) {
+      if (e.dataset.word != null) e.replaceWith(...e.childNodes);
+      else { e.classList.remove("fresh"); e.style.removeProperty("animation-delay"); if (!e.getAttribute("style")) e.removeAttribute("style"); }
+    }
+    box.normalize();
+  }
+  // apps: the AI apps installed on this computer (from Hevanti)
   const boxes = [];
   function addCss(doc) {
     if (!doc.getElementById("askp-css")) {
@@ -444,12 +499,16 @@ html[data-theme="dark"] .askp{--sk:#587562;--sk-shine:#7F9E8B}
         }
         if (r.headers.get("X-BZM-Img") === "0") { body.img = ""; body.n = ""; }   // (the slide was not sent - nothing clear in it: not shown as a source)
         const rd = r.body.getReader(), dec = new TextDecoder();
-        let raw = "";
+        let raw = "", shown = [], tries = 0;
+        const draw = t => {   // (another model starts the answer again: nothing of the new one was shown yet)
+          const k = raw.split("\x1e").length; if (k !== tries) { tries = k; shown = []; }
+          renderAnswer(doc, ae, t, src); shown = freshen(doc, ae, shown);
+        };
         for (;;) {
           const {done, value} = await rd.read(); if (done) break;
-          raw += dec.decode(value, {stream: true}); text = answerText(raw); renderAnswer(doc, ae, text, src); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
+          raw += dec.decode(value, {stream: true}); text = answerText(raw); draw(text); if (!opts.compact || !firstChunk) follow(); firstChunk = true;   // (the small window: once, so the question stays at the top of the pane and the answer reads from its start)
         }
-        raw += dec.decode(); text = answerText(raw); renderAnswer(doc, ae, text || "(לא התקבלה תשובה)", src);
+        raw += dec.decode(); text = answerText(raw); if (text) draw(text); else renderAnswer(doc, ae, "(לא התקבלה תשובה)", src);
         if (text && !text.includes("\n\n⚠ ") && !extra.task) addBasis(qa, body, src, citedOf(raw), text);
         if (opts.compact) follow();
         if (text && !text.includes("\n\n⚠ ")) { if (!extra.into) hist.push({q: shown, a: text}); if (extra.onDone) extra.onDone(text); }

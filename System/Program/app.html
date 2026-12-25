@@ -147,6 +147,7 @@ html.a-contrast .hhacts .btn.ghost:focus-visible{outline:3px solid var(--fg)!imp
 .hsteps li:not(.done) > .hdone{display:none}
 .hsteps li.off > .row,.hsteps li.off > .hprog,.hsteps li.off > .capstat,.hsteps li.off > .hpaste{display:none}
 .hsteps li.done .hnum{background:var(--accent);color:var(--accent-ink)}
+.hnum svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24}
 .hdone{margin:0;color:var(--muted);overflow-wrap:anywhere}
 .hsteps li > .capstat:empty{display:none}
 .hprog{display:grid;gap:6px;min-width:0}
@@ -600,9 +601,12 @@ body.pipbody.caps{background:#000;color:#fff;grid-template-rows:auto minmax(0,1f
 @media (prefers-reduced-motion:no-preference){
   .lines li.sweep{animation:hv-sweep .6s cubic-bezier(.2,.8,.2,1)}
   .lines li.sweep .mstar{display:inline-block;animation:hv-pop .5s cubic-bezier(.2,.8,.2,1) .15s backwards}
+  .hnum.tick path{animation:hv-draw .35s cubic-bezier(.2,.8,.2,1) backwards}   /* a first step that has just been done: its check is drawn, and the step that opens gets clear */
+  .hsteps li.opened > :not(.hstep){animation:ax-in .25s cubic-bezier(.2,.8,.2,1)}
   .glide{transition:transform .28s cubic-bezier(.2,.8,.2,1),width .28s cubic-bezier(.2,.8,.2,1),height .28s cubic-bezier(.2,.8,.2,1)}
 }
 @keyframes hv-sweep{from{background-size:0 100%}}
+@keyframes hv-draw{from{stroke-dashoffset:24}}
 @keyframes hv-pop{0%{transform:scale(.4)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
 /* the selected shape of the top tabs and of a choice group slides to the new place (glideGroup in the script); where it cannot be measured the buttons keep their own selected look */
 .glide-box{position:relative}
@@ -675,6 +679,17 @@ main{max-width:1320px;padding:26px 32px 80px}
 .axstrip .star{width:28px;height:28px}
 .bq{top:0;inset-inline-start:clamp(0px,calc(var(--x) - 11px),calc(100% - 22px));color:var(--accent)}
 .bq svg{width:22px;height:24px;fill:currentColor}
+.axveil{position:absolute;inset:0;overflow:hidden;pointer-events:none}   /* the axis draws itself when a saved lecture opens: a cover in the page's colour, cut to the strip, moves away to the left (the slide lines are never stretched) */
+.axveil i{position:absolute;inset:0;background:var(--bg);transform:translateX(-100%)}
+@media (prefers-reduced-motion:no-preference){
+  .axbar.draw .axveil i{animation:ax-open .6s cubic-bezier(.2,.8,.2,1) backwards}
+  .axbar.draw .axstrip .bm{animation:ax-star .3s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards}
+  .axbar.draw .bq{animation:ax-in .2s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards}
+}
+@media (prefers-reduced-motion:no-preference){.bq.new{animation:hv-pop .5s cubic-bezier(.2,.8,.2,1)}}   /* the bubble of an answer that has just been saved lands on the axis */
+@keyframes ax-open{from{transform:none}}
+@keyframes ax-star{0%{transform:scale(.4);opacity:0}15%{opacity:1}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes ax-in{from{opacity:0}}
 .axlit{position:absolute;inset-block:0;inset-inline-start:var(--x);background:color-mix(in srgb,var(--tick) 32%,transparent)}
 .axcur{position:absolute;inset-block:-4px;width:2px;margin-inline-start:-1px;inset-inline-start:var(--x);background:var(--fg);pointer-events:none}
 .axscale{position:relative;height:22px;margin-top:4px}
@@ -1518,6 +1533,7 @@ main .setpanel>.capcard.paused{padding:14px}
 <div class="sr-only" id="srLive" aria-live="polite"></div>
 <div class="big" id="big" hidden role="dialog" aria-modal="true" aria-label="צילום מסך מוגדל. Esc לסגירה" tabindex="-1"><button class="iconbtn bigx" id="bigX" type="button" aria-label="סגירה" title="סגירה (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><img alt="צילום מסך מוגדל"></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="sr-only" id="stepSay" role="status"></div>
 <div class="gone" id="gone" hidden><div><h1>האפליקציה סגורה</h1><p class="lead">כדי לפתוח אותה שוב: פותחים אותה מהקיצור של הבנתי (בתפריט התחל), או ב-Hevanti.bat אם הורדתם ZIP.<br>אפשר לסגור את הלשונית הזו.</p></div></div>
 
 <script src="/ask.js"></script>
@@ -1959,7 +1975,21 @@ function setupNeeds(d) {   // what the first run still asks for (the key step ha
 }
 function setupWanted(d) { const n = setupNeeds(d); return n.key || n.model || n.gpu; }
 let modelPct = 0, modelSig = "", modelSigAt = Date.now();
-function stepState(li, done, current) {
+// A step that was really done has a check instead of its number; one that was skipped keeps the number. The check is drawn only when the step
+// ends in front of the student: a step that was done before the page knew it (full was never false here) shows the finished check.
+const STEP_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let stepEnded = false;   // (a step ended in this drawing: the one that opens after it gets clear)
+function stepState(li, done, current, full) {   // full: true = really done, false = not yet, undefined = not known (the model is still being looked for)
+  const num = li.querySelector(".hnum"), seen = li.offsetParent !== null;
+  if (full && !num.firstElementChild) {
+    num.dataset.n = num.textContent; num.innerHTML = STEP_CHECK;
+    if (li._full === false && seen) {
+      stepEnded = true; num.classList.add("tick"); afterMotion(num, () => num.classList.remove("tick"));
+      $("#stepSay").textContent = "הצעד הושלם: " + num.nextSibling.textContent.trim() + ".";
+    }
+  } else if (!full && num.firstElementChild) num.textContent = num.dataset.n;
+  if (full != null) li._full = full;
+  if (current && stepEnded && seen && !li.hasAttribute("aria-current")) { li.classList.add("opened"); afterMotion(li, () => li.classList.remove("opened")); }
   li.classList.toggle("done", done); li.classList.toggle("off", !done && !current);
   li.setAttribute("aria-disabled", !done && !current ? "true" : "false");
   if (current) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
@@ -1967,14 +1997,15 @@ function stepState(li, done, current) {
 function drawSetup() {
   const d = app || {}, m = d.math || {}, need = setupNeeds(d), sk = setupSkipped(d);
   const keyDone = !need.key, modelDone = keyDone && !need.model, gpuOn = gpuStepWanted(d) || (sk.gpu && !!d.gpu && d.gpu.cards > 0);
+  stepEnded = false;
   // step 1: the answers
-  stepState($("#stKey"), keyDone, !keyDone);
+  stepState($("#stKey"), keyDone, !keyDone, d.math ? keyDone : undefined);
   const viaApp = m.cli_ok && (m.cli_apps || {})[m.via];
   $("#stKeyDone").textContent = viaApp ? "✓ מחובר: התשובות מגיעות מ‑" + viaApp.name + ", דרך המנוי שלך." : "✓ מחובר: התשובות מגיעות מ-Gemini, עם המפתח שלך.";
   if (keyDone && !$("#setupKeyStat").textContent.startsWith("המפתח לא")) $("#setupKeyStat").textContent = "";
   // step 2: the Hebrew model
   const he = (d.models && d.models.he) || {state: "checking"}, st = he.state;
-  stepState($("#stModel"), !need.model, keyDone && need.model);   // (marked done as soon as the model is there, also before step 1 is: laptop test 12.12.2026)
+  stepState($("#stModel"), !need.model, keyDone && need.model, st === "ready" ? true : MODEL_NOT_READY.includes(st) ? false : undefined);   // (marked done as soon as the model is there, also before step 1 is: laptop test 12.12.2026)
   $("#stModelDone").textContent = st === "ready" ? "✓ מודל העברית במחשב." : st === "downloading" ? "דילגתם, וההורדה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב, ואפשר גם בהגדרות ← מתקדם.";
   const down = st === "downloading";
   if (down) { const p = /(\d+(?:\.\d+)?)%/.exec(he.msg || ""), of = /(\d+) מתוך (\d+)MB/.exec(he.msg || "");   // (no internet: "ירדו X מתוך YMB", no percent)
@@ -1997,7 +2028,7 @@ function drawSetup() {
   // step 3: the NVIDIA card (only when there is one that cannot be used yet)
   const g = d.gpu || {}, li = $("#stGpu");
   li.hidden = !gpuOn;
-  stepState(li, modelDone && !need.gpu, modelDone && need.gpu);
+  stepState(li, modelDone && !need.gpu, modelDone && need.gpu, g.state === "done");
   $("#stGpuDone").textContent = g.state === "done" ? "✓ הותקן. בפעם הבאה שתפתחו את הבנתי התמלול ירוץ על הכרטיס." : g.state === "installing" ? "דילגתם, וההתקנה ממשיכה ברקע." : "דילגתם הפעם. בהפעלה הבאה של הבנתי זה יוצע שוב.";
   $("#gpuStepStat").textContent = g.state === "installing" ? "מתקין... כ-1GB, כמה דקות. אפשר להמשיך בינתיים." : g.state === "failed" ? "ההתקנה לא הצליחה" + (g.msg ? ": " + g.msg : ".") + " אפשר לנסות שוב." : "";
   $("#gpuStepGo").hidden = g.state === "installing";
@@ -2582,6 +2613,12 @@ function timeBand(e) {
 }
 const ASKED = '<svg viewBox="0 0 22 18" aria-hidden="true"><path d="M3 1h16v11h-6l-2 4-2-4H3z"/></svg>';
 let axisN = 0;
+// what moves inside `box` now, and `then` once it has finished or was taken away; with motion off nothing moves, and `then` is called at once
+function afterMotion(box, then) {
+  const all = box.getAnimations({subtree: true}).filter(a => a.animationName);
+  if (all.length) Promise.allSettled(all.map(a => a.finished)).then(then); else then();
+}
+// draw() draws it once from the right: the strip with its slides, then the stars by their time, then the questions (1.3 s at most; a touch shows it whole).
 // set({len, clock, slides: [{t, img}], marks: [t], qa: [{t, i, q}], go(stop)}); now(t) lights the slide of that moment.
 // One control for the keyboard and the screen reader (a slider), not a button per slide: the arrows go from one slide, mark or question to the next, Enter opens.
 function timeAxis(host) {
@@ -2592,6 +2629,7 @@ function timeAxis(host) {
   const strip = el("span", "axstrip"), lit = el("span", "axlit"), cur = el("span", "axcur"); lit.hidden = cur.hidden = true;
   host.append(bar, scale, tip, hint);
   let d = null, stops = [], pos = 0, stop = null;
+  const whole = () => { bar.classList.remove("draw"); strip.querySelectorAll(".axveil").forEach(x => x.remove()); };
   const slideAt = t => { let k = -1; d.slides.forEach((s, i) => { if (s.t <= t + .5) k = i; }); return k; };
   const span = t => { const m = Math.floor(t / 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
   const words = () => { const k = slideAt(pos); return stop && stop.kind === "mark" ? "★ רגע שסימנת" : stop && stop.kind === "qa" ? "שאלת: " + stop.q : k >= 0 ? "שקף " + (k + 1) + " מתוך " + d.slides.length : ""; };
@@ -2614,8 +2652,9 @@ function timeAxis(host) {
     const s = stops.filter(x => x.kind === (lane ? "qa" : "mark") && Math.abs(x.t - t) <= near).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
     move(s ? s.t : t, s, true);
   };
-  bar.addEventListener("pointermove", ev => { if (ev.pointerType !== "touch") from(ev); });
+  bar.addEventListener("pointermove", ev => { if (ev.movementX || ev.movementY) whole(); if (ev.pointerType !== "touch") from(ev); });
   bar.addEventListener("pointerleave", () => { if (document.activeElement !== bar || !bar.matches(":focus-visible")) hide(); });
+  bar.addEventListener("pointerdown", whole); bar.addEventListener("focus", whole); bar.addEventListener("keydown", whole);
   bar.addEventListener("click", ev => { from(ev); hide(); d.go(stop || {kind: "time", t: pos}); });
   bar.addEventListener("focus", () => { if (bar.matches(":focus-visible")) move(pos, stop, true); });
   bar.addEventListener("blur", hide);
@@ -2634,7 +2673,7 @@ function timeAxis(host) {
   });
   return host.axis = {
     set(data) {
-      d = Object.assign({clock: 0, slides: [], marks: [], qa: []}, data); host.hidden = !(d.len > 0); if (host.hidden) return;
+      whole(); d = Object.assign({clock: 0, slides: [], marks: [], qa: []}, data); host.hidden = !(d.len > 0); if (host.hidden) return;
       stops = [...d.slides.map(s => ({kind: "slide", t: s.t})), ...d.marks.map(t => ({kind: "mark", t})), ...d.qa.map(q => ({kind: "qa", t: q.t, i: q.i, q: q.q}))].sort((a, b) => a.t - b.t);
       strip.replaceChildren(lit, slideTicks(d.slides.map(s => s.t), d.len), ...d.marks.map(t => atTime("bm", t, d.len, STAR)), cur);
       bar.replaceChildren(strip, ...d.qa.map(q => atTime("bq", q.t, d.len, ASKED))); bar.classList.toggle("asked", d.qa.length > 0);
@@ -2643,7 +2682,21 @@ function timeAxis(host) {
       scale.replaceChildren(...[...at, d.len].map(t => { const x = el("span", "ts", span(t)); x.style.setProperty("--x", pct(t, d.len).toFixed(2) + "%"); return x; }));
       bar.setAttribute("aria-valuemax", String(Math.round(d.len))); hide(); move(Math.min(pos, d.len), null, false);
     },
-    now(t) { const k = slideAt(t); lit.hidden = k < 0; pos = t; stop = null; move(t, null, false);
+    draw() {
+      if (host.hidden) return;
+      const veil = el("span", "axveil"); veil.append(el("i")); strip.querySelector(".ticks").after(veil);
+      const stars = [...strip.querySelectorAll(".bm")].sort((a, b) => parseFloat(a.style.getPropertyValue("--x")) - parseFloat(b.style.getPropertyValue("--x")));
+      const step = Math.min(.1, .2 / Math.max(1, stars.length - 1));   // (all the stars within half a second, however many)
+      stars.forEach((x, i) => x.style.setProperty("--d", (.6 + i * step).toFixed(3) + "s"));
+      const after = stars.length ? .6 + (stars.length - 1) * step + .3 : .6;
+      bar.querySelectorAll(".bq").forEach(x => x.style.setProperty("--d", after.toFixed(3) + "s"));
+      bar.classList.add("draw"); afterMotion(bar, () => { if (strip.contains(veil)) whole(); });
+    },
+    land(i) {   // the question that has just been answered: its bubble pops, once
+      const x = bar.querySelectorAll(".bq")[d.qa.findIndex(q => q.i === i)]; if (host.hidden || !x) return;
+      x.classList.add("new"); afterMotion(x, () => x.classList.remove("new"));
+    },
+    now(t) { whole(); const k = slideAt(t); lit.hidden = k < 0; pos = t; stop = null; move(t, null, false);
       if (k >= 0) { const a = d.slides[k].t, b = k + 1 < d.slides.length ? d.slides[k + 1].t : d.len; lit.style.setProperty("--x", pct(a, d.len).toFixed(2) + "%"); lit.style.width = (pct(b, d.len) - pct(a, d.len)).toFixed(2) + "%"; } },
     reset() { pos = 0; stop = null; lit.hidden = true; },
   };
@@ -3702,7 +3755,7 @@ $("#shotCopy").addEventListener("click", async () => {
 
 // ---------- a past lecture ----------
 let pastData = null;
-async function openPast(f, at) {
+async function openPast(f, at, again) {   // (again: the same lecture, read again after a change; its axis is not drawn a second time)
   show("past"); if (pastAskBox && pastFile !== f) { pastAskBox.reset(); $("#sumLive").replaceChildren(); } pastFile = f; $("#pastTitle").textContent = "טוען..."; $("#pastLines").replaceChildren();
   let d; try { d = await api("/api/transcript?f=" + encodeURIComponent(f)); } catch (e) { d = {none: true}; }
   if (d.none) { $("#pastTitle").textContent = "התמלול לא נמצא"; pendingTab = ""; pendingQa = -1; $("#pastAxis").hidden = true; if (pendingAsk === f) pendingAsk = ""; return; }
@@ -3732,6 +3785,7 @@ async function openPast(f, at) {
   }
   markEndSeen(f);   // (the lecture that just ended was opened: home goes back to a regular day)
   // from the home page's "ended" state: the marks tab, or the question box
+  if (at == null && pendingQa < 0 && !again) $("#pastAxis").axis.draw();   // (who came to a moment gets the axis ready)
   if (pendingTab) { setPTab(pendingTab === "marks" && pastMarkList.length ? "marks" : "study"); pendingTab = ""; }
   if (pendingQa >= 0) { pastGoQa(pendingQa); pendingQa = -1; }
   if (pendingAsk === f) { pendingAsk = ""; $("#pastAskFold").open = true; const q = $("#pastAskFold").querySelector("textarea, input[type=text]"); if (q) { q.scrollIntoView({block: "center"}); q.focus(); } }
@@ -3825,7 +3879,7 @@ function drawPastMarkRows() {
       if (!pastAskBox || !pastAskBox.builtin()) { toast("כדי לקבל תשובה בתוך הבנתי צריך לחבר מפתח או מנוי (הגדרות ← מפתח). אפשר גם \"הסבר לכל הרגעים\" כאן למעלה."); return; }
       setPTab("study"); $("#pastAskFold").open = true;
       pastAskBox.askHere(markQuestion(m), {title: markTitle(m), at: m.x.c, context: async () => markContext(m),
-        onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
+        onDone: t => { pastQa.unshift({when: "עכשיו", at: m.x.c, q: markTitle(m), a: t}); drawPastQa(pastQa); $("#pastAxis").axis.land(0); drawPastMarkRows(); toast("התשובה נשמרה ב\"שאלות ותשובות\"."); }});
       $("#pastAsk").scrollIntoView({block: "start", behavior: "smooth"});
     });
     go.setAttribute("aria-label", "בתמלול: הסימון של " + m.x.c); ex.setAttribute("aria-label", ex.textContent + ": הסימון של " + m.x.c);
@@ -3936,7 +3990,7 @@ function runStudy(k, title) {
 }
 $("#pastDelShots").addEventListener("click", async () => {
   if (!pastFile) return;
-  const r = await delShots({action: "delete_lecture_shots", f: pastFile}, "את כל צילומי המסך של ההרצאה"); if (r && r.ok) openPast(pastFile);
+  const r = await delShots({action: "delete_lecture_shots", f: pastFile}, "את כל צילומי המסך של ההרצאה"); if (r && r.ok) openPast(pastFile, null, true);
 });
 function filterLines(listSel, inputSel) {
   const q = $(inputSel).value.trim().toLowerCase();

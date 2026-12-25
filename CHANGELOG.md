@@ -16,6 +16,7 @@ version is on [GitHub Releases](https://github.com/pechter-roei41/hevanti/releas
 - **Cloud copy** (for those who turned it on earlier): a write that failed because the file was held is tried again, and the "now" file is written when Hevanti closes and put right after a crash. Test in `test_course_ai.py`.
 - **Wording:** the consent dialog, `PRIVACY.md` and `TERMS.md` say that slides also go to the subscription's company; one style for messages, guarded by `test_review_p2.py`.
 - **Installer:** the policy, terms and license are formatted text (RTF, made by `tools/build_setup_dir.py`); the folder page names the 1.6GB of the model. Test in `test_release_files.py`.
+- **Five small motions** (`DESIGN.md`, "Motion"): the start button of the quick-start window answers the press, an answer gets clear word by word (`freshen` in `ask.js`), the axis draws itself when a saved lecture opens (`timeAxis().draw`), a new ★ lands on the player's axis (`land`) and a new answer's bubble on the saved lecture's, and a first step that is done gets a check instead of its number (`stepState`). All off with both motion switches; the quick-start window now follows the app's own switch too. Tests in `test_motion.py`.
 
 ## 2.33 (17.12.2026)
 

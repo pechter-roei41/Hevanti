@@ -45,6 +45,7 @@ button,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html.a-still *,html.a-still *::before,html.a-still *::after{animation:none!important;transition:none!important}   /* "no animations and motion" chosen in the app */
 html.a-read body{line-height:1.9;letter-spacing:.015em;word-spacing:.14em}
 html.a-contrast.a-contrast{--muted:var(--fg);--line:#7d7d7d;--edge:var(--fg)}
 html.a-contrast :focus-visible{outline:3px solid var(--fg)!important;outline-offset:2px}
@@ -66,6 +67,11 @@ select:hover{border-color:var(--accent)}
 .go[data-dl="1"]{font-size:17px}   /* (the long "download the model" label stays on one line) */
 .go:hover{filter:brightness(1.06)}
 .go:disabled{opacity:.6;cursor:default}
+.go.said:disabled{opacity:1}   /* a start on its way ("מתחיל...", "ההרצאה מתחילה"): not pressable, still the solid green */
+.go.said:hover{filter:none}
+.go svg{width:22px;height:22px;margin-inline-end:10px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference){.go svg path{stroke-dasharray:24;animation:hv-draw .35s cubic-bezier(.2,.8,.2,1) backwards}}
+@keyframes hv-draw{from{stroke-dashoffset:24}}
 .go.calm:focus-visible{outline:none}   /* the start button has the keyboard when the window opens, without the ring around it (9.12.2026, Roei: it looked like a double border); the first key brings the ring back */
 .app{width:100%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:var(--r-control);padding:0 14px;height:56px;font-size:18px;font-weight:600;cursor:pointer}   /* the same height as the start button: the two sit as a pair */
 .app:hover{background:var(--accent-soft)}
@@ -128,20 +134,33 @@ function say(text) { const m = $("#msg"); m.textContent = text || ""; m.hidden =
 // the transcription model of the chosen language must be on the computer: until then the button downloads it, and nothing starts
 let models = {}, starting = false, modelSaid = false, opening = false;   // (opening: the app is on its way, the button keeps saying so)
 const WHO = {he: "עברית", en: "אנגלית"};
+// A start says what happens in the button itself: "מתחיל..." from the press, and "ההרצאה מתחילה" with a check once the server said yes
+// (it is on its way up, not transcribing yet). While one of them shows, drawGo (every 1.5 s) leaves the button alone.
+let said = "";
+function sayGo(what) {
+  said = what; const g = $("#go"); g.classList.toggle("said", !!what);
+  if (what === "start") g.textContent = "מתחיל...";
+  if (what === "ok") g.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>ההרצאה מתחילה';
+}
+// when what moves inside `box` has finished; with motion off nothing moves, so at once (the timer is only for a window that draws no frames)
+function moved(box) {
+  const all = box.getAnimations({subtree: true}).filter(a => a.animationName);
+  return all.length ? Promise.race([Promise.allSettled(all.map(a => a.finished)), new Promise(ok => setTimeout(ok, 700))]) : Promise.resolve();
+}
 function drawGo() {
-  if (opening) return;
+  if (opening || said) return;
   const g = $("#go"), m = kind === "rec" ? null : models[kind];
   g.dataset.dl = "";
-  const said = t => { modelSaid = !!t; say(t); };
-  if (kind === "rec") { g.textContent = "המשך באפליקציה"; if (!starting) g.disabled = false; if (modelSaid) said(""); return; }   // a recording is not started here: it needs a file, in the app
-  if (m && m.state === "downloading") { g.textContent = "מוריד את מודל ה" + WHO[kind] + "..."; g.disabled = true; said(m.msg || "מוריד..."); return; }
+  const tell = t => { modelSaid = !!t; say(t); };
+  if (kind === "rec") { g.textContent = "המשך באפליקציה"; if (!starting) g.disabled = false; if (modelSaid) tell(""); return; }   // a recording is not started here: it needs a file, in the app
+  if (m && m.state === "downloading") { g.textContent = "מוריד את מודל ה" + WHO[kind] + "..."; g.disabled = true; tell(m.msg || "מוריד..."); return; }
   if (m && (m.state === "missing" || m.state === "failed")) {
     g.textContent = "הורדת מודל התמלול ל" + WHO[kind] + " (כ-1.6GB)"; g.dataset.dl = "1"; if (!starting) g.disabled = false;
-    said(m.state === "failed" && m.error ? "ההורדה לא הצליחה: " + m.error : "כדי להתחיל הרצאה ב" + WHO[kind] + " צריך קודם להוריד את מודל התמלול (פעם אחת).");
+    tell(m.state === "failed" && m.error ? "ההורדה לא הצליחה: " + m.error : "כדי להתחיל הרצאה ב" + WHO[kind] + " צריך קודם להוריד את מודל התמלול (פעם אחת).");
     return;
   }
   g.textContent = "התחלת הרצאה"; if (!starting) g.disabled = false;
-  if (modelSaid) said("");   // (the model came: its message goes)
+  if (modelSaid) tell("");   // (the model came: its message goes)
 }
 // a recording still transcribing in the background stops when a lecture starts here (it goes on from the same place the next time
 // it is opened): the window says so, it does not ask (10.12.2026, Roei)
@@ -157,6 +176,7 @@ async function pollModels() {
   try {
     const st = await (await fetch("/api/app", {cache: "no-store"})).json();
     if (st.models) { models = st.models; drawGo(); }
+    stillView(st.still);
     const s = st.session;
     bgRec = s && !s.done && s.kind === "rec" && s.detached ? (s.title || "ההקלטה") : "";
     drawBg();
@@ -207,6 +227,7 @@ $("#newOk").addEventListener("click", async () => {
   note(r.existed ? "כבר יש קורס בשם \"" + c + "\". בחרתי אותו." : "הקורס \"" + c + "\" נוצר" + (r.renamed ? " בשם הזה (תווים שאי אפשר בשם תיקייה הוחלפו)" : "") + ". מונחים למילון אפשר להוסיף בדף הקורס.");
 });
 
+function stillView(on) { document.documentElement.classList.toggle("a-still", !!on); }
 function a11yView(v) {   // text size, reading spacing and contrast chosen in the app (this window has its own browser profile, so the tool passes them)
   if (!v) return; const r = document.documentElement;
   r.classList.toggle("a-read", !!v.read); r.classList.toggle("a-contrast", !!v.contrast);
@@ -221,6 +242,7 @@ async function load() {
     const st = await (await fetch("/api/app", {cache: "no-store"})).json();
     last = st.course || ""; if (st.models) models = st.models;
     if (st.a11y) a11yView(st.a11y);
+    stillView(st.still);
     if ("theme" in st) { try { localStorage.setItem("bzm.theme", st.theme || ""); } catch (e) {} bzmTheme(st.theme || ""); }
   } catch (e) {}
   const list = names.filter(n => n !== NO_COURSE).concat([NO_COURSE]);
@@ -256,12 +278,14 @@ $("#go").addEventListener("click", async () => {
     try { const r = await post({action: "download_model", lang: kind}); if (r && r.models) models = r.models; } catch (e) {}
     drawGo(); return;
   }
-  starting = true; $("#go").disabled = true;
+  starting = true; $("#go").disabled = true; sayGo("start");
   let r;
   try { r = await post({action: "start_live", lang: kind, course}); } catch (e) { r = {ok: false, error: "לא הצלחתי להתחיל. אפשר לנסות שוב."}; }
   starting = false;
-  if (r && r.model_missing) { await pollModels(); return; }   // (the server did not start: it began the download)
+  if (!r || !r.ok) { sayGo(""); drawGo(); }   // (no check: the button is what it was)
+  if (r && r.model_missing) { $("#go").disabled = true; await pollModels(); return; }   // (the server did not start: it began the download)
   if (!r || !r.ok) { say((r && r.error) || "לא הצלחתי להתחיל. אפשר לנסות שוב."); $("#go").disabled = false; return; }
+  sayGo("ok"); await moved($("#go"));
   try { await post({action: "quick_close"}); } catch (e) {}   // the lecture runs in the background; the floating button stays
 });
 $("#app").addEventListener("click", async () => {
