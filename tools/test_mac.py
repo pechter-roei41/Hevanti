@@ -262,6 +262,50 @@ if MAC:
     check("a very short piece is not an error", isinstance(L.transcribe(model, 1, voice[:6000], ""), str))
     L.set_language("he")
 
+# ---------- 5. windows and screenshots
+def win(owner, title, x, y, w, h, layer=0, pid=50, alpha=1):
+    return {"kCGWindowOwnerName": owner, "kCGWindowName": title, "kCGWindowOwnerPID": pid, "kCGWindowLayer": layer, "kCGWindowAlpha": alpha,
+            "kCGWindowBounds": {"X": x, "Y": y, "Width": w, "Height": h}}
+
+
+M.bind(L)
+L.MASK_EXE.add(M.OWN)
+raw = [win("Window Server", "Menubar", 0, 0, 1440, 24, 24), win("Dock", "Dock", 0, 800, 1440, 100, 20), win("Python", "", 900, 100, 400, 500, 25, pid=7),
+       win("ChatGPT", None, 100, 100, 300, 200, 3), win("Bartender", "x", 0, 0, 900, 30, 25), win("Ghost", "x", 0, 0, 900, 900, 0, alpha=0),
+       win("WhatsApp", None, 500, 400, 300, 300), win("zoom.us", "Zoom Meeting", 0, 24, 1440, 776)]
+wins = M.pick_windows(raw, 7)
+check("the windows of a Mac, top first: Hevanti's and an AI's floating ones too, not the system's", [w[1] for w in wins] == ["hevanti", "ChatGPT", "WhatsApp", "zoom.us"], wins)
+check("Hevanti's window and the AI's are painted grey", L.pick_mask_rects(wins) == [(900, 100, 1300, 600), (100, 100, 400, 300)], L.pick_mask_rects(wins))
+idx, rc = L.pick_window(wins, "Zoom Meeting")
+check("one window is photographed: whatever is in front of it is hidden, also a window with no title", len(L.covering_rects(wins, idx, rc)) == 3)
+page = {"sx": 0, "sy": 0, "ow": 1200, "oh": 800, "iw": 1200, "ih": 700, "x": 100, "y": 50, "w": 800, "h": 450, "dpr": 2}
+at = [(20, 40, 1220, 840)]
+check("the YouTube player on a Retina screen, in points", M.page_rect(page, at, 2) == {"left": 120, "top": 190, "width": 800, "height": 450}, M.page_rect(page, at, 2))
+check("... in a browser zoomed to 125%", M.page_rect(dict(page, dpr=2.5, iw=960, ih=560), at, 2) == {"left": 145, "top": 202, "width": 1000, "height": 562},
+      M.page_rect(dict(page, dpr=2.5, iw=960, ih=560), at, 2))
+check("... no picture when the page does not fill the window, or the window is not found", M.page_rect(dict(page, iw=900), at, 2) is None and M.page_rect(page, [], 2) is None)
+check("a browser's title with a profile is still Hevanti's page", L.is_page_title(re.sub(M.BROWSER_TAIL, "", "בית · הבנתי - Google Chrome - Roei")))
+if not MAC:
+    L.MASK_EXE.discard(M.OWN)
+else:
+    screen = M.Screen()
+    print("     screens:", screen.monitors, M._displays(), "| allowed:", M.screen_allowed())
+    check("the screens: all together first, then each one", len(screen.monitors) >= 2 and screen.monitors[1]["width"] > 300)
+    check("the list of windows comes without an error", isinstance(L.visible_windows(), list))
+    if M.screen_allowed():
+        mon = screen.monitors[1]
+        shot = screen.grab(mon)
+        a = np.frombuffer(shot.bgra, np.uint8).reshape(shot.height, shot.width, 4)
+        part = screen.grab({"left": mon["left"] + 100, "top": mon["top"] + 100, "width": 400, "height": 300})
+        check("a picture of the whole screen, and it is not empty", shot.width >= mon["width"] and int(a[..., :3].max()) > int(a[..., :3].min()), shot.size)
+        k = shot.width / mon["width"]
+        same = a[round(100 * k):round(400 * k), round(100 * k):round(500 * k), :3]
+        b = np.frombuffer(part.bgra, np.uint8).reshape(part.height, part.width, 4)[..., :3]
+        check("a part of the screen is that part", same.shape == b.shape and np.abs(same.astype(int) - b.astype(int)).mean() < 6, (same.shape, b.shape))
+        check("the preview for the page", L.capture_preview()["ok"])
+    else:
+        print("     NOT CHECKED: this computer does not allow a screenshot")
+
 # (the next components add their checks above this line)
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)

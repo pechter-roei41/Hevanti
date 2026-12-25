@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import list_tests  # noqa: E402
 
-SHARED = {}
+SHARED = {"test_youtube_rect": "a Mac works in points, and has no guess when the window is not found"}
 ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
 
 

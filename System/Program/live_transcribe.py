@@ -2207,6 +2207,8 @@ def mask_title(title):
     """True when a window's title is an AI app or site, or Hevanti itself."""
     return bool(MASK_TITLE.search(str(title or "").strip(_DIR_MARKS)))
 MASK_EXE = {"claude", "chatgpt"}    # the program (claude.exe)
+if MAC:
+    MASK_EXE.add(MAC.OWN)
 
 
 def pick_mask_rects(wins):
@@ -2229,6 +2231,8 @@ def pick_mask_rects(wins):
 
 def _visible_windows():
     """Windows only: the visible top-level windows with a title, the top one first: (title, exe, rect)."""
+    if MAC:
+        return MAC.visible_windows()
     import ctypes
     from ctypes import wintypes
     user32, dwm, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi"), ctypes.WinDLL("kernel32")
@@ -2284,7 +2288,7 @@ def _visible_windows():
 def mask_windows(arr, area, wins=None):
     """Grey out, in place, the AI/Hevanti windows that are in view inside the grabbed area (BGRA array)."""
     if wins is None:
-        if os.name == "nt":
+        if os.name == "nt" or MAC:
             wins = _visible_windows()
         else:
             return False
@@ -2349,7 +2353,7 @@ def _plain_title(t):
 
 
 def visible_windows():
-    return _visible_windows() if os.name == "nt" else []
+    return _visible_windows() if os.name == "nt" or MAC else []
 
 
 def window_choices():
@@ -2731,7 +2735,7 @@ def capture_preview(delay=0):
         import mss
         from PIL import Image
         time.sleep(max(0, min(10, int(delay or 0))))
-        with (getattr(mss, "MSS", None) or mss.mss)() as sct:
+        with (MAC.Screen if MAC else getattr(mss, "MSS", None) or mss.mss)() as sct:
             mons = sct.monitors
             shot = sct.grab(lecture_monitor(mons, force=True))
         img = Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
@@ -2742,7 +2746,7 @@ def capture_preview(delay=0):
                 "w": img.width, "h": img.height}
     except Exception as e:
         save_error("capture preview")
-        return {"ok": False, "error": "Windows חסם את צילום המסך." if is_blocked(e) else "לא הצלחתי לצלם את המסך."}
+        return {"ok": False, "error": MAC.NO_SHOT_ERROR if MAC else "Windows חסם את צילום המסך." if is_blocked(e) else "לא הצלחתי לצלם את המסך."}
 
 
 def purge_shots(lecture_dir, names, recording=False):
@@ -5315,6 +5319,9 @@ class ScreenWatcher(threading.Thread):
         self.wake.clear()
 
     def run(self):
+        if MAC and not MAC.screen_allowed(ask=True):
+            log(MAC.NO_SCREEN_NOTICE)
+            return
         try:
             import mss
             import mss.tools
@@ -5333,7 +5340,7 @@ class ScreenWatcher(threading.Thread):
         cap, resume = capture_control(), False
         judge, before = SlideJudge(), None   # a live lecture: which looks are worth keeping; the look before this one
         try:
-            with (getattr(mss, "MSS", None) or mss.mss)() as sct:
+            with (MAC.Screen if MAC else getattr(mss, "MSS", None) or mss.mss)() as sct:
                 grab = SmoothGrab(sct)   # Desktop Duplication: a video on the screen does not skip frames at every look (8.12.2026)
                 mons = sct.monitors
                 mon = lecture_monitor(mons, force=True)
@@ -5914,6 +5921,8 @@ def screen_rect(v, wins=None):
         top = 0.0
     if x < -2 or y < top - 2 or x + w > iw + 2 or y + h > ih + 2:
         return None
+    if MAC:
+        return MAC.page_rect(v, wins)
     if wins is None and os.name == "nt":
         try:
             wins = _page_windows()
