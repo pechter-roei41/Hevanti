@@ -361,3 +361,69 @@ def _quietly(fn):
         fn()
     except Exception:
         pass
+
+
+# ---------- transcription: whisper.cpp (Apple's GPU, or the processor), with the same two models in its own file format ----------
+MODEL_NAMES = {"he": "ivrit-ai/whisper-large-v3-turbo-ggml", "en": "ggerganov/whisper.cpp"}
+MODEL_REMOTE = {"ivrit-ai/whisper-large-v3-turbo-ggml": "ggml-model.bin", "ggerganov/whisper.cpp": "ggml-large-v3-turbo.bin"}
+MODEL_PINS = {   # (the fixed version, the SHA-256 of the file: from Hugging Face, 25.12.2026)
+    "ivrit-ai/whisper-large-v3-turbo-ggml": ("2130c78e4a9cb4914cc4df91a1c3031407789705",
+                                             "c8090411113357097bfafc2b8e228ec1639fa7f5fe4ecb5d054ac0ccef8641b1"),
+    "ggerganov/whisper.cpp": ("5359861c739e955e79d9a303bcbc70fb988958b1",
+                              "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"),
+}
+
+
+def model_files(repo, files):
+    """Of all the files of the repository only the model itself is downloaded, and it is kept as model.bin (the name everything else checks)."""
+    size = files.get(MODEL_REMOTE.get(repo, "model.bin"))
+    return {"model.bin": size} if size else {}
+
+
+class Segment:
+    __slots__ = ("start", "end", "text")
+
+    def __init__(self, start, end, text):
+        self.start, self.end, self.text = start, end, text
+
+
+class WhisperModel:
+    """whisper.cpp behind the few calls of faster-whisper that Hevanti uses. The silence filter is the same one (Silero, from faster-whisper)."""
+
+    def __init__(self, path, gpu=True):
+        from pywhispercpp.model import Model
+        self._lock = threading.Lock()   # (one transcription at a time: unlike faster-whisper, its state is not shared between threads)
+        self._model = Model(path, context_params={"use_gpu": gpu, "flash_attn": True}, redirect_whispercpp_logs_to=None,
+                            n_threads=max(2, min(8, (os.cpu_count() or 4) - 2)), print_progress=False, print_realtime=False, print_timestamps=False)
+
+    def transcribe(self, audio, language="he", beam_size=1, vad_filter=False, condition_on_previous_text=False, initial_prompt=None, **_):
+        import numpy as np
+        audio, back = np.asarray(audio, dtype=np.float32), None
+        if vad_filter:
+            from faster_whisper.vad import SpeechTimestampsMap, collect_chunks, get_speech_timestamps
+            speech = get_speech_timestamps(audio)
+            if not speech:
+                return [], None
+            audio = np.concatenate(collect_chunks(audio, speech)[0])
+            back = SpeechTimestampsMap(speech, 16000).get_original_time
+        if len(audio) < 17600:   # whisper.cpp refuses less than a second
+            audio = np.pad(audio, (0, 17600 - len(audio)))
+        with self._lock:
+            found = self._model.transcribe(audio, language=language, initial_prompt=initial_prompt or "", no_context=True, suppress_nst=True)
+        out = []
+        for s in found:
+            a, b = s.t0 / 100.0, s.t1 / 100.0
+            out.append(Segment(back(a), back(b, is_end=True), s.text) if back else Segment(a, b, s.text))
+        return out, None
+
+
+def load_model():
+    """(model, beam, description), as live_transcribe.load_model gives. The description does not end with "GPU": the live loop then works in
+    the short pieces and with the light draft of a computer with no NVIDIA card, which suit a laptop. To be measured on a real Mac."""
+    import numpy as np
+    name = MODEL_NAMES[L.model_lang(L.LANG)]
+    path = os.path.join(L.model_path(name), "model.bin")
+    L.log("טוען את מודל התמלול...")
+    model = WhisperModel(path, gpu=os.environ.get("LT_MAC_GPU", "1") != "0")
+    model.transcribe(np.zeros(16000, dtype=np.float32), language=L.LANG)
+    return model, 1, name + " / Mac"

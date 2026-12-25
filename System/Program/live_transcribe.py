@@ -1165,6 +1165,8 @@ MODEL_PINS = {
     "mobiuslabsgmbh/faster-whisper-large-v3-turbo": ("0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
                                                      "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da"),
 }
+if MAC:   # the same two models, in whisper.cpp's format
+    MODEL_PINS.update(MAC.MODEL_PINS)
 
 
 def _sha256_file(path):
@@ -1267,6 +1269,8 @@ def fast_download(name, cancel=None):
                     time.sleep(wait)
         rev = (MODEL_PINS.get(repo) or (info.get("sha") or "main",))[0]   # (a pinned model: always its fixed version)
         files = {s["rfilename"]: s.get("size") for s in info.get("siblings", [])}
+        if MAC:
+            files = MAC.model_files(repo, files)
         wanted = [f for f in files if f in MODEL_FILES or f.startswith("vocabulary.")]
         if "model.bin" not in wanted or not files.get("model.bin"):
             return None
@@ -1281,7 +1285,7 @@ def fast_download(name, cancel=None):
             path = os.path.join(dest_dir, f)
             if f == "model.bin":
                 if not (os.path.exists(path) and os.path.getsize(path) == files[f]):
-                    _fetch_big(repo, rev, f, path, files[f], label, cancel)
+                    _fetch_big(repo, rev, MAC.MODEL_REMOTE.get(repo, f) if MAC else f, path, files[f], label, cancel)
             elif not os.path.exists(path):
                 _fetch_small_patient(repo, rev, f, path, cancel)
         if os.path.getsize(os.path.join(dest_dir, "model.bin")) != files["model.bin"]:
@@ -1367,6 +1371,8 @@ def model_path(name, cancel=None):
         return fast
     if cancel is not None and cancel.is_set():
         raise IOError("cancelled")
+    if MAC:   # (the normal download knows only faster-whisper's files)
+        raise IOError("the model did not arrive")
     if pin:   # the normal download, at the pinned version, and checked (in its own process: it can be stopped)
         ensure_space(MODEL_DIR, MODEL_SIZE.get(repo) or MODEL_SIZE_GUESS)
         watch_stop = threading.Event()
@@ -1584,6 +1590,8 @@ def model_lang(lang):
 
 def model_name(lang):
     """The model a lecture in this language needs (the Hebrew one is the ivrit.ai model; the fall-back is not enough)."""
+    if MAC:
+        return MAC.MODEL_NAMES[model_lang(lang)]
     return os.environ.get("LT_MODEL") or ("large-v3-turbo" if model_lang(lang) == "en" else "ivrit-ai/whisper-large-v3-turbo-ct2")
 
 
@@ -1821,6 +1829,8 @@ def model_gate(lang):
 def load_model(stub_av=True):
     if stub_av:
         _stub_av()
+    if MAC:
+        return MAC.load_model()
     global HOT_OK, HOT_OK_BATCH
     has_cuda_libs = _add_nvidia_dlls() > 0
     from faster_whisper import WhisperModel
@@ -9954,7 +9964,7 @@ def diag_text():
         f"Windows: {platform.platform()}",
         f"מעבד: {cpu_name() or os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
         (f" · {ram}GB זיכרון" if ram else ""),
-        f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",
+        f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד', 'Mac': 'המנוע של Mac'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",
         f"דפדפן: {os.path.basename((_default_chromium_exe() if os.name == 'nt' else '') or '') or 'לא נמצא'} (החלון הצף: {os.path.basename(_browser_exe() or '') or 'לא נמצא'})",
         f"מפתח Gemini: {'יש' if m.get('key') else 'אין'} · קריאת נוסחאות: {'פועלת' if math_on(m) else 'כבויה'}",
         f"צילום: {(s.get('capture') or {}).get('mode') or 'screen'}",
@@ -11976,7 +11986,7 @@ def get_model(lang, stub_av):
                 dump.close()
         _remove_quietly(STUCK_LOG)   # loaded: nothing to report
         APP.models[LANG] = m
-        APP.device = "GPU" if m[2].endswith("GPU") else "CPU"
+        APP.device = "Mac" if MAC else "GPU" if m[2].endswith("GPU") else "CPU"
         return m
 
 
