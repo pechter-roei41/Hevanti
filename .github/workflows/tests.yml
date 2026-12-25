@@ -225,3 +225,6 @@ jobs:
         run: |
           python -m pip install mss==10.2.0
           python tools/ci_step.py tools/test_smooth_capture.py
+      - name: The Mac side (hevanti_mac.py) - here only what needs no Mac, and that Windows is left as it was; all of it runs in tests-mac.yml
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_mac.py

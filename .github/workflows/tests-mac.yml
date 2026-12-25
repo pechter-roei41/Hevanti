@@ -1,0 +1,36 @@
+# The tests on a Mac (Apple silicon): the shared code, and the Mac side (System/Program/hevanti_mac.py). Apart from tests.yml, which a
+# release waits for: GitHub is sometimes out of free Macs, and that must not hold a Windows release.
+name: tests-mac
+on:
+  push:
+    branches: [main]
+    paths: ["System/**", "tools/**", ".github/workflows/tests-mac.yml", ".github/workflows/tests.yml"]
+  pull_request:
+    paths: ["System/**", "tools/**", ".github/workflows/tests-mac.yml", ".github/workflows/tests.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: tests-mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: System/requirements-mac.txt
+      - name: The packages, exactly as pinned
+        run: python -m pip install -r System/requirements-mac.txt --require-hashes --only-binary=:all:
+      - name: The Mac side, and the tests every system shares
+        run: python tools/run_mac_tests.py
