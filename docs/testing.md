@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-55 tests in CI:
+56 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -51,6 +51,7 @@ python tools/test_course_ai.py
 | `test_review_1122` | Findings of the review of 22.11.2026 (P1) - the landing page menu stays hidden, the profile-kill helper spares a window opened during its pause | Windows, Linux |
 | `test_button_freeze` | The floating button logs its errors and recovers from a stuck turn (the guards are in place) | Windows, Linux |
 | `test_long_rename` | A rename that fails on a path over 260 characters keeps the lecture (Windows) | Windows, Linux |
+| `test_delete_privacy` | Deleting and hiding, as the pages ask for it - slide pictures for good, the pause and what is photographed, a lecture or a course deleted, moved or renamed | Windows, Linux |
 | `test_monitor` | Which screen is photographed when there are two or more | Windows, Linux |
 | `test_hardening` | Small hardening fixes - a context too long, a request too big, model order, a network in the way, a monotonic clock | Windows, Linux |
 | `test_privacy_gate` | The privacy gate - 127.0.0.1 only, the secret of the run, another site or Host refused | Windows, Linux |
