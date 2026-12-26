@@ -48,6 +48,46 @@ srv = L.AppServer()
 assert srv.start()
 base = srv.url.rstrip("/")
 try:
+    # a refusal in the middle of the sending: Windows cut the connection, and the explanation was lost (always for a big file, a third of the
+    # time for a long text). Several tries each: it depended on timing.
+    import http.client
+    import json
+    import socket
+    os.makedirs(L.LIB_DIR, exist_ok=True)
+    L.create_course("Math")
+    port = srv.httpd.server_address[1]
+
+    def refused(path, n):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        try:
+            c.request("POST", path, b"x" * n, {"X-BZM": "1"})
+            r = c.getresponse()
+            return r.status, json.loads(r.read()).get("error", "")
+        except OSError as e:
+            return -1, repr(e)
+        finally:
+            c.close()
+    for name, path, n, times, want in (("a text over 64KB", "/api/cmd", 70000, 40, (413, "64KB")),
+                                       ("a question over 8MB", "/api/ask", (8 << 20) + 10, 5, (413, "8MB")),
+                                       ("a syllabus over 15MB", "/api/syllabus?c=Math&name=a.pdf", (15 << 20) + 10, 5, (413, "15MB")),
+                                       ("a syllabus of a course that is gone", "/api/syllabus?c=Gone&name=a.pdf", 5 << 20, 10, (404, "הקורס לא נמצא"))):
+        got = [refused(path, n) for _ in range(times)]
+        check(name + ": the explanation always arrives", all(c == want[0] and want[1] in e for c, e in got), [g for g in got if g[0] != want[0]][:2])
+    L.DROP_WAIT_S, keep = 0.5, getattr(L, "DROP_WAIT_S", None)
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as c:   # (says 70000, sends 10 and stops)
+        c.sendall(b"POST /api/cmd HTTP/1.1\r\nHost: 127.0.0.1\r\nX-BZM: 1\r\nContent-Length: 70000\r\n\r\n" + b"x" * 10)
+        first = b""
+        try:
+            while True:   # (until the server closes: b"")
+                part = c.recv(4096)
+                if not part:
+                    break
+                first += part
+            closed = True
+        except OSError as e:
+            closed = isinstance(e, ConnectionError)
+    L.DROP_WAIT_S = keep
+    check("a sender that stops in the middle is answered too, and does not hold the server", b" 413 " in first and closed, (first, closed))
     q = urllib.request.Request(base + "/api/ask", b"x" * ((8 << 20) + 10), {"X-BZM": "1", "Content-Type": "application/json"}, method="POST")
     try:
         urllib.request.urlopen(q, timeout=20)
