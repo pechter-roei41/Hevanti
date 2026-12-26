@@ -442,6 +442,41 @@ r3.save(force=True)
 with open(r.out_path, encoding="utf-8") as fh:
     check("a finished transcript with its progress held: it stays as it was", how == "done" and fh.read() == finished, how)
 
+# ...and when both are held until the model is loaded: the player, open since before, is told that there are lines now
+real_restore, restores = L.Recording.restore, []
+
+
+def no_files(path, mode="r", *a, **k):
+    if "r" in mode and str(path) in (r.cache_path, r.out_path):
+        raise PermissionError(13, "held")
+    return builtins.open(path, mode, *a, **k)
+
+
+def restore_late(self):
+    if not restores:
+        L.open = no_files   # (only while it is read for the first time)
+    try:
+        restores.append(real_restore(self))
+    finally:
+        if len(restores) == 1:
+            del L.open
+    return restores[-1]
+
+
+L.Recording.restore = restore_late
+try:
+    s8 = app.start("rec", "he", L.run_recording, r.media.path, "he", C, title=r.stem, course=C)
+    wait(lambda: app.rec is not None and s8.ready, 20)
+    rec8 = app.rec
+    seen_rev = rec8.state(-1)["rev"]
+    wait(lambda: rec8.complete() and rec8.phase == "done", 60)
+    late = rec8.state(seen_rev).get("lines")
+    app.stop_session()
+    wait(lambda: s8.done, 15)
+finally:
+    L.Recording.restore = real_restore
+check("a finished recording read only at the second try: the player gets its lines", restores == [None, "done"] and bool(late), (restores, late))
+
 # what could not be read cannot be put aside either: it is not written over
 f, r = half_done("תפוסה גם להעברה")
 r2 = L.Recording(r.media, DURATION, C)

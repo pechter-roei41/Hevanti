@@ -13817,7 +13817,9 @@ def run_recording(sess, source, lang, course=""):
                 raise loaded["e"]
             model, beam, model_desc = loaded["m"]
             on_gpu = model_desc.endswith("GPU")
-            if rec.unread and not rec.blocks and rec.restore() == "resumed":   # (held when it was opened: the model took a while to load, so once more)
+            if rec.unread and not rec.blocks and rec.restore():   # (held when it was opened: the model took a while to load, so once more)
+                with rec.lock:
+                    rec.rev += 1   # (the player is open since before: it asks only for what is new)
                 log(f"ממשיך את התמלול מאיפה שנעצר ({rec.progress()}% כבר מוכן).")
             rec.model_desc = model_desc
             if not rec.blocks:
