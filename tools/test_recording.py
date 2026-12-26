@@ -395,6 +395,23 @@ check("YouTube: a save that fails leaves the place kept before", L.read_yt_lectu
 check("...and no half-written file", os.listdir(yt_dir) == [L.YT_STATE], os.listdir(yt_dir))
 check("...and it is written in the error log", len(logged) == 1 and "PermissionError" in logged[0], logged)
 
+# a library copied back from a backup can come with read-only files
+os.chmod(os.path.join(yt_dir, L.YT_STATE), 0o444)
+L.save_yt_state(yt_dir, L.Coverage([[0, 1200]]), 1200)
+check("YouTube: the place is kept over a read-only file too", L.read_yt_lecture(yt_dir)[3] == 1200, L.read_yt_lecture(yt_dir)[3])
+
+
+# a video watched to its end starts from the beginning the next time, not at its last second (the same 10 seconds as the player of recordings)
+def place_at(pos, duration):
+    ck = L.YtClock()
+    ck.set({"pos": pos, "playing": False, "duration": duration})
+    return L.yt_place(ck)
+
+
+check("YouTube: a video left in the middle goes on from there", place_at(900, 2400) == 900, place_at(900, 2400))
+check("...one left at its end starts over", (place_at(2400, 2400), place_at(2392, 2400)) == (0.0, 0.0), (place_at(2400, 2400), place_at(2392, 2400)))
+check("...and a length that is not known changes nothing", place_at(900, 0) == 900, place_at(900, 0))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)
