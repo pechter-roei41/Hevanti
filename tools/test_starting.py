@@ -42,9 +42,9 @@ hold = {"last": None}  # an Event: a lecture that was stopped goes on "writing t
 def stand_in(which):
     def run(sess, *args):
         together.extend(x[1] for x in ran if not x[1].done)
-        ran.append((which, sess, args))
-        sess.ready = True
         last = hold["last"]
+        sess.ready = True
+        ran.append((which, sess, args))   # (last: the test goes on once it sees it)
         sess.stop.wait(30)
         if last is not None:
             last.wait(30)
