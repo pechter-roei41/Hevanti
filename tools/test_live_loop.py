@@ -696,6 +696,73 @@ with _disk.free_space(_disk.FULL):
 L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 7000, 1400
 check("no room on the disk: nothing is kept, the gap is skipped and said as before", not kept_now() and any("[דילגתי על" in x for x in tr), tr[:5])
 
+# a YouTube lecture watched before, whose transcript another program holds at the moment it is opened again (an antivirus, OneDrive): it was
+# read as an empty lecture, and stopping before anything played deleted the whole folder, slides too (26.12.2026)
+Y_ID, Y_COURSE = "abcdefghijk", "יוטיוב"
+L.create_course(Y_COURSE)
+real_yt_read = L.read_yt_lecture
+
+
+def yt_again(held="", times=99, discard=False, before=True):
+    """Open the video, play nothing, stop. held: the file that cannot be opened while the old lecture is read, for its first `times` tries.
+    -> (the names left in the course folder, what was read)."""
+    import builtins
+    import shutil
+    cdir = L.course_dir(Y_COURSE)
+    shutil.rmtree(cdir, ignore_errors=True)
+    d = os.path.join(cdir, "סרטון")
+    os.makedirs(os.path.join(d, L.SLIDES_NAME) if before else cdir)
+    if before:
+        with open(L.lecture_txt(d), "w", encoding="utf-8") as f:
+            f.write(f"# תמלול סרטון יוטיוב (עברית) - https://www.youtube.com/watch?v={Y_ID} | מזהה: {Y_ID} | בדיקה\n[00:00:05] שורה ישנה\n")
+        with open(os.path.join(d, L.SLIDES_NAME, "a.jpg"), "wb") as f:
+            f.write(b"x")
+        L.save_yt_state(d, L.Coverage([[0, 900]]), 900)
+    got, left = [], [times]
+
+    def held_open(path, mode="r", *a, **k):
+        if held and "r" in mode and str(path).endswith(held) and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "held")
+        return builtins.open(path, mode, *a, **k)
+
+    def read(ldir):
+        L.open = held_open   # (only while the old lecture is read)
+        try:
+            got.append(real_yt_read(ldir))
+        finally:
+            del L.open
+        return got[-1]
+
+    L.read_yt_lecture = read
+    FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [], 20, threading.Event(), []
+    L.get_model = lambda lang, stub_av=False: (FakeWhisper(), 1, "fake CPU")
+    try:
+        s = app.start("live", "he", L.run_live, "he", Y_COURSE, course=Y_COURSE, yt={"id": Y_ID, "url": "https://www.youtube.com/watch?v=" + Y_ID, "start": 0})
+        end = time.time() + 20
+        while time.time() < end and not (s.ready and app.live is not None):
+            time.sleep(0.05)
+        app.command({"action": "stop", "discard": True} if discard else {"action": "stop"})
+        s.thread.join(30)
+    finally:
+        L.read_yt_lecture = real_yt_read
+    return sorted(f for _, _, fs in os.walk(cdir) for f in fs if not f.startswith(".")), got[0] if got else None
+
+
+whole = ["a.jpg", "סרטון.txt"]
+names, got = yt_again()
+check("YouTube again, nothing played: the lecture from before stays", names == whole and got[0] == [(5, "שורה ישנה")], (names, got))
+names, got = yt_again(held=".txt")
+check("...also when its transcript could not be read", names == whole, names)
+names, got = yt_again(held=".txt", discard=True)
+check("...and when it is stopped at once and deleted", names == whole, names)
+names, got = yt_again(held=".txt", times=2)
+check("...a transcript held for a moment is read after all", got[0] == [(5, "שורה ישנה")], got)
+names, got = yt_again(held=L.YT_STATE, times=2)
+check("...and so is the place", got[3] == 900, got)
+names, got = yt_again(before=False)
+check("a new video that never played still leaves no empty lecture", names == [] and got is None, (names, got))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)
