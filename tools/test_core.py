@@ -81,7 +81,7 @@ def marks_case(name, body):
     return d, p
 
 
-def held(path, times):
+def held_open(path, times):
     """open() as live_transcribe sees it: reading `path` fails `times` times (another program holds it)."""
     left = [times]
 
@@ -106,13 +106,13 @@ for name, body in (("cut", OLD[:-12]), ("list", "[1]"), ("number", '{"marks": 3}
 real_sleep, L.time.sleep = L.time.sleep, lambda s: None
 try:
     d, p = marks_case("held", OLD)
-    L.open = held(p, 2)
+    L.open = held_open(p, 2)
     r = L.mark_recording(Rec(d, 70), "חשוב")
     del L.open
     check("a marks file held for a moment: the new mark is added to the ones from before", r["ok"] and [m["t"] for m in L.read_marks(d)] == [5, 9, 70.0], (r, L.read_marks(d)))
     d, p = marks_case("held for good", OLD)
     rec5 = Rec(d, 70)
-    L.open = held(p, 99)
+    L.open = held_open(p, 99)
     r = L.mark_recording(rec5, "חשוב")
     del L.open
     check("...held for good: said that it was not saved, and the file is not touched",
@@ -123,7 +123,7 @@ finally:
         del L.open
 
 d, p = marks_case("two at once", OLD)
-L.open = held(p, 2)   # (both presses find the file held, and wait for it together)
+L.open = held_open(p, 2)   # (both presses find the file held, and wait for it together)
 two = [threading.Thread(target=L.mark_recording, args=(Rec(d, t), "חשוב")) for t in (70, 80)]
 for x in two:
     x.start()
@@ -1088,6 +1088,50 @@ try:
     check("deleting the course deletes the last recording too", rc.get("ok") and rc.get("videos_deleted") == 1 and not os.path.exists(_v2), rc)
 finally:
     L.to_recycle_bin = _orig_bin
+# another lecture whose .state.json cannot be read may use the same recording: it was taken as using nothing, and the recording was deleted (26.12.2026)
+def _shared_case(n, body=None, times=0):
+    """Two lectures share a downloaded recording; one is deleted while the other's state file holds `body` or is held `times` times.
+    -> (the answer, is the recording still there)."""
+    c = f"קורס משותף {n}"
+    v = os.path.join(L.VIDEO_DIR, f"both{n}.mp4")
+    with open(v, "wb") as f:
+        f.write(b"v" * 100)
+    _mk_lecture(c, "הרצאה א", v)
+    other = os.path.join(_mk_lecture(c, "הרצאה ב", v), L.STATE_NAME)
+    if body is not None:
+        with open(other, "wb") as f:
+            f.write(body)
+    if times:
+        L.open = held_open(other, times)
+    try:
+        r = L.APP.change_lecture("delete_lecture", {"f": c + "/הרצאה א"})
+    except Exception as ex:
+        r = {"ok": repr(ex)}
+    finally:
+        if times:
+            del L.open
+    there = os.path.exists(v)
+    _sh.rmtree(os.path.join(L.LIB_DIR, c))   # (so that one case does not decide for the next)
+    return r, there
+
+
+L.to_recycle_bin = lambda path: (_sh.rmtree(path), "bin")[1]
+real_sleep, L.time.sleep = L.time.sleep, lambda s: None
+try:
+    for n, name, body, times in ((1, "held for a moment", None, 2), (2, "held for good", None, 99), (3, "damaged", b'{"v": 2, "pa', 0),
+                                 (4, "empty", b"", 0), (5, "not a state file", b"[1]", 0),
+                                 (6, "with a damaged letter in the name", b'{"v": 2, "path": "C:/videos/both\xff.mp4"}', 0)):
+        r, there = _shared_case(n, body, times)
+        check(f"a recording two lectures share, the other's state file {name}: the lecture is deleted, the recording is kept",
+              r.get("ok") is True and r.get("videos_deleted") == 0 and there, (r, there))
+    _d5 = _mk_lecture("קורס מחיקה 2", "הרצאה א", os.path.join(L.VIDEO_DIR, "both1.mp4"))
+    with open(os.path.join(L.VIDEO_DIR, "both1.mp4"), "wb") as f:
+        f.write(b"v" * 100)
+    r = L.APP.change_lecture("delete_lecture", {"f": "קורס מחיקה 2/הרצאה א"})
+    check("...and once every state file can be read again, the last lecture's recording is deleted with it",
+          r.get("videos_deleted") == 1 and not os.path.exists(os.path.join(L.VIDEO_DIR, "both1.mp4")), r)
+finally:
+    L.to_recycle_bin, L.time.sleep = _orig_bin, real_sleep
 _bk_out = os.path.join(TMP, "backups")
 _saved_lib = L.LIB_DIR
 _empty_lib = os.path.join(TMP, "emptylib"); os.makedirs(_empty_lib)

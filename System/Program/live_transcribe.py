@@ -6896,12 +6896,15 @@ def free_folder(parent, name):
 
 
 def _state_files(folder):
-    """The media files a recording's folder points to (from its .state.json)."""
+    """The media files a recording's folder points to (from its .state.json), or None when it cannot be read (held by another program,
+    damaged): then nobody knows which files it uses."""
     try:
-        with open(os.path.join(folder, STATE_NAME), encoding="utf-8") as f:
-            d = json.load(f)
+        text = read_held(os.path.join(folder, STATE_NAME))
+        d = json.loads(text)
     except (OSError, ValueError):
-        return []
+        return None
+    if not isinstance(d, dict) or "\ufffd" in text:   # (a letter that could not be read: the names in it may be wrong)
+        return None
     return [str(d[k]) for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
 
 
@@ -6910,7 +6913,7 @@ def lecture_downloads(folder):
     A file the student opened from somewhere else is never in the list: it is theirs, not ours to delete."""
     root = os.path.realpath(VIDEO_DIR) + os.sep
     out = []
-    for f in _state_files(folder):
+    for f in _state_files(folder) or []:
         try:
             real = os.path.realpath(f)
         except OSError:
@@ -6921,15 +6924,20 @@ def lecture_downloads(folder):
 
 
 def delete_downloads(files, gone):
-    """Delete downloaded files that no remaining lecture uses (two lectures can share one file).
-    `gone` = folders of the lectures that were just deleted. Returns how many files were deleted."""
+    """Delete downloaded files that no remaining lecture uses (two lectures can share one file). When a remaining lecture's state file
+    cannot be read, nothing is deleted: it may use them. `gone` = folders of the lectures that were just deleted. Returns how many files
+    were deleted."""
     if not files:
         return 0
     skip = {os.path.normcase(os.path.abspath(g)) for g in gone}
     keep = set()
     for root, dirs, names in os.walk(LIB_DIR):
         if STATE_NAME in names and os.path.normcase(os.path.abspath(root)) not in skip:
-            for f in _state_files(root):
+            used = _state_files(root)
+            if used is None:
+                save_error_text("delete downloads", "a lecture's .state.json could not be read: the downloaded recording of the deleted lecture is kept")
+                return 0
+            for f in used:
                 try:
                     keep.add(os.path.normcase(os.path.realpath(f)))
                 except OSError:
