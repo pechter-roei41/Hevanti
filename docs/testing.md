@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-55 tests in CI:
+56 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
