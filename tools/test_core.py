@@ -976,6 +976,129 @@ check("Windows refuses to tell Hevanti when the black window closes: written to 
 _lg = _closing_log(lambda: _register(lambda: None, answer=AttributeError("no such call")))
 check("registering for the closing of the black window fails: written to the log", "AttributeError" in _lg and "on_window_close:" in _lg, _lg)
 check("registered as usual: nothing in the log", _closing_log(lambda: _register(lambda: None)) == "")
+# the other places that went on without a word: each leaves one line, with no name, no link and no text of the error
+def _raises(e):
+    def f(*a, **k):
+        raise e
+    return f
+
+
+def _with(patches, do, mods=()):
+    """do() while names of live_transcribe are replaced, and modules are replaced or missing (None)."""
+    real, had = {k: getattr(L, k) for k in patches}, {k: sys.modules.get(k) for k, _ in mods}
+    for k, v in patches.items():
+        setattr(L, k, v)
+    sys.modules.update(dict(mods))
+    try:
+        return do()
+    finally:
+        for k, v in real.items():
+            setattr(L, k, v)
+        for k, v in had.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def _one_line(name, do, kind, want=lambda r: True):
+    """do() -> its answer is as always (want), and the log has one line of `kind` with nothing of the student's in it."""
+    got = []
+    lg = _closing_log(lambda: got.append(do()))
+    check(name, lg.count("\n--- ") == 1 and kind in lg and want(got[0]) and not any(w in lg for w in ("סודי", "secret", "http", "held")), (got, lg))
+
+
+_SECRET = PermissionError(13, "held", "הרצאה סודית https://x.example/secret")
+_watch = lambda: L.ScreenWatcher(_tf.mkdtemp(), "c/l", time.time(), lambda x: None)
+
+
+def _watch_once():
+    w = _watch()
+    w.stop_evt.set()
+    return w.run()
+
+
+_mss = _ty.ModuleType("mss")
+_mss.tools, _mss.mss = _ty.ModuleType("mss.tools"), lambda *a, **k: __import__("contextlib").nullcontext(_ty.SimpleNamespace(monitors=[{"left": 0, "top": 0, "width": 9, "height": 9}] * 2))
+_one_line("no screenshots, their part is missing: logged", lambda: _with({}, _watch_once, [("mss", None)]), "ModuleNotFoundError")
+_one_line("no screenshots, the picture part is missing: logged", lambda: _with({}, _watch_once, [("mss", _mss), ("mss.tools", _mss.tools), ("PIL", None)]), "ModuleNotFoundError")
+
+
+def _no_speakers():
+    name, os.name = os.name, "nt"
+    try:
+        return L.DefaultSpeakers().ok
+    finally:
+        os.name = name
+
+
+_one_line("which speakers are the default cannot be asked: logged, and the lecture goes on without it", lambda: _with({}, _no_speakers, [("comtypes", None)]), "ModuleNotFoundError", lambda r: r is False)
+_kd = _tf.mkdtemp()
+open(os.path.join(_kd, "0.wav"), "wb").write(b"not a sound")
+_one_line("kept sound that cannot be read: logged, and it counts as nothing", lambda: _with({"kept_jobs": lambda: [(_kd, {}, ["0.wav"])]}, L._kept_left), "Error (", lambda r: r == 0)
+check("kept sound that was just deleted: nothing in the log", _closing_log(lambda: _with({"kept_jobs": lambda: [(_kd, {}, ["9.wav"])]}, L._kept_left)) == "")
+
+
+class _CutOff:
+    headers = {"Content-Length": "100"}
+    read = _raises(ConnectionResetError(10054, "https://x.example/secret"))
+    __enter__, __exit__, close = lambda s: s, lambda s, *a: None, lambda s: None
+
+
+_quiet = {"problem": lambda t: None, "_progress_line": lambda *a, **k: None, "_room_for": lambda n: True, "_download_name": lambda r, u: "הקלטה סודית.mp4"}
+_one_line("a download that breaks off: logged with no link", lambda: _with(_quiet, lambda: L.save_download(_CutOff(), "https://x.example/secret")), "ConnectionResetError", lambda r: r is None)
+_one_line("a link that does not open: logged with no link", lambda: _with(dict(_quiet, _http=_raises(OSError("https://x.example/secret"))), lambda: L._fetch_link("https://x.example/secret.mp4")), "OSError", lambda r: r is None)
+_one_line("a syllabus that cannot be read: logged", lambda: _with({"read_secret": lambda k: "key", "_docx_text": _raises(ValueError("סילבוס סודי"))}, lambda: L.import_syllabus("קורס סודי", "a.docx", b"x")),
+          "ValueError", lambda r: r["ok"] is False and "לא הצלחתי לקרוא את הקובץ" in r["error"])
+_rec = _ty.SimpleNamespace(pos=10.0, lock=threading.Lock(), items=lambda: [(5.0, "say", "שלום"), (6.0, "shot", "s.png")], stem="הרצאה סודית", duration=60.0, shots_dir=_kd)
+_one_line("a question in a recording, the text of the slide fails: logged, and the question goes on", lambda: _with({"slide_text": _raises(_SECRET)}, lambda: L._mini_context_rec(_rec, "שאלה סודית", "")),
+          "PermissionError", lambda r: "שלום" in r)
+
+_ln = L.LiveNow("a/b.txt", datetime.datetime.now(), course="קורס סודי")
+_ln.add(time.time() - 20, "שלום")
+_ln.add(time.time() - 10, "[צילום מסך: s.png]")
+
+
+def _ask_live():
+    old, L.APP.live = L.APP.live, _ln
+    try:
+        return L.mini_context("שאלה סודית")
+    finally:
+        L.APP.live = old
+
+
+_one_line("a question in a live lecture, the text of the slide fails: logged, and the question goes on", lambda: _with({"slide_text": _raises(_SECRET), "safe_shot": lambda x: x}, _ask_live),
+          "PermissionError", lambda r: "שלום" in r)
+_od = _tf.mkdtemp()
+open(os.path.join(_od, L.OCR_NAME), "w", encoding="utf-8").write('{"s.png": "טקסט סודי')
+_one_line("the texts of the slides are damaged: logged, and read as none", lambda: L.slide_text(os.path.join(_od, "s.png")), "JSONDecodeError", lambda r: r == "")
+check("a lecture with no texts of slides yet: nothing in the log", _closing_log(lambda: L.slide_text(os.path.join(_kd, "s.png"))) == "")
+
+
+def _load(bad):
+    """load_model with an NVIDIA card on which the kinds of numbers in `bad` do not work -> what it loaded on."""
+    class M:
+        def __init__(self, path, device="", compute_type="", **k):
+            if device == "cuda" and compute_type in bad:
+                raise RuntimeError("held secret")
+
+        def transcribe(self, audio, language=None, hotwords=None):
+            return [], None
+    fw, ct = _ty.ModuleType("faster_whisper"), _ty.ModuleType("ctranslate2")
+    fw.WhisperModel = fw.BatchedInferencePipeline = M
+    ct.get_cuda_device_count = lambda: 1
+    keep = L.HOT_OK, L.HOT_OK_BATCH, dict(L.GPU)
+    try:
+        return _with({"_add_nvidia_dlls": lambda: 1, "_cuda_libs_ok": lambda: True, "model_path": lambda n: n, "log": lambda m: None, "MODEL_DIR": _kd},
+                     lambda: L.load_model(stub_av=False)[2], [("faster_whisper", fw), ("ctranslate2", ct)])
+    finally:
+        L.HOT_OK, L.HOT_OK_BATCH = keep[:2]
+        L.GPU.clear()
+        L.GPU.update(keep[2])
+
+
+_one_line("the graphics card does not work: logged, and the model runs on the processor", lambda: _load(("float16", "int8_float16", "int8")), "RuntimeError", lambda r: r.endswith("CPU"))
+check("the card only refuses one kind of numbers and works with the next: nothing in the log", _closing_log(lambda: check("...and it runs on the card", _load(("float16",)).endswith("GPU"))) == "")
 check("errors nobody caught (the program or a thread) are written to the log", "install_crash_log()" in _src and "threading.excepthook" in _src)
 
 # a download keeps the name a site gives, never its kind of file

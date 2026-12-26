@@ -592,16 +592,16 @@ def save_error(context):
 _NOTED = set()   # what note_error already wrote in this run
 
 
-def note_error(context):
-    """Add the current exception to error_log.txt with its type and its place in the code only, once in a run for each context. For
+def note_error(context, e=None):
+    """Add the current exception (or e, one that was caught before) to error_log.txt with its type and its place in the code only, once in a run for each context. For
     problems nobody saw until now: the text of an error can name the lecture, and a line that repeats pushes the others out of the report."""
     try:
         if context in _NOTED:
             return
         _NOTED.add(context)
-        kind, _, tb = sys.exc_info()
-        place = " > ".join(f"{f.f_code.co_name}:{line}" for f, line in traceback.walk_tb(tb))
-        append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{kind.__name__} ({place})\n")
+        e = e or sys.exc_info()[1]
+        place = " > ".join(f"{f.f_code.co_name}:{line}" for f, line in traceback.walk_tb(e.__traceback__))
+        append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{type(e).__name__} ({place})\n")
     except Exception:
         pass   # (a log must never stop what called it, least of all the closing)
 
@@ -1862,6 +1862,7 @@ def load_model(stub_av=True):
                         return m, 5, f"{name} / GPU"
                     except Exception as e:
                         err = e
+                note_error("graphics card: the model runs on the processor", err)
                 if has_cuda_libs:
                     log(f"כרטיס מסך לא זמין ({err.__class__.__name__}) - עובד על המעבד.")
                 else:
@@ -3245,7 +3246,10 @@ def read_ocr(slides_dir):
         with open(os.path.join(slides_dir, OCR_NAME), encoding="utf-8") as f:
             d = json.load(f)
         return d if isinstance(d, dict) else {}
+    except FileNotFoundError:   # (no slide was read yet)
+        return {}
     except (OSError, ValueError):
+        note_error("the texts of the slides")
         return {}
 
 
@@ -5310,6 +5314,7 @@ class ScreenWatcher(threading.Thread):
             import mss
             import mss.tools
         except Exception as e:
+            note_error("no screenshots")
             if is_blocked(e):
                 log("Windows חסם את רכיב צילום המסך (Smart App Control) - התמלול ממשיך כרגיל, בלי צילומים")
             else:
@@ -5318,6 +5323,7 @@ class ScreenWatcher(threading.Thread):
         try:
             from PIL import Image
         except Exception:
+            note_error("screenshots without the picture part")
             Image = None
         os.makedirs(self.session_dir, exist_ok=True)
         prev, last_save = None, 0.0
@@ -6403,8 +6409,10 @@ def _kept_left():
             try:
                 with wave.open(os.path.join(d, w), "rb") as f:
                     total += f.getnframes() / f.getframerate()
+            except FileNotFoundError:
+                pass   # (transcribed and deleted meanwhile)
             except Exception:
-                pass
+                note_error("kept sound: its length")
     CATCHUP["left_s"] = total
     return total
 
@@ -6584,6 +6592,7 @@ class DefaultSpeakers:
             self._wstr = ctypes.wstring_at
             self.ok = self.current() is not None
         except Exception:
+            note_error("which speakers are the default")
             self.ok = False
 
     def current(self):
@@ -7184,6 +7193,7 @@ def import_syllabus(course, filename, data):
         try:
             text = _docx_text(data) if ext == ".docx" else data.decode("utf-8", "replace")
         except Exception:
+            note_error("syllabus file")
             return {"ok": False, "error": "לא הצלחתי לקרוא את הקובץ. אפשר לנסות לשמור אותו כ-PDF."}
         parts = [{"text": "הסילבוס:\n" + text[:60000]}]
     parts.append({"text": SYLLABUS_PROMPT})
@@ -8767,6 +8777,7 @@ def _mini_context_rec(rec, q, hint, minutes=ASK_MINUTES):
         try:
             texts[name] = slide_text(os.path.join(rec.shots_dir, name))[:700].replace("\n", " | ")
         except Exception:
+            note_error("a question in a recording: the text of a slide")
             texts[name] = ""
     n = 0
     for t, kind, v in items:
@@ -8811,6 +8822,7 @@ def mini_context(q, minutes=ASK_MINUTES):
         try:
             texts[x] = slide_text(f)[:700].replace("\n", " | ") if f else ""
         except Exception:
+            note_error("a question in a live lecture: the text of a slide")
             texts[x] = ""
     out = f"אני בהרצאה חיה. זה התמלול האוטומטי של {minutes} הדקות האחרונות (יכולות להיות בו טעויות תמלול):\n\n"
     for t, x in items:
@@ -10115,7 +10127,8 @@ def save_download(resp, url):
                     _progress_line(f"מוריד את ההקלטה: {got * 100 // size}% ({got >> 20}/{size >> 20}MB) {_fmt_eta((size - got) / max(rate, 1))}")
                 else:
                     _progress_line(f"מוריד את ההקלטה: {got >> 20}MB")
-    except Exception as e:
+    except Exception:
+        note_error("a recording's download")
         _progress_line("", end=True)
         problem("ההורדה נקטעה באמצע. נסו שוב.")
         return None
@@ -10171,7 +10184,8 @@ def _fetch_link(url):
         return site_download(url)   # a video site, or a stream in pieces (HLS) - yt-dlp puts it together
     try:
         resp = _http(direct_link(url), headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
-    except Exception as e:
+    except Exception:
+        note_error("a recording's link")
         problem("לא הצלחתי להוריד מהקישור. בדקו את הקישור ואת החיבור לאינטרנט.")
         return None
     ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -14316,6 +14330,7 @@ def run_live(sess, lang, course=""):
             if is_blocked(e) or isinstance(e, ImportError):
                 raise
             if not told:
+                note_error("live: the sound does not open")
                 log(f"לא נמצא התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 told = True
             sess.stop.wait(5)
@@ -14549,7 +14564,7 @@ def run_live(sess, lang, course=""):
                 show_draft(text)
                 now_file.set_draft(text)
         except Exception:
-            pass  # a draft is optional; the final text still comes
+            note_error("live: a draft")   # a draft is optional; the final text still comes
 
     def draft_fits():
         """A draft only when the GPU has time to spare - it must never make the real text late."""
@@ -14789,6 +14804,7 @@ def run_live(sess, lang, course=""):
             audio.open()
         except Exception as e:
             if not state.get("down"):
+                note_error("live: the sound does not open again")
                 log(f"{reason} - אין כרגע התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 state["down"] = True
             return False
