@@ -424,7 +424,10 @@ with sync_playwright() as p:
     typed = pg.evaluate("document.querySelector('#notesIn').value")
     check("own instructions: an example adds its text", typed != "" and pg.evaluate("document.querySelector('#notesCount').textContent") == f"{len(typed)}/500", typed)
     pg.click("#notesSave")
-    pg.wait_for_timeout(600)
+    try:   # (the page says so when the save is done; a fixed 0.6 s was too short once on CI, 26.12.2026)
+        pg.wait_for_function("document.querySelector('#toast').textContent.startsWith('ההוראות נשמרו')", timeout=10000)
+    except Exception:
+        pass   # (the check below says what was saved)
     check("own instructions: saved by Hevanti", L.math_settings().get("notes") == typed.strip(), (typed, L.math_settings().get("notes")))
     pg.reload()
     pg.wait_for_timeout(1200)
