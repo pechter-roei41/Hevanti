@@ -6286,11 +6286,16 @@ class KeptAudio:
             shutil.rmtree(self.dir, ignore_errors=True)
 
 
-def kept_moved(old_txt, new_txt):
-    """A lecture was moved to another course or renamed: its kept sound goes into the transcript at the new place."""
+def kept_moved(old, new, course=None):
+    """A lecture was moved to another course or renamed: its kept sound goes into the transcript at the new place. old and new are its
+    transcript, or the folder of a whole course that was renamed (then course is its new name)."""
+    old = os.path.abspath(old)
     for d, job, _wavs in kept_jobs():
-        if os.path.normcase(os.path.abspath(job.get("transcript") or "")) == os.path.normcase(os.path.abspath(old_txt)):
-            job["transcript"] = new_txt
+        txt = os.path.abspath(job.get("transcript") or "")
+        if (os.path.normcase(txt) + os.sep).startswith(os.path.normcase(old) + os.sep):
+            job["transcript"] = new + txt[len(old):]
+            if course:
+                job["course"] = course
             tmp = os.path.join(d, "job.json.part")
             try:
                 with open(tmp, "w", encoding="utf-8") as f:
@@ -11949,6 +11954,7 @@ class App:
         except OSError:
             save_error("rename course")
             return {"ok": False, "error": "לא הצלחתי (אולי קובץ מהקורס פתוח בתוכנה אחרת)."}
+        kept_moved(src, dest, new)   # (sound kept from its lectures, not transcribed yet, follows them)
         if clean_name(load_settings().get("course"), NO_COURSE) == old:
             save_settings(course=new)
         try:

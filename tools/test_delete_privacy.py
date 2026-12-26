@@ -293,6 +293,28 @@ finally:
     os.replace = real_replace
 check("a file of the course is open in another program: it says so, and the course stays under its name", r["ok"] is False and "פתוח" in r["error"]
       and os.path.isfile(os.path.join(L.course_dir(C), "שלוש", "שלוש.txt")) and L.load_settings().get("course") == C, r)
+
+# ...and sound kept from its lectures, not transcribed yet, follows them (26.12.2026: it was deleted, and the end of the lecture was lost)
+L.kick_catchup = lambda: None
+loud = (np.sin(np.arange(3 * L.TARGET_SR) / 5) * 0.3).astype(np.float32)
+kept = {}
+for n, c in enumerate(("Physics", "Physics 2")):   # (the second one is not renamed: only its name begins the same)
+    kept[c] = lecture(c, "הרצאה")
+    k = L.KeptAudio(L.lecture_txt(kept[c]), "he", c, 1000.0 + n)
+    assert k.save(loud, 1010.0 + n)
+    k.finish(L.lecture_txt(kept[c]))
+r = [cmd("rename_course", course="Physics", name="PHYSICS"), cmd("rename_course", course="PHYSICS", name="פיזיקה")]
+now_in = os.path.join(L.course_dir("פיזיקה"), "הרצאה")
+jobs = L.kept_jobs()
+check("rename a course: sound kept from its lecture belongs to the lecture at the new place, and to the new course", [x["ok"] for x in r] == [True, True]
+      and [(j["transcript"], j["course"]) for _d, j, _w in jobs] == [(L.lecture_txt(now_in), "פיזיקה"), (L.lecture_txt(kept["Physics 2"]), "Physics 2")], (r, jobs))
+real_tr, L.transcribe = L.transcribe, lambda *a, **k: "סוף ההרצאה"
+try:
+    done = [L.catchup_one(*j, model=object()) for j in jobs]
+finally:
+    L.transcribe = real_tr
+check("...and it is transcribed into it, not deleted", done == ["done", "done"] and "סוף ההרצאה" in read(L.lecture_txt(now_in))
+      and "סוף ההרצאה" in read(L.lecture_txt(kept["Physics 2"])) and L.kept_jobs() == [], (done, read(L.lecture_txt(now_in))))
 del bin_[:]
 r = [cmd("delete_course", course=c)["ok"] for c in ("", None, L.NO_COURSE, "אין כזה", "..")]
 check("'no course', no name or a course that does not exist: nothing is deleted", r == [False] * 5 and bin_ == [] and os.path.isfile(L.lecture_txt(loose)), (r, bin_))
