@@ -206,6 +206,9 @@ jobs:
       - name: Recordings from Panopto
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_panopto.py
+      - name: A live lecture when something goes wrong - a piece that fails, a transcript held for a moment, other speakers, sleep, no sound, muted speakers, the last seconds (no model, no sound card)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_live_trouble.py
       - name: The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_live_loop.py

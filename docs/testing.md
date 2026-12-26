@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-56 tests in CI:
+57 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -71,6 +71,7 @@ python tools/test_course_ai.py
 | `test_icons` | Icons are not leaked | Windows, Linux |
 | `test_lag_run` | The lag test's own verdict (tools/lag-test) - on the edge, a cut run, a piped path | Windows, Linux |
 | `test_panopto` | Recordings from Panopto | Windows, Linux |
+| `test_live_trouble` | A live lecture when something goes wrong - a piece that fails, a transcript held for a moment, other speakers, sleep, no sound, muted speakers, the last seconds (no model, no sound card) | Windows, Linux |
 | `test_live_loop` | The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card) | Windows, Linux |
 | `test_av` | Reading a recording with a new PyAV | Windows, Linux |
 | `test_recording` | A recorded lecture - blocks, the watched part first, silence, the player's state and page (no model) | Windows, Linux |
