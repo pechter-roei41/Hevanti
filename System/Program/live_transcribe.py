@@ -40,6 +40,11 @@ VERSION = "2.34"
 VERSION_DATE = "18.12.2026"
 PRODUCT = "הבנתי"
 
+MAC = None   # on a Mac: hevanti_mac, everything that only a Mac does. On Windows it stays None and nothing below changes
+if sys.platform == "darwin" and os.environ.get("BZM_NO_MAC") != "1":   # (BZM_NO_MAC: a test of the code every system shares)
+    import hevanti_mac as MAC
+    MAC.setup_env()
+
 # ---------------- settings ----------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -61,7 +66,7 @@ LIB_NAME = "הקורסים שלי"
 OLD_LIB_NAMES = ("ההרצאות שלי",)   # the folder's name before 16.10.2026 - renamed on the first start
 # Installed with Hevanti-Setup.exe (a Python of its own next to System\): the lectures go to Documents\הבנתי,
 # not into the program's folder. From the ZIP: next to Hevanti.bat.
-INSTALLED = os.path.isfile(os.path.join(HERE, "python", "python.exe"))
+INSTALLED = MAC.installed() if MAC else os.path.isfile(os.path.join(HERE, "python", "python.exe"))
 
 
 def _documents():
@@ -174,6 +179,8 @@ OLD_MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "whis
 def _pick_model_dir():
     if os.environ.get("BZM_MODEL_DIR"):
         return os.environ["BZM_MODEL_DIR"]
+    if MAC:
+        return MAC.model_dir()
     if os.name != "nt":
         return OLD_MODEL_DIR
     try:
@@ -376,7 +383,7 @@ if os.name == "nt":  # started from the installer's shortcut there is no "chcp 6
 # reversed. show() reorders each line for display only (files stay normal),
 # wraps it to the window width and aligns it to the right.
 _MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
-RTL_CONSOLE = os.environ.get("LT_RTL_CONSOLE", "1") != "0"
+RTL_CONSOLE = os.environ.get("LT_RTL_CONSOLE", "0" if MAC else "1") != "0"   # (the Mac's Terminal puts Hebrew in order by itself)
 
 
 def _is_rtl(ch):
@@ -541,6 +548,8 @@ CLOSE_MSG = "לחיצה על מקש כלשהו תסגור את החלון."
 def wait_key(text=CLOSE_MSG):
     """'Press any key to close' in Hebrew (the launcher opens the tool in its own window)."""
     show(text)
+    if MAC:
+        return MAC.wait_key()
     try:
         import msvcrt
         msvcrt.getch()
@@ -6786,6 +6795,8 @@ def lib_rel(path):
 
 def hide_file(path):
     """Windows: a hidden file (the lecture folder shows only the transcript and the slides)."""
+    if MAC:
+        MAC.hide_file(path)
     if os.name == "nt":
         try:
             import ctypes
@@ -6851,6 +6862,12 @@ def to_recycle_bin(path):
                 return "bin"
         except Exception:
             save_error("recycle bin")
+    if MAC:
+        try:
+            if MAC.to_trash(path):
+                return "bin"
+        except Exception:
+            save_error("trash")
     try:
         keep = os.path.join(LOCAL_DIR, "deleted")
         os.makedirs(keep, exist_ok=True)
@@ -7660,6 +7677,8 @@ def forget_old_now():
 
 def find_cloud_folders():
     """Folders of Google Drive for desktop / OneDrive on this computer: [(label, path)], Google Drive first."""
+    if MAC:
+        return MAC.cloud_folders()
     out = []
     home = os.path.expanduser("~")
     my = ("My Drive", "האחסון שלי", "Mi unidad", "Meine Ablage", "Mon Drive")
@@ -9864,6 +9883,8 @@ def save_error_text(context, text):
 
 
 def _ram_gb():
+    if MAC:
+        return MAC.ram_gb()
     try:
         import ctypes
 
@@ -9908,6 +9929,8 @@ def scrub_user(text):
 
 def cpu_name():
     """The processor's name as Windows shows it ("12th Gen Intel(R) Core(TM) i5-1235U"), not "Intel64 Family 6 Model 154": "" if unknown."""
+    if MAC:
+        return MAC.cpu_name()
     if os.name != "nt":
         return ""
     try:
@@ -12053,7 +12076,7 @@ def backup_library(out_dir=None):
 
 
 def open_in_explorer(what, fname=None):
-    if os.name != "nt":
+    if os.name != "nt" and not MAC:
         return
     paths = {"tool": DATA_DIR, "lib": LIB_DIR, "videos": VIDEO_DIR}
     p = paths.get(what, LIB_DIR)
@@ -12066,6 +12089,8 @@ def open_in_explorer(what, fname=None):
     try:
         if what != "file":
             os.makedirs(p, exist_ok=True)
+        if MAC:
+            return MAC.open_path(p)
         os.startfile(p)
     except Exception:
         save_error("open folder")
@@ -12087,6 +12112,8 @@ def pick_file():
     """Windows' own "open file" window. Returns the chosen path, or ''."""
     if os.environ.get("BZM_FAKE_PICK") is not None:  # tests
         return os.environ["BZM_FAKE_PICK"]
+    if MAC:
+        return MAC.pick_file()
     if os.name != "nt":
         return ""
     import base64
@@ -13847,6 +13874,8 @@ _INSTANCE = None  # keeps the "already running" marker alive while the tool runs
 def another_window_open():
     """True if the tool is already running (two copies = double work, slower)."""
     global _INSTANCE
+    if MAC:
+        return MAC.another_running()
     if os.name != "nt":
         return os.environ.get("BZM_FAKE_RUNNING") == "1"
     try:
@@ -14928,6 +14957,9 @@ def hard_exit(code=0):
             pass
     os._exit(code)
 
+
+if MAC:
+    MAC.bind(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "--set-update-check" in sys.argv:   # Hevanti-Setup: the "check for updates" box of the installer

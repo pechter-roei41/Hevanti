@@ -12,6 +12,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP_DIRS = {"__pycache__", "python"}
 SKIP_EXT = (".sh",)
+SKIP_FILES = {"error_log.txt", "hevanti_mac.py", "requirements-mac.txt"}   # (the Mac's own files stay out of the Windows installer)
 
 
 def policy_text():
@@ -194,7 +195,7 @@ def main():
         rel = os.path.relpath(d, ROOT)
         os.makedirs(os.path.join(out, rel), exist_ok=True)
         for f in files:
-            if not f.endswith(SKIP_EXT) and f != "error_log.txt":
+            if not f.endswith(SKIP_EXT) and f not in SKIP_FILES:
                 shutil.copy2(os.path.join(d, f), os.path.join(out, rel, f))
     py = os.path.join(out, "python")
     with zipfile.ZipFile(embed) as z:
