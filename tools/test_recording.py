@@ -370,7 +370,7 @@ yt_dir = os.path.join(L.LIB_DIR, C, "סרטון")
 os.makedirs(yt_dir)
 for sec in (30, 60, 900):
     L.save_yt_state(yt_dir, L.Coverage([[0, sec]]), sec, L.Coverage([[0, sec + 5]]))
-_, _, y_cov, y_pos, _, y_seen = L.read_yt_lecture(yt_dir)
+_, _, y_cov, y_pos, _, y_seen, _ = L.read_yt_lecture(yt_dir)
 check("YouTube: the place kept last is the one the video goes on from", y_pos == 900, y_pos)
 check("...with the parts already transcribed and the parts already looked at", y_cov.spans == [(0.0, 900.0)] and y_seen.spans == [(0.0, 905.0)],
       (y_cov.spans, y_seen.spans))

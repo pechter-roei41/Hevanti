@@ -6007,36 +6007,54 @@ class YtNow(LiveNow):
                        f"הסרטון האחרון: {self.clock.title or self.url} - נעצר ב-{hms(pos)}. תמלול: {transcript_rel}\n")
 
 
+def read_held(path):
+    """The text of a file, or "" when there is none. One that is held for a moment (an antivirus, OneDrive) is tried again, as run_live's write_line
+    does; still held: OSError."""
+    for attempt in range(5):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.4)
+
+
 def read_yt_lecture(ldir):
-    """An existing YouTube lecture -> (lines [(sec, text)], shots [(sec, rel)], coverage, last place, title)."""
-    lines, shots, title = [], [], ""
+    """An existing YouTube lecture -> (lines [(sec, text)], shots [(sec, rel)], coverage, last place, title, watched for slides,
+    unread: the transcript is there and could not be read - no lines here does not mean an empty lecture)."""
+    lines, shots, title, unread = [], [], "", False
     rel = lib_rel(ldir)
+    text = ""
     try:
-        with open(lecture_txt(ldir), encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.rstrip("\n")
-                if line.startswith(YT_TITLE):
-                    title = line[len(YT_TITLE):].strip()
-                    continue
-                m = REC_LINE.match(line)
-                if not m:
-                    continue
-                t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
-                x = m.group(4)
-                sm = SHOT_RE.match(x)
-                if sm:
-                    r = f"{rel}/{SLIDES_NAME}/{os.path.basename(sm.group(1))}"
-                    shots.append((t, r))
-                    lines.append((t, f"[צילום מסך: {r}]"))
-                else:
-                    lines.append((t, x))
+        text = read_held(lecture_txt(ldir))
     except OSError:
-        pass
+        unread = True
+        save_error("read youtube transcript")
+    for line in text.split("\n"):
+        if line.startswith(YT_TITLE):
+            title = line[len(YT_TITLE):].strip()
+            continue
+        m = REC_LINE.match(line)
+        if not m:
+            continue
+        t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+        x = m.group(4)
+        sm = SHOT_RE.match(x)
+        if sm:
+            r = f"{rel}/{SLIDES_NAME}/{os.path.basename(sm.group(1))}"
+            shots.append((t, r))
+            lines.append((t, f"[צילום מסך: {r}]"))
+        else:
+            lines.append((t, x))
     st = {}
     try:
-        with open(os.path.join(ldir, YT_STATE), encoding="utf-8") as f:
-            st = json.load(f)
-    except (OSError, ValueError):
+        st = json.loads(read_held(os.path.join(ldir, YT_STATE)) or "{}")
+    except OSError:
+        save_error("read youtube place")
+    except ValueError:
         pass
     cov = Coverage(st.get("covered") if isinstance(st, dict) else None)
     if not cov.spans:  # no state file: assume what has text is done
@@ -6052,7 +6070,7 @@ def read_yt_lecture(ldir):
             seen.add(a, b)
         for t, _rel in shots:
             seen.add(t - 3, t + 3)
-    return lines, shots, cov, pos, title, seen
+    return lines, shots, cov, pos, title, seen, unread
 
 
 def yt_place(clock):
@@ -14114,7 +14132,7 @@ def run_live(sess, lang, course=""):
     speakers_id = speakers.current() if speakers.ok else None
 
     start = datetime.datetime.now()
-    ldir, old = None, ([], [], Coverage(), 0.0, "", Coverage())
+    ldir, old = None, ([], [], Coverage(), 0.0, "", Coverage(), False)
     if yt:
         ldir = find_yt_lecture(course, yt["id"])  # started before: continue in the same lecture
         if ldir:
@@ -14124,6 +14142,7 @@ def run_live(sess, lang, course=""):
                            + (" באנגלית" if LANG == "en" and not yt else ""))
         ldir = os.path.join(course_dir(course), name)
     os.makedirs(ldir, exist_ok=True)
+    yt_before = bool(yt and (old[0] or old[6]))   # a video watched before, or one whose transcript could not be read: its folder is never deleted
     cover, seen = old[2], old[5]   # transcribed / watched for slides (video seconds)
     path = lecture_txt(ldir)
     lecture_rel = lib_rel(ldir)
@@ -14235,7 +14254,7 @@ def run_live(sess, lang, course=""):
         if ended[0]:
             return
         ended[0] = True
-        if sess.discard and not (yt and old[0]):
+        if sess.discard and not yt_before:
             # stopped right after starting, and the student chose to delete it (a video watched before is kept)
             import shutil
             now_file.finish(transcript_rel)
@@ -14246,7 +14265,7 @@ def run_live(sess, lang, course=""):
             with APP.lock:
                 APP.lib_rev += 1
             return
-        if yt and not old[0] and not now_file.all:
+        if yt and not yt_before and not now_file.all:
             # nothing was played (e.g. the owner doesn't allow playing the video outside YouTube): no empty lecture
             import shutil
             now_file.finish(transcript_rel)
@@ -14794,16 +14813,16 @@ def run_live(sess, lang, course=""):
             except OSError:
                 save_error("move the lecture to the chosen course")
                 log(f"לא הצלחתי להעביר את ההרצאה לקורס \"{sess.pending_course}\": היא נשארה ב\"{course}\". אפשר להעביר אותה מדף ההרצאה.")
-        if sess.discard and not (yt and old[0]) and os.path.isdir(ldir):   # (the student chose to delete it: a folder that is still there is removed again, never reported as saved)
+        if sess.discard and not yt_before and os.path.isdir(ldir):   # (the student chose to delete it: a folder that is still there is removed again, never reported as saved)
             remove_lecture_dir(ldir)
-        if os.path.isdir(ldir) and not (sess.discard and not (yt and old[0])):   # (a lecture that was deleted right after it started is not "saved")
+        if os.path.isdir(ldir) and not (sess.discard and not yt_before):   # (a lecture that was deleted right after it started is not "saved")
             sess.saved = {"course": sess.course, "minutes": int(round(max(0.0, time.time() - (sess.ready_at or sess.started)) / 60)),
                           "slides": int(getattr(watcher, "count", 0) or 0) if watcher is not None else 0, "f": lib_rel(ldir)}
             with APP.lock:
                 APP.saved_n += 1
         now_file.ended = True
         if kept is not None:   # (after the course change: the kept sound goes into the transcript at its final place)
-            if os.path.isfile(path) and not (sess.discard and not (yt and old[0])):
+            if os.path.isfile(path) and not (sess.discard and not yt_before):
                 kept.finish(path)
             else:
                 kept.drop()
