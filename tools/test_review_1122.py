@@ -164,18 +164,18 @@ with open(L.lecture_txt(lec), "w", encoding="utf-8") as f:
     f.write("[09:01:00 | +0:01:00] שלום" + chr(10))
 app = L.APP if getattr(L, "APP", None) is not None else L.App()
 L.APP = app
-real_move = shutil.move
+real_move = os.rename
 
 
 def failing_move(*a, **k):
     raise OSError("locked")
 
 
-shutil.move = failing_move
+os.rename = failing_move   # (what move_folder calls; shutil.move until 26.12.2026)
 try:
     r = app.change_lecture("rename_lecture", {"f": "קורס החזרה/הרצאה", "name": "שם חדש"})
 finally:
-    shutil.move = real_move
+    os.rename = real_move
 check("rename: a failed folder move reports the failure", r.get("ok") is False, r)
 check("rename: after a failed folder move the transcript is back under its old name", os.path.isfile(os.path.join(lec, "הרצאה.txt")) and not os.path.isfile(os.path.join(lec, "שם חדש.txt")), os.listdir(lec))
 check("rename: the lecture is still in the library", len(L.lecture_dirs()) == 1, L.lecture_dirs())

@@ -6855,10 +6855,43 @@ def lecture_from_rel(rel):
     return d
 
 
+def move_folder(src, dst):
+    """Move a lecture's folder whole, or leave it whole where it is (OSError). Windows does not move a folder with an open file in it, and
+    shutil.move then copies it and deletes the old one file by file, up to the open one. A file held for a moment (an antivirus, OneDrive)
+    is waited for."""
+    import errno
+    import shutil
+    if os.path.exists(dst):
+        raise FileExistsError(errno.EEXIST, "the folder to move to is there already")
+
+    def rename(a, b):
+        for attempt in range(5):
+            try:
+                os.rename(a, b)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.4)
+    try:
+        rename(src, dst)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV and os.stat(src).st_dev == os.stat(os.path.dirname(dst)).st_dev:
+            raise
+    aside = f"{src}.moved-{int(time.time())}"   # another drive: copied, and the old folder goes only once it can be renamed (no file in it is open)
+    try:
+        shutil.copytree(src, dst, symlinks=True)
+        rename(src, aside)
+    except OSError:
+        shutil.rmtree(dst, ignore_errors=True)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
+
+
 def to_recycle_bin(path):
     """Delete a folder so it can still be restored: the Windows Recycle Bin, or (if that fails / not Windows)
     a copy kept in %LOCALAPPDATA%\\Hevanti\\deleted. Returns "bin", "kept" or "" (failed)."""
-    import shutil
     path = os.path.abspath(path)
     if os.name == "nt":
         try:
@@ -6879,7 +6912,7 @@ def to_recycle_bin(path):
     try:
         keep = os.path.join(LOCAL_DIR, "deleted")
         os.makedirs(keep, exist_ok=True)
-        shutil.move(path, os.path.join(keep, free_folder(keep, time.strftime("%Y-%m-%d %H-%M ") + os.path.basename(path))))
+        move_folder(path, os.path.join(keep, free_folder(keep, time.strftime("%Y-%m-%d %H-%M ") + os.path.basename(path))))
         return "kept"
     except OSError:
         save_error("delete lecture")
@@ -11897,7 +11930,6 @@ class App:
         return {"ok": True, "name": new}
     def change_lecture(self, a, d):
         """Move a lecture to another course, rename it (its folder and its transcript file), or delete it."""
-        import shutil
         src = lecture_from_rel(d.get("f"))
         if src is None:
             return {"ok": False, "error": "ההרצאה לא נמצאה."}
@@ -11936,7 +11968,7 @@ class App:
             if name != old:   # (the transcript first, inside the old folder: if the move then fails, it is put back - never a folder with no transcript)
                 os.replace(os.path.join(src, old + ".txt"), new_txt)
             try:
-                shutil.move(src, dest)
+                move_folder(src, dest)
             except OSError:
                 if name != old:
                     try:
@@ -14897,14 +14929,13 @@ def run_live(sess, lang, course=""):
         closing()
         step("סוף התמלול נכתב")
         if sess.pending_course and sess.pending_course != course and os.path.isdir(ldir):   # the student chose another course while it recorded
-            import shutil
             try:
                 new_parent = course_dir(sess.pending_course)
                 os.makedirs(new_parent, exist_ok=True)
                 old_name = os.path.basename(ldir)
                 new_name = free_folder(new_parent, old_name)
                 new_dir = os.path.join(new_parent, new_name)
-                shutil.move(ldir, new_dir)
+                move_folder(ldir, new_dir)
                 if new_name != old_name:
                     os.replace(os.path.join(new_dir, old_name + ".txt"), lecture_txt(new_dir))
                 ldir, path = new_dir, lecture_txt(new_dir)

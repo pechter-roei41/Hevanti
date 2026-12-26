@@ -1142,6 +1142,93 @@ try:
           r.get("videos_deleted") == 1 and not os.path.exists(_v7), r)
 finally:
     L.to_recycle_bin, L.time.sleep = _orig_bin, real_sleep
+# a lecture moves whole or not at all: with a file of it open in another program it was copied, and the old folder was left with some of its
+# files gone - two lectures, neither of them the whole one (26.12.2026)
+import errno as _errno
+MOVE = "קורס העברה"
+L.create_course(MOVE)
+L.create_course(MOVE + " 2")
+
+
+def _tree(folder):
+    return sorted(os.path.relpath(os.path.join(r, f), folder) for r, _d, fs in os.walk(folder) for f in fs)
+
+
+def _move_lecture_case(name):
+    """A new lecture with 3 slides, the only one in the two courses. -> (its folder, its files)."""
+    for c in (MOVE, MOVE + " 2"):
+        _sh.rmtree(L.course_dir(c), ignore_errors=True)
+        L.create_course(c)
+    d = _mk_lecture(MOVE, name, _mine)
+    os.makedirs(os.path.join(d, L.SLIDES_NAME))
+    for i in range(3):
+        with open(os.path.join(d, L.SLIDES_NAME, f"s{i}.png"), "wb") as f:
+            f.write(b"x")
+    return d, _tree(d)
+
+
+def _lectures():
+    return [(c, n) for c, n, _d in L.lecture_dirs() if c.startswith(MOVE)]
+
+
+def _rename_fails(err, when, times=99):
+    """os.rename that raises `err` for the renames `when`(from, to) picks, `times` times."""
+    left = [times]
+
+    def fake(a, b, *x, **k):
+        if left[0] > 0 and when(str(a), str(b)):
+            left[0] -= 1
+            raise OSError(err, "test")
+        return real_rename(a, b, *x, **k)
+    return fake
+
+
+real_rename, real_sleep, L.time.sleep = os.rename, L.time.sleep, lambda s: None
+_other_drive = _rename_fails(_errno.EXDEV, lambda a, b: os.path.dirname(a) != os.path.dirname(b))
+try:
+    for act, args in (("move_lecture", {"course": MOVE + " 2"}), ("rename_lecture", {"name": "תפוסה חדש"})):
+        d, files = _move_lecture_case("תפוסה " + act)
+        os.rename = _rename_fails(_errno.EACCES, lambda a, b: True)
+        r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+        os.rename = real_rename
+        check(f"{act}, a file of the lecture is open: said that it failed, and there is one lecture, whole, in its old place",
+              r.get("ok") is False and r.get("error") and _tree(d) == files and _lectures() == [(MOVE, "תפוסה " + act)], (r, _lectures()))
+        if os.name == "nt":   # (the same with a file that is really open)
+            d, files = _move_lecture_case("תפוסה " + act)
+            with open(os.path.join(d, L.SLIDES_NAME, "s1.png"), "rb"):
+                r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+            check(f"{act}, a slide really open: the same", r.get("ok") is False and _tree(d) == files and _lectures() == [(MOVE, "תפוסה " + act)], (r, _tree(d), _lectures()))
+        d, files = _move_lecture_case("תפוסה " + act)
+        renames = _rename_fails(_errno.EACCES, lambda a, b: True, 2)
+        copied = []
+        os.rename, real_copy, _sh.copytree = renames, _sh.copytree, lambda *a, **k: copied.append(a) or real_copy(*a, **k)
+        r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+        os.rename, _sh.copytree = real_rename, real_copy
+        check(f"{act}, a file held for a moment: tried again, and it is moved (not copied)", r.get("ok") is True and len(_lectures()) == 1 and not os.path.exists(d) and not copied, (r, _lectures(), copied))
+    d, files = _move_lecture_case("כונן אחר")
+    os.rename = _other_drive
+    r = L.APP.change_lecture("move_lecture", {"course": MOVE + " 2", "f": L.lib_rel(d)})
+    os.rename = real_rename
+    dest = os.path.join(L.course_dir(MOVE + " 2"), "כונן אחר")
+    check("a course on another drive: the lecture is copied there, whole, and the old folder goes",
+          r.get("ok") is True and _tree(dest) == files and _lectures() == [(MOVE + " 2", "כונן אחר")] and not [x for x in os.listdir(L.course_dir(MOVE)) if "כונן" in x], (r, _lectures(), os.listdir(L.course_dir(MOVE))))
+    d, files = _move_lecture_case("כונן תפוס")
+    os.rename = _rename_fails(_errno.EXDEV, lambda a, b: True)   # (another drive, and the old folder cannot be renamed either: a file in it is open)
+    r = L.APP.change_lecture("move_lecture", {"course": MOVE + " 2", "f": L.lib_rel(d)})
+    os.rename = real_rename
+    check("...and with a file of it open: one lecture, whole, in its old place", r.get("ok") is False and _tree(d) == files and _lectures() == [(MOVE, "כונן תפוס")], (r, _lectures()))
+    d, files = _move_lecture_case("מחיקה תפוסה")
+    os.rename = _rename_fails(_errno.EACCES, lambda a, b: True)
+    _real_name, os.name = os.name, "posix"   # (no Recycle Bin: the folder is moved to Hevanti's own "deleted" folder)
+    try:
+        where = L.to_recycle_bin(d)
+    finally:
+        os.name, os.rename = _real_name, real_rename
+    _bin = os.path.join(L.LOCAL_DIR, "deleted")
+    check("deleting a lecture with a file of it open, no Recycle Bin: not deleted, and still whole",
+          where == "" and _tree(d) == files and not [x for x in (os.listdir(_bin) if os.path.isdir(_bin) else []) if "מחיקה תפוסה" in x], (where, _tree(d)))
+finally:
+    os.rename, L.time.sleep = real_rename, real_sleep
 _bk_out = os.path.join(TMP, "backups")
 _saved_lib = L.LIB_DIR
 _empty_lib = os.path.join(TMP, "emptylib"); os.makedirs(_empty_lib)
