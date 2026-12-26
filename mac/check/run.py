@@ -72,6 +72,9 @@ def main():
             for process in ("UserNotificationCenter", "CoreServicesUIAgent", "replayd"):
                 if osa(f'tell application "System Events" to tell process "{process}" to click button "Allow" of window 1')[0] == 0:
                     print("pressed Allow in", process, round(time.time() - began))
+        if time.time() - began > 20 and sh("pgrep", "-f", APP / "Contents/MacOS")[0]:
+            print("the app is gone after", round(time.time() - began), "s")
+            break
         time.sleep(0.4)
     if player:
         player.kill()
