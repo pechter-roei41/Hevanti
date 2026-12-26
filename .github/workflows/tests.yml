@@ -146,6 +146,9 @@ jobs:
       - name: A rename that fails on a path over 260 characters keeps the lecture (Windows)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_long_rename.py
+      - name: Deleting and hiding, as the pages ask for it - slide pictures for good, the pause and what is photographed, a lecture or a course deleted, moved or renamed
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_delete_privacy.py
       - name: Which screen is photographed when there are two or more
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_monitor.py
