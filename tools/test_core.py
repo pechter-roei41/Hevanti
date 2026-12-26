@@ -1130,6 +1130,16 @@ try:
     r = L.APP.change_lecture("delete_lecture", {"f": "קורס מחיקה 2/הרצאה א"})
     check("...and once every state file can be read again, the last lecture's recording is deleted with it",
           r.get("videos_deleted") == 1 and not os.path.exists(os.path.join(L.VIDEO_DIR, "both1.mp4")), r)
+    _v7 = os.path.join(L.VIDEO_DIR, "seven.mp4")
+    with open(_v7, "wb") as f:
+        f.write(b"v" * 100)
+    _mk_lecture("קורס מחיקה 3", "הרצאה א", _v7)
+    _d7 = _mk_lecture("קורס מחיקה 3", "הרצאה ב", _mine)
+    with open(os.path.join(_d7, L.STATE_NAME), "w", encoding="utf-8") as f:
+        json.dump({"v": 2, "path": _mine, "says": {"0": [[1.0, "מילה \ufffd"]]}}, f, ensure_ascii=False)
+    r = L.APP.change_lecture("delete_lecture", {"f": "קורס מחיקה 3/הרצאה א"})
+    check("a letter the model could not write, in another lecture's transcript, does not keep the deleted lecture's recording",
+          r.get("videos_deleted") == 1 and not os.path.exists(_v7), r)
 finally:
     L.to_recycle_bin, L.time.sleep = _orig_bin, real_sleep
 _bk_out = os.path.join(TMP, "backups")

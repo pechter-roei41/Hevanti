@@ -6899,13 +6899,13 @@ def _state_files(folder):
     """The media files a recording's folder points to (from its .state.json), or None when it cannot be read (held by another program,
     damaged): then nobody knows which files it uses."""
     try:
-        text = read_held(os.path.join(folder, STATE_NAME))
-        d = json.loads(text)
+        d = json.loads(read_held(os.path.join(folder, STATE_NAME)))
     except (OSError, ValueError):
         return None
-    if not isinstance(d, dict) or "\ufffd" in text:   # (a letter that could not be read: the names in it may be wrong)
+    if not isinstance(d, dict):
         return None
-    return [str(d[k]) for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
+    files = [d[k] for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
+    return None if any("\ufffd" in f for f in files) else files   # (a letter that could not be read: the name is wrong)
 
 
 def lecture_downloads(folder):
