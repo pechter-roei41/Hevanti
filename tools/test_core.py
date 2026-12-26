@@ -67,6 +67,71 @@ check("no marks file: no marks", L.read_marks(os.path.join(TMP, "nowhere")) == [
 with open(os.path.join(lec, L.MARKS_NAME), "w", encoding="utf-8") as f:
     json.dump({"marks": [{"t": 125.5, "kind": "לא הבנתי"}, {"t": 300, "kind": "חשוב"}]}, f)
 
+# a marks file that cannot be read is not an empty one: the next mark was written over it, and the marks from before were lost (26.12.2026)
+OLD = json.dumps({"marks": [{"t": 5, "kind": "חשוב"}, {"t": 9, "kind": "חשוב"}]}, ensure_ascii=False)
+
+
+def marks_case(name, body):
+    """A lecture whose marks file holds `body`. -> (folder, the file)."""
+    d = os.path.join(TMP, "marks", name)
+    os.makedirs(d)
+    p = os.path.join(d, L.MARKS_NAME)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(body)
+    return d, p
+
+
+def held(path, times):
+    """open() as live_transcribe sees it: reading `path` fails `times` times (another program holds it)."""
+    left = [times]
+
+    def fake(f, mode="r", *a, **k):
+        if str(f) == path and "r" in mode and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "held")
+        return open(f, mode, *a, **k)
+    return fake
+
+
+for name, body in (("cut", OLD[:-12]), ("list", "[1]"), ("number", '{"marks": 3}')):
+    d, p = marks_case(name, body)
+    try:
+        r, seen = L.mark_recording(Rec(d, 70), "חשוב"), L.read_marks(d)
+    except Exception as ex:
+        r, seen = {"ok": repr(ex)}, None
+    kept = [open(os.path.join(d, x), encoding="utf-8").read() for x in os.listdir(d) if x != L.MARKS_NAME]
+    check(f"a damaged marks file ({name}): the new mark is saved, and the damaged file is kept beside it as it was",
+          r["ok"] is True and [m["t"] for m in seen] == [70.0] and kept == [body], (r, seen, kept))
+
+real_sleep, L.time.sleep = L.time.sleep, lambda s: None
+try:
+    d, p = marks_case("held", OLD)
+    L.open = held(p, 2)
+    r = L.mark_recording(Rec(d, 70), "חשוב")
+    del L.open
+    check("a marks file held for a moment: the new mark is added to the ones from before", r["ok"] and [m["t"] for m in L.read_marks(d)] == [5, 9, 70.0], (r, L.read_marks(d)))
+    d, p = marks_case("held for good", OLD)
+    rec5 = Rec(d, 70)
+    L.open = held(p, 99)
+    r = L.mark_recording(rec5, "חשוב")
+    del L.open
+    check("...held for good: said that it was not saved, and the file is not touched",
+          r["ok"] is False and r["error"] and os.listdir(d) == [L.MARKS_NAME] and open(p, encoding="utf-8").read() == OLD and rec5.marks is None, (r, os.listdir(d)))
+finally:
+    L.time.sleep = real_sleep
+    if "open" in vars(L):
+        del L.open
+
+d, p = marks_case("two at once", OLD)
+L.open = held(p, 2)   # (both presses find the file held, and wait for it together)
+two = [threading.Thread(target=L.mark_recording, args=(Rec(d, t), "חשוב")) for t in (70, 80)]
+for x in two:
+    x.start()
+for x in two:
+    x.join()
+del L.open
+check("two marks at once (the button and Ctrl+Alt+M): both are saved", sorted(m["t"] for m in L.read_marks(d)) == [5, 9, 70.0, 80.0], L.read_marks(d))
+
 # ---- a live lecture's marks: a line "[סימון: ...]" in its transcript ----
 lec2 = os.path.join(L.course_dir(C), "הרצאה 2")
 os.makedirs(lec2)
