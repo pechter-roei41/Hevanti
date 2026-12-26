@@ -6,7 +6,7 @@
 
 It transcribes a lecture on the student's computer (Hebrew or English, live or recorded), saves a picture of every new slide, and has two core features:
 - **The floating window** (`mini.html`, Ctrl+Alt+Q, or the round button at the screen edge, which stays while the window is open and turns to an X that closes it): always on top, also over a full-screen lecture. Type a question (the box is one line, grows to four, Enter sends, Shift+Enter is a new line; a small round arrow inside the box also sends, and is the stop button while an answer comes), get an answer based on the last minutes and the slide on screen; "more details" / "give an example" stay in view at the bottom of the last answer; with no question yet the area offers two example questions. The window's opacity is `mini_opacity` (default 80%, a slider in the settings). Three "what did I miss" buttons (3, 7, 15 minutes). Its title row is the course, a yellow ★ and a "⋯" menu (new conversation when the box holds one, to the app, stop recording / start a new lecture, close Hevanti).
-- **Marks:** one click on ★ (or Ctrl+Alt+M) marks the moment. Each mark is listed later with what was said just before it, and opens 8 seconds earlier (`MARK_LEAD_S`).
+- **Marks:** one click on ★ (or Ctrl+Alt+M) marks the moment. Each mark is listed later with what was said just before it, and opens 8 seconds earlier (`MARK_LEAD_S`). A recording's marks are kept in `סימונים.json` in its folder (`mark_recording`): a file held by another program is tried again and otherwise the mark is refused, and a damaged one is renamed (`.marks.old-*`), never written over.
 
 ## The principles in full (do not break without asking Roei)
 

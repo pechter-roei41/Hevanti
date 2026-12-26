@@ -12460,11 +12460,39 @@ def transcript_view(fname):
 
 
 MARKS_NAME = "סימונים.json"
+_MARKS_LOCK = threading.Lock()   # (the button and Ctrl+Alt+M at once: each adds to what the other wrote)
+
+
+def _marks_in(d):
+    """The marks in what a marks file holds, or None when it is not a marks file (damaged)."""
+    marks = (d.get("marks") or []) if isinstance(d, dict) else None
+    if not isinstance(marks, list):
+        return None
+    return [m for m in marks if isinstance(m, dict) and isinstance(m.get("t"), (int, float))]
 
 
 def read_marks(lecture_dir):
-    d = _read_json(os.path.join(lecture_dir, MARKS_NAME)) or {}
-    return [m for m in (d.get("marks") or []) if isinstance(m, dict) and isinstance(m.get("t"), (int, float))]
+    return _marks_in(_read_json(os.path.join(lecture_dir, MARKS_NAME))) or []
+
+
+def _marks_before_adding(lecture_dir):
+    """The marks a new one is added to. A file that cannot be read is not an empty one: held by another program - tried again, then OSError;
+    damaged - renamed (hidden, beside it), so nothing is written over it."""
+    path = os.path.join(lecture_dir, MARKS_NAME)
+    text = read_held(path)
+    if not text:
+        return []
+    try:
+        marks = _marks_in(json.loads(text.lstrip("\ufeff")))
+    except ValueError:
+        marks = None
+    if marks is None:
+        old = os.path.join(lecture_dir, f".marks.old-{int(time.time())}.json")
+        os.replace(path, old)
+        hide_file(old)
+        save_error_text("marks damaged", f"the marks file of a recording could not be read; it is kept as {os.path.basename(old)}")
+        return []
+    return marks
 
 
 def mark_recording(rec, kind):
@@ -12472,16 +12500,17 @@ def mark_recording(rec, kind):
     pos = rec.pos
     if pos is None:
         return {"ok": False, "error": "אין עדיין מקום בהקלטה. מפעילים אותה בנגן ואז מסמנים."}
-    marks = read_marks(rec.dir)
-    marks.append({"t": round(float(pos), 1), "kind": kind})
-    try:
-        os.makedirs(rec.dir, exist_ok=True)
-        _write_text(os.path.join(rec.dir, MARKS_NAME), json.dumps({"marks": marks}, ensure_ascii=False))
-    except OSError:
-        save_error("mark recording")
-        return {"ok": False, "error": "לא הצלחתי לשמור את הסימון."}
-    with rec.lock:
-        rec.marks = marks
+    with _MARKS_LOCK:
+        try:
+            marks = _marks_before_adding(rec.dir)
+            marks.append({"t": round(float(pos), 1), "kind": kind})
+            os.makedirs(rec.dir, exist_ok=True)
+            _write_text(os.path.join(rec.dir, MARKS_NAME), json.dumps({"marks": marks}, ensure_ascii=False))
+        except OSError:
+            save_error("mark recording")
+            return {"ok": False, "error": "לא הצלחתי לשמור את הסימון."}
+        with rec.lock:
+            rec.marks = marks
     with APP.lock:
         APP.lib_rev += 1
     return {"ok": True, "kind": kind}
