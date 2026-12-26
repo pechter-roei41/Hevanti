@@ -2741,26 +2741,38 @@ def capture_preview(delay=0):
         return {"ok": False, "error": "Windows חסם את צילום המסך." if is_blocked(e) else "לא הצלחתי לצלם את המסך."}
 
 
+PURGE_WAIT_S = 1.5   # a picture that another program holds (a viewer, an antivirus, OneDrive) is tried again for this long, then it is said
+
+
 def purge_shots(lecture_dir, names, recording=False):
     """Delete slide pictures for good (not to the Recycle Bin: they may show private things). recording: the lecture
-    is still being written - the picture becomes a grey one and its line stays. Returns how many were deleted."""
+    is still being written - the picture becomes a grey one and its line stays. Returns how many were deleted, and how many
+    stayed because another program holds them."""
     sd = os.path.join(lecture_dir, SLIDES_NAME)
-    gone = []
-    for name in sorted(names):
-        p = os.path.join(sd, name)
-        try:
-            if recording:
-                grey_picture(p)
-            else:
-                os.remove(p)
-            gone.append(name)
-        except OSError:
-            pass
+    gone, left, end = [], sorted(names), time.monotonic() + PURGE_WAIT_S
+    while True:
+        held = []
+        for name in left:
+            p = os.path.join(sd, name)
+            try:
+                if recording:
+                    grey_picture(p)
+                else:
+                    os.remove(p)
+                gone.append(name)
+            except FileNotFoundError:
+                pass   # (deleted meanwhile, by someone else)
+            except OSError:
+                held.append(name)
+        left = held
+        if not left or time.monotonic() >= end:
+            break
+        time.sleep(0.2)
     if gone:
         drop_ocr(sd, gone)
         if not recording:
             strip_shot_lines(lecture_txt(lecture_dir), gone)
-    return len(gone)
+    return len(gone), len(left)
 
 
 # ---------- smooth screen capture (DXGI Desktop Duplication) ----------
@@ -11887,14 +11899,18 @@ class App:
             names = {n for n in (os.listdir(sd) if os.path.isdir(sd) else []) if re.fullmatch(r"[\w\-]+\.(jpg|png)", n)}
             if names:
                 by_lecture[ld] = names
-        n = 0
+        n = held = 0
         for ld, names in by_lecture.items():
-            n += purge_shots(ld, names, recording=os.path.normcase(os.path.abspath(ld)) == rec_dir)
+            done, stayed = purge_shots(ld, names, recording=os.path.normcase(os.path.abspath(ld)) == rec_dir)
+            n, held = n + done, held + stayed
         with self.lock:
             self.lib_rev += 1
+        if not n and held:
+            return {"ok": False, "error": ("הצילום לא נמחק, אולי הוא פתוח" if held == 1 else "הצילומים לא נמחקו, אולי הם פתוחים")
+                    + " בתוכנה אחרת. סגרו אותה ונסו שוב."}
         if not n:
             return {"ok": False, "error": "לא נמצאו צילומים למחיקה."}
-        return {"ok": True, "deleted": n}
+        return {"ok": True, "deleted": n, "held": held} if held else {"ok": True, "deleted": n}
 
     def delete_course(self, name):
         """Delete a whole course folder (its lectures, slides and glossary) - to the Recycle Bin when possible."""

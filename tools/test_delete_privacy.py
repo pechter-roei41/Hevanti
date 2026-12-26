@@ -133,6 +133,51 @@ r = cmd("delete_shots_recent", minutes=5)
 check("a video is not a live lecture: refused", r["ok"] is False, r)
 nothing_runs()
 
+# ...a picture that another program holds is not deleted: it is tried again, and then it is said (26.12.2026: "2 pictures deleted", and one stayed)
+real_remove, real_grey, tries = os.remove, L.grey_picture, []
+
+
+def holding(names, times=10 ** 6):
+    """These pictures are held by another program for the first `times` tries; the real delete after that."""
+    del tries[:]
+
+    def refuse(p, act):
+        if os.path.basename(p) in names:
+            tries.append(p)
+            if len(tries) <= times:
+                raise PermissionError(13, "held", p)
+        return act(p)
+    os.remove, L.grey_picture = (lambda p: refuse(p, real_remove)), (lambda p: refuse(p, real_grey))
+
+
+d = lecture("פרטיות", "תפוסה", ("a.jpg", "b.jpg", "c.jpg", "d.jpg"))
+sd = os.path.join(d, L.SLIDES_NAME)
+try:
+    holding(["b.jpg"], times=2)
+    r = cmd("delete_shot", p=rel(d, "b.jpg"))
+    check("a picture held for a moment is tried again and deleted", r == {"ok": True, "deleted": 1} and pictures(d) == ["a.jpg", "c.jpg", "d.jpg"], (r, pictures(d)))
+    holding(["c.jpg"])
+    r = cmd("delete_lecture_shots", f=L.lib_rel(d))
+    txt = read(L.lecture_txt(d))
+    check("all the pictures, one of them held: the answer says that one was not deleted", r == {"ok": True, "deleted": 2, "held": 1} and pictures(d) == ["c.jpg"], (r, pictures(d)))
+    check("...it keeps its line and its text, and the others lose theirs", "c.jpg" in txt and "a.jpg" not in txt and "d.jpg" not in txt and sorted(L.read_ocr(sd)) == ["c.jpg"], txt)
+    r = cmd("delete_shot", p=rel(d, "c.jpg"))
+    check("only a held picture: it says so, and not that there are no pictures", r["ok"] is False and r["error"] == "הצילום לא נמחק, אולי הוא פתוח בתוכנה אחרת. סגרו אותה ונסו שוב.", r)
+    d = lecture("פרטיות", "חיה ותפוסה", ("a.jpg", "b.jpg"))
+    recording(d, [(time.time() - 5, f"[צילום מסך: {rel(d, n)}]") for n in ("a.jpg", "b.jpg")])
+    holding(["a.jpg", "b.jpg"])
+    r = cmd("delete_shots_recent", minutes=5)
+    check("the same while recording, with two of them", r["ok"] is False and r["error"] == "הצילומים לא נמחקו, אולי הם פתוחים בתוכנה אחרת. סגרו אותה ונסו שוב."
+          and pictures(d) == ["a.jpg", "b.jpg"], r)
+finally:
+    os.remove, L.grey_picture = real_remove, real_grey
+    nothing_runs()
+if os.name == "nt":   # (Windows itself refuses to delete an open file)
+    d = lecture("פרטיות", "פתוחה", ("a.jpg", "b.jpg"))
+    with open(os.path.join(d, L.SLIDES_NAME, "b.jpg"), "rb"):
+        r = cmd("delete_lecture_shots", f=L.lib_rel(d))
+    check("a picture that is really open", r == {"ok": True, "deleted": 1, "held": 1} and pictures(d) == ["b.jpg"], (r, pictures(d)))
+
 
 # ---------------------------------------------------------------------------------------- 3. the pause: nothing is looked at, nothing is saved
 class Screen:

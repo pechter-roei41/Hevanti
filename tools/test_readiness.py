@@ -180,6 +180,41 @@ with sync_playwright() as p:
         check("Enter on the link offer cancels it", hid and L.APP.session is None, (hid, L.APP.session))
     except Exception as e:
         check("the link offer is shown at home", False, e)
+
+    # 6. all the pictures of a lecture are deleted while another program holds some: the page says which were not (26.12.2026)
+    from PIL import Image
+    real_remove = os.remove
+
+    def delete_shots(names, held):
+        sd = os.path.join(L.LIB_DIR, COURSE, "ארוכה", "שקופיות")
+        for n in names:
+            Image.new("RGB", (64, 36), (20, 90, 60)).save(os.path.join(sd, n))
+
+        def remove(p, *a, **k):
+            if os.path.basename(str(p)) in held:
+                raise PermissionError(13, "held", p)
+            return real_remove(p, *a, **k)
+        os.remove = remove
+        try:
+            pg.evaluate("() => { document.querySelector('#toast').textContent = ''; location.hash = ''; }")   # (from home: the same address does not load the lecture again)
+            pg.wait_for_function("() => document.querySelector('#vPast').hidden", timeout=8000)
+            open_lecture("ארוכה")
+            pg.evaluate("() => document.querySelector('#pastDelShots').click()")
+            pg.wait_for_function("() => !document.querySelector('#confirm').hidden", timeout=8000)
+            pg.click("#confOk")
+            pg.wait_for_function("() => document.querySelector('#toast').textContent", timeout=15000)
+            return pg.evaluate("() => document.querySelector('#toast').textContent")
+        finally:
+            os.remove = real_remove
+            for n in os.listdir(sd):
+                real_remove(os.path.join(sd, n))
+    for names, held, want in (
+            (("a.jpg", "b.jpg", "c.jpg"), (), "נמחקו 3 צילומים."),
+            (("a.jpg", "b.jpg", "c.jpg"), ("b.jpg",), "נמחקו שני צילומים. צילום אחד לא נמחק, אולי הוא פתוח בתוכנה אחרת. סגרו אותה ונסו שוב."),
+            (("a.jpg", "b.jpg", "c.jpg"), ("b.jpg", "c.jpg"), "נמחק צילום אחד. שני צילומים לא נמחקו, אולי הם פתוחים בתוכנה אחרת. סגרו אותה ונסו שוב."),
+            (("a.jpg", "b.jpg"), ("a.jpg", "b.jpg"), "הצילומים לא נמחקו, אולי הם פתוחים בתוכנה אחרת. סגרו אותה ונסו שוב.")):
+        t = delete_shots(names, held)
+        check(f"deleting {len(names)} pictures, {len(held)} of them held: the message", t == want, t)
     check("no page error", not errs, errs)
     b.close()
 
