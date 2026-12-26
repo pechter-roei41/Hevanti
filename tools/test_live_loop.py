@@ -221,6 +221,44 @@ check("...and says so in the transcript (a note, not a word)", any("התחברו
 check("...and the lecture goes on from the new device", len(spoken(tr)) >= 2 and "# סוף" in tr[-1], tr)
 check("...and tells the student", any("התחברתי מחדש" in x or "התקן השמע" in x for x in logged), logged[-4:])
 
+# ------------------------- C2: the first opening, a reconnection and the drafts fail: the lecture goes on, and each leaves one line in the error log
+class FlakyAudio(FakeAudio):
+    asked = 0
+
+    def open(self):
+        FlakyAudio.asked += 1
+        if FlakyAudio.asked in (1, 3, 4):
+            self.gen += 1
+            raise OSError("no device: הרצאה סודית")
+        super().open()
+
+
+class NoDrafts(FakeWhisper):
+    def transcribe(self, audio, **kw):
+        if kw.get("beam_size") == 1:
+            raise RuntimeError("no memory: הרצאה סודית")
+        return super().transcribe(audio, **kw)
+
+
+def unplugged(live, audio):
+    audio.dead = True
+    end = time.time() + 25
+    while time.time() < end and audio.opens < 2:
+        time.sleep(0.1)
+    FakeAudio.fed.clear()
+    FakeAudio.fed.wait(15)
+
+
+err_log, L.ERROR_LOG = L.ERROR_LOG, os.path.join(tempfile.mkdtemp(), "err.txt")
+L.AudioInput = FlakyAudio
+live, audio, tr = run("תקלות קול", [np.concatenate([speech(4.0), silence(0.5)] * 3), speech(3.0)], NoDrafts(), gpu=True, during=unplugged, wait_s=20)
+L.AudioInput = FakeAudio
+said = open(L.ERROR_LOG, encoding="utf-8").read() if os.path.exists(L.ERROR_LOG) else ""
+L.ERROR_LOG = err_log
+check("the sound and the drafts fail for a while: the lecture still goes on to its end", audio.opens == 2 and len(spoken(tr)) >= 2 and "# סוף" in tr[-1], (audio.opens, tr))
+check("...the first opening, the reconnection and the draft leave one line each", said.count("\n--- ") == 3 and said.count("OSError (") == 2 and said.count("RuntimeError (") == 1, said)
+check("...with no text of the error (it can name the lecture)", said and "סודית" not in said, said)
+
 # ----------------------------------------------------------------------------------------- D: the transcript falls behind
 L.LAG_WARN_S = 1
 L.LAG_WARN_HOLD_S = 0   # (a real lecture waits a minute of lag before it warns: test_core checks that)
