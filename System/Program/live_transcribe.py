@@ -9992,7 +9992,7 @@ def diag_text():
     ram = _ram_gb()
     lines = [
         f"הבנתי {VERSION} ({VERSION_DATE})",
-        f"{'Mac' if MAC else 'Windows'}: {platform.platform()}",
+        f"{'Mac (לא Windows)' if MAC else 'Windows'}: {platform.platform()}",
         f"מעבד: {cpu_name() or os.environ.get('PROCESSOR_IDENTIFIER') or platform.processor() or '?'} · {os.cpu_count()} ליבות" +
         (f" · {ram}GB זיכרון" if ram else ""),
         f"תמלול: {({'GPU': 'כרטיס מסך', 'CPU': 'מעבד', 'Mac': 'המנוע של Mac'}).get(APP.device, 'המודל עוד לא נטען') if 'APP' in globals() and APP else '?'}",
