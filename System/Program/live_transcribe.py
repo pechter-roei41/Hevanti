@@ -12123,28 +12123,56 @@ def display_name(src):
     return os.path.splitext(os.path.basename(s))[0] or s
 
 
+def _zip_whole(z, path, name):
+    """Put one file in an open ZIP, whole or not at all. Returns the problem when the file could not be read (OSError), or None.
+    A problem with writing the ZIP itself (a full disk) is raised: that is not about this file."""
+    import zipfile
+    try:
+        info, src = zipfile.ZipInfo.from_file(path, name), open(path, "rb")
+    except OSError as e:
+        return e
+    info.compress_type, bad = z.compression, None
+    with src, z.open(info, "w") as dst:
+        while True:
+            try:
+                part = src.read(1 << 20)
+            except OSError as e:
+                bad = e
+                break
+            if not part:
+                break
+            dst.write(part)
+    if bad:   # (the first part of it was written: taken out of the ZIP's list, so nobody finds a cut file there)
+        z.filelist.remove(info)
+        del z.NameToInfo[info.filename]
+    return bad
+
+
 def backup_library(out_dir=None):
     """Copy the whole library (transcripts, slides, Q&A, glossaries) into one ZIP file, so a lost or replaced computer
     does not take a semester with it. Goes to the Documents folder unless out_dir says otherwise; never touches the
     library. Downloaded recordings are not included (they can be fetched again and are large).
-    Returns {"ok": True, "path", "files", "bytes"} or {"ok": False, "error"}."""
+    A file that is held is tried again for about 2 seconds; "skipped" says how many stayed out, and the page tells the student.
+    Returns {"ok": True, "path", "files", "skipped", "bytes"} or {"ok": False, "error"}."""
     import shutil
     import zipfile
     if not os.path.isdir(LIB_DIR):
         return {"ok": False, "error": "עוד אין ספרייה לגבות."}
     out_dir = out_dir or _documents()   # (the real Documents folder, which OneDrive may have moved)
-    files, total = [], 0
-    for root, dirs, names in os.walk(LIB_DIR):
+    files, total, problems = [], 0, []   # (problems: what could not be read; a file deleted meanwhile is not one)
+    for root, dirs, names in os.walk(LIB_DIR, onerror=lambda e: isinstance(e, FileNotFoundError) or problems.append(e)):
         for n in names:
             if n.endswith((".tmp", ".part")):
                 continue
             f = os.path.join(root, n)
             try:
                 total += os.path.getsize(f)
-            except OSError:
+            except FileNotFoundError:
                 continue
+            except OSError:
+                pass   # (held: tried again below)
             files.append(f)
-    if not files:
+    if not files and not problems:
         return {"ok": False, "error": "הספרייה ריקה, אין מה לגבות."}
     out = os.path.join(out_dir, "הבנתי-גיבוי-" + time.strftime("%Y-%m-%d-%H%M") + ".zip")
     try:
@@ -12157,18 +12185,32 @@ def backup_library(out_dir=None):
     tmp, n = out + ".part", 0
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for f in files:
-                try:
-                    z.write(f, os.path.relpath(f, os.path.dirname(LIB_DIR)))
-                    n += 1
-                except OSError:
-                    pass   # a file that changed or is locked right now: the rest is still saved
+            for attempt in range(5):
+                held = []
+                for f in files:
+                    bad = _zip_whole(z, f, os.path.relpath(f, os.path.dirname(LIB_DIR)))
+                    if bad is None:
+                        n += 1
+                    elif not isinstance(bad, FileNotFoundError):
+                        held.append((f, bad))
+                files = [f for f, _ in held]
+                if not files:
+                    break
+                if attempt < 4:
+                    time.sleep(0.4)
+        problems += [bad for _, bad in held]
+        if problems:   # (types only: the text of the error has the name of the lecture)
+            save_error_text("backup library", f"{len(problems)} not saved, {n} saved: " + ", ".join(sorted({type(e).__name__ for e in problems})))
+        if not n:
+            _remove_quietly(tmp)
+            return {"ok": False, "error": "לא הצלחתי לשמור עותק: אי אפשר לקרוא את הקבצים כרגע. כדאי לסגור תוכנות שפתוחים בהן קבצים מהספרייה ולנסות שוב."
+                    if problems else "הספרייה ריקה, אין מה לגבות."}
         os.replace(tmp, out)
     except (OSError, zipfile.BadZipFile):
         save_error("backup library")
         _remove_quietly(tmp)
         return {"ok": False, "error": "הגיבוי לא הושלם (אולי הדיסק התמלא)."}
-    return {"ok": True, "path": out, "files": n, "bytes": os.path.getsize(out)}
+    return {"ok": True, "path": out, "files": n, "skipped": len(problems), "bytes": os.path.getsize(out)}
 
 
 def open_in_explorer(what, fname=None):

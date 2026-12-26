@@ -3051,6 +3051,7 @@ $("#libBackup").addEventListener("click", async () => {
     for (let i = 0; i < 1800; i++) {
       await new Promise(r => setTimeout(r, 1000));
       const s = await api("/api/cmd", {action: "backup_status"});
+      if (s.state === "done" && s.skipped) { toast("נשמר עותק, אבל " + heN(s.skipped, "קובץ אחד לא נכנס אליו, אולי כי הוא פתוח", "שני קבצים לא נכנסו אליו, אולי כי הם פתוחים", "קבצים לא נכנסו אליו, אולי כי הם פתוחים") + " בתוכנה אחרת. כדאי לסגור אותה ולשמור עותק שוב."); break; }
       if (s.state === "done") { toast("נשמר עותק: " + s.files + " קבצים. הקובץ נפתח בתיקיית המסמכים. כדאי להעתיק אותו גם לכונן חיצוני או לענן."); break; }
       if (s.state === "error") { toast(s.error || "הגיבוי לא הצליח."); break; }
     }
