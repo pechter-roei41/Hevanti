@@ -589,6 +589,23 @@ def save_error(context):
     append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{traceback.format_exc()}")
 
 
+_NOTED = set()   # what note_error already wrote in this run
+
+
+def note_error(context):
+    """Add the current exception to error_log.txt with its type and its place in the code only, once in a run for each context. For
+    problems nobody saw until now: the text of an error can name the lecture, and a line that repeats pushes the others out of the report."""
+    try:
+        if context in _NOTED:
+            return
+        _NOTED.add(context)
+        kind, _, tb = sys.exc_info()
+        place = " > ".join(f"{f.f_code.co_name}:{line}" for f, line in traceback.walk_tb(tb))
+        append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{kind.__name__} ({place})\n")
+    except Exception:
+        pass   # (a log must never stop what called it, least of all the closing)
+
+
 def _log_uncaught(kind, exc_type, exc, tb):
     """A thread or the program died of an error nobody caught: it is written to the log (until now it vanished)."""
     if exc_type is not None and issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
@@ -11998,7 +12015,7 @@ class App:
                 try:
                     s.closing()
                 except Exception:
-                    pass
+                    note_error("black window closed: saving the lecture")
         _remove_quietly(APP_FILE)
         MIRROR.close(2)   # (Windows gives a closing black window about 5 seconds for all of this)
 
@@ -13842,14 +13859,15 @@ def on_window_close(fn):
                 try:
                     fn()
                 except Exception:
-                    pass
+                    note_error("black window closed")
             return 0  # Windows (and Ctrl+C) carry on as usual
 
         h = proto(handler)
         _CLOSE_HANDLERS.append(h)  # must stay alive
-        ctypes.windll.kernel32.SetConsoleCtrlHandler(h, True)
+        if not ctypes.windll.kernel32.SetConsoleCtrlHandler(h, True):
+            raise OSError("refused")
     except Exception:
-        pass
+        note_error("closing the black window will not save first")
 
 
 # ----- a recording -----

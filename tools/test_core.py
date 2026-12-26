@@ -909,6 +909,73 @@ for _i in range(10):
 check("error log: past its limit it moves to error_log.old.txt and starts again (it never fills the disk)",
       os.path.getsize(L.ERROR_LOG) <= 400 and os.path.isfile(os.path.join(_tmpd, "error_log.old.txt")))
 L.ERROR_LOG, L.ERROR_LOG_MAX = _old_log, _old_max
+# closing the black window: what fails there is written to the log, with the type and the place in the code only
+def _closing_log(do):
+    """do() with an empty error log -> what was written to it."""
+    real, L.ERROR_LOG = L.ERROR_LOG, os.path.join(TMP, "closing_log.txt")
+    if os.path.exists(L.ERROR_LOG):
+        os.remove(L.ERROR_LOG)
+    getattr(L, "_NOTED", set()).clear()
+    try:
+        do()
+        return open(L.ERROR_LOG, encoding="utf-8").read() if os.path.exists(L.ERROR_LOG) else ""
+    finally:
+        L.ERROR_LOG = real
+
+
+def _cannot_save():
+    raise PermissionError(13, "held", os.path.join("הקורסים שלי", "קורס סודי", "הרצאה סודית.txt"))
+
+
+def _close_black(closing, times=1):
+    """App.emergency_close with a lecture whose saving is `closing` -> the steps that ran after it."""
+    a, ran = L.App(), []
+    a.session = _ty.SimpleNamespace(stop=threading.Event(), discard=False, closing=closing)
+    real = L.close_our_windows, L.short_on_quit, L.MIRROR, L._remove_quietly
+    L.close_our_windows, L.short_on_quit = lambda wait=True: None, lambda s: False
+    L.MIRROR, L._remove_quietly = _ty.SimpleNamespace(close=lambda s: ran.append("mirror")), lambda *p: ran.append("app file")
+    try:
+        for _ in range(times):
+            a.emergency_close()
+    finally:
+        L.close_our_windows, L.short_on_quit, L.MIRROR, L._remove_quietly = real
+    return ran
+
+
+def _register(fn, answer=1):
+    """on_window_close(fn), with Windows' own registration faked -> the handler Windows would call."""
+    import ctypes
+    def ask(h, on):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    name, had = os.name, {k: getattr(ctypes, k) for k in ("windll", "WINFUNCTYPE") if hasattr(ctypes, k)}
+    os.name, ctypes.windll = "nt", _ty.SimpleNamespace(kernel32=_ty.SimpleNamespace(SetConsoleCtrlHandler=ask))
+    ctypes.WINFUNCTYPE = lambda *t: (lambda f: f)
+    try:
+        L.on_window_close(fn)
+    finally:
+        os.name = name
+        for k in ("windll", "WINFUNCTYPE"):
+            setattr(ctypes, k, had[k]) if k in had else delattr(ctypes, k)
+    return L._CLOSE_HANDLERS.pop()
+
+
+_ran = []
+_lg = _closing_log(lambda: _ran.extend(_close_black(_cannot_save)))
+check("black window closed, the saving fails: the log has the type of the problem and the place", "PermissionError" in _lg and "_cannot_save:" in _lg and "emergency_close:" in _lg, _lg)
+check("black window closed, the saving fails: no name of a lecture, a course or a file in the log", _lg and not any(w in _lg for w in ("סודי", ".txt", "הקורסים שלי", "held")), _lg)
+check("black window closed, the saving fails: the rest of the closing still runs", _ran == ["app file", "mirror"], _ran)
+_lg = _closing_log(lambda: _close_black(_cannot_save, times=3))
+check("the same problem again and again is written once in a run", _lg.count("PermissionError") == 1, _lg)
+check("black window closed, all saved: nothing in the log", _closing_log(lambda: _close_black(lambda: None)) == "")
+_lg = _closing_log(lambda: _ran.append(_register(_cannot_save)(2)))
+check("black window closed, the closing itself fails: written to the log, and Windows gets its usual answer", "PermissionError" in _lg and "סודי" not in _lg and _ran[-1] == 0, (_lg, _ran[-1]))
+_lg = _closing_log(lambda: _register(lambda: None, answer=0))
+check("Windows refuses to tell Hevanti when the black window closes: written to the log", "OSError" in _lg and "on_window_close:" in _lg, _lg)
+_lg = _closing_log(lambda: _register(lambda: None, answer=AttributeError("no such call")))
+check("registering for the closing of the black window fails: written to the log", "AttributeError" in _lg and "on_window_close:" in _lg, _lg)
+check("registered as usual: nothing in the log", _closing_log(lambda: _register(lambda: None)) == "")
 check("errors nobody caught (the program or a thread) are written to the log", "install_crash_log()" in _src and "threading.excepthook" in _src)
 
 # a download keeps the name a site gives, never its kind of file
