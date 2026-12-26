@@ -6844,6 +6844,27 @@ def lecture_dir(course, name):
     return os.path.join(course_dir(course), clean_name(name, "הרצאה"))
 
 
+LEFT_OUT_NAME = "שורות שלא נכנסו לתמלול.txt"   # beside a live lecture's transcript, only when another program held it until after the end (run_live)
+TRANSCRIPT_WAIT_S = 1.6      # a held transcript, at the end: how long to wait (short: Windows gives a black window that closes about 5 seconds)
+TRANSCRIPT_TELL_S = 10       # ...during the lecture: the student is told after this long
+
+
+def append_whole(path, lines):
+    """Add lines to a text file, all of them or none: when it fails half way (a full disk), the half line is taken off, so trying again does not double it.
+    A character that cannot be written (half an emoji in a title that was cut) becomes "?": it must not stop the lines after it."""
+    size = os.path.getsize(path) if os.path.isfile(path) else 0
+    try:
+        with open(path, "a", encoding="utf-8", errors="replace") as f:
+            f.write("".join(x + "\n" for x in lines))
+    except OSError:
+        try:
+            if os.path.getsize(path) > size:
+                os.truncate(path, size)
+        except OSError:
+            pass
+        raise
+
+
 def lecture_txt(d):
     return os.path.join(d, os.path.basename(d) + ".txt")
 
@@ -14406,17 +14427,63 @@ def run_live(sess, lang, course=""):
                        f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
             now_file.add(t, text)
 
+    unwritten = []   # lines another program's hold on the transcript keeps waiting (OneDrive, an antivirus, Word), in order
+    held = {"since": None, "tried": 0.0, "told": False, "error": None}
+
     def write_line(line):
+        """Add a line to the transcript. It never fails: while the file is held the line waits (the loop tries again), and the lecture goes on.
+        (Until 26.12.2026 about 3 seconds lost a line, and 5 seconds ended the lecture.)"""
         with write_lock:
-            for attempt in range(5):   # (an antivirus or OneDrive may hold the file for a moment: tried again, a line is not lost for that)
-                try:
-                    with open(path, "a", encoding="utf-8") as f:
-                        f.write(line + "\n")
-                    return
-                except OSError:
-                    if attempt == 4:
-                        raise
-                    time.sleep(0.4)
+            unwritten.append(line)
+        write_waiting()
+
+    def write_waiting():
+        """Write the lines that wait. False: the file is still held."""
+        tell = None
+        with write_lock:
+            if not unwritten:
+                return True
+            now = held["tried"] = time.monotonic()
+            try:
+                append_whole(path, unwritten)
+                unwritten.clear()
+                held.update(since=None, told=False)
+                return True
+            except OSError as ex:
+                held["error"] = ex
+                if held["since"] is None:
+                    held["since"] = now
+                elif not held["told"] and now - held["since"] >= TRANSCRIPT_TELL_S:
+                    held["told"], tell = True, ex
+                    note_error("live: the transcript is held")
+        if tell is not None:
+            log(("קובץ התמלול תפוס בתוכנה אחרת, למשל Word. כדאי לסגור אותו שם." if isinstance(tell, PermissionError)
+                 else "אי אפשר לכתוב עכשיו לקובץ התמלול. כדאי לבדוק שיש מקום פנוי בדיסק.")
+                + " ההרצאה ממשיכה, ומה שנאמר ייכתב בו ברגע שיהיה אפשר.")
+        return False
+
+    def wait_to_write():
+        """At the end: wait a moment for a held transcript. False: it is still held."""
+        until = time.monotonic() + TRANSCRIPT_WAIT_S
+        while not write_waiting():
+            if time.monotonic() >= until:
+                return False
+            time.sleep(0.2)
+        return True
+
+    def write_beside():
+        """The transcript is held even at the end: what is missing from it goes to a file of its own beside it."""
+        if wait_to_write():
+            return
+        with write_lock:
+            try:
+                append_whole(os.path.join(os.path.dirname(path), LEFT_OUT_NAME), unwritten)
+                unwritten.clear()
+                note_error("live: the transcript is held at the end", held["error"])
+                log(f"קובץ התמלול עדיין תפוס. מה שלא נכנס אליו נשמר לידו, בתיקיית ההרצאה, בקובץ \"{LEFT_OUT_NAME}\".")
+            except OSError:
+                save_error("live: the end of the transcript")
+                log("לא הצלחתי לשמור את סוף התמלול: אי אפשר לכתוב לתיקיית ההרצאה.")
 
     lang_he = 'אנגלית' if LANG == 'en' else 'עברית'
     if yt and os.path.isfile(path):
@@ -14516,11 +14583,13 @@ def run_live(sess, lang, course=""):
                 APP.lib_rev += 1
             return
         if yt:
+            write_beside()
             save_yt_state(ldir, cover, yt_place(clock), seen)
             tidy_yt_transcript(path)
         else:
             flush_marks()
             write_line(f"# סוף: {datetime.datetime.now():%H:%M}")
+            write_beside()
         now_file.finish(transcript_rel)
     sess.closing = closing
     if yt:
@@ -14891,6 +14960,8 @@ def run_live(sess, lang, course=""):
 
     try:
         while not sess.stop.is_set():
+            if unwritten and time.monotonic() - held["tried"] >= 0.5:
+                write_waiting()
             if pending_marks and not yt:   # nothing transcribed for a while (silence): a ★ waits at most MARK_HOLD_S
                 flush_marks(time.time() - MARK_HOLD_S)
             if not yt:   # nothing has happened for a quarter of an hour: the floating window and the live screen ask whether to stop
@@ -15035,6 +15106,8 @@ def run_live(sess, lang, course=""):
             step("הצילומים הסתיימו")
         if getattr(sess, "hotkey", None) is not None:
             sess.hotkey.stop()
+        if not sess.discard:
+            wait_to_write()   # (closing() waits again: a stop has more time than a black window that closes)
         closing()
         step("סוף התמלול נכתב")
         if sess.pending_course and sess.pending_course != course and os.path.isdir(ldir):   # the student chose another course while it recorded

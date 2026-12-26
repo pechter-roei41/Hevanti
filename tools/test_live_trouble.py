@@ -222,6 +222,114 @@ L.open = hold_open
 s, live, sp, tr = lecture("קובץ תפוס", [talk(4)], Whisper(on_call=lambda n: held.update(left=3) if n == 2 else None))
 check("the transcript is held for a second: the line is written after it, none is lost and none is written twice",
       held["tries"] == 3 and words(tr) == [f"שורה {i}" for i in range(1, len(words(tr)) + 1)] and len(words(tr)) >= 4 and not notes(tr) and ended(tr), (held, tr))
+
+# ...or for longer: Word, a backup. Until 26.12.2026 about 3 seconds lost a line, and 5 seconds ended the whole lecture
+LEFT_OUT, TOLD = "שורות שלא נכנסו לתמלול.txt", "קובץ התמלול תפוס"
+hold = {"on": False, "until": 0.0, "half": False}
+
+
+def is_transcript(path):
+    return os.path.basename(str(path)) == os.path.basename(os.path.dirname(str(path))) + ".txt"
+
+
+class HalfWritten:
+    """A file on a full disk: a part of what is written gets in, and then it fails."""
+
+    def __init__(self, f):
+        self.f = f
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.f.close()
+
+    def write(self, text):
+        self.f.write(text[:9])
+        self.f.flush()
+        raise OSError(28, "No space left on device")
+
+
+def hold_long(path, mode="r", *a, **k):
+    if "a" in mode and is_transcript(path) and (hold["on"] or time.time() < hold["until"]):
+        if hold["half"]:
+            return HalfWritten(builtins.open(path, mode, *a, **k))
+        raise PermissionError(13, "held", path)
+    return builtins.open(path, mode, *a, **k)
+
+
+def read(path):
+    if not os.path.isfile(path):
+        return []
+    with builtins.open(path, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def in_order(lines, count):
+    return words(lines) == [f"שורה {i}" for i in range(1, count + 1)]
+
+
+L.open = hold_long
+marked = []
+
+
+def hold_and_mark(n):
+    if n == 2:
+        hold.update(until=time.time() + 5)
+    if n == 3:
+        app.session.mark_fn("חשוב")
+
+
+m = Whisper(on_call=hold_and_mark)
+s, live, sp, tr = lecture("תפוס חמש שניות", [talk(6)], m, during=lambda s, live, sp: marked.append(until(lambda: len(words(read(s.transcript))) >= 5, 9)))
+check("the transcript is held for 5 seconds: the lecture goes on, and all that was said is written, in order, once it is free", marked == [True] and not s.error and m.n >= 6
+      and in_order(tr, m.n) and ended(tr) and s.saved and "קטע לא תומלל" not in notes(tr), (marked, s.error, m.n, tr))
+check("...a ★ pressed meanwhile is written too, once", sum("[סימון: חשוב]" in x for x in tr) == 1, tr)
+check("...and for a few seconds the student is not told anything", not any(TOLD in x for x in logged), logged)
+hold.update(until=0.0, on=False)
+
+told = []
+
+
+def held_long(s, live, sp):
+    until(lambda: m.n >= 3)
+    Clock.ahead += 15   # (under the 20 seconds that mean sleep)
+    until(lambda: any(TOLD in x for x in logged), 3)
+    told.append(sum(TOLD in x for x in logged))
+    Clock.ahead += 15
+    time.sleep(1.2)
+    told.append(sum(TOLD in x for x in logged))
+
+
+m = Whisper(on_call=lambda n: hold.update(on=True) if n == 2 else None)
+s, live, sp, tr = lecture("תפוס עד הסוף", [talk(4)], m, during=held_long)
+hold.update(on=False)
+rest = read(os.path.join(os.path.dirname(s.transcript or "x"), LEFT_OUT))
+check("held for longer: the student is told once, while the lecture goes on", told == [1, 1] and not s.error and m.n >= 4, (told, s.error, m.n, logged))
+check("held until after the end: the lecture is saved, and what is missing is in a file beside the transcript", s.saved and words(tr) == ["שורה 1"]
+      and words(rest) == [f"שורה {i}" for i in range(2, m.n + 1)] and ended(rest), (s.saved, tr, rest))
+check("...the student is told its name, and the error is logged", any(LEFT_OUT in x for x in logged) and "held at the end" in errors() and "שורה" not in errors(), (logged[-6:], errors()[-300:]))
+
+m = Whisper(on_call=lambda n: hold.update(on=True) if n == 2 else None)
+s, live, sp, tr = lecture("משתחרר בסוף", [talk(3)], m, during=lambda s, live, sp: (until(lambda: m.n >= 3), threading.Timer(2.5, lambda: hold.update(on=False)).start()))
+check("free again while the lecture is being saved: everything is in the transcript, and no other file is left", in_order(tr, m.n) and ended(tr) and s.saved
+      and not os.path.exists(os.path.join(os.path.dirname(s.transcript), LEFT_OUT)), (m.n, tr))
+hold.update(on=False)
+
+m = Whisper(on_call=lambda n: hold.update(until=time.time() + 1.5, half=True) if n == 2 else None)
+s, live, sp, tr = lecture("דיסק מלא", [talk(4)], m, during=lambda s, live, sp: until(lambda: len(words(read(s.transcript))) >= 4, 5))
+hold.update(until=0.0, half=False)
+check("a full disk for a moment: no half lines are left in the transcript", in_order(tr, m.n) and ended(tr) and all(x[:1] == "#" or (x[0] == "[" and x.count("[") == 1) for x in tr) and len(tr) == m.n + 2, tr)
+
+m = Whisper(on_call=lambda n: app.session.mark_fn("\ud83d") if n == 1 else None)   # (half an emoji, as in a title that was cut)
+s, live, sp, tr = lecture("תו שבור", [talk(4)], m)
+check("a character that cannot be written: the lecture goes on, and nothing else is lost", not s.error and in_order(tr, m.n) and m.n >= 4 and ended(tr) and s.saved, (s.error, m.n, tr))
+
+m = Whisper(on_call=lambda n: hold.update(on=True) if n == 2 else None)
+s, live, sp, tr = lecture("נמחקת", [talk(3)], m, stop={"discard": True})
+hold.update(on=False)
+check("held, and the student chose to delete the lecture: nothing of it is left", not s.saved and not s.error
+      and not [x for x in os.listdir(L.course_dir("נמחקת")) if os.path.isdir(os.path.join(L.course_dir("נמחקת"), x))], (s.saved, s.error, os.listdir(L.course_dir("נמחקת"))))
 del L.open
 
 # ------------------------------------------------------------------------------- 3. other speakers, sleep, no sound
