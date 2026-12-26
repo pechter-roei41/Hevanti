@@ -8,6 +8,13 @@ Open-source (MIT) lecture companion for Israeli university students, Windows onl
 
 ## Releasing a version
 
+Once everything for the release is merged, and before the version number changes:
+
+1. **Wording:** go over the Hebrew texts changed since the last release (app, in-app guide, small windows, messages from `live_transcribe.py`, `System/VERSION.txt`, site) with the humanizing skill (`hebrew-writer`), by the grammar rules in `DESIGN.md`.
+2. **Design:** go over the screens changed since the last release with the design skill (`impeccable`), light and dark, by `DESIGN.md`.
+
+Both come before the tests and the real-lecture checklist, because they change the app.
+
 The version number is in several places; change them together:
 1. `VERSION` and `VERSION_DATE` in `System/Program/live_transcribe.py` (the update check compares against the latest GitHub release, so never go below the current number).
 2. `installer/hevanti.iss` (the comment line and `AppVersion`).
