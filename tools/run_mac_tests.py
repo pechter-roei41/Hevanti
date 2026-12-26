@@ -20,7 +20,8 @@ import list_tests  # noqa: E402
 SHARED = {**dict.fromkeys(("test_ai_flow", "test_gemini", "test_gemini_limits", "test_quota"), NO_KEYCHAIN),
           "test_model_pins": "a Mac pins other model files (test_mac checks them)",
           "test_youtube_rect": "a Mac works in points, and has no guess when the window is not found",
-          "test_hotkeys": "a Mac registers the same keys another way, and names them Control and Option"}
+          "test_hotkeys": "a Mac registers the same keys another way, and names them Control and Option",
+          "test_marks": "it looks for the name of Windows' shortcut"}
 ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
 
 
