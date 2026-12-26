@@ -6850,10 +6850,11 @@ TRANSCRIPT_TELL_S = 10       # ...during the lecture: the student is told after 
 
 
 def append_whole(path, lines):
-    """Add lines to a text file, all of them or none: when it fails half way (a full disk), the half line is taken off, so trying again does not double it."""
+    """Add lines to a text file, all of them or none: when it fails half way (a full disk), the half line is taken off, so trying again does not double it.
+    A character that cannot be written (half an emoji in a title that was cut) becomes "?": it must not stop the lines after it."""
     size = os.path.getsize(path) if os.path.isfile(path) else 0
     try:
-        with open(path, "a", encoding="utf-8") as f:
+        with open(path, "a", encoding="utf-8", errors="replace") as f:
             f.write("".join(x + "\n" for x in lines))
     except OSError:
         try:

@@ -321,6 +321,10 @@ s, live, sp, tr = lecture("דיסק מלא", [talk(4)], m, during=lambda s, live
 hold.update(until=0.0, half=False)
 check("a full disk for a moment: no half lines are left in the transcript", in_order(tr, m.n) and ended(tr) and all(x[:1] == "#" or (x[0] == "[" and x.count("[") == 1) for x in tr) and len(tr) == m.n + 2, tr)
 
+m = Whisper(on_call=lambda n: app.session.mark_fn("\ud83d") if n == 1 else None)   # (half an emoji, as in a title that was cut)
+s, live, sp, tr = lecture("תו שבור", [talk(4)], m)
+check("a character that cannot be written: the lecture goes on, and nothing else is lost", not s.error and in_order(tr, m.n) and m.n >= 4 and ended(tr) and s.saved, (s.error, m.n, tr))
+
 m = Whisper(on_call=lambda n: hold.update(on=True) if n == 2 else None)
 s, live, sp, tr = lecture("נמחקת", [talk(3)], m, stop={"discard": True})
 hold.update(on=False)
