@@ -6055,17 +6055,29 @@ def read_yt_lecture(ldir):
     return lines, shots, cov, pos, title, seen
 
 
+def yt_place(clock):
+    """Where the video goes on from the next time. One left in its last 10 seconds (as resume() in player.html) starts over: opened at its end,
+    nothing would play."""
+    pos = clock.now()[0]
+    return 0.0 if clock.duration and pos >= clock.duration - 10 else pos
+
+
 def save_yt_state(ldir, cov, pos, seen=None):
+    """A temporary file, then one replace: Windows does not open a hidden file for writing, so writing over it failed in silence and only the
+    first save was kept (26.12.2026)."""
     path = os.path.join(ldir, YT_STATE)
+    tmp = path + ".tmp"
     try:
-        if os.path.exists(path):
-            os.chmod(path, 0o666)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"covered": [[round(a, 1), round(b, 1)] for a, b in cov.spans], "pos": round(pos, 1),
                        "seen": [[round(a, 1), round(b, 1)] for a, b in (seen.spans if seen else [])]}, f)
+        if os.path.exists(path):
+            os.chmod(path, 0o666)   # (a read-only file, from a backup, cannot be replaced)
+        os.replace(tmp, path)
         hide_file(path)
     except OSError:
-        pass
+        save_error("save youtube place")   # (the place kept before stays; the next save tries again)
+        _remove_quietly(tmp)
 
 
 def tidy_yt_transcript(path):
@@ -14243,7 +14255,7 @@ def run_live(sess, lang, course=""):
                 APP.lib_rev += 1
             return
         if yt:
-            save_yt_state(ldir, cover, clock.now()[0], seen)
+            save_yt_state(ldir, cover, yt_place(clock), seen)
             tidy_yt_transcript(path)
         else:
             flush_marks()
@@ -14351,7 +14363,7 @@ def run_live(sess, lang, course=""):
             now_file.add(a, text)
             if time.time() - saved_at[0] > 30:
                 saved_at[0] = time.time()
-                save_yt_state(ldir, cover, clock.now()[0], seen)
+                save_yt_state(ldir, cover, yt_place(clock), seen)
             return
         flush_marks(line_t)   # a ★ pressed before this line began goes above it
         state["prev_text"] = (state["prev_text"] + " " + text)[-400:]

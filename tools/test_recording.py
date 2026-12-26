@@ -364,6 +364,54 @@ check("...(4 s of reports, past the silent limit: still open)", not s6.done, s6.
 app.stop_session()
 wait(lambda: s6.done, 15)
 
+# a YouTube lecture: which parts are done and where you stopped are kept again and again while it plays, not only the first time
+# (26.12.2026: the file is hidden, and Windows does not open a hidden file for writing, so every save after the first one failed in silence)
+yt_dir = os.path.join(L.LIB_DIR, C, "סרטון")
+os.makedirs(yt_dir)
+for sec in (30, 60, 900):
+    L.save_yt_state(yt_dir, L.Coverage([[0, sec]]), sec, L.Coverage([[0, sec + 5]]))
+_, _, y_cov, y_pos, _, y_seen = L.read_yt_lecture(yt_dir)
+check("YouTube: the place kept last is the one the video goes on from", y_pos == 900, y_pos)
+check("...with the parts already transcribed and the parts already looked at", y_cov.spans == [(0.0, 900.0)] and y_seen.spans == [(0.0, 905.0)],
+      (y_cov.spans, y_seen.spans))
+if os.name == "nt":
+    import ctypes
+    check("...and the file stays hidden", ctypes.windll.kernel32.GetFileAttributesW(os.path.join(yt_dir, L.YT_STATE)) & 0x2)
+
+# a save that fails (another program holds the file): what was kept before stays whole, nothing is left behind, and the log says so
+logged, real_replace, real_log = [], L.os.replace, L.append_error_log
+
+
+def held(*a):
+    raise PermissionError(13, "held")
+
+
+L.os.replace, L.append_error_log = held, logged.append
+try:
+    L.save_yt_state(yt_dir, L.Coverage([[0, 1000]]), 1000)
+finally:
+    L.os.replace, L.append_error_log = real_replace, real_log
+check("YouTube: a save that fails leaves the place kept before", L.read_yt_lecture(yt_dir)[3] == 900, L.read_yt_lecture(yt_dir)[3])
+check("...and no half-written file", os.listdir(yt_dir) == [L.YT_STATE], os.listdir(yt_dir))
+check("...and it is written in the error log", len(logged) == 1 and "PermissionError" in logged[0], logged)
+
+# a library copied back from a backup can come with read-only files
+os.chmod(os.path.join(yt_dir, L.YT_STATE), 0o444)
+L.save_yt_state(yt_dir, L.Coverage([[0, 1200]]), 1200)
+check("YouTube: the place is kept over a read-only file too", L.read_yt_lecture(yt_dir)[3] == 1200, L.read_yt_lecture(yt_dir)[3])
+
+
+# a video watched to its end starts from the beginning the next time, not at its last second (the same 10 seconds as the player of recordings)
+def place_at(pos, duration):
+    ck = L.YtClock()
+    ck.set({"pos": pos, "playing": False, "duration": duration})
+    return L.yt_place(ck)
+
+
+check("YouTube: a video left in the middle goes on from there", place_at(900, 2400) == 900, place_at(900, 2400))
+check("...one left at its end starts over", (place_at(2400, 2400), place_at(2392, 2400)) == (0.0, 0.0), (place_at(2400, 2400), place_at(2392, 2400)))
+check("...and a length that is not known changes nothing", place_at(900, 0) == 900, place_at(900, 0))
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()
 os._exit(1 if fails else 0)
