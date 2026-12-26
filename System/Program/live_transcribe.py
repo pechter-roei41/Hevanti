@@ -6056,16 +6056,19 @@ def read_yt_lecture(ldir):
 
 
 def save_yt_state(ldir, cov, pos, seen=None):
+    """A temporary file, then one replace: Windows does not open a hidden file for writing, so writing over it failed in silence and only the
+    first save was kept (26.12.2026)."""
     path = os.path.join(ldir, YT_STATE)
+    tmp = path + ".tmp"
     try:
-        if os.path.exists(path):
-            os.chmod(path, 0o666)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"covered": [[round(a, 1), round(b, 1)] for a, b in cov.spans], "pos": round(pos, 1),
                        "seen": [[round(a, 1), round(b, 1)] for a, b in (seen.spans if seen else [])]}, f)
+        os.replace(tmp, path)
         hide_file(path)
     except OSError:
-        pass
+        save_error("save youtube place")   # (the place kept before stays; the next save tries again)
+        _remove_quietly(tmp)
 
 
 def tidy_yt_transcript(path):
