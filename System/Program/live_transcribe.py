@@ -7113,7 +7113,7 @@ SYLLABUS_NAME = "סילבוס.txt"
 SYLLABUS_ORIG = "סילבוס (המקור)"
 SYLLABUS_EXTS = (".pdf", ".docx", ".txt", ".md")
 SYLLABUS_MAX = 15 << 20
-DROP_WAIT_S = 10   # how long a refused request may stop sending before it is answered anyway (_drop_body)
+DROP_WAIT_S = 5   # how long a refused request may stop sending before its connection is closed (_refuse_body)
 SYLLABUS_PROMPT = (
     "זה הסילבוס (תכנית הקורס) של קורס אוניברסיטאי. החזר JSON בלבד, בלי טקסט נוסף, במבנה:\n"
     '{"summary": "...", "terms": ["..."]}\n'
@@ -12929,25 +12929,23 @@ def _app_handler():
             n = max(0, min(int(self.headers.get("Content-Length") or 0), limit))   # (a negative length read until the connection closed)
             return self.rfile.read(n) if n else b""
 
-        def _drop_body(self):
-            """Reads what is still being sent and throws it away, before a refusal: closing with unread data made Windows cut the connection
-            (10053), and the explanation was lost. The connection is not reused: a sender that stops for DROP_WAIT_S is answered as it is."""
+        def _refuse_body(self, error, code=413):
+            """A refusal of a request that is still being sent: the answer goes at once, then the rest is read and thrown away. Closing with
+            unread data made Windows cut the connection (10053), and the explanation was lost. A sender that stops for DROP_WAIT_S is let go."""
             self.close_connection = True
-            try:
-                self.connection.settimeout(DROP_WAIT_S)
-                left = int(self.headers.get("Content-Length") or 0)
-                while left > 0:
-                    buf = self.rfile.read1(min(1 << 20, left))   # (read1: each wait is one piece, not the whole of it)
-                    if not buf:
-                        break
-                    left -= len(buf)
-            except (ValueError, OSError):
-                pass
+            self._send(code, json.dumps({"ok": False, "error": error}, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8", {"Connection": "close"})
+            self.connection.settimeout(DROP_WAIT_S)
+            left = int(self.headers.get("Content-Length") or 0)
+            while left > 0:
+                buf = self.rfile.read1(min(1 << 20, left))   # (read1: each wait is one piece, not the whole of it; a timeout is an OSError: do_POST)
+                if not buf:
+                    break
+                left -= len(buf)
 
         def _body_json(self, limit=65536):
             try:
                 if int(self.headers.get("Content-Length") or 0) > limit:
-                    self._drop_body()
                     return {"_too_big": True}   # (the command says so, instead of "unknown command")
                 d = json.loads(self._body(limit).decode("utf-8") or "{}")
                 return d if isinstance(d, dict) else {}
@@ -13104,11 +13102,9 @@ def _app_handler():
                     c = clean_name(q.get("c", [""])[0])
                     size = int(self.headers.get("Content-Length") or 0)
                     if not c or not os.path.isdir(course_dir(c)):
-                        self._drop_body()
-                        return self._json({"ok": False, "error": "הקורס לא נמצא."}, 404)
+                        return self._refuse_body("הקורס לא נמצא.", 404)
                     if size > SYLLABUS_MAX:
-                        self._drop_body()
-                        return self._json({"ok": False, "error": "הקובץ גדול מדי (עד 15MB)."}, 413)
+                        return self._refuse_body("הקובץ גדול מדי (עד 15MB).")
                     data = self._body(SYLLABUS_MAX)
                     out = import_syllabus(c, q.get("name", [""])[0], data)
                     if out.get("ok"):
@@ -13118,11 +13114,11 @@ def _app_handler():
                 if p == "/api/ask":   # the built-in tutor (a whole lecture can be sent with a task: a bigger body)
                     d = self._body_json(limit=8 << 20)
                     if d.get("_too_big"):   # (not an empty question: say it)
-                        return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר."}, 413)
+                        return self._refuse_body("הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר.")
                     return self._ask(d)
                 d = self._body_json()  # always read it: the connection is reused
                 if d.get("_too_big"):
-                    return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-64KB). קצרו את הטקסט ונסו שוב."}, 413)
+                    return self._refuse_body("הבקשה גדולה מדי (יותר מ-64KB). קצרו את הטקסט ונסו שוב.")
                 if p == "/api/place":
                     rec, live = APP.rec, APP.live
                     if d.get("yt") and live is not None and getattr(live, "clock", None) is not None:

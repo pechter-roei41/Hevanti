@@ -76,12 +76,18 @@ try:
     L.DROP_WAIT_S, keep = 0.5, getattr(L, "DROP_WAIT_S", None)
     with socket.create_connection(("127.0.0.1", port), timeout=10) as c:   # (says 70000, sends 10 and stops)
         c.sendall(b"POST /api/cmd HTTP/1.1\r\nHost: 127.0.0.1\r\nX-BZM: 1\r\nContent-Length: 70000\r\n\r\n" + b"x" * 10)
+        first = b""
         try:
-            first = c.recv(100)
+            while True:   # (until the server closes: b"")
+                part = c.recv(4096)
+                if not part:
+                    break
+                first += part
+            closed = True
         except OSError as e:
-            first = repr(e).encode()
+            closed = isinstance(e, ConnectionError)
     L.DROP_WAIT_S = keep
-    check("a sender that stops in the middle is answered too, and does not hold the server", b" 413 " in first, first)
+    check("a sender that stops in the middle is answered too, and does not hold the server", b" 413 " in first and closed, (first, closed))
     q = urllib.request.Request(base + "/api/ask", b"x" * ((8 << 20) + 10), {"X-BZM": "1", "Content-Type": "application/json"}, method="POST")
     try:
         urllib.request.urlopen(q, timeout=20)
