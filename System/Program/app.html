@@ -1792,7 +1792,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#capMo
 async function delShots(payload, what) {
   if (!(await confirmBox("למחוק " + what + "?", "התמונות נמחקות לצמיתות, לא לסל המחזור, יחד עם הטקסט שנקרא מהן. התמלול נשאר. אם התיקייה מסונכרנת ל-OneDrive, עותק יכול להישאר בסל המחזור של OneDrive עד 30 יום.", "מחיקה"))) return null;
   let r; try { r = await api("/api/cmd", payload); } catch (e) { r = {ok: false}; }
-  toast(r.ok ? (r.deleted === 1 ? "נמחק צילום אחד." : "נמחקו " + heN(r.deleted, "", "שני צילומים", "צילומים", "0 צילומים") + ".") : (r.error || "לא הצלחתי למחוק."));
+  toast(r.ok ? (r.deleted === 1 ? "נמחק צילום אחד." : "נמחקו " + heN(r.deleted, "", "שני צילומים", "צילומים", "0 צילומים") + ".")
+    + (r.held ? " " + nShot(r.held) + (r.held === 1 ? " לא נמחק, אולי הוא פתוח" : " לא נמחקו, אולי הם פתוחים") + " בתוכנה אחרת. סגרו אותה ונסו שוב." : "") : (r.error || "לא הצלחתי למחוק."));
   return r;
 }
 function refreshShotImgs() {
