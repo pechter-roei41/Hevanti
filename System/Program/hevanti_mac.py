@@ -676,6 +676,19 @@ def _open_outside(url):
         AppKit.NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(str(url)))
 
 
+def _reply(block, value):
+    """Answer WebKit's question (a "block"). PyObjC does not know the form of this one when it reaches a class of ours ("cannot call block without
+    a signature"), so its function is called directly: it is the third word of every block. value: a number, or an object (None: nothing)."""
+    import ctypes
+    import objc
+    at = objc.pyobjc_id(block)
+    fn = ctypes.cast(at + 16, ctypes.POINTER(ctypes.c_void_p))[0]
+    if isinstance(value, int):
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_long)(fn)(at, value)
+    else:
+        ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p)(fn)(at, None if value is None else objc.pyobjc_id(value))
+
+
 def _classes():
     """The Mac classes behind the windows (made once: a name can be registered only once in a process)."""
     if UI["classes"]:
@@ -700,9 +713,9 @@ def _classes():
             url, frame = str(action.request().URL().absoluteString()), action.targetFrame()
             if frame is not None and frame.isMainFrame() and not own_page(url) and not url.startswith("about:"):
                 _open_outside(url)
-                answer(WebKit.WKNavigationActionPolicyCancel)
+                _reply(answer, int(WebKit.WKNavigationActionPolicyCancel))
             else:
-                answer(WebKit.WKNavigationActionPolicyAllow)
+                _reply(answer, int(WebKit.WKNavigationActionPolicyAllow))
 
         def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _web, _conf, action, _features):
             url = str(action.request().URL().absoluteString())   # (a link to a new window)
@@ -712,10 +725,10 @@ def _classes():
                 _open_outside(url)
             return None
 
-        def webView_runOpenPanelWithParameters_initiatedByFrame_completionHandler_(self, web, params, _frame, answer):
+        def webView_runOpenPanelWithParameters_initiatedByFrame_completionHandler_(self, _web, params, _frame, answer):
             panel = AppKit.NSOpenPanel.openPanel()
             panel.setAllowsMultipleSelection_(params.allowsMultipleSelection())
-            panel.beginSheetModalForWindow_completionHandler_(web.window(), lambda r: answer(panel.URLs() if r == AppKit.NSModalResponseOK else None))
+            _reply(answer, panel.URLs() if panel.runModal() == AppKit.NSModalResponseOK else None)
 
         def webViewWebContentProcessDidTerminate_(self, web):
             web.reload()
