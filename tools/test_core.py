@@ -1257,6 +1257,102 @@ check("backup: one ZIP with the lecture, the Q&A and the state, without temp fil
       _bk.get("ok") and any(n.endswith("שאלות ותשובות.md") for n in _names) and any(n.endswith("הרצאה 1.txt") for n in _names)
       and not any(n.endswith(".tmp") or n.endswith(".mp4") for n in _names) and not os.path.exists(_bk.get("path", "") + ".part"), (_bk, _names))
 check("backup does not change the library", os.path.isfile(L.lecture_txt(_d5)) and os.path.isfile(os.path.join(_d5, "x.tmp")))
+# a file another program holds, or that breaks off while it is read: in the backup whole or not at all, and never "saved" without a word
+import builtins as _bi, errno as _errno_b, io as _io
+_bk_lib = os.path.join(TMP, "bklib")
+_bk_dir = os.path.join(_bk_lib, "קורס סודי", "הרצאה סודית")
+os.makedirs(_bk_dir)
+_bk_body = {n: os.urandom(3 << 20) if n == "b.png" else n.encode() * 9 for n in ("a.txt", "b.png", "c.txt")}
+for _n, _b in _bk_body.items():
+    with open(os.path.join(_bk_dir, _n), "wb") as _f:
+        _f.write(_b)
+
+
+class _BreaksOff(_io.FileIO):
+    """A file that can be opened, and whose reading fails after the first part (a part of it is locked)."""
+    n = 0
+
+    def _next(self):
+        self.n += 1
+        if self.n > 1:
+            raise PermissionError(13, "locked part")
+
+    def read(self, size=-1):
+        self._next()
+        return super().read(size if size and size > 0 else 1 << 20)
+
+    def readinto(self, b):
+        self._next()
+        return super().readinto(b)
+
+
+class _FullOnce(_io.FileIO):
+    """The disk has no room for one write, and has room again after it."""
+    full = [False]
+
+    def write(self, b):
+        if len(b) > 1000 and not self.full[0]:
+            self.full[0] = True
+            raise OSError(_errno_b.ENOSPC, "No space left on device")
+        return super().write(b)
+
+
+def _backup_with(tag, held=(), times=99, breaks=(), gone=(), full=False):
+    """backup_library over _bk_lib while some files are held -> (its answer, {name: content} in the ZIP, files left, the log)."""
+    real, real_io, left, out = _bi.open, _io.open, {n: times for n in held}, os.path.join(TMP, "bk-" + tag)
+
+    def fake(f, mode="r", *a, **k):
+        n = os.path.basename(str(f))
+        if str(f).startswith(_bk_lib) and "r" in mode:
+            if n in gone:
+                raise FileNotFoundError(2, "gone")
+            if left.get(n, 0) > 0:
+                left[n] -= 1
+                raise PermissionError(13, "held", str(f))
+            if n in breaks:
+                return _BreaksOff(f)
+        return real(f, mode, *a, **k)
+
+    def fake_io(f, mode="r", *a, **k):
+        return _FullOnce(f, "w+") if full and str(f).endswith(".part") else real_io(f, mode, *a, **k)
+    log, lib, sleep, logger = [], L.LIB_DIR, L.time.sleep, L.append_error_log
+    L.LIB_DIR, L.time.sleep, L.append_error_log = _bk_lib, lambda s: None, log.append
+    _bi.open, _io.open = fake, fake_io
+    try:
+        with _disk.free_space(_disk.ROOMY):
+            r = L.backup_library(out)
+    finally:
+        _bi.open, _io.open = real, real_io
+        L.LIB_DIR, L.time.sleep, L.append_error_log = lib, sleep, logger
+    got = {}
+    if r.get("ok"):
+        with _zf.ZipFile(r["path"]) as z:
+            got = {"damaged": b""} if z.testzip() else {os.path.basename(n): z.read(n) for n in z.namelist()}
+    return r, got, os.listdir(out) if os.path.isdir(out) else [], "".join(log)
+
+
+def _bk_say(x):
+    return x[0], {n: len(b) for n, b in x[1].items()}, x[2], x[3][-300:]
+
+
+_x = _backup_with("whole")
+check("backup: nothing held, every file is in it and none is reported missing", _x[0]["ok"] and _x[1] == _bk_body and _x[0].get("skipped") == 0 and _x[3] == "", _bk_say(_x))
+_x = _backup_with("moment", held=["a.txt", "b.png"], times=2)
+check("backup: files held for a moment are tried again and are in it", _x[0]["ok"] and _x[1] == _bk_body and _x[0].get("skipped") == 0, _bk_say(_x))
+_x = _backup_with("held", held=["b.png"])
+check("backup: a file that stays held is reported missing, and the others are saved", _x[0]["ok"] and _x[0].get("skipped") == 1 and _x[0]["files"] == 2
+      and _x[1] == {n: b for n, b in _bk_body.items() if n != "b.png"}, _bk_say(_x))
+check("backup: the log says how many files are missing and why, with no name of a file, a lecture or a course",
+      "PermissionError" in _x[3] and "1" in _x[3] and not any(w in _x[3] for w in ("b.png", "סודי")), _x[3])
+_x = _backup_with("breaks", breaks=["b.png"])
+check("backup: a file whose reading breaks off is not in it cut, and is reported missing", _x[0]["ok"] and _x[0].get("skipped") == 1 and _x[0]["files"] == 2
+      and _x[1] == {n: b for n, b in _bk_body.items() if n != "b.png"}, _bk_say(_x))
+_x = _backup_with("all", held=list(_bk_body))
+check("backup: no file could be read, so it says it failed and leaves no ZIP", _x[0]["ok"] is False and "אי אפשר לקרוא את הקבצים" in _x[0].get("error", "") and _x[2] == [], _bk_say(_x))
+_x = _backup_with("gone", gone=["a.txt"])
+check("backup: a file deleted while it runs is not called missing", _x[0]["ok"] and _x[0].get("skipped") == 0 and _x[0]["files"] == 2, _bk_say(_x))
+_x = _backup_with("full", full=True)
+check("backup: the disk fills on the way, so it says it failed and leaves no ZIP", _x[0]["ok"] is False and "הדיסק התמלא" in _x[0].get("error", "") and _x[2] == [], _bk_say(_x))
 _pg = open(os.path.join(L.SCRIPT_DIR, "app.html"), encoding="utf-8").read()
 check("the page has the backup button and warns that a downloaded recording is deleted for good", 'id="libBackup"' in _pg and "נמחקת, לצמיתות" in _pg and "backup_status" in _pg)
 
