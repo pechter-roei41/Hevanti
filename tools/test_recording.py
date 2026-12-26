@@ -5,8 +5,10 @@ no call, that the lines come out in order with the right times, what the player 
 the AI is told about where you are, that a finished recording is not transcribed twice, and - with a browser, when there
 is one - that the player page shows it. Needs PyAV and faster-whisper (the way recordings are read); about 25 seconds:
   python3 tools/test_recording.py"""
+import builtins
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -364,6 +366,182 @@ check("...(4 s of reports, past the silent limit: still open)", not s6.done, s6.
 app.stop_session()
 wait(lambda: s6.done, 15)
 
+# ------------------------------------------------------- a recording half transcribed, whose progress file another program holds (an antivirus, OneDrive)
+# (26.12.2026: a file that could not be read was taken for "no progress": everything was transcribed again, over what was there)
+OLD = "משפט מהפעם הקודמת"
+
+
+def half_done(name):
+    """A recording with its first block transcribed and the place at 5 s, as the last run left it. -> (the file, its Recording)."""
+    f = os.path.join(vids, name + ".wav")
+    shutil.copyfile(wav, f)
+    r = L.Recording(L.Media(f, title=name), DURATION, C)
+    r.blocks, r.done, r.says, r.pos, r.changed = L.make_blocks(len(clip), 12), {0}, {0: [(1.0, OLD)]}, 5.0, True
+    r.save(force=True)
+    return f, r
+
+
+def reopen(f, r, tries):
+    """Open it again while its progress cannot be read for the first `tries` tries, let it finish, stop. -> (the Recording, its lines)."""
+    left = [tries]
+
+    def held_open(path, mode="r", *a, **k):
+        if "r" in mode and str(path) == r.cache_path and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "held")
+        return builtins.open(path, mode, *a, **k)
+
+    L.open = held_open
+    try:
+        ses = app.start("rec", "he", L.run_recording, f, "he", C, title=r.stem, course=C)
+        wait(lambda: app.rec is not None and ses.ready, 20)
+        got = app.rec
+        wait(lambda: got.complete() and got.phase == "done", 60)
+        app.stop_session()
+        wait(lambda: ses.done, 15)
+    finally:
+        del L.open
+    return got, [v for _, k, v in got.items() if k == "say"]
+
+
+f, r = half_done("תפוסה לרגע")
+got, said = reopen(f, r, 2)
+check("the progress is held for a moment: the recording goes on from it", OLD in said and got.resume_at == 5.0, (said, got.resume_at))
+f, r = half_done("תפוסה עד שהמודל נטען")
+got, said = reopen(f, r, 5)
+check("...held until the model is loaded: goes on from it too", OLD in said and got.resume_at == 5.0, (said, got.resume_at))
+f, r = half_done("תפוסה כל הזמן")
+got, said = reopen(f, r, 999)
+kept_old = []
+for n in os.listdir(r.dir):
+    if os.path.isfile(os.path.join(r.dir, n)):
+        with open(os.path.join(r.dir, n), encoding="utf-8") as fh:
+            kept_old.append((n, OLD in fh.read()))
+check("...never readable: transcribed again, and what was there is put aside, not written over", got.complete() and L.transcript_done(r.out_path)
+      and any(x for _, x in kept_old), kept_old)
+
+# a finished transcript whose progress file is held: the transcript is read, and stays where it is
+with open(r.out_path, encoding="utf-8") as fh:
+    finished = fh.read()
+r3 = L.Recording(r.media, DURATION, C)
+
+
+def no_state(path, mode="r", *a, **k):
+    if "r" in mode and str(path) == r.cache_path:
+        raise PermissionError(13, "held")
+    return builtins.open(path, mode, *a, **k)
+
+
+L.open = no_state
+try:
+    how = r3.restore()
+finally:
+    del L.open
+r3.set_place({"pos": 20.0, "paused": True})
+r3.save(force=True)
+with open(r.out_path, encoding="utf-8") as fh:
+    check("a finished transcript with its progress held: it stays as it was", how == "done" and fh.read() == finished, how)
+
+# ...and when both are held until the model is loaded: the player, open since before, is told that there are lines now
+real_restore, restores = L.Recording.restore, []
+
+
+def no_files(path, mode="r", *a, **k):
+    if "r" in mode and str(path) in (r.cache_path, r.out_path):
+        raise PermissionError(13, "held")
+    return builtins.open(path, mode, *a, **k)
+
+
+def restore_late(self):
+    if not restores:
+        L.open = no_files   # (only while it is read for the first time)
+    try:
+        restores.append(real_restore(self))
+    finally:
+        if len(restores) == 1:
+            del L.open
+    return restores[-1]
+
+
+L.Recording.restore = restore_late
+try:
+    s8 = app.start("rec", "he", L.run_recording, r.media.path, "he", C, title=r.stem, course=C)
+    wait(lambda: app.rec is not None and s8.ready, 20)
+    rec8 = app.rec
+    seen_rev = rec8.state(-1)["rev"]
+    wait(lambda: rec8.complete() and rec8.phase == "done", 60)
+    late = rec8.state(seen_rev).get("lines")
+    app.stop_session()
+    wait(lambda: s8.done, 15)
+finally:
+    L.Recording.restore = real_restore
+check("a finished recording read only at the second try: the player gets its lines", restores == [None, "done"] and bool(late), (restores, late))
+
+# what could not be read cannot be put aside either: it is not written over
+f, r = half_done("תפוסה גם להעברה")
+r2 = L.Recording(r.media, DURATION, C)
+real_replace = L.os.replace
+
+
+def no_replace(src, dst):
+    if os.path.dirname(str(src)) == r.dir and not str(src).endswith(".tmp"):
+        raise PermissionError(13, "held")
+    return real_replace(src, dst)
+
+
+def no_read(path, mode="r", *a, **k):
+    if "r" in mode and str(path) == r.cache_path:
+        raise PermissionError(13, "held")
+    return builtins.open(path, mode, *a, **k)
+
+
+L.open = no_read
+try:
+    r2.restore()
+finally:
+    del L.open
+r2.blocks, r2.done, r2.says, r2.changed = r.blocks, {1}, {1: [(13.0, "חדש")]}, True
+L.os.replace = no_replace
+try:
+    r2.save(force=True)
+finally:
+    L.os.replace = real_replace
+with open(r.cache_path, encoding="utf-8") as fh:
+    check("...held for writing too: nothing is written over it", OLD in fh.read())
+r2.save(force=True)
+with open(r.cache_path, encoding="utf-8") as fh:
+    check("...and the new text is saved once the file is let go", "חדש" in fh.read())
+
+# the last save, when the recording is closed: a file that is held for a moment is tried again (26.12.2026: it was lost, with no word in the log)
+f, r = half_done("שמירה אחרונה")
+logged, real_log, left = [], L.append_error_log, [0]
+
+
+def busy_replace(src, dst):
+    if str(dst) == r.cache_path and left[0] > 0:
+        left[0] -= 1
+        raise PermissionError(13, "held")
+    return real_replace(src, dst)
+
+
+L.os.replace, L.append_error_log = busy_replace, logged.append
+try:
+    s7 = app.start("rec", "he", L.run_recording, f, "he", C, title=r.stem, course=C)
+    wait(lambda: app.rec is not None and s7.ready, 20)
+    rec7 = app.rec
+    wait(lambda: rec7.complete() and rec7.phase == "done", 60)
+    time.sleep(1)
+    rec7.set_place({"pos": 33.0, "paused": True})
+    left[0] = 4
+    app.stop_session()
+    wait(lambda: s7.done, 15)
+finally:
+    L.os.replace, L.append_error_log = real_replace, real_log
+with open(r.cache_path, encoding="utf-8") as fh:
+    last = json.load(fh)
+check("the last save is tried again: the place and the text are kept", last["pos"] == 33.0 and len(last["done"]) == len(last["blocks"]), (last["pos"], last["done"]))
+check("...the failure is in the error log once, without the transcript", len(logged) == 1 and "PermissionError" in logged[0] and OLD not in logged[0], logged)
+
 # a YouTube lecture: which parts are done and where you stopped are kept again and again while it plays, not only the first time
 # (26.12.2026: the file is hidden, and Windows does not open a hidden file for writing, so every save after the first one failed in silence)
 yt_dir = os.path.join(L.LIB_DIR, C, "סרטון")
@@ -379,7 +557,7 @@ if os.name == "nt":
     check("...and the file stays hidden", ctypes.windll.kernel32.GetFileAttributesW(os.path.join(yt_dir, L.YT_STATE)) & 0x2)
 
 # a save that fails (another program holds the file): what was kept before stays whole, nothing is left behind, and the log says so
-logged, real_replace, real_log = [], L.os.replace, L.append_error_log
+logged = []
 
 
 def held(*a):

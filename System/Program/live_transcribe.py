@@ -10543,6 +10543,8 @@ class Recording:
         self.saved_pos = None       # the place written in .state.json (a place is kept when it is PLACE_SAVE_STEP_S away from it)
         self.left_at = None         # when the player page said it was left (pagehide); cleared when it reports again
         self.closed = False
+        self.unread = False         # what was kept from before is there and could not be read: it is put aside, never written over
+        self.save_failed = False    # the last save did not reach the disk (logged once, not at every try)
 
     # --- what is ready ---
     def complete(self):
@@ -10615,15 +10617,43 @@ class Recording:
         tail = [f"# סוף - {len(self.shots)} צילומי מסך"] if self.finished() else []
         return "\n".join(head + lines + tail) + "\n"
 
-    def save(self, force=False):
-        with self.save_lock:
-            self._save(force)
+    def save(self, force=False, tries=1):
+        """tries: the last save of a recording is tried again for a moment when a file is held (an antivirus, OneDrive); any other is
+        tried again by the next save."""
+        for attempt in range(tries):
+            if attempt:
+                time.sleep(0.4)
+            with self.save_lock:
+                if self._save(force):
+                    return
+
+    def _put_aside(self):
+        """Files from before that could not be read (restore) are renamed before the first save, so nothing is written over them."""
+        for p, name in ((self.cache_path, "state"), (self.out_path, "transcript")):   # (the progress first: it holds all the text)
+            if os.path.exists(p):
+                old = os.path.join(self.dir, f".{name}.old-{int(time.time())}{os.path.splitext(p)[1]}")
+                os.replace(p, old)
+                hide_file(old)
+        self.unread = False
+
+    def _save_failed(self):
+        if not self.save_failed:
+            self.save_failed = True
+            save_error("save recording")
 
     def _save(self, force):
+        """-> False when something is still not on the disk (it stays marked, so the next save writes it)."""
         with self.lock:
             if not self.blocks or not (self.changed or self.place_changed) or \
                     (not force and time.time() - self.saved_at < 2):
-                return
+                return True
+            if self.unread:
+                try:
+                    self._put_aside()
+                except OSError:
+                    self.saved_at = time.time()
+                    self._save_failed()
+                    return False
             text = self.transcript_text() if self.changed else None
             self.saved_at, self.changed, self.place_changed = time.time(), False, False
             data = {"v": 2, "audio": os.path.abspath(self.media.audio), "path": os.path.abspath(self.media.path),
@@ -10633,7 +10663,7 @@ class Recording:
                     "says": {str(i): self.says.get(i, []) for i in sorted(self.done)},
                     "shots": self.shots, "slides_done": self.slides_done, "pos": self.pos,
                     "model": self.model_desc}
-            self.saved_pos = self.pos
+        ok = True
         if text is not None:
             try:
                 os.makedirs(self.dir, exist_ok=True)
@@ -10642,6 +10672,8 @@ class Recording:
                     f.write(text)
                 os.replace(tmp, self.out_path)
             except OSError:
+                ok = False
+                self._save_failed()
                 with self.lock:
                     self.changed = True  # open in another program right now - the next save writes it
         try:
@@ -10651,27 +10683,48 @@ class Recording:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(tmp, self.cache_path)
             hide_file(self.cache_path)
+            with self.lock:
+                self.saved_pos = data["pos"]
         except OSError:
-            pass
+            ok = False
+            self._save_failed()
+            with self.lock:
+                self.place_changed = True   # (the next save writes it)
+        if ok:
+            self.save_failed = False
+        return ok
 
     def restore(self):
-        """A finished transcript, or one that stopped in the middle -> 'done' / 'resumed' / None (start fresh)."""
+        """A finished transcript, or one that stopped in the middle -> 'done' / 'resumed' / None (start fresh; `unread` says that there is
+        something from before that could not be read)."""
+        self.unread, state = False, ""
+        try:
+            state = read_held(self.cache_path)
+        except OSError:
+            self.unread = True
+            save_error("read recording progress")
+        try:
+            read_held(self.out_path)   # (transcript_done and read_transcript try once)
+        except OSError:
+            self.unread = True
+            save_error("read recording transcript")
         if transcript_done(self.out_path):
             try:
                 says, shots = read_transcript(self.out_path)
             except OSError:
+                self.unread = True
                 return None
             with self.lock:
                 end = max(self.duration, says[-1][0] + 1 if says else 1.0)
                 self.blocks, self.done = [(0.0, end)], {0}
                 self.says, self.shots, self.slides_done = {0: says}, shots, True
                 self.phase = "done"
+            self.unread = False   # (the whole text was read: only the place may be missing)
             self._load_place()
             return "done"
         try:
-            with open(self.cache_path, encoding="utf-8") as f:
-                d = json.load(f)
-        except (OSError, ValueError):
+            d = json.loads(state)
+        except ValueError:
             return None
         cached = float(d.get("duration") or 0)
         if self.duration <= 0:  # some files do not say how long they are
@@ -10687,6 +10740,7 @@ class Recording:
             self.model_desc = d.get("model") or ""
             if d.get("pos") is not None:
                 self.resume_at = float(d["pos"])
+        self.unread = False   # (the progress holds all the text that was ready)
         return "resumed"
 
     def _load_place(self):
@@ -13729,7 +13783,7 @@ def run_recording(sess, source, lang, course=""):
 
     def closing():
         rec.closed = True
-        rec.save(force=True)
+        rec.save(force=True, tries=5)
         where = f"המקום האחרון בהקלטה: {hms(rec.pos)}\n" if rec.pos is not None else ""
         write_now_file(f"מצב: לא צופים עכשיו בהקלטה.\nההקלטה האחרונה: {rec.stem}\n"
                        f"{where}תמלול מלא: {rec.rel_transcript}\n")
@@ -13763,6 +13817,10 @@ def run_recording(sess, source, lang, course=""):
                 raise loaded["e"]
             model, beam, model_desc = loaded["m"]
             on_gpu = model_desc.endswith("GPU")
+            if rec.unread and not rec.blocks and rec.restore():   # (held when it was opened: the model took a while to load, so once more)
+                with rec.lock:
+                    rec.rev += 1   # (the player is open since before: it asks only for what is new)
+                log(f"ממשיך את התמלול מאיפה שנעצר ({rec.progress()}% כבר מוכן).")
             rec.model_desc = model_desc
             if not rec.blocks:
                 rec.blocks = make_blocks(len(audio16), BLOCK_S["gpu" if on_gpu else "cpu"], audio16)
