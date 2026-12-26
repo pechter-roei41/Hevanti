@@ -6355,6 +6355,7 @@ CATCHUP = {"left_s": 0.0, "working": False}   # (/api/app "catchup": how many se
 _CATCHUP_EVT = threading.Event()
 _CATCHUP_THREAD = [None]
 _CATCHUP_LOCK = threading.Lock()
+CATCHUP_TRIES = 3   # a kept stretch that fails (the model, its file, the transcript) is tried this many times, then skipped
 
 
 def kick_catchup():
@@ -6408,18 +6409,18 @@ def _catchup_loop():
 
 
 def catchup_step(tries, model=None):
-    """One stretch of the oldest lecture with kept sound. An error is tried again later, and after 3 the stretch is skipped."""
+    """One stretch of the oldest lecture with kept sound. An error is tried again later, and after CATCHUP_TRIES the stretch is skipped."""
     jobs = kept_jobs()
     if not jobs:
         return "none"
     d, job, wavs = jobs[0]
     key = os.path.join(d, wavs[0]) if wavs else d
     try:
-        return catchup_one(d, job, wavs, model=model)
+        return catchup_one(d, job, wavs, model=model, last=tries.get(key, 0) >= CATCHUP_TRIES - 1)
     except Exception:
         save_error("transcribe the kept sound")
         tries[key] = tries.get(key, 0) + 1
-        if tries[key] >= 3 and wavs:
+        if tries[key] >= CATCHUP_TRIES and wavs:
             log("לא הצלחתי להכניס לתמלול קטע שנשמר מההרצאה (הקובץ תפוס?) - דילגתי עליו.")
             _remove_quietly(key)
             if len(wavs) == 1:
@@ -6428,9 +6429,11 @@ def catchup_step(tries, model=None):
         return "error"
 
 
-def catchup_one(d, job, wavs, model=None):
+def catchup_one(d, job, wavs, model=None, last=False):
     """Transcribe the oldest kept stretch of one lecture and put its lines in the transcript. A lecture that starts in the meantime
-    stops it (it is done again later, from its start). Returns "done", "paused", "gone" or "failed"."""
+    stops it (it is done again later, from its start). Returns "done", "paused", "gone" or "failed".
+    The model or the kept file failing is raised and nothing is touched, so it can be tried again (catchup_step); on the `last` try the
+    transcript says that the stretch was skipped, and its sound is deleted ("failed")."""
     import shutil
     import wave
     path = job.get("transcript") or ""
@@ -6449,6 +6452,8 @@ def catchup_one(d, job, wavs, model=None):
             sr = f.getframerate()
             a = np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
     except Exception:
+        if not last:
+            raise
         save_error("read the kept sound")
         a, sr = None, TARGET_SR
     secs = 0.0 if a is None else len(a) / sr
@@ -6479,6 +6484,8 @@ def catchup_one(d, job, wavs, model=None):
                         prev = (prev + " " + text)[-400:]
                 pos += c
         except Exception:
+            if not last:
+                raise
             save_error("transcribe the kept sound")
             ok, said = False, []
     with open(path, encoding="utf-8") as f:

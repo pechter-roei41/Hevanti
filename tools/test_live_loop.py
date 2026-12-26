@@ -681,6 +681,68 @@ rs = [L.catchup_step(tries, model=FakeWhisper()) for _ in range(3)]
 L.os.path.isfile = real_isfile
 check("a transcript that cannot be written: tried 3 times, then the stretch is skipped (nothing waits forever)", rs == ["error"] * 3 and not kept_now(), (rs, kept_now()))
 
+# the model fails on a kept stretch (no memory for a moment): the sound stays and is tried again. It was deleted after one failure, and those
+# minutes of the lecture were lost (26.12.2026)
+class FailingWhisper(FakeWhisper):
+    """Fails on its first `times` calls."""
+
+    def __init__(self, times):
+        super().__init__()
+        self.times = times
+
+    def transcribe(self, audio, **kw):
+        if self.times > 0:
+            self.times -= 1
+            raise RuntimeError("out of memory")
+        return super().transcribe(audio, **kw)
+
+
+def kept_stretch(name):
+    """A saved lecture with one kept stretch of 5 seconds. -> its transcript."""
+    course = "בדיקה כישלון"
+    L.create_course(course)
+    d = os.path.join(L.course_dir(course), name)
+    os.makedirs(d)
+    path, t0 = L.lecture_txt(d), time.time() - 60
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"# תמלול הרצאה\n[{L._clock(t0 + 10)} | +0:00:10] [{L.keep_note(5, t0 + 10)}]\n# סוף: 10:00\n")
+    k = L.KeptAudio(path, "he", course, t0)
+    k.save(speech(5).astype(np.float32) / 32768.0, t0 + 10)
+    return path
+
+
+path = kept_stretch("כישלון חולף")
+before, tries, mF = lines_of(path), {}, FailingWhisper(1)
+r1 = L.catchup_step(tries, model=mF)
+check("the model fails once on kept sound: the sound stays, and the transcript still says it will come", r1 == "error" and kept_now() and lines_of(path) == before, (r1, kept_now(), lines_of(path)))
+r2 = L.catchup_step(tries, model=mF)
+check("...the next try puts its words in the transcript", r2 == "done" and len(spoken(lines_of(path))) == 1 and not kept_now(), (r2, lines_of(path)))
+
+path = kept_stretch("כישלון קבוע")
+tries, mF = {}, FailingWhisper(99)
+rs = [L.catchup_step(tries, model=mF) for _ in range(3)]
+check("the model fails every time: 3 tries, then the transcript says it was skipped (Hevanti does not wait forever)",
+      rs == ["error", "error", "failed"] and any("[דילגתי על 5 שניות" in x for x in lines_of(path)) and not kept_now(), (rs, lines_of(path)))
+
+path = kept_stretch("קול תפוס")
+real_wave_open, held_once = wave.open, [1]
+
+
+def wave_held(f, mode=None):
+    if mode == "rb" and held_once[0]:
+        held_once[0] -= 1
+        raise PermissionError(13, "held")
+    return real_wave_open(f, mode)
+
+
+tries, wave.open = {}, wave_held
+try:
+    rs = [L.catchup_step(tries, model=FakeWhisper())]
+    rs.append(L.catchup_step(tries, model=FakeWhisper()) if kept_now() else "lost")
+finally:
+    wave.open = real_wave_open
+check("the kept file cannot be read for a moment: tried again too", rs == ["error", "done"] and len(spoken(lines_of(path))) == 1, (rs, lines_of(path)))
+
 # a lecture deleted right after it started keeps nothing
 L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 60, 20
 live, audio, tr = run("שמירה ומחיקה", [speech(20.0)], FakeWhisper(delay=0.3), speed=20, wait_s=15, discard=True)
