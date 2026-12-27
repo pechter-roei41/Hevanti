@@ -5729,6 +5729,18 @@ class Coverage:
         got = sum(max(0.0, min(b, e) - max(a, s)) for s, e in self.spans)
         return got / (b - a)
 
+    def left(self, a, b):
+        """The parts of [a, b] that are not transcribed yet, in order. An overlap of less than JUMP_S is the player's reports being a little
+        off, not a part that was heard: cutting there would cut words."""
+        out = []
+        for s, e in self.spans:
+            if min(e, b) - max(s, a) < YtClock.JUMP_S:
+                continue
+            if s > a:
+                out.append((a, s))
+            a = min(e, b)
+        return out + [(a, b)] if a < b else out
+
     def total(self):
         return sum(e - s for s, e in self.spans)
 
@@ -5736,6 +5748,8 @@ class Coverage:
 class YtClock:
     """The player's time, as the page reports it: wall time -> video time."""
     STALE_S = 12    # no report for this long: we don't know what is playing
+    JUMP_S = 1.5    # the place differs by this much from where the video should be: it jumped
+    BLINK_S = 1.0   # stopped for less than this (the player loads for a moment) and went on from there: it did not stop
 
     def __init__(self, start=0.0):
         self.lock = threading.Lock()
@@ -5814,6 +5828,30 @@ class YtClock:
                     return rate
         return 1.0
 
+    def _goes_on(self, x, y):
+        """The report y is what is expected after the report x: the same speed, and no jump."""
+        if not x[2] and not y[2]:
+            return True
+        return x[2] == y[2] and x[3] == y[3] and y[0] - x[0] <= self.STALE_S and abs(y[1] - x[1] - (y[0] - x[0]) * x[3]) < self.JUMP_S
+
+    def breaks(self, a, b):
+        """The moments between a and b (wall times) at which the video did not simply go on: it stopped, started, jumped or changed its speed."""
+        with self.lock:
+            rows = [x for x in self.anchors if x[0] < b]
+        first = next((i for i in range(len(rows) - 1, -1, -1) if rows[i][0] <= a + 0.05), -1)
+        last, rows, out, i = rows[first] if first >= 0 else None, rows[first + 1:], [], 0
+        while i < len(rows):
+            x = rows[i]
+            if last is None or not self._goes_on(last, x):
+                again = next((k for k in range(i, len(rows)) if rows[k][2]), None) if last is not None and last[2] and not x[2] else None
+                if again is not None and rows[again][0] - x[0] < self.BLINK_S and self._goes_on(last, rows[again]):
+                    i, x = again, rows[again]
+                else:
+                    out.append(x[0])
+            last = x
+            i += 1
+        return out
+
     def capture_rect(self):
         """Where to photograph: the player's rectangle, the whole screen (full screen), or None (not visible)."""
         with self.lock:
@@ -5823,6 +5861,53 @@ class YtClock:
                 return "screen"
             view = self.region
         return screen_rect(view)
+
+
+SOUND_GAP_S = 1.0   # sound that comes this much later than the sound before it ends: nothing was heard between them
+
+
+def sound_spans(times, t0, sr):
+    """The sound that waits, by when it was heard: [(first sample, its time of day)], a new row after every break in which no sound came.
+    times: [(first sample, time it arrived)] of its buffers. Until 27.12.2026 the time was counted from the length of the sound alone, so after
+    every break shorter than IDLE_FLUSH_S all the times were early by its length. A buffer that is only late (a busy computer: the ones after it
+    come at once) is no break, so a row begins only when everything after it is later too."""
+    low, rows = float("inf"), []
+    for k, t in reversed(times):
+        low = min(low, t - k / sr)
+        rows.append((k, low))
+    out, begun = [(0, t0)], t0
+    for k, low in reversed(rows):
+        if low - begun > SOUND_GAP_S:
+            out.append((k, low + k / sr))
+            begun = low
+    return out
+
+
+def heard_at(spans, i, sr):
+    """The time of day at which sample i was heard."""
+    k, t = [x for x in spans if x[0] <= i][-1]
+    return t + (i - k) / sr
+
+
+def video_parts(clock, cover, spans, end, sr):
+    """The pieces of the sound that waits that are the video's and not transcribed yet: [(first sample, end, time of day)]. The sound is cut
+    where the video jumped, stopped or changed its speed, so every piece has one place in the video (27.12.2026: a piece with a jump in it was
+    lost, or written at the place before the jump)."""
+    out = []
+    for (k, t), stop in zip(spans, [x[0] for x in spans[1:]] + [end]):
+        cuts = sorted({k} | {k + int(np.ceil((b - t) * sr)) for b in clock.breaks(t, t + (stop - k) / sr)})
+        cuts = [c for c in cuts if k <= c < stop]
+        for c, d in zip(cuts, cuts[1:] + [stop]):
+            at = t + (c - k) / sr
+            m = clock.pos_at(at)
+            if m is None or not m[1]:
+                continue   # the video was not playing: this sound is another program's
+            rate = clock.rate_at(at)
+            a, b = m[0], m[0] + (d - c) / sr * rate
+            for x, y in cover.left(a, b):
+                first = c + int((x - a) / rate * sr)
+                out.append((first, d if y == b else c + int((y - a) / rate * sr), t + (first - k) / sr))
+    return out
 
 
 PAGE_TITLE = "הבנתי · האפליקציה"   # app.html's <title>: the browser window that shows it is named after it
@@ -14621,6 +14706,7 @@ def run_live(sess, lang, course=""):
             mark("חשוב", t)
 
     blocks, n, t0 = [], 0, None
+    times = []   # (for each block that waits: its first sample, when it arrived)
     heard_end = None   # (when the newest sound we have arrived)
     inflight = []  # the sound being transcribed right now - done again if Ctrl+C stops it in the middle
     state = {"prev_text": "", "fast": False, "calm": 0, "fast_count": 0, "warned_at": 0.0,
@@ -14696,9 +14782,6 @@ def run_live(sess, lang, course=""):
             b = a + (dur or 6.0) * clock.rate_at(line_t)
             if cover.covered(a, b) > 0.5:
                 return  # watched again: already transcribed
-            e = clock.pos_at(line_t + (dur or 6.0))
-            if e is not None and abs(e[0] - b) > 1.5 and cover.covered(max(0.0, e[0] - 2), e[0]) > 0.5:
-                return  # a jump inside this piece, to a part already transcribed: its sound is mostly a repeat
             cover.add(a, b)
             state["prev_text"] = (state["prev_text"] + " " + text)[-400:]
             write_line(f"[{hms(a)}] {text}")
@@ -14792,7 +14875,7 @@ def run_live(sess, lang, course=""):
             return True
         t1 = time.time()
         try:
-            parts = transcribe_batch(model, 1 if state["fast"] else beam, resample(buf, buf_sr), state["prev_text"])
+            lines = transcribe_batch(model, 1 if state["fast"] else beam, resample(buf, buf_sr), state["prev_text"])
         except Exception:
             save_error("batch")
             state["batch_ok"] = False  # not possible on this computer - back to one piece at a time
@@ -14805,9 +14888,9 @@ def run_live(sess, lang, course=""):
         note(f"השלמת פיגור: {dur:.0f} שניות בבת אחת")
         draft_clear()
         now_file.set_draft("")
-        for start_s, text in parts:
-            if text:
-                say(buf_t + start_s, text)
+        for (start_s, text), stop_s in zip(lines, [x[0] for x in lines[1:]] + [dur]):
+            if text:   # (its length: until the next line. Six seconds for every line made a video drop the short lines after it as already heard)
+                say(buf_t + start_s, text, max(0.1, stop_s - start_s))
         track_lag(lag)
         warn_lag(lag)
         return True
@@ -14876,6 +14959,60 @@ def run_live(sess, lang, course=""):
             pos += c
         inflight.clear()
 
+    def add_sound(t, a):
+        """One more buffer of sound waits."""
+        nonlocal n, t0
+        if t0 is None:
+            t0 = t
+        times.append((n, t))
+        blocks.append(a)
+        n += len(a)
+
+    def spans():
+        """When the sound that waits was heard (sound_spans). A live lecture: less than a second before a break counts with what came after it
+        (a beep in a long break gave the words after it the time of the beep)."""
+        rows = sound_spans(times, t0, sr)
+        while not yt and len(rows) > 1 and rows[1][0] < sr:
+            rows[:2] = [(0, rows[1][1] - rows[1][0] / sr)]
+        return rows
+
+    def parts(end, split=False):
+        """The first `end` samples that wait, as pieces [(first sample, end, time of day)]. A video: see video_parts. split: a live lecture is cut at
+        its breaks too (a long stretch of sound, whose lines get their time by the sound's length)."""
+        rows = spans()
+        rows = [x for x in rows if x[0] < end]
+        if yt:
+            return video_parts(clock, cover, rows, end, sr)
+        if split:
+            rows = rows[:1] + [x for x in rows[1:] if end - x[0] >= sr]
+        else:
+            rows = rows[:1]
+        return [(k, stop, t) for (k, t), stop in zip(rows, [x[0] for x in rows[1:]] + [end])]
+
+    def keep_from(i, t=None):
+        """Sample i and what comes after it go on waiting (t: its time of day); what is before it was taken."""
+        nonlocal blocks, n, t0, times
+        if i >= n:
+            blocks, n, t0, times = [], 0, None, []
+            return
+        t = heard_at(spans(), i, sr) if t is None else t
+        blocks, n, t0, times = [np.concatenate(blocks)[i:]], n - i, t, [(k - i, x) for k, x in times if k >= i]
+
+    def take(split=False):
+        """All the sound that waits, as pieces to transcribe; nothing waits after it."""
+        if n == 0:
+            return []
+        buf = np.concatenate(blocks)
+        out = [(buf[a:b], t, sr) for a, b, t in parts(n, split)]
+        keep_from(n)
+        return out
+
+    def do_pieces(pieces, heard_until=None):
+        for i, (chunk, chunk_t, chunk_sr) in enumerate(pieces):
+            inflight[:] = pieces[i:]
+            handle_chunk(chunk, chunk_t, chunk_sr, heard_until)
+        inflight.clear()
+
     def note(line):
         if yt:
             return  # the video's transcript has only the video's times
@@ -14888,13 +15025,10 @@ def run_live(sess, lang, course=""):
         """The sound that waited was too much (the computer is too slow for this lecture) and the oldest of it was dropped:
         keep it to transcribe after the lecture (or, when it cannot be kept, say what was skipped), and start the words after the
         gap with their own time."""
-        nonlocal blocks, n, t0
         chunks, q.gap_seen = q.gap_seen, 0
         secs = chunks * frames / sr
         spilled = [(t, d) for g, t, d in q.take_spilled() if g == audio.gen]
-        if n > 0:   # what came before the gap is transcribed first
-            handle_chunk(np.concatenate(blocks), t0, sr)
-        blocks, n, t0 = [], 0, None
+        do_pieces(take())   # what came before the gap is transcribed first
         if kept is not None and spilled:
             gap_t = spilled[0][0]
             gap = np.concatenate([to_mono(d, ch) for _, d in spilled])
@@ -14910,10 +15044,8 @@ def run_live(sess, lang, course=""):
 
     def reconnect(reason, loud):
         """Reopen the audio device (new default device, after sleep, after an error)."""
-        nonlocal blocks, n, t0, sr, ch
-        if n > 0:  # transcribe what we already have before switching
-            handle_chunk(np.concatenate(blocks), t0, sr)
-        blocks, n, t0 = [], 0, None
+        nonlocal sr, ch
+        do_pieces(take())   # transcribe what we already have before switching
         old = audio.name
         try:
             audio.open()
@@ -14950,19 +15082,14 @@ def run_live(sess, lang, course=""):
         now_file.info["stopping"] = True
         try:
             rest = list(inflight)
-            more = [np.concatenate(blocks)] if n > 0 else []
-            first_t = t0
             while True:
                 try:
                     g2, t2, d2 = q.get_nowait()
                 except queue.Empty:
                     break
                 if g2 == audio.gen:
-                    if first_t is None:
-                        first_t = t2
-                    more.append(to_mono(d2, ch))
-            if more:
-                rest.append((np.concatenate(more), first_t, sr))
+                    add_sound(t2, to_mono(d2, ch))
+            rest += take(split=True)
             deadline = time.time() + TAIL_BUDGET_S
             for buf, bt, bsr in rest:
                 in_pieces(buf, bt, bsr, deadline)
@@ -15027,12 +15154,9 @@ def run_live(sess, lang, course=""):
                 g = None
             if g is None and n >= sr // 2 and not inflight and q.qsize() == 0 and now - last_audio >= IDLE_FLUSH_S:
                 # the speakers are idle (no sound arrives at all): what is waiting is the end of what was said. Write it now.
-                chunk, chunk_t = np.concatenate(blocks), t0
-                blocks, n, t0 = [], 0, None
+                pieces = take()
                 now_file.pending_s = 0.0
-                inflight[:] = [(chunk, chunk_t, sr)]
-                handle_chunk(chunk, chunk_t, sr, heard_until=heard_end)
-                inflight.clear()
+                do_pieces(pieces, heard_end)
                 if quick[0] is not None:
                     quick[3] = ""
                     quick_draft(restart=True)
@@ -15046,10 +15170,7 @@ def run_live(sess, lang, course=""):
             a = to_mono(data, ch)
             if q.gap_seen:
                 skip_gap(len(a))
-            if t0 is None:
-                t0 = t
-            blocks.append(a)
-            n += len(a)
+            add_sound(t, a)
             heard_end = t + len(a) / sr
             now_file.pending_s = n / sr
             now_file.block_s = len(a) / sr
@@ -15064,34 +15185,41 @@ def run_live(sess, lang, course=""):
             buf = np.concatenate(blocks)
             if on_gpu and BATCH and state["batch_ok"] and q.qsize() * len(a) >= max_s * sr:
                 # behind by more than a whole piece: take everything that is waiting and do it in one go
-                more = [buf]
                 while True:
                     try:
-                        g2, _, d2 = q.get_nowait()
+                        g2, t2, d2 = q.get_nowait()
                     except queue.Empty:
                         break
                     if g2 == audio.gen:
-                        more.append(to_mono(d2, ch))
-                buf = np.concatenate(more)
+                        add_sound(t2, to_mono(d2, ch))
+                buf = np.concatenate(blocks)
                 tail = min(len(buf), int(max_s * sr))
                 cut = len(buf) - tail + find_cut(buf[-tail:], sr, 0.5, max_s)  # keep the last words for the next piece
-                back_t = t0
-                blocks, n, t0 = [buf[cut:]], len(buf) - cut, t0 + cut / sr
-                inflight[:] = [(buf[:cut], back_t, sr)]
-                if not handle_backlog(buf[:cut], back_t, sr):
-                    in_pieces(buf[:cut], back_t, sr)
+                pieces = [(buf[a:b], x, sr) for a, b, x in parts(cut, split=True)]
+                keep_from(cut)
+                for i, piece in enumerate(pieces):
+                    inflight[:] = pieces[i:]
+                    if len(pieces) > 1 and len(piece[0]) <= max_s * sr:
+                        handle_chunk(*piece)
+                    elif not handle_backlog(*piece):
+                        in_pieces(*piece)
                 inflight.clear()
                 last_loop = time.monotonic()
                 continue
+            found = parts(n)
+            if yt and [x[:2] for x in found] != [(0, n)]:
+                # the video jumped or stopped, or was heard before: what is over is transcribed, and what plays now goes on filling
+                now_on = found.pop() if found and found[-1][1] == n else None
+                pieces = [(buf[a:b], x, sr) for a, b, x in found]
+                keep_from(*((now_on[0], now_on[2]) if now_on else (n,)))
+                do_pieces(pieces, heard_end)
+                last_loop = time.monotonic()
+                continue
             cut = find_cut(buf, sr, *piece_limits())
-            chunk, rest = buf[:cut], buf[cut:]
-            chunk_t = t0
-            blocks, n, t0 = [rest], len(rest), t0 + cut / sr
-
-            inflight[:] = [(chunk, chunk_t, sr)]
+            chunk_t = found[0][2]
+            keep_from(cut)
             # (while Whisper works on this piece the quick draft still has it, with what came after: nothing is missing)
-            handle_chunk(chunk, chunk_t, sr, heard_until=t + len(a) / sr)
-            inflight.clear()
+            do_pieces([(buf[:cut], chunk_t, sr)], heard_end)
             if quick[0] is not None:   # the piece is in the transcript now: the draft goes on from what is left
                 quick[3] = ""
                 quick_draft(restart=True)
