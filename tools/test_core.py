@@ -1,6 +1,7 @@
 """The core of Hevanti: the marks (★ / ?) and what the floating window and the settings rely on
 (System/Program/live_transcribe.py). No browser needed, any OS:
   python3 tools/test_core.py"""
+import io
 import json
 import os
 import sys
@@ -886,6 +887,55 @@ check("the AI's program is painted grey whatever its title is (claude.exe)", _gr
       and _greyed(("New chat", "ChatGPT.exe", _ai)) and not _greyed(("שיחה חדשה", "notepad.exe", _ai)))
 check("an AI window behind the lecture does not paint the lecture, and one in front of it is painted", not _greyed(("הרצאה 3", "zoom.exe", _lec), ("Claude", "claude.exe", _ai))
       and _greyed(("Claude", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec)))
+
+# what is said and what is logged (27.12.2026): show() and the progress line reach the page of the App that is there now, and the log knows the version
+class _Page:
+    def __init__(self):
+        self.said, self.progress = [], []
+
+    def add_note(self, text):
+        self.said.append(text)
+
+    def set_progress(self, text):
+        self.progress.append(text)
+
+
+_app, _elog, _out = L.APP, L.ERROR_LOG, sys.stdout
+try:
+    L.ERROR_LOG, sys.stdout = os.path.join(TMP, "said_errors.txt"), io.StringIO()
+    L.show("הודעה לדף")
+    _real = [n["text"] for n in L.APP.notes][-1:]
+    L.show_status("סיימתי 12%")
+    _line = L.APP.progress
+    L.APP.set_progress("")
+    L.APP = _Page()
+    L.show("עוד הודעה")
+    L.log("עם שעה")
+    L.show("=" * 20)
+    L.show_status("סיימתי 13%")
+    _new = L.APP
+    del L.APP
+    L.show("לפני שהדף קיים")
+    L.show_status("עוד לפני")
+    _black = sys.stdout.getvalue()
+    try:
+        raise ValueError("https://example.com/a?token=SECRET")
+    except ValueError:
+        L.save_error("בדיקת היומן")
+        L.note_error("בדיקת היומן בקצרה")
+    with open(L.ERROR_LOG, encoding="utf-8") as _f:
+        _logged = _f.read()
+finally:
+    L.APP, L.ERROR_LOG, sys.stdout = _app, _elog, _out
+check("a message and the progress line reach the page", _real == ["הודעה לדף"] and _line == "סיימתי 12%", (_real, _line))
+check("...of the App that is there now, and a line of === is not a message", _new.said[0] == "עוד הודעה" and len(_new.said) == 2 and _new.said[1].endswith("] עם שעה")
+      and _new.progress == ["סיימתי 13%"], (_new.said, _new.progress))
+check("...and before there is an App a message only goes to the black window", L.visual_rtl("לפני שהדף קיים") in _black or "לפני שהדף קיים" in _black, _black[-200:])
+check("the log says the version and the place, with no query string of a link", f"(גרסה {L.VERSION}) בדיקת היומן ---" in _logged and f"(גרסה {L.VERSION}) בדיקת היומן בקצרה ---" in _logged
+      and "Traceback" in _logged and "ValueError (<module>:" in _logged and "SECRET" not in _logged, _logged)
+_prog = os.path.dirname(os.path.abspath(L.__file__))
+check("the program's folders are worked out from where its files are", (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE) == (_prog, os.path.dirname(_prog), os.path.dirname(os.path.dirname(_prog)))
+      and L.STUCK_LOG == os.path.join(L.SYSTEM_DIR, "loading_stuck.txt"), (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE, L.STUCK_LOG))
 check("one failure of painting over the AI windows skips that picture, it stops only after 5 in a row and says so",
       "self.mask_fails >= 5" in _src and 'save_error("mask windows")' in _src)
 check("the sound watchdog's clocks are monotonic (a clock change does not blind it)", "now = time.monotonic()" in _src and "last_audio = time.monotonic()" in _src)
@@ -1881,6 +1931,7 @@ _d = _tf.mkdtemp()
 _old_env = os.environ.get("LOCALAPPDATA")
 os.environ["LOCALAPPDATA"] = _d
 _rl = os.path.join(_d, "Hevanti", "run_log.txt")
+check("run log: on only when HEVANTI_RUN_LOG=1 is set on the computer", L.RUN_LOG_ON is (os.environ.get("HEVANTI_RUN_LOG") == "1"), L.RUN_LOG_ON)
 L.RUN_LOG_ON, L._RUN_LOG["path"], L._RUN_LOG["failed"] = False, None, False
 L._run_log("שורה ראשונה")
 check("run log: off by default, nothing is written for a student", not os.path.exists(_rl))
