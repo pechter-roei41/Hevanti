@@ -2,7 +2,7 @@
 # starts the program with its own Python, checks that the pages are served, and uninstalls it.
 # When the smoke test passes, the installer is kept as a workflow artifact (14 days, visible only to people with access
 # to the repository's Actions), so a build of main can be tried on a real computer before it is released.
-# Runs when the installer, its build, the smoke test, the packages put inside, the pinned Python (get_python.ps1 and release.yml
+# Runs when a Python file of the program, the installer, its build, the smoke test, the packages put inside, the pinned Python (get_python.ps1 and release.yml
 # hold the same pins) or the version change, on main and on a pull request that changes them (and by hand: Actions >
 # installer-smoke > Run workflow). It installs twice: into a plain folder, and into a Hebrew folder with spaces (a student's
 # Windows user name is often Hebrew, and the program and its data live under it).
@@ -21,6 +21,7 @@ on:
       - "System/requirements.txt"
       - "System/get_python.ps1"
       - "System/VERSION.txt"
+      - "System/Program/*.py"
   pull_request:            # (the same list as above)
     paths:
       - "installer/**"
@@ -32,6 +33,7 @@ on:
       - "System/requirements.txt"
       - "System/get_python.ps1"
       - "System/VERSION.txt"
+      - "System/Program/*.py"
   workflow_dispatch:
 jobs:
   smoke:

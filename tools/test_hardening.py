@@ -16,7 +16,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 L.ERROR_LOG = os.path.join(TMP, "error_log.txt")
 fails = []
@@ -41,7 +43,7 @@ check("a whole-lecture task keeps the START", cut and len(txt) == L.CONTEXT_LIMI
 d = {"context": big, "question": "q"}
 L.tutor_body(d)
 check("tutor_body marks the cut for the answer to say", d.get("_cut") is True)
-src = open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("the answer starts with a line that says the lecture was cut", "ההרצאה ארוכה מאוד, ולכן נשלח רק" in src)
 
 srv = L.AppServer()

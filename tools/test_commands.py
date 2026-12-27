@@ -20,7 +20,9 @@ TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1", LT_SMOOTH_CAPTURE="0")
 os.environ.pop("LT_MONITOR", None)
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 WINDOWS = os.name == "nt"

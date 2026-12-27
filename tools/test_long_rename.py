@@ -11,7 +11,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 if len(sys.argv) > 1 and sys.argv[1] == "child":
     sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+    import _parts
     import live_transcribe as L
+    _parts.whole(L)
     L.ERROR_LOG = os.path.join(tempfile.mkdtemp(), "error_log.txt")
     C = "קורס ארוך"
     L.create_course(C)

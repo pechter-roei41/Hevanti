@@ -15,7 +15,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.update(BZM_DATA_DIR=tempfile.mkdtemp(), LOCALAPPDATA=tempfile.mkdtemp(), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import numpy as np  # noqa: E402
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -687,7 +689,7 @@ L.TAIL_BUDGET_S = 20
 check("stopped with a backlog: the last seconds are kept to transcribe after the lecture, and said",
       any(L.KEEP_NOTE in x and "אחרונות" in x for x in tr) and kept_now(), tr[-3:])
 check("...and the lecture is still saved within seconds", took < 15 and tr[-1].startswith("# סוף"), took)
-_src = open(L.__file__, encoding="utf-8").read()
+_src = _parts.source()
 _kb = _src[_src.index("kept.save(resample(rest, buf_sr), rest_t)"):][:400]
 check("...and only its newest piece is drafted: the rest is transcribed after the lecture anyway (the stop took 16.5 s on a no-GPU laptop)",
       "tail_draft(rest, buf_sr, TAIL_DRAFT_KEPT_BUDGET_S)" in _kb and L.TAIL_DRAFT_KEPT_BUDGET_S == 0, _kb[:200])

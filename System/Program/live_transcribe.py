@@ -24,6 +24,45 @@ import traceback
 import collections
 import json
 
+# The other files of the program (its parts, hevanti_*.py) are beside this one. Hevanti's own Python does not look there by itself (its ._pth
+# file), so the folder is added before the first of them is imported.
+_PROGRAM_DIR = os.path.dirname(os.path.abspath(__file__))
+if _PROGRAM_DIR not in sys.path:
+    sys.path.insert(0, _PROGRAM_DIR)
+
+
+def _tell_missing(text, argv):
+    """A window, because the black one is minimized. Not in the quiet steps of the installer, where nobody could close it, nor in a test."""
+    if os.name != "nt" or os.environ.get("BZM_NO_BROWSER") == "1" or not {"--app", "--uninstall"} & set(argv):
+        return
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(None, text, "הבנתי", 0x10 | 0x80000 | 0x100000 | 0x10000)   # an error, right, right to left, in front
+
+
+def _part_missing(kind, error, tb):
+    """A file of Hevanti itself is not there (an antivirus took it, an installation that did not finish). The parts are imported before anything
+    else of the program exists, so this stands alone."""
+    name = getattr(error, "name", None) or ""
+    if isinstance(error, ImportError) and name.startswith("hevanti_"):
+        text = (f"חסר קובץ של הבנתי: {name}.py\n"
+                "ייתכן שתוכנת אנטי-וירוס הסירה אותו, או שההתקנה לא הסתיימה.\n"
+                "כדי לתקן: הורידו שוב את Hevanti-Setup והתקינו. ההתקנה לא מוחקת את ההרצאות.")
+        try:
+            with open(os.path.join(os.path.dirname(_PROGRAM_DIR), "error_log.txt"), "a", encoding="utf-8") as f:
+                f.write(f"\n--- {datetime.datetime.now()} a file of the program is missing: {name}.py ({kind.__name__}) ---\n")
+        except OSError:
+            pass
+        try:
+            print(text, flush=True)
+            _tell_missing(text, sys.argv)
+        except Exception:
+            pass   # (the error itself is still written below)
+    sys.__excepthook__(kind, error, tb)
+
+
+if __name__ == "__main__":
+    sys.excepthook = _part_missing   # (install_crash_log puts its own later)
+
 import warnings
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 warnings.filterwarnings("ignore", message=".*symlinks.*")

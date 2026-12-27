@@ -76,7 +76,9 @@ elif app == "agy":
 for a in ("claude", "codex", "agy"):
     os.environ["HEVANTI_CLI_" + a.upper()] = "|".join([sys.executable, FAKE, a])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
