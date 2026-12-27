@@ -2004,6 +2004,48 @@ check("speakers muted for a moment: nothing yet", L.silenced_notice(_ms, True, 0
 _m = L.silenced_notice(_ms, True, L.SILENCED_WARN_S + 0.1)
 check("speakers muted for a few seconds: the floating window says so", bool(_m) and "מושתקים" in _m, _m)
 check("the sound is back: the message goes", L.silenced_notice(_ms, False, 20.0) is None and L.silenced_notice(_ms, None, 21.0) is None)
+
+# the sound on its way to the model: one channel, 16,000 samples a second, cut in a pause
+_np = L.np
+_st = _np.array([[16384, 0], [-16384, -16384], [32767, 32767]], dtype=_np.int16)
+check("two channels become one, between -1 and 1", _np.allclose(L.to_mono(_st.tobytes(), 2), [0.25, -0.5, 1.0], atol=1e-3), L.to_mono(_st.tobytes(), 2))
+check("...a buffer that was cut in the middle of a pair, and one channel, are fine too", len(L.to_mono(_st.tobytes()[:-2], 2)) == 2 and len(L.to_mono(_st.tobytes(), 1)) == 6)
+for _sr in (48000, 44100, 16000):   # (the same tone at each rate: it has to stay the same tone, for the same time)
+    _tone = _np.sin(2 * _np.pi * 200 * _np.arange(_sr) / _sr)
+    _got, _want = L.resample(_tone, _sr), _np.sin(2 * _np.pi * 200 * _np.arange(16000) / 16000)
+    check(f"a second of sound at {_sr} becomes a second at 16000, the same sound", len(_got) == 16000 and _got.dtype == _np.float32 and float(abs(_got - _want).max()) < 0.05, (len(_got), _got.dtype))
+_buf = _np.full(10 * 16000, 0.3, dtype=_np.float32)
+_buf[int(6.0 * 16000):int(6.6 * 16000)] = 0.0   # (a pause at 6 seconds, and an earlier one that is too early to cut in)
+_buf[int(1.0 * 16000):int(1.6 * 16000)] = 0.0
+check("a piece is cut inside the pause, not before the shortest piece", 6.0 <= L.find_cut(_buf, 16000, 3, 9) / 16000 <= 6.6, L.find_cut(_buf, 16000, 3, 9) / 16000)
+check("...and with no pause in reach, not after the longest", L.find_cut(_buf, 16000, 3, 5) / 16000 <= 5, L.find_cut(_buf, 16000, 3, 5) / 16000)
+
+# is something playing in Windows? a small PowerShell says so every 2 seconds, and run_live reads it all along the lecture
+check("what the PowerShell says is read", [L.parse_media_line(x) for x in ("session|chrome.exe|Playing\r\n", "none", "", "session|x")] ==
+      [("session", "chrome.exe", "Playing"), ("none", None, None), ("", None, None), ("session", None, None)])
+if os.name == "nt":
+    import subprocess as _sp
+    _where, _seen, _asked, _popen = L.media_status_loop.__globals__, [], [], _sp.Popen   # (where the loop keeps what it was told)
+
+    class _Media:
+        def __init__(self, args, **kw):
+            _asked.append((args, kw))
+            self.stdout = self.lines()
+
+        def lines(self):
+            for x in ("session|chrome.exe|Playing", "session|chrome.exe|Paused", "none", "session|vlc|Playing"):
+                yield x
+                _seen.append(_where["MEDIA_STATUS"])
+
+    _sp.Popen = _Media
+    try:
+        L.media_status_loop()
+    finally:
+        _sp.Popen = _popen
+    check("what plays in Windows is known all the time: playing, paused, nothing, playing again", _seen == ["Playing", "Paused", None, "Playing"], _seen)
+    check("...from one PowerShell, with no window, that is kept to be closed at the end", len(_asked) == 1 and _asked[0][0][0] == "powershell" and _asked[0][1].get("creationflags") == 0x08000000
+          and isinstance(_where["MEDIA_PROC"], _Media), _asked)
+    _where["MEDIA_PROC"] = _where["MEDIA_STATUS"] = None
 _z = np.zeros((300, 400, 4), np.uint8)
 check("a black screen (locked) is not a slide", L.empty_frame(_z))
 _g = np.full((300, 400, 4), 128, np.uint8); _g[:60] = 240

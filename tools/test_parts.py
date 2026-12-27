@@ -111,12 +111,18 @@ def rules(trees):
                 if name in where:   # (twice in one file too: the later one wins for all the code, so moving one of them changes what the code does)
                     wrong.append(f"{name} is in {where[name]} and in {n}")
                 where[name] = n
+    changing = {n: {name for x in ast.walk(t) if isinstance(x, ast.Global) for name in x.names} for n, t in trees.items()}
+    for n, tree in trees.items():
+        for x in ast.walk(tree):
+            for a in x.names if isinstance(x, ast.ImportFrom) else []:
+                if a.name in changing.get(x.module, ()):
+                    wrong.append(f"{n} copies {a.name} of {x.module}, which changes while the program runs: read it as {x.module}.{a.name}")
     return wrong
 
 
 check("the parts keep the rules (docs/internals.md)", not rules(trees), rules(trees))
-bad = rules({"live_transcribe": ast.parse("def log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\nA = 1\nA = 2\ndef log():\n    import live_transcribe\n")})
-check("...and a part that breaks them is found", len(bad) == 4, bad)
+bad = rules({"live_transcribe": ast.parse("from hevanti_x import A, log\ndef log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\nA = 1\nA = 2\ndef log():\n    global A\n    import live_transcribe\n")})
+check("...and a part that breaks them is found", len(bad) == 5, bad)
 
 # ------------------------------------------------------------------------------- 3. every file is in what students download
 out_zip = os.path.join(TMP, "Hevanti.zip")
