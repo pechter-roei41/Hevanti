@@ -6035,18 +6035,23 @@ def screen_rect(v, wins=None):
     return {"left": int(round(left)), "top": int(round(top)), "width": int(round(w * dpr)), "height": int(round(h * dpr))}
 
 
+YT_FIRST_LOOK_S = 3   # (the screen is looked at every SCREEN_CHECK_S)
+
+
 def yt_look(clock, seen, cover, shot_near, last_look):
     """Where to photograph the video - nothing while it is paused (the player's controls appear when the
     mouse is over it - not a new slide), nor in a part already watched for slides. Watching marks the part
     since the last look as watched: a slide that changed in it was seen (and saved) then. A part played while the player could
     not be photographed (scrolled away, another tab) is not marked: its slides are saved when it is played again.
+    The beginning: nothing comes before second 0, and the first look is up to YT_FIRST_LOOK_S after it (going back there saved the
+    first slide again each time, 27.12.2026).
     `last_look`: [the video's time at the last look, or None]."""
     pos, playing, _alive = clock.now()
     if not playing:
         last_look[0] = None
         return None
-    already = seen.covered(pos - 2, pos + 2) > 0.9 or \
-        (cover.covered(pos - 2, pos + 2) > 0.9 and shot_near(pos, 20))
+    around = max(0.0, pos - 2), pos + 2
+    already = seen.covered(*around) > 0.9 or (cover.covered(*around) > 0.9 and shot_near(pos, 20))
     where = None if already else clock.capture_rect()
     if where is None and not already:
         last_look[0] = None
@@ -6055,7 +6060,7 @@ def yt_look(clock, seen, cover, shot_near, last_look):
     if before is not None and 0 <= pos - before <= 8:
         seen.add(before, pos)
     else:
-        seen.add(pos - 0.5, pos + 0.5)
+        seen.add(0.0 if pos <= YT_FIRST_LOOK_S else pos - 0.5, pos + 0.5)
     return where
 
 
