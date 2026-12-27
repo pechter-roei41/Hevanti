@@ -215,6 +215,12 @@ jobs:
       - name: Transcribing a YouTube video while it plays - the video's own times, a part watched again, jumps, a pause, double speed, a mark, going on another day (no YouTube, no model, no sound card)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_youtube_live.py
+      - name: Slides in a live lecture and in a YouTube video - what is saved and listed, a pause, hidden parts, one window; the GPU's fast mode; a quarter of an hour of silence (no real screen, model or GPU)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_live_slides.py
+      - name: The pages' other commands - glossary, syllabus, a course as one file, backup, starting twice, folders, connecting an AI app, installs, the small settings (nothing is opened or installed)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_commands.py
       - name: The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_live_loop.py

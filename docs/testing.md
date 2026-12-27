@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-59 tests in CI:
+61 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -74,6 +74,8 @@ python tools/test_course_ai.py
 | `test_starting` | Starting a lecture, a video or a recording - what starts and with which course, what is refused, the offer of a recording, the model's download button (nothing is transcribed or downloaded) | Windows, Linux |
 | `test_live_trouble` | A live lecture when something goes wrong - a piece that fails, a transcript held for a moment, other speakers, sleep, no sound, muted speakers, the last seconds (no model, no sound card) | Windows, Linux |
 | `test_youtube_live` | Transcribing a YouTube video while it plays - the video's own times, a part watched again, jumps, a pause, double speed, a mark, going on another day (no YouTube, no model, no sound card) | Windows, Linux |
+| `test_live_slides` | Slides in a live lecture and in a YouTube video - what is saved and listed, a pause, hidden parts, one window; the GPU's fast mode; a quarter of an hour of silence (no real screen, model or GPU) | Windows, Linux |
+| `test_commands` | The pages' other commands - glossary, syllabus, a course as one file, backup, starting twice, folders, connecting an AI app, installs, the small settings (nothing is opened or installed) | Windows, Linux |
 | `test_live_loop` | The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card) | Windows, Linux |
 | `test_av` | Reading a recording with a new PyAV | Windows, Linux |
 | `test_recording` | A recorded lecture - blocks, the watched part first, silence, the player's state and page (no model) | Windows, Linux |
