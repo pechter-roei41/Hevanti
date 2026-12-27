@@ -552,12 +552,15 @@ def again(s, live, model):
     seen["yt"] = len(pictures(s))
     p.watch(5, 28)
     seen["yt again"] = len(pictures(s))
+    p.watch(0, 28)
+    seen["yt from 0"] = len(pictures(s))
     p.watch(60, 70)
     p.watch(40, 50)
 
 
 s, live, model, tr = lecture("סרטון שוב", again, yt=True)
 check("a part watched again is not photographed again", seen["yt"] == seen["yt again"] == 3, seen)
+check("...nor its first slide, when the student goes back to the very beginning", seen["yt from 0"] == 3, seen)
 check("...and after a jump back the slides are listed in the video's order", shown(s, tr, [0, 1, 2, 4, 6]), yt_lines(tr))
 
 
