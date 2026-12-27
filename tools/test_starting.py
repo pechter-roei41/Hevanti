@@ -241,6 +241,63 @@ gone = [lecture("כימיה", "הקובץ נמחק", state={"path": os.path.join
 rs = [cmd("open_recording", f=f) for f in gone]
 check("the recording is no longer on the computer: nothing starts, and the page is told to show the lecture's text", rs == [{"ok": False, "view": f} for f in gone] and len(ran) == n, rs)
 
+# a damaged progress file that is still JSON, but not what Hevanti writes: until 27.12.2026 one such file emptied the whole list of lectures
+n, answers = len(ran), []
+for i, broken in enumerate(("[]", "null", "5", '"x"', '{"path": 7}', '{"path": ["a"], "audio": {}}', '{"path": null, "audio": 3, "lang": 4}')):
+    f = lecture("כימיה", f"משובש {i}", f"# תמלול הקלטה (עברית) - משובש {i} | אורך: 1:00:00 | גרסה: 2.34\n[0:00:05] שלום", state=broken)
+    try:
+        listed_now = {e["f"]: e["has_media"] for e in L.library()}
+        answers.append((cmd("open_recording", f=f) == {"ok": False, "view": f}, listed_now.get(f), listed_now.get(listed)))
+    except Exception as ex:
+        answers.append(repr(ex))
+check("a damaged progress file: that lecture shows its text, and the other lectures are listed as always", answers == [(True, False, True)] * 7 and len(ran) == n, answers)
+f = lecture("כימיה", "שדות משובשים", state={"path": film, "video": 5, "audio": [1], "title": 6, "lang": 7})
+try:
+    r, x = started("open_recording", f=f)
+    got = (r, x and (x[2][0].path, x[2][0].audio, x[2][0].video, x[2][1]))
+except Exception as ex:
+    got = repr(ex)
+check("...and when only some of it is damaged, the recording opens with the rest", got == ({"ok": True}, (film, film, film, "he")), got)   # (no picture file is named: the pictures of the recording itself)
+end()
+r, x = started("open_recording", f=lecture("כימיה", "קול בלבד", state={"path": film, "video": None}))
+check("...one that was kept as sound only opens without a picture", x and x[2][0].video is None, x and vars(x[2][0]))
+end()
+n = len(ran)
+
+answers = []
+for broken in ("[]", "null", "5"):
+    rec = L.Recording.__new__(L.Recording)
+    rec.out_path, rec.cache_path, rec.duration, rec.lock = os.path.join(TMP, "אין.txt"), os.path.join(TMP, "state.json"), 60.0, threading.RLock()
+    with open(rec.cache_path, "w", encoding="utf-8") as h:
+        h.write(broken)
+    try:
+        answers.append(rec.restore())
+    except Exception as ex:
+        answers.append(repr(ex))
+check("...and a recording whose progress is damaged is transcribed from its beginning", answers == [None] * 3, answers)
+
+# a link that is not an address at all
+broken_links = ("https://[x", "https://[youtube.com/watch?v=F1_uOZeYLVE", "http://a]b/c.mp4")
+answers = []
+for u in broken_links:
+    try:
+        answers.append(cmd("start_youtube", url=u, lang="he", course="ביולוגיה"))
+    except Exception as ex:
+        answers.append(repr(ex))
+check("a broken link instead of a video: the usual words, and nothing starts", all(isinstance(r, dict) and r.get("ok") is False and "ביוטיוב" in r.get("error", "") for r in answers), answers)
+told, asked_net, real_problem, real_http, answers = [], [], L.problem, L._http, []
+L.problem = lambda m, *a, **k: told.append(m)
+L._http = lambda *a, **k: asked_net.append(a)
+try:
+    for u in broken_links:
+        try:
+            answers.append(L._fetch_link(u))
+        except Exception as ex:
+            answers.append(repr(ex))
+finally:
+    L.problem, L._http = real_problem, real_http
+check("...and instead of a recording: it says that the link could not be downloaded", answers == [None] * 3 and len(told) == 3 and not asked_net and all("בדקו את הקישור" in m for m in told), (answers, told, asked_net))
+
 # ------------------------------------------------------------------------------- 6. a recording that is offered (dragged onto Hevanti, or from a link)
 cmd("offer", source=film)
 p = app.state()["pending"]
