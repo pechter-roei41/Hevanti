@@ -883,7 +883,7 @@ def _greyed(*wins):   # the made-up windows (title, program, rectangle), the top
 
 _ai, _lec = (100, 100, 200, 200), (0, 0, 600, 400)
 check("the AI's program is painted grey whatever its title is (claude.exe)", _greyed(("שיחה חדשה", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec))
-      and _greyed(("New chat", r"C:\Apps\ChatGPT.exe", _ai)) and not _greyed(("שיחה חדשה", "notepad.exe", _ai)))
+      and _greyed(("New chat", "ChatGPT.exe", _ai)) and not _greyed(("שיחה חדשה", "notepad.exe", _ai)))
 check("an AI window behind the lecture does not paint the lecture, and one in front of it is painted", not _greyed(("הרצאה 3", "zoom.exe", _lec), ("Claude", "claude.exe", _ai))
       and _greyed(("Claude", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec)))
 check("one failure of painting over the AI windows skips that picture, it stops only after 5 in a row and says so",
