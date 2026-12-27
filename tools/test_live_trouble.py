@@ -371,9 +371,11 @@ def no_sound(s, live, sp, steps=3):
         time.sleep(0.6)
 
 
-L.MEDIA_STATUS = "Playing"
+ended_procs = []
+L.MEDIA_STATUS, L.MEDIA_PROC = "Playing", type("Proc", (), {"terminate": lambda self: ended_procs.append(1)})()   # (what media_status_loop keeps)
 s, live, sp, tr = lecture("אין קול", [talk(1)], Whisper(), during=lambda *a: no_sound(*a, steps=5))
-L.MEDIA_STATUS = ""
+L.MEDIA_STATUS, L.MEDIA_PROC = "", None
+check("the lecture ended: the small PowerShell that says what plays is closed", ended_procs == [1], ended_procs)
 check("something plays and no sound arrives: the sound is opened again each time", sp.opens == 6, sp.opens)
 check("...the student is told once to check the sound, and the transcript is not filled with notes", sum("לא מגיע סאונד למרות" in x for x in logged) == 1 and notes(tr) == [] and ended(tr),
       ([x for x in logged if "סאונד" in x], tr))
