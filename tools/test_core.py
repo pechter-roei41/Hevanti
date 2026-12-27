@@ -873,6 +873,19 @@ _cases = [("Claude", True), ("Claude Shannon - Wikipedia", False), ("שאלה ע
           ("‫הבנתי‬", True), ("הבנתי · האפליקציה", True), ("הרצאה 3 - YouTube", False), ("ChatGPT Plus pricing - Google Search", False)]
 _bad = [t for t, want in _cases if L.mask_title(t) != want]
 check("AI and Hevanti windows are found by a whole part of the title (a lecture about Claude Shannon is not greyed out)", not _bad, _bad)
+
+
+def _greyed(*wins):   # the made-up windows (title, program, rectangle), the top one first: is the point (150, 150) painted?
+    pic = L.np.zeros((400, 600, 4), L.np.uint8)
+    L.mask_windows(pic, {"left": 0, "top": 0, "width": 600, "height": 400}, list(wins))
+    return bool(pic[150, 150, 0])
+
+
+_ai, _lec = (100, 100, 200, 200), (0, 0, 600, 400)
+check("the AI's program is painted grey whatever its title is (claude.exe)", _greyed(("שיחה חדשה", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec))
+      and _greyed(("New chat", r"C:\Apps\ChatGPT.exe", _ai)) and not _greyed(("שיחה חדשה", "notepad.exe", _ai)))
+check("an AI window behind the lecture does not paint the lecture, and one in front of it is painted", not _greyed(("הרצאה 3", "zoom.exe", _lec), ("Claude", "claude.exe", _ai))
+      and _greyed(("Claude", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec)))
 check("one failure of painting over the AI windows skips that picture, it stops only after 5 in a row and says so",
       "self.mask_fails >= 5" in _src and 'save_error("mask windows")' in _src)
 check("the sound watchdog's clocks are monotonic (a clock change does not blind it)", "now = time.monotonic()" in _src and "last_audio = time.monotonic()" in _src)
