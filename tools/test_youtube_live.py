@@ -35,14 +35,14 @@ OTHER = 60                # the "sentence" of another program that plays while t
 
 
 class Clock:
-    """The time module, with a time of day that the player moves forward."""
-    ahead = 0.0
+    """The time module, with a time of day that only the player moves while a video is open (a slow computer changes nothing in it)."""
+    at = None
 
     def __getattr__(self, name):
         return getattr(time, name)
 
     def time(self):
-        return time.time() + Clock.ahead
+        return time.time() if Clock.at is None else Clock.at
 
 
 def tone(k):
@@ -124,13 +124,13 @@ class Player:
     def _pass(self, sec, playing, rate=1.0, other=None, silent_page=False):
         start = L.time.time()
         for i in range(int(round(sec * SR / BLOCK))):
-            Clock.ahead = start + i * BLOCK / SR - time.time()
+            Clock.at = start + i * BLOCK / SR
             if i % 10 == 0 and not silent_page:
                 self.report(playing, rate)
             self.sp.q.put((self.sp.gen, start + i * BLOCK / SR, sound(self.pos, rate, other).tobytes()))
             if playing:
                 self.pos += BLOCK / SR * rate
-        Clock.ahead = start + sec - time.time()
+        Clock.at = start + sec
         if not silent_page:
             self.report(playing, rate)
 
@@ -147,8 +147,10 @@ class Player:
         """The video is paused for `sec` and no sound comes: what was heard until now is written, and the next piece starts with the next sound."""
         self.report(False)
         self.heard()
+        L.IDLE_FLUSH_S = 0.3   # (only here: a thread that is late must not cut a sentence)
         until(lambda: self.live.pending_s == 0)
-        Clock.ahead += sec
+        L.IDLE_FLUSH_S = 10 ** 6
+        Clock.at += sec
         self.report(False)
 
     def heard(self):
@@ -163,7 +165,7 @@ L.AudioInput, L.DefaultSpeakers, L.PauseHotkey = Speakers, Default, NoHotkey
 L.media_status_loop = lambda: None
 L.start_quick_draft = lambda slot: None
 L.MIN_CHUNK_S, L.MAX_CHUNK_S = 2, 4
-L.IDLE_FLUSH_S = 0.3      # (seconds of the real clock with no sound at all, before what was heard is written)
+L.IDLE_FLUSH_S = 10 ** 6    # (seconds of the real clock with no sound at all, before what was heard is written: see Player.rest)
 L.TAIL_BUDGET_S = 10 ** 6   # (the player's time runs fast: the end is not cut short)
 logged = []
 L.log = lambda msg: logged.append(str(msg))
@@ -193,12 +195,14 @@ def watch(course, during, lang="he", start=0, stop=None, early=None):
     until(lambda: s.ready and app.live is not None)
     live = app.live
     p = Player(live, Speakers.now)
+    Clock.at = time.time()
     during(p, live, s)
     if live.clock.now()[1]:
         p.report(False)   # (the student pauses, and then stops)
     p.heard()
     app.command(dict(stop or {}, action="stop"))
     s.thread.join(30)
+    Clock.at = None
     return s, live, model, read(s.transcript)
 
 
