@@ -95,7 +95,8 @@ for first in (0.0, 0.4, 1.5, 2.9):
         elif any(looks(back, 20, seen)):
             again[first, back] = "photographed again"
 check("back to the very beginning of a video: its first slide is not photographed again", not again, again)
-check("...nor when what was photographed is known only from the transcript (a video from before)", not any(looks(0.0, 20, L.Coverage(), L.Coverage([[0, 30]]), 1)))
+check("...but when the player was not in view at the beginning, it is photographed, also with a picture from a little later in the video",
+      looks(0.0, 1, L.Coverage([[12, 30]]), L.Coverage([[0, 30]]), 12) != [None])
 seen = L.Coverage()
 looks(20.0, 20, seen)
 check("a video that was begun in the middle: its beginning is photographed when it is played", all(looks(0.0, 15, seen)), seen.spans)

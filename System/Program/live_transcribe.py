@@ -6050,8 +6050,8 @@ def yt_look(clock, seen, cover, shot_near, last_look):
     if not playing:
         last_look[0] = None
         return None
-    around = max(0.0, pos - 2), pos + 2
-    already = seen.covered(*around) > 0.9 or (cover.covered(*around) > 0.9 and shot_near(pos, 20))
+    already = seen.covered(max(0.0, pos - 2), pos + 2) > 0.9 or \
+        (cover.covered(pos - 2, pos + 2) > 0.9 and shot_near(pos, 20))
     where = None if already else clock.capture_rect()
     if where is None and not already:
         last_look[0] = None
