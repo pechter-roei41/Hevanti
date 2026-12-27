@@ -1931,6 +1931,7 @@ _d = _tf.mkdtemp()
 _old_env = os.environ.get("LOCALAPPDATA")
 os.environ["LOCALAPPDATA"] = _d
 _rl = os.path.join(_d, "Hevanti", "run_log.txt")
+check("run log: on only when HEVANTI_RUN_LOG=1 is set on the computer", L.RUN_LOG_ON is (os.environ.get("HEVANTI_RUN_LOG") == "1"), L.RUN_LOG_ON)
 L.RUN_LOG_ON, L._RUN_LOG["path"], L._RUN_LOG["failed"] = False, None, False
 L._run_log("שורה ראשונה")
 check("run log: off by default, nothing is written for a student", not os.path.exists(_rl))
