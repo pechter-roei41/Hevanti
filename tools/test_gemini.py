@@ -149,7 +149,9 @@ threading.Thread(target=fake.serve_forever, daemon=True).start()
 os.environ["HEVANTI_GEMINI_URL"] = f"http://127.0.0.1:{fake.server_address[1]}/v1beta"
 
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 

@@ -18,7 +18,9 @@ os.environ.pop("LT_MONITOR", None)
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 

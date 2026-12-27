@@ -167,6 +167,9 @@ jobs:
       - name: The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_release_files.py
+      - name: The program's files (live_transcribe.py and its parts) - Hevanti's own Python finds them, what is said when one is missing, what a part may contain, all of them in the download, and the tests' stand-ins reach them
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_parts.py
       - name: The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_marks.py

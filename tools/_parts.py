@@ -1,0 +1,40 @@
+"""The program is being divided into files: live_transcribe.py and its parts, hevanti_*.py beside it (hevanti_mcp.py is a program of its own).
+For the tests only:
+  whole(L)   a stand-in that a test puts in live_transcribe (L.log = ...) is put in every part that has the name too. Without it the part goes
+             on with the real one, and the test checks nothing or fails. Called once, right after the import.
+  source()   the text of all of them, for a test that looks for something in the code, wherever it is."""
+import glob
+import os
+import sys
+import types
+
+PROGRAM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "System", "Program")
+NOT_PARTS = ("hevanti_mcp",)
+
+
+def names(program=PROGRAM):
+    """The parts' module names, in order."""
+    found = (os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(glob.escape(program), "hevanti_*.py")))
+    return sorted(n for n in found if n not in NOT_PARTS)
+
+
+def source(program=PROGRAM):
+    text = []
+    for n in ["live_transcribe"] + names(program):
+        with open(os.path.join(program, n + ".py"), encoding="utf-8") as f:
+            text.append(f.read())
+    return "\n".join(text)
+
+
+class _Whole(types.ModuleType):
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        for n in names(os.path.dirname(os.path.abspath(self.__file__))):
+            part = sys.modules.get(n)
+            if part is not None and name in vars(part):
+                setattr(part, name, value)
+
+
+def whole(module):
+    module.__class__ = _Whole
+    return module

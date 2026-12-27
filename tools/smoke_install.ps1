@@ -24,12 +24,16 @@ foreach ($f in "python\python.exe", "System\Program\live_transcribe.py", "System
                "System\Program\mini.html", "System\Program\ask.js", "System\Program\hevanti_mcp.py", "hevanti.ico", "unins000.exe") {
     Check "installed: $f" (Test-Path (Join-Path $root $f)) "missing"
 }
+foreach ($f in Get-ChildItem (Join-Path $here "..\System\Program\*.py")) {   # every file of the program (its parts too)
+    Check "installed: $($f.Name)" (Test-Path (Join-Path $root "System\Program\$($f.Name)")) "missing"
+}
 $py = Join-Path $root "python\python.exe"
 
 # --- the packages are inside (no Install step for the student)
 $out = & $py -c "import faster_whisper, pyaudiowpatch, numpy, mss, PIL, comtypes, sherpa_onnx; print('packages OK')" 2>&1 | Out-String
 Check "every package imports with the program's own Python" ($out -match "packages OK") $out
-$out = & $py -m py_compile (Join-Path $root "System\Program\live_transcribe.py") (Join-Path $root "System\Program\hevanti_mcp.py") 2>&1 | Out-String
+$files = (Get-ChildItem (Join-Path $root "System\Program\*.py")).FullName
+$out = & $py -m py_compile $files 2>&1 | Out-String
 Check "the program compiles" ($LASTEXITCODE -eq 0) $out
 
 # --- the program starts and serves its pages

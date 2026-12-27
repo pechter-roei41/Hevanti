@@ -17,7 +17,9 @@ os.environ["BZM_NO_BROWSER"] = "1"
 os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 import _disk  # noqa: E402  (tools/_disk.py: the tests' own free space, HEVANTI_TEST_DISK_FREE_MB)
 
 fails = []
@@ -338,7 +340,7 @@ check("token log: body_size counts text and picture bytes apart", L.body_size(_b
 L.log_tokens("gemini-3.6-flash", None, L.body_size(_body), False, time.time(), what="ask")
 last = json.loads(open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
 check("token log: 'chars' is the text only, 'img' the picture", last.get("chars") == 8 and last.get("img") == 3000, last)
-_src = L.inspect.getsource(L.make_handler) if hasattr(L, "inspect") and hasattr(L, "make_handler") else open(L.__file__, encoding="utf-8").read()
+_src = L.inspect.getsource(L.make_handler) if hasattr(L, "inspect") and hasattr(L, "make_handler") else _parts.source()
 _ask_src = _src[_src.index("def _ask(self, d):"):_src.index("ld_at_start = tutor_lecture_dir(d)")]
 check("a question with no answer is written to the error log (what failed and how long, never the question)",
       'save_error_text("שאלה בלי תשובה"' in _ask_src and "question" not in _ask_src[_ask_src.index('save_error_text("שאלה בלי תשובה"'):][:300], _ask_src[-600:])
@@ -824,7 +826,7 @@ if os.name == "nt":
     check("the quick-start window opened from the small window is brought to the front", _calls == [4242], _calls)
 
 # audit 12.11.2026, phase A
-_src = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_src = _parts.source()
 check("two links with one title get two files; the #fragment does not count",
       L.url_tag("https://x/a?id=1") != L.url_tag("https://x/a?id=2") and L.url_tag("https://x/a#t=5") == L.url_tag("https://x/a"))
 check("the silence filter is turned off only for an error about the filter itself",
@@ -875,7 +877,7 @@ check("one failure of painting over the AI windows skips that picture, it stops 
       "self.mask_fails >= 5" in _src and 'save_error("mask windows")' in _src)
 check("the sound watchdog's clocks are monotonic (a clock change does not blind it)", "now = time.monotonic()" in _src and "last_audio = time.monotonic()" in _src)
 # 12.11.2026: closing from the small window closes every window; the quick-start window keeps its size; no "saved" card after a delete
-_src = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_src = _parts.source()
 _cw = _src[_src.index("def close_our_windows"):_src.index("def open_start_window")]
 check("closing Hevanti closes the quick-start window and every other Hevanti window too", "_find_quick(u)" in _cw and "QUICK_TITLE" in _cw and "PAGE_TITLE" in _cw)
 _ks = L._profile_kill_script([os.path.join("C:/x", "quick-profile"), os.path.join("C:/x", "it's-profile")])
@@ -1609,7 +1611,7 @@ _r1 = L.APP.command({"action": "new_course", "name": "קורס חדש א"})
 _r2 = L.APP.command({"action": "new_course", "name": "קורס חדש א"}); _r3 = L.APP.command({"action": "new_course", "name": "CON"})
 check("a new course says when it already existed, and when its name was changed",
       _r1.get("ok") and not _r1.get("existed") and _r2.get("existed") and _r3.get("renamed") and _r3.get("course") == "CON_", (_r1, _r2, _r3))
-_srcs = [open(os.path.join(L.SCRIPT_DIR, f), encoding="utf-8").read() for f in ("live_transcribe.py", "app.html", "ask.js", "mini.html", "quick.html")]
+_srcs = [_parts.source()] + [open(os.path.join(L.SCRIPT_DIR, f), encoding="utf-8").read() for f in ("app.html", "ask.js", "mini.html", "quick.html")]
 check("no message points to a 'gear' or an 'API key' setting that does not exist (it is Settings, then 'מפתח')",
       not any("גלגל השיניים" in x or "מפתח API" in x for x in _srcs) and "בהגדרות ← מפתח" in _srcs[0], "")
 _internals = os.path.join(os.path.dirname(L.SCRIPT_DIR), "..", "docs", "internals.md")
@@ -1722,7 +1724,7 @@ finally:
     L.open_app_window, L._minimize_app_then_front_quick = _q_open, _q_min
     if _q_env is not None:
         os.environ["BZM_NO_BROWSER"] = _q_env
-_qsrc = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_qsrc = _parts.source()
 _qfn = _qsrc[_qsrc.index("def _minimize_app_then_front_quick"):]
 _qfn = _qfn[:_qfn.index("\ndef ")]
 check("the app steps aside after the quick-start window is ready (with a limit), not as soon as the window exists",
@@ -2060,13 +2062,13 @@ for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
 check("the ask box asks for no list of earlier entries (autocomplete off)", 'ta.autocomplete = "off"' in open(os.path.join(HERE, "System", "Program", "ask.js"), encoding="utf-8").read())
 
 # a mock exam and a formula sheet are not part of Hevanti, so nothing speaks of them (Roei, 24.12.2026; the version history is history)
-for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "ask.js", "live_transcribe.py", "hevanti_mcp.py")] + [
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "ask.js", "live_transcribe.py", "hevanti_mcp.py", *(n + ".py" for n in _parts.names()))] + [
         ("README.md",), ("README.txt",), ("PRODUCT.md",), ("site", "index.html")]:
     _t = open(os.path.join(HERE, *_f), encoding="utf-8").read()
     check("%s: no mock exam and no formula sheet" % "/".join(_f), not any(x in _t for x in ("מבחן דמה", "דף נוסחאות", "mock exam", "MOCK EXAM", "formula sheet")))
 
 # a limit is stated as it is, never "as of today" (Roei, 24.12.2026)
-for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "quick.html", "player.html", "ask.js", "live_transcribe.py")] + [
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "quick.html", "player.html", "ask.js", "live_transcribe.py", *(n + ".py" for n in _parts.names()))] + [
         ("System", "VERSION.txt"), ("README.md",), ("README.txt",), ("PRIVACY.md",), ("TERMS.md",), ("site", "index.html")]:
     check("%s: no 'נכון להיום'" % "/".join(_f), "נכון להיום" not in open(os.path.join(HERE, *_f), encoding="utf-8").read())
 

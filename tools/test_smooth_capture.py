@@ -10,7 +10,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("BZM_DATA_DIR", tempfile.mkdtemp())
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import numpy as np  # noqa: E402
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -176,7 +178,7 @@ check("close: the duplications are closed and nothing is kept", d.closed and g.o
 # 7. switched off, or not Windows: mss only
 os.environ["LT_SMOOTH_CAPTURE"] = "0"
 import importlib  # noqa: E402
-src = open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("LT_SMOOTH_CAPTURE=0 turns it off (for comparing, or a computer where it misbehaves)",
       'SMOOTH_CAPTURE = os.environ.get("LT_SMOOTH_CAPTURE", "1") != "0"' in src and 'or not SMOOTH_CAPTURE' in src)
 del os.environ["LT_SMOOTH_CAPTURE"]
