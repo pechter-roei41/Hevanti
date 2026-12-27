@@ -1995,9 +1995,9 @@ try:
     for _nm, _sent in (("grey.jpg", False), ("board.jpg", True)):
         L.safe_shot = lambda rel, _f=os.path.join(_ud, _nm): _f
         _d = {"img": "x/" + _nm, "context": "[00:00:01] משהו\nהשאלה שלי: מה זה?", "question": "מה זה?"}
-        _parts = L.tutor_body(_d)["contents"][-1]["parts"]
+        _sent_parts = L.tutor_body(_d)["contents"][-1]["parts"]
         check(f"unclear: a question {'takes' if _sent else 'does not take'} the slide ({_nm}), and the page is told when it does not",
-              any("inline_data" in x for x in _parts) == _sent and bool(_d.get("_unclear")) == (not _sent), [list(x) for x in _parts])
+              any("inline_data" in x for x in _sent_parts) == _sent and bool(_d.get("_unclear")) == (not _sent), [list(x) for x in _sent_parts])
 finally:
     L.safe_shot = _ss
 check("Google AI Studio (the page of the key) is painted grey", L.mask_title("API keys | Google AI Studio - Google Chrome")
