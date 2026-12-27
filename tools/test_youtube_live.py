@@ -31,6 +31,7 @@ def check(name, ok, detail=""):
 
 SR, BLOCK = 16000, 1600   # (a block of sound is 0.1 s)
 EVERY = 3.2               # sentence k of the video is said from second 3.2*k, for 2.8 seconds, and then a pause
+SILENT = -1
 OTHER = 60                # the "sentence" of another program that plays while the video is paused
 
 
@@ -55,6 +56,7 @@ def sound(at, rate=1.0, k=None):
     n = np.floor(v / EVERY + 1e-9)
     on = (v - n * EVERY < 2.8) if k is None else np.ones(BLOCK, bool)
     hz = 300 + 50 * n if k is None else tone(k)
+    on = on & (k != SILENT)
     return (np.where(on, 0.2 * np.sin(2 * np.pi * hz * np.arange(BLOCK) / SR), 0) * 32767).astype(np.int16)   # (50 Hz apart: whole waves in a block)
 
 
@@ -97,7 +99,7 @@ class Whisper:
     """Writes the numbers of the sentences it hears for at least a third of a second. pieces: how long each piece was."""
 
     def __init__(self):
-        self.pieces = []
+        self.pieces, self.heard, self.batches = [], [], []
 
     def transcribe(self, audio, **kw):
         self.pieces.append(len(audio) / SR)
@@ -109,6 +111,7 @@ class Whisper:
         seg = type("Seg", (), {})()
         seg.text = " ".join(f"משפט{k}" for k in sorted(set(got)) if got.count(k) >= 6)
         seg.start = 0.0
+        self.heard.append(seg.text)
         return iter([seg]), None
 
 
@@ -153,6 +156,15 @@ class Player:
         Clock.at += sec
         self.report(False)
 
+    def gap(self, sec, silence=False):
+        """The video is paused for `sec`; silence: the speakers go on and send silence (some do), else no sound comes."""
+        self.report(False)
+        if silence:
+            self._pass(sec, False, other=SILENT)
+        else:
+            Clock.at += sec
+        self.report(False)
+
     def heard(self):
         """Until everything that was played reached the transcription."""
         until(lambda: self.sp.q.qsize() == 0)
@@ -181,14 +193,30 @@ def until(what, sec=20):
     return bool(what())
 
 
-def watch(course, during, lang="he", start=0, stop=None, early=None):
+def in_one_go(model, beam, audio, prev):
+    """transcribe_batch: a long stretch on a GPU, a line for each sentence with the second at which it starts."""
+    first, count = {}, {}
+    for i in range(0, len(audio) - 799, 800):
+        part = np.asarray(audio[i:i + 800], dtype=np.float32)
+        if float(np.sqrt(np.mean(part ** 2))) > 0.02:
+            k = int(round((np.argmax(np.abs(np.fft.rfft(part, 16000))) - 300) / 50))
+            first.setdefault(k, i / SR)
+            count[k] = count.get(k, 0) + 1
+    model.batches.append(len(audio) / SR)
+    return [(at, f"משפט{k}") for k, at in first.items() if count[k] >= 6]
+
+
+L.transcribe_batch = in_one_go
+
+
+def watch(course, during, lang="he", start=0, stop=None, early=None, gpu=False):
     """Open the video in a course, during(player, live, session), stop. Returns (session, live, model, the transcript's lines)."""
     model = Whisper()
 
     def get_model(lang, stub_av=False):
         if early:
             early()
-        return model, 1, "test CPU"
+        return (model, 5, "test GPU") if gpu else (model, 1, "test CPU")
     L.get_model = get_model
     L.create_course(course)
     s = app.start("live", lang, L.run_live, lang, course, course=course, yt={"id": VID, "url": URL, "start": start})
@@ -228,8 +256,9 @@ def sentences(lines):
 
 
 def in_place(lines):
-    """Every line has the time at which its first sentence is said in the video (whole seconds, and a piece may begin in the pause before it)."""
-    return bool(said(lines)) and all(0 <= ks[0] * EVERY - t <= 1.4 for t, ks in said(lines))
+    """Every line has the time at which its first sentence is said in the video (whole seconds, and a piece may begin in the pause before it),
+    and goes on from there."""
+    return bool(said(lines)) and all(ks == list(range(ks[0], ks[-1] + 1)) and 0 <= ks[0] * EVERY - t <= 1.4 for t, ks in said(lines))
 
 
 def folders(course):
@@ -273,7 +302,7 @@ check("opened again: it goes on in the same lecture, from the place it was left,
 check("...the new part comes after the old one, with one header, one name and one end", sentences(tr2) == list(range(15)) and in_place(tr2)
       and [sum(x.startswith(h) for x in tr2) for h in ("# תמלול", L.YT_TITLE, "# סוף")] == [1, 1, 1] and sum(x.startswith("# תמלול") for x in place[1]) == 1, (tr2, place[1]))
 s3, live3, model3, tr3 = watch("רצוף", lambda p, live, s: p.play(3, 8))
-check("...and a part that was transcribed on another day is not written again", said(tr3) == said(tr2) and model3.pieces, tr3)
+check("...and a part that was transcribed on another day is not written again", said(tr3) == said(tr2) and abs(state(s3)["pos"] - 9 * EVERY) < 0.1 and not model3.pieces, (tr3, model3.pieces))
 s4, live4, model4, tr4 = watch("רצוף", lambda p, live, s: place.append(p.pos), start=70)
 check("a link that names a moment opens there, not at the place that was kept", place[-1] == 70, place)
 
@@ -379,7 +408,149 @@ def renamed(p, live, s):
 s, live, model, tr = watch("שם חדש", renamed)
 check("the video's name changed while it plays: the lecture is called by the new one", names == ["שיעור 2"], names)
 
-# ------------------------------------------------------------------------------- 8. the reports come from the page
+# ------------------------------------------------------------------------------- 8. things that happen in the middle of a piece, with pieces as long as the real ones
+# (27.12.2026: a piece got one place in the video, of the moment it began. What came after a jump inside it was lost or written at a wrong time)
+L.MIN_CHUNK_S, L.MAX_CHUNK_S = 10, 18
+
+
+def right(tr, *parts):
+    """Every sentence of these parts is written, none twice, each line at its own time."""
+    return sorted(sentences(tr)) == sorted(k for a, b in parts for k in range(a, b + 1)) and in_place(tr)
+
+
+for what, do, parts in (
+        ("a jump ahead", lambda p: (p.play(0, 6), p.play(25, 34)), [(0, 6), (25, 34)]),
+        ("...and then back to what was skipped", lambda p: (p.play(0, 6), p.play(25, 34), p.play(7, 16)), [(0, 16), (25, 34)]),
+        ("back to a part that was heard, and a jump on from it", lambda p: (p.play(0, 11), p.play(3, 6), p.play(12, 22)), [(0, 22)]),
+        ("back to a part that was heard, and on from it without a jump", lambda p: (p.play(0, 11), p.play(8, 22)), [(0, 22)]),
+        ("back by a few sentences, again and again", lambda p: (p.play(0, 7), p.play(5, 9), p.play(7, 12), p.play(11, 20)), [(0, 20)]),
+        ("double speed and back", lambda p: (p.play(0, 10, rate=2.0), p.play(11, 14), p.play(15, 28, rate=1.5)), [(0, 28)]),
+        ("a pause of 8 seconds, the speakers send silence", lambda p: (p.play(0, 6), p.gap(8, silence=True), p.play(7, 16)), [(0, 16)]),
+        ("a pause of a minute, the speakers send silence", lambda p: (p.play(0, 6), p.gap(60, silence=True), p.play(7, 16)), [(0, 16)]),
+        ("four pauses of 3 seconds, no sound comes", lambda p: (p.play(0, 6), p.gap(3), p.play(7, 8), p.gap(3), p.play(9, 10), p.gap(3), p.play(11, 12), p.gap(3), p.play(13, 24)), [(0, 24)]),
+        ("another program plays in a pause", lambda p: (p.play(0, 6), p.pause(8, other=OTHER), p.play(7, 16)), [(0, 16)]),
+        ("a short sound of another program in a long pause", lambda p: (p.play(0, 6), p.rest(30), p.pause(0.3, other=OTHER), p.gap(60), p.play(7, 26)), [(0, 26)])):
+    s, live, model, tr = watch(f"קטעים {parts} {len(what)}", lambda p, live, s: do(p))
+    check(f"in the middle of a piece: {what}: nothing is lost, nothing twice, and all at its own time", right(tr, *parts), tr[2:])
+
+
+def blink(p, live, s):
+    p.play(0, 1)
+    p.report(False)   # (the player stops to load for a moment)
+    Clock.at += 0.3
+    p.play(2, 12)
+
+
+s, live, model, tr = watch("טעינה קצרה", blink)
+check("the player stops to load for a moment: the sentences around it stay in one piece", right(tr, (0, 12)) and len(said(tr)) <= 4 and said(tr)[0][1] == [0, 1, 2, 3], tr[2:])
+s, live, model, tr = watch("שוב", lambda p, live, s: (p.play(0, 11), p.play(0, 11)))
+check("a part that is watched again is not even sent to be transcribed", right(tr, (0, 11)) and sum(model.pieces) < 12 * EVERY + 2, model.pieces)
+s, live, model, tr = watch("מושהה", lambda p, live, s: (p.play(0, 6), p.pause(40, other=OTHER)))
+check("...nor what another program plays while the video is paused", right(tr, (0, 6)) and not any(f"משפט{OTHER}" in x for x in model.heard), model.heard)
+
+
+# the same in a live lecture: there the words were kept, and their times were early by the length of every break until then
+class NoVideo:
+    last_pos = 0.0
+
+    def set(self, d):
+        pass
+
+
+def lecture(course, during, gpu=False):
+    """A live lecture with the same speakers. during(player, talk): talk(a, b) says these sentences. -> [(second written, second said, [sentences])]."""
+    model = Whisper()
+    L.get_model = lambda lang, stub_av=False: (model, 5 if gpu else 1, "test GPU" if gpu else "test CPU")
+    L.CPU_MIN_CHUNK_S, L.CPU_MAX_CHUNK_S = 10, 18
+    L.create_course(course)
+    s = app.start("live", "he", L.run_live, "he", course, course=course)
+    until(lambda: s.ready and app.live is not None)
+    app.live.clock = NoVideo()
+    p, begun, at = Player(app.live, Speakers.now), time.time(), {}
+    Clock.at = begun
+
+    def talk(a, b):
+        at.update({k: Clock.at - begun + (k - a) * EVERY for k in range(a, b + 1)})
+        p.play(a, b)
+    during(p, talk)
+    p.heard()
+    del app.live.clock
+    app.command({"action": "stop"})
+    s.thread.join(30)
+    Clock.at = None
+    out = []
+    for x in read(s.transcript):
+        m = re.match(r"\[\S+ \| \+(\d+):(\d\d):(\d\d)\] (משפט.*)$", x)
+        if m:
+            ks = [int(k) for k in re.findall(r"\d+", m.group(4))]
+            out.append((int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)), at.get(ks[0]), ks))
+    lecture.model = model
+    return out
+
+
+for what, do, last in (
+        ("three breaks of 3 seconds with no sound", lambda p, talk: (talk(0, 6), p.gap(3), talk(7, 9), p.gap(3), talk(10, 12), p.gap(3), talk(13, 24)), 24),
+        ("a break of a minute and a half with a short sound in it", lambda p, talk: (talk(0, 6), p.rest(30), p.pause(0.3, other=OTHER), p.gap(60), talk(7, 18)), 18)):
+    got = lecture("חיה " + str(last), do)
+    check(f"a live lecture, {what}: every line has the time at which it was said", [k for _, _, ks in got for k in ks if k != OTHER] == list(range(last + 1))
+          and all(-1.4 <= t - was <= 1.4 for t, was, _ in got), got)
+
+# a GPU that fell behind takes everything that waits in one go: the breaks are inside it
+L.GPU_MIN_CHUNK_S, L.GPU_MAX_CHUNK_S = 10, 18
+
+
+def behind(*steps):
+    """All of this waits before the first piece is transcribed."""
+    def go(p, *a):
+        until(lambda: p.sp.q.qsize() == 0)
+        real, p.sp.q.put = p.sp.q.put, lambda x: waiting.append(x)
+        waiting = []
+        for step in steps:
+            step(p, *a)
+        with p.sp.q.mutex:
+            p.sp.q.queue.extend(waiting)
+            p.sp.q.not_empty.notify()
+        p.sp.q.put = real
+    return go
+
+
+jumps = behind(lambda p, live, s: p.play(0, 13, rate=2.0), lambda p, live, s: p.play(40, 53), lambda p, live, s: p.gap(3), lambda p, live, s: p.play(14, 20))
+s, live, model, tr = watch("פיגור", jumps, gpu=True)
+check("a GPU that fell behind, a video with jumps: nothing is lost, nothing twice, and all at its own time", model.batches and right(tr, (0, 20), (40, 53)), (model.batches, tr[2:]))
+got = lecture("פיגור חי", behind(lambda p, talk: talk(0, 13), lambda p, talk: p.gap(3.5), lambda p, talk: talk(14, 27), lambda p, talk: p.gap(3.5), lambda p, talk: talk(28, 40)), gpu=True)
+check("...and a live lecture with breaks", lecture.model.batches and [k for _, _, ks in got for k in ks] == list(range(41)) and all(-1.4 <= t - was <= 1.4 for t, was, _ in got), (lecture.model.batches, got))
+
+# a lecture that is stopped while sound still waits
+got = lecture("עצירה", lambda p, talk: (talk(0, 1), p.gap(3.5), talk(2, 3)))
+check("a live lecture that is stopped: the last lines have their own times too", [k for _, _, ks in got for k in ks] == [0, 1, 2, 3] and got[-1][0] >= 9 and all(-1.4 <= t - was <= 1.4 for t, was, _ in got), got)
+
+# when the sound was heard, from the times its buffers arrived (0.1 s each, 1000 samples a second)
+steady = [(i * 100, 50 + i * 0.1) for i in range(60)]
+check("sound that comes steadily is one stretch", L.sound_spans(steady, 50, 1000) == [(0, 50)], L.sound_spans(steady, 50, 1000))
+late = [(k, max(x, 53.0) if x >= 51 else x) for k, x in steady]
+check("buffers that are only late, and then come together (a busy computer), are no break", L.sound_spans(late, 50, 1000) == [(0, 50)], L.sound_spans(late, 50, 1000))
+broken = [(k, x + (5 if k >= 2000 else 0) + (7 if k >= 4000 else 0)) for k, x in steady]
+got = L.sound_spans(broken, 50, 1000)
+check("two breaks are two new times", [k for k, _ in got] == [0, 2000, 4000] and abs(got[1][1] - 57) < 0.01 and abs(got[2][1] - 66) < 0.01, got)
+
+
+def reports(*rows):
+    """A player that reported these: (time of day, place, playing, speed)."""
+    c = L.YtClock()
+    c.anchors.extend(rows)
+    return c
+
+
+stop = reports((100, 0, True, 1.0), (110, 10, False, 1.0), (111.2, 10, True, 1.0), (112.2, 11, True, 1.0))
+check("a stop of more than a second is a stop, a shorter one is not", stop.breaks(100, 115) == [110, 111.2]
+      and reports((100, 0, True, 1.0), (110, 10, False, 1.0), (110.6, 10, True, 1.0), (111.6, 11, True, 1.0)).breaks(100, 115) == [], stop.breaks(100, 115))
+done = L.Coverage([[0, 20], [40, 50]])
+check("what is left of a part: an overlap of a second is only the reports being a little off", (done.left(19, 30), done.left(10, 45), done.left(5, 15)) == ([(19, 30)], [(20, 40)], []),
+      (done.left(19, 30), done.left(10, 45), done.left(5, 15)))
+fast = L.video_parts(reports((100, 10, True, 2.0), (105, 20, True, 2.0), (110, 30, True, 2.0)), done, [(0, 100)], 10000, 1000)
+check("double speed: 10 seconds of the video that were heard are 5 seconds of sound", fast == [(5000, 10000, 105.0)], fast)
+
+# ------------------------------------------------------------------------------- 9. the reports come from the page
 server = L.AppServer()
 server.start()
 app.url = server.url.rstrip("/") + "/"
