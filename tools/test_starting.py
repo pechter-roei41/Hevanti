@@ -3,6 +3,7 @@ course, what is refused and why, the course that is remembered, the offer of a r
 Nothing is transcribed, downloaded or opened: the lecture itself (run_live, run_recording) and the download are stand-ins. The lecture
 is in test_live_loop, the download in test_model_download. Any OS, a few seconds:
   python3 tools/test_starting.py"""
+import builtins
 import json
 import os
 import sys
@@ -192,6 +193,49 @@ r, (which, s, args) = started("open_recording", f=f)
 check("sound in a file of its own, and a picture file that is gone: it opens with no slides, in Hebrew when nothing is written", args[0].audio == sound and args[0].video is None and args[0].path == film
       and args[1] == "he" and s.title == "הרצאה 3", vars(args[0]))
 end()
+held = {"left": 0, "tries": 0, "name": L.STATE_NAME}
+
+
+def held_open(path, *a, **k):   # another program (OneDrive, an antivirus) holds the recording's progress file
+    if str(path).endswith(held["name"]) and held["left"] > 0:
+        held["left"] -= 1
+        held["tries"] += 1
+        raise PermissionError(13, "held", path)
+    return builtins.open(path, *a, **k)
+
+
+L.open = held_open
+held["left"] = 2
+r, x = started("open_recording", f=in_library)
+check("its progress file is held for a moment: it opens all the same", r == {"ok": True} and x and x[2][0].path == film and x[2][1] == "en" and held["tries"] == 2, (r, held))
+end()
+held["left"] = 10 ** 6
+n, t = len(ran), time.time()
+r = cmd("open_recording", f=in_library)
+check("...held for longer: nothing starts, the page is answered within a few seconds, and nothing is deleted", r == {"ok": False, "view": in_library} and len(ran) == n and time.time() - t < 5 and os.path.isfile(film)
+      and os.path.isfile(os.path.join(L.course_dir("כימיה"), "הרצאה 3", L.STATE_NAME)), (r, time.time() - t))
+held["left"] = 0
+
+# the list of lectures remembers what it read: a file that was held at that moment must not be remembered as "no recording" or "empty"
+listed = lecture("כימיה", "ברשימה", "# תמלול הקלטה (עברית) - ברשימה | אורך: 1:00:00 | גרסה: 2.34\n[0:00:05] שלום", {"path": film})
+
+
+def in_list():
+    e = next(e for e in L.library() if e["f"] == listed)
+    return e["kind"], e["lines"], e["has_media"]
+
+
+for what, name in (("progress file", L.STATE_NAME), ("transcript", "ברשימה.txt")):
+    L._LIB_CACHE.clear()
+    held.update(left=10 ** 6, name=name)
+    t = time.time()
+    first, took = in_list(), time.time() - t
+    held["left"] = 0
+    check(f"the list, while a recording's {what} is held: it does not wait, and the recording can be played again the next time the list is read", took < 1 and first != ("rec", 1, True) and in_list() == ("rec", 1, True), (took, first, in_list()))
+opened, L.open = [], lambda path, *a, **k: (opened.append(path), builtins.open(path, *a, **k))[1]
+in_list()
+check("...and what was read whole is remembered, not read again", opened == [], opened)
+del L.open
 n = len(ran)
 gone = [lecture("כימיה", "הקובץ נמחק", state={"path": os.path.join(TMP, "אין.mp4")}), lecture("כימיה", "לא הקלטה"), lecture("כימיה", "קובץ פגום", state="{"), "כימיה/אין כזאת", "../x", ""]
 rs = [cmd("open_recording", f=f) for f in gone]

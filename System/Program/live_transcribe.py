@@ -12361,6 +12361,7 @@ def library_entry(d, course):
          "length": "", "complete": False, "mtime": st.st_mtime, "has_media": False, "progress": None, "marks": 0,
          "slides_at": [], "marks_at": []}   # (seconds from the start: the time band of the lecture in the app)
     last_elapsed = None
+    whole = True   # (False: a file was held by another program just now. What was read is not remembered, and the next look reads it again)
 
     def at(line):
         m = LIVE_LINE.match(line)
@@ -12426,13 +12427,17 @@ def library_entry(d, course):
                     if e["kind"] == "yt":
                         last_elapsed = max(last_elapsed or 0, int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)))
     except OSError:
-        pass
+        whole = False
     if e["kind"] in ("live", "yt") and last_elapsed is not None:
         e["length"] = hms(last_elapsed)
     if e["kind"] == "rec":
-        media, _, _ = recording_from_library(e["f"])
-        e["has_media"] = media is not None
-    _LIB_CACHE[key] = e
+        try:
+            media, _, _ = recording_from_library(e["f"], wait=False)
+            e["has_media"] = media is not None
+        except OSError:
+            whole = False
+    if whole:
+        _LIB_CACHE[key] = e
     return dict(e)
 
 
@@ -12749,16 +12754,24 @@ def course_text(course):
     return head + "\n\n" + "\n\n".join(parts), len(parts)
 
 
-def recording_from_library(fname):
-    """A lecture ("<course>/<lecture>") -> (Media, language, course) if the recording is still on this computer."""
+def recording_from_library(fname, wait=True):
+    """A lecture ("<course>/<lecture>") -> (Media, language, course) if the recording is still on this computer. A progress file that another
+    program holds is waited for a moment; wait=False (the list of lectures, which must not be slow): OSError at once."""
     ld = lecture_from_rel(fname)
     if ld is None:
         return None, "he", NO_COURSE
     course = os.path.basename(os.path.dirname(ld))
     try:
-        with open(os.path.join(ld, STATE_NAME), encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
+        if wait:
+            d = json.loads(read_held(os.path.join(ld, STATE_NAME)))
+        else:
+            with open(os.path.join(ld, STATE_NAME), encoding="utf-8") as f:
+                d = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return None, "he", course
+    except OSError:
+        if not wait:
+            raise
         return None, "he", course
     lang = d.get("lang") or "he"
     path = d.get("path") or d.get("audio")
