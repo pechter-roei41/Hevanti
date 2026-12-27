@@ -108,14 +108,15 @@ def rules(trees):
                             wrong.append(f"{n} needs the package {m} to be imported at all: removing Hevanti has to work without packages (try:)")
         for x in tree.body:
             for name in [x.name] if isinstance(x, (ast.FunctionDef, ast.ClassDef)) else [t.id for t in getattr(x, "targets", []) if isinstance(t, ast.Name)]:
-                if where.setdefault(name, n) != n:
+                if name in where:   # (twice in one file too: the later one wins for all the code, so moving one of them changes what the code does)
                     wrong.append(f"{name} is in {where[name]} and in {n}")
+                where[name] = n
     return wrong
 
 
 check("the parts keep the rules (docs/internals.md)", not rules(trees), rules(trees))
-bad = rules({"live_transcribe": ast.parse("def log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\ndef log():\n    import live_transcribe\n")})
-check("...and a part that breaks them is found", len(bad) == 3, bad)
+bad = rules({"live_transcribe": ast.parse("def log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\nA = 1\nA = 2\ndef log():\n    import live_transcribe\n")})
+check("...and a part that breaks them is found", len(bad) == 4, bad)
 
 # ------------------------------------------------------------------------------- 3. every file is in what students download
 out_zip = os.path.join(TMP, "Hevanti.zip")
