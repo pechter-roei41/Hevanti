@@ -132,7 +132,7 @@ check("the test of the installed program does not help it to find its files", "s
 
 # ------------------------------------------------------------------------------- 4. the tests reach the parts
 with open(os.path.join(HERE, "hevanti_made_up.py"), "w", encoding="utf-8") as f:
-    f.write("LIMIT = 5\ndef inner():\n    return 'real'\ndef outer():\n    return inner(), LIMIT\n")
+    f.write("LIMIT = 5\ndef inner():\n    return 'real'\ndef outer():\n    return inner(), LIMIT\ndef first(path):\n    with open(path) as f:\n        return f.read(3)\n")
 with open(os.path.join(HERE, "small_main.py"), "w", encoding="utf-8") as f:
     f.write("from hevanti_made_up import LIMIT, inner, outer\nOWN = 1\n")
 sys.path.insert(0, HERE)
@@ -145,6 +145,19 @@ _parts.whole(S)
 S.LIMIT, S.inner, S.OWN = 1, lambda: "stand-in", 2
 check("after whole(), a stand-in is used in the part too", S.outer() == ("stand-in", 1), S.outer())
 check("...and a name that the part does not have is not added to it", S.OWN == 2 and not hasattr(hevanti_made_up, "OWN"))
+# a file that another program holds: the tests put an open() of their own in the program, and take it away with del
+def held(*a, **k):
+    raise PermissionError("held")
+
+
+S.open = held
+try:
+    got = hevanti_made_up.first(MAIN)
+except PermissionError as e:
+    got = str(e)
+check("a stand-in for something of Python itself (open) reaches the part", got == "held", got)
+del S.open
+check("...and del gives back the real one, in both", hevanti_made_up.first(MAIN) and "open" not in vars(hevanti_made_up) and "open" not in vars(S), sorted(vars(hevanti_made_up)))
 check("source() has the main file and the parts, and not hevanti_mcp.py", "the part says" in _parts.source(HERE) and "def outer" in _parts.source(HERE) and "hevanti_mcp" not in _parts.names())
 
 SETS = re.compile(r"\bL\.\w+(?:, *[\w.\[\]\"']+)* *=(?!=)|, L\.\w+ *=(?!=)|setattr\(L,|swapped\(L,|patch\.object\(L,")
