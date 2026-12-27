@@ -5646,6 +5646,15 @@ YT_HEAD = re.compile(r"# תמלול סרטון יוטיוב \((עברית|אנג
 YT_TITLE = "# כותרת: "
 
 
+def link_parts(url):
+    """urlsplit, and an empty address for text that is not one ("https://[x" raises ValueError)."""
+    import urllib.parse
+    try:
+        return urllib.parse.urlsplit(str(url))
+    except ValueError:
+        return urllib.parse.urlsplit("")
+
+
 def youtube_id(url):
     """A YouTube link -> (video id, start second) or (None, 0)."""
     import urllib.parse
@@ -5654,7 +5663,7 @@ def youtube_id(url):
         return None, 0
     if "://" not in url:
         url = "https://" + url
-    u = urllib.parse.urlsplit(url)
+    u = link_parts(url)
     host = (u.hostname or "").lower()
     q = urllib.parse.parse_qs(u.query)
     vid = None
@@ -10278,8 +10287,7 @@ YOUTUBE_MSG = ("הבנתי לא מוריד סרטונים מיוטיוב (התנ
 
 
 def is_youtube(url):
-    import urllib.parse
-    host = (urllib.parse.urlsplit(str(url)).hostname or "").lower()
+    host = (link_parts(url).hostname or "").lower()
     return any(host == h or host.endswith("." + h) for h in YOUTUBE_HOSTS)
 
 
@@ -10297,11 +10305,13 @@ def fetch_link(url):
 
 
 def _fetch_link(url):
-    import urllib.parse
     if is_youtube(url):
         problem(YOUTUBE_MSG)
         return None
-    parts = urllib.parse.urlsplit(url)
+    parts = link_parts(url)
+    if not parts.scheme:
+        problem("לא הצלחתי להוריד מהקישור. בדקו את הקישור ואת החיבור לאינטרנט.")
+        return None
     host = (parts.hostname or "").lower()
     is_file = parts.path.lower().endswith((".mp4", ".m4a", ".mp3", ".m4v", ".webm", ".mov", ".wav"))
     if (any(h in host for h in SITE_HOSTS) and not is_file) or parts.path.lower().endswith(".m3u8"):
@@ -10928,6 +10938,8 @@ class Recording:
         try:
             d = json.loads(state)
         except ValueError:
+            return None
+        if not isinstance(d, dict):   # (damaged)
             return None
         cached = float(d.get("duration") or 0)
         if self.duration <= 0:  # some files do not say how long they are
@@ -12858,6 +12870,10 @@ def recording_from_library(fname, wait=True):
         if not wait:
             raise
         return None, "he", course
+    if not isinstance(d, dict):   # (a damaged file. One such file emptied the whole list of lectures, 27.12.2026)
+        return None, "he", course
+    # what is not text is damage too: as if it were not written
+    d = {k: v for k, v in d.items() if isinstance(v, str) or k == "video" and v is None}
     lang = d.get("lang") or "he"
     path = d.get("path") or d.get("audio")
     if not path or not os.path.isfile(path):
