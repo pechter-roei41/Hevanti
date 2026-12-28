@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import list_tests  # noqa: E402
 
 SHARED = {**dict.fromkeys(("test_ai_flow", "test_gemini", "test_gemini_limits", "test_quota"), NO_KEYCHAIN),
+          "test_model_pins": "a Mac pins other model files (test_mac checks them)",
           "test_parts": "it runs copies of the program's files, and the Mac's own file is not one of them"}
 TWICE = {"test_core": "deleting a lecture with a file of it open, no Recycle Bin: not deleted, and still whole"}   # (a Mac has a Trash, and takes a folder with an open file)
 ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
