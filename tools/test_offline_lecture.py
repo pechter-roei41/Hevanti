@@ -20,7 +20,9 @@ os.environ["LOCALAPPDATA"] = os.path.join(tmp, "local")
 os.environ["HOME"] = os.environ["USERPROFILE"] = os.path.join(tmp, "home")
 os.environ["BZM_NO_BROWSER"] = "1"
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 FAILS = []
 

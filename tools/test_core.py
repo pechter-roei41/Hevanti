@@ -1,6 +1,7 @@
 """The core of Hevanti: the marks (★ / ?) and what the floating window and the settings rely on
 (System/Program/live_transcribe.py). No browser needed, any OS:
   python3 tools/test_core.py"""
+import io
 import json
 import os
 import sys
@@ -17,7 +18,9 @@ os.environ["BZM_NO_BROWSER"] = "1"
 os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 import _disk  # noqa: E402  (tools/_disk.py: the tests' own free space, HEVANTI_TEST_DISK_FREE_MB)
 
 fails = []
@@ -66,6 +69,71 @@ check("broken entries in the marks file are ignored", [m["t"] for m in L.read_ma
 check("no marks file: no marks", L.read_marks(os.path.join(TMP, "nowhere")) == [])
 with open(os.path.join(lec, L.MARKS_NAME), "w", encoding="utf-8") as f:
     json.dump({"marks": [{"t": 125.5, "kind": "לא הבנתי"}, {"t": 300, "kind": "חשוב"}]}, f)
+
+# a marks file that cannot be read is not an empty one: the next mark was written over it, and the marks from before were lost (26.12.2026)
+OLD = json.dumps({"marks": [{"t": 5, "kind": "חשוב"}, {"t": 9, "kind": "חשוב"}]}, ensure_ascii=False)
+
+
+def marks_case(name, body):
+    """A lecture whose marks file holds `body`. -> (folder, the file)."""
+    d = os.path.join(TMP, "marks", name)
+    os.makedirs(d)
+    p = os.path.join(d, L.MARKS_NAME)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(body)
+    return d, p
+
+
+def held_open(path, times):
+    """open() as live_transcribe sees it: reading `path` fails `times` times (another program holds it)."""
+    left = [times]
+
+    def fake(f, mode="r", *a, **k):
+        if str(f) == path and "r" in mode and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "held")
+        return open(f, mode, *a, **k)
+    return fake
+
+
+for name, body in (("cut", OLD[:-12]), ("list", "[1]"), ("number", '{"marks": 3}')):
+    d, p = marks_case(name, body)
+    try:
+        r, seen = L.mark_recording(Rec(d, 70), "חשוב"), L.read_marks(d)
+    except Exception as ex:
+        r, seen = {"ok": repr(ex)}, None
+    kept = [open(os.path.join(d, x), encoding="utf-8").read() for x in os.listdir(d) if x != L.MARKS_NAME]
+    check(f"a damaged marks file ({name}): the new mark is saved, and the damaged file is kept beside it as it was",
+          r["ok"] is True and [m["t"] for m in seen] == [70.0] and kept == [body], (r, seen, kept))
+
+real_sleep, L.time.sleep = L.time.sleep, lambda s: None
+try:
+    d, p = marks_case("held", OLD)
+    L.open = held_open(p, 2)
+    r = L.mark_recording(Rec(d, 70), "חשוב")
+    del L.open
+    check("a marks file held for a moment: the new mark is added to the ones from before", r["ok"] and [m["t"] for m in L.read_marks(d)] == [5, 9, 70.0], (r, L.read_marks(d)))
+    d, p = marks_case("held for good", OLD)
+    rec5 = Rec(d, 70)
+    L.open = held_open(p, 99)
+    r = L.mark_recording(rec5, "חשוב")
+    del L.open
+    check("...held for good: said that it was not saved, and the file is not touched",
+          r["ok"] is False and r["error"] and os.listdir(d) == [L.MARKS_NAME] and open(p, encoding="utf-8").read() == OLD and rec5.marks is None, (r, os.listdir(d)))
+finally:
+    L.time.sleep = real_sleep
+    if "open" in vars(L):
+        del L.open
+
+d, p = marks_case("two at once", OLD)
+L.open = held_open(p, 2)   # (both presses find the file held, and wait for it together)
+two = [threading.Thread(target=L.mark_recording, args=(Rec(d, t), "חשוב")) for t in (70, 80)]
+for x in two:
+    x.start()
+for x in two:
+    x.join()
+del L.open
+check("two marks at once (the button and Ctrl+Alt+M): both are saved", sorted(m["t"] for m in L.read_marks(d)) == [5, 9, 70.0, 80.0], L.read_marks(d))
 
 # ---- a live lecture's marks: a line "[סימון: ...]" in its transcript ----
 lec2 = os.path.join(L.course_dir(C), "הרצאה 2")
@@ -273,7 +341,7 @@ check("token log: body_size counts text and picture bytes apart", L.body_size(_b
 L.log_tokens("gemini-3.6-flash", None, L.body_size(_body), False, time.time(), what="ask")
 last = json.loads(open(os.path.join(L.LOCAL_DIR, "tokens.jsonl"), encoding="utf-8").read().splitlines()[-1])
 check("token log: 'chars' is the text only, 'img' the picture", last.get("chars") == 8 and last.get("img") == 3000, last)
-_src = L.inspect.getsource(L.make_handler) if hasattr(L, "inspect") and hasattr(L, "make_handler") else open(L.__file__, encoding="utf-8").read()
+_src = L.inspect.getsource(L.make_handler) if hasattr(L, "inspect") and hasattr(L, "make_handler") else _parts.source()
 _ask_src = _src[_src.index("def _ask(self, d):"):_src.index("ld_at_start = tutor_lecture_dir(d)")]
 check("a question with no answer is written to the error log (what failed and how long, never the question)",
       'save_error_text("שאלה בלי תשובה"' in _ask_src and "question" not in _ask_src[_ask_src.index('save_error_text("שאלה בלי תשובה"'):][:300], _ask_src[-600:])
@@ -759,7 +827,7 @@ if os.name == "nt":
     check("the quick-start window opened from the small window is brought to the front", _calls == [4242], _calls)
 
 # audit 12.11.2026, phase A
-_src = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_src = _parts.source()
 check("two links with one title get two files; the #fragment does not count",
       L.url_tag("https://x/a?id=1") != L.url_tag("https://x/a?id=2") and L.url_tag("https://x/a#t=5") == L.url_tag("https://x/a"))
 check("the silence filter is turned off only for an error about the filter itself",
@@ -806,11 +874,73 @@ _cases = [("Claude", True), ("Claude Shannon - Wikipedia", False), ("שאלה ע
           ("‫הבנתי‬", True), ("הבנתי · האפליקציה", True), ("הרצאה 3 - YouTube", False), ("ChatGPT Plus pricing - Google Search", False)]
 _bad = [t for t, want in _cases if L.mask_title(t) != want]
 check("AI and Hevanti windows are found by a whole part of the title (a lecture about Claude Shannon is not greyed out)", not _bad, _bad)
+
+
+def _greyed(*wins):   # the made-up windows (title, program, rectangle), the top one first: is the point (150, 150) painted?
+    pic = L.np.zeros((400, 600, 4), L.np.uint8)
+    L.mask_windows(pic, {"left": 0, "top": 0, "width": 600, "height": 400}, list(wins))
+    return bool(pic[150, 150, 0])
+
+
+_ai, _lec = (100, 100, 200, 200), (0, 0, 600, 400)
+check("the AI's program is painted grey whatever its title is (claude.exe)", _greyed(("שיחה חדשה", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec))
+      and _greyed(("New chat", "ChatGPT.exe", _ai)) and not _greyed(("שיחה חדשה", "notepad.exe", _ai)))
+check("an AI window behind the lecture does not paint the lecture, and one in front of it is painted", not _greyed(("הרצאה 3", "zoom.exe", _lec), ("Claude", "claude.exe", _ai))
+      and _greyed(("Claude", "claude.exe", _ai), ("הרצאה 3", "zoom.exe", _lec)))
+
+# what is said and what is logged (27.12.2026): show() and the progress line reach the page of the App that is there now, and the log knows the version
+class _Page:
+    def __init__(self):
+        self.said, self.progress = [], []
+
+    def add_note(self, text):
+        self.said.append(text)
+
+    def set_progress(self, text):
+        self.progress.append(text)
+
+
+_app, _elog, _out = L.APP, L.ERROR_LOG, sys.stdout
+try:
+    L.ERROR_LOG, sys.stdout = os.path.join(TMP, "said_errors.txt"), io.StringIO()
+    L.show("הודעה לדף")
+    _real = [n["text"] for n in L.APP.notes][-1:]
+    L.show_status("סיימתי 12%")
+    _line = L.APP.progress
+    L.APP.set_progress("")
+    L.APP = _Page()
+    L.show("עוד הודעה")
+    L.log("עם שעה")
+    L.show("=" * 20)
+    L.show_status("סיימתי 13%")
+    _new = L.APP
+    del L.APP
+    L.show("לפני שהדף קיים")
+    L.show_status("עוד לפני")
+    _black = sys.stdout.getvalue()
+    try:
+        raise ValueError("https://example.com/a?token=SECRET")
+    except ValueError:
+        L.save_error("בדיקת היומן")
+        L.note_error("בדיקת היומן בקצרה")
+    with open(L.ERROR_LOG, encoding="utf-8") as _f:
+        _logged = _f.read()
+finally:
+    L.APP, L.ERROR_LOG, sys.stdout = _app, _elog, _out
+check("a message and the progress line reach the page", _real == ["הודעה לדף"] and _line == "סיימתי 12%", (_real, _line))
+check("...of the App that is there now, and a line of === is not a message", _new.said[0] == "עוד הודעה" and len(_new.said) == 2 and _new.said[1].endswith("] עם שעה")
+      and _new.progress == ["סיימתי 13%"], (_new.said, _new.progress))
+check("...and before there is an App a message only goes to the black window", L.visual_rtl("לפני שהדף קיים") in _black or "לפני שהדף קיים" in _black, _black[-200:])
+check("the log says the version and the place, with no query string of a link", f"(גרסה {L.VERSION}) בדיקת היומן ---" in _logged and f"(גרסה {L.VERSION}) בדיקת היומן בקצרה ---" in _logged
+      and "Traceback" in _logged and "ValueError (<module>:" in _logged and "SECRET" not in _logged, _logged)
+_prog = os.path.dirname(os.path.abspath(L.__file__))
+check("the program's folders are worked out from where its files are", (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE) == (_prog, os.path.dirname(_prog), os.path.dirname(os.path.dirname(_prog)))
+      and L.STUCK_LOG == os.path.join(L.SYSTEM_DIR, "loading_stuck.txt"), (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE, L.STUCK_LOG))
 check("one failure of painting over the AI windows skips that picture, it stops only after 5 in a row and says so",
       "self.mask_fails >= 5" in _src and 'save_error("mask windows")' in _src)
 check("the sound watchdog's clocks are monotonic (a clock change does not blind it)", "now = time.monotonic()" in _src and "last_audio = time.monotonic()" in _src)
 # 12.11.2026: closing from the small window closes every window; the quick-start window keeps its size; no "saved" card after a delete
-_src = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_src = _parts.source()
 _cw = _src[_src.index("def close_our_windows"):_src.index("def open_start_window")]
 check("closing Hevanti closes the quick-start window and every other Hevanti window too", "_find_quick(u)" in _cw and "QUICK_TITLE" in _cw and "PAGE_TITLE" in _cw)
 _ks = L._profile_kill_script([os.path.join("C:/x", "quick-profile"), os.path.join("C:/x", "it's-profile")])
@@ -844,6 +974,196 @@ for _i in range(10):
 check("error log: past its limit it moves to error_log.old.txt and starts again (it never fills the disk)",
       os.path.getsize(L.ERROR_LOG) <= 400 and os.path.isfile(os.path.join(_tmpd, "error_log.old.txt")))
 L.ERROR_LOG, L.ERROR_LOG_MAX = _old_log, _old_max
+# closing the black window: what fails there is written to the log, with the type and the place in the code only
+def _closing_log(do):
+    """do() with an empty error log -> what was written to it."""
+    real, L.ERROR_LOG = L.ERROR_LOG, os.path.join(TMP, "closing_log.txt")
+    if os.path.exists(L.ERROR_LOG):
+        os.remove(L.ERROR_LOG)
+    getattr(L, "_NOTED", set()).clear()
+    try:
+        do()
+        return open(L.ERROR_LOG, encoding="utf-8").read() if os.path.exists(L.ERROR_LOG) else ""
+    finally:
+        L.ERROR_LOG = real
+
+
+def _cannot_save():
+    raise PermissionError(13, "held", os.path.join("הקורסים שלי", "קורס סודי", "הרצאה סודית.txt"))
+
+
+def _close_black(closing, times=1):
+    """App.emergency_close with a lecture whose saving is `closing` -> the steps that ran after it."""
+    a, ran = L.App(), []
+    a.session = _ty.SimpleNamespace(stop=threading.Event(), discard=False, closing=closing)
+    real = L.close_our_windows, L.short_on_quit, L.MIRROR, L._remove_quietly
+    L.close_our_windows, L.short_on_quit = lambda wait=True: None, lambda s: False
+    L.MIRROR, L._remove_quietly = _ty.SimpleNamespace(close=lambda s: ran.append("mirror")), lambda *p: ran.append("app file")
+    try:
+        for _ in range(times):
+            a.emergency_close()
+    finally:
+        L.close_our_windows, L.short_on_quit, L.MIRROR, L._remove_quietly = real
+    return ran
+
+
+def _register(fn, answer=1):
+    """on_window_close(fn), with Windows' own registration faked -> the handler Windows would call."""
+    import ctypes
+    def ask(h, on):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    name, had = os.name, {k: getattr(ctypes, k) for k in ("windll", "WINFUNCTYPE") if hasattr(ctypes, k)}
+    os.name, ctypes.windll = "nt", _ty.SimpleNamespace(kernel32=_ty.SimpleNamespace(SetConsoleCtrlHandler=ask))
+    ctypes.WINFUNCTYPE = lambda *t: (lambda f: f)
+    try:
+        L.on_window_close(fn)
+    finally:
+        os.name = name
+        for k in ("windll", "WINFUNCTYPE"):
+            setattr(ctypes, k, had[k]) if k in had else delattr(ctypes, k)
+    return L._CLOSE_HANDLERS.pop()
+
+
+_ran = []
+_lg = _closing_log(lambda: _ran.extend(_close_black(_cannot_save)))
+check("black window closed, the saving fails: the log has the type of the problem and the place", "PermissionError" in _lg and "_cannot_save:" in _lg and "emergency_close:" in _lg, _lg)
+check("black window closed, the saving fails: no name of a lecture, a course or a file in the log", _lg and not any(w in _lg for w in ("סודי", ".txt", "הקורסים שלי", "held")), _lg)
+check("black window closed, the saving fails: the rest of the closing still runs", _ran == ["app file", "mirror"], _ran)
+_lg = _closing_log(lambda: _close_black(_cannot_save, times=3))
+check("the same problem again and again is written once in a run", _lg.count("PermissionError") == 1, _lg)
+check("black window closed, all saved: nothing in the log", _closing_log(lambda: _close_black(lambda: None)) == "")
+_lg = _closing_log(lambda: _ran.append(_register(_cannot_save)(2)))
+check("black window closed, the closing itself fails: written to the log, and Windows gets its usual answer", "PermissionError" in _lg and "סודי" not in _lg and _ran[-1] == 0, (_lg, _ran[-1]))
+_lg = _closing_log(lambda: _register(lambda: None, answer=0))
+check("Windows refuses to tell Hevanti when the black window closes: written to the log", "OSError" in _lg and "on_window_close:" in _lg, _lg)
+_lg = _closing_log(lambda: _register(lambda: None, answer=AttributeError("no such call")))
+check("registering for the closing of the black window fails: written to the log", "AttributeError" in _lg and "on_window_close:" in _lg, _lg)
+check("registered as usual: nothing in the log", _closing_log(lambda: _register(lambda: None)) == "")
+# the other places that went on without a word: each leaves one line, with no name, no link and no text of the error
+def _raises(e):
+    def f(*a, **k):
+        raise e
+    return f
+
+
+def _with(patches, do, mods=()):
+    """do() while names of live_transcribe are replaced, and modules are replaced or missing (None)."""
+    real, had = {k: getattr(L, k) for k in patches}, {k: sys.modules.get(k) for k, _ in mods}
+    for k, v in patches.items():
+        setattr(L, k, v)
+    sys.modules.update(dict(mods))
+    try:
+        return do()
+    finally:
+        for k, v in real.items():
+            setattr(L, k, v)
+        for k, v in had.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def _one_line(name, do, kind, want=lambda r: True):
+    """do() -> its answer is as always (want), and the log has one line of `kind` with nothing of the student's in it."""
+    got = []
+    lg = _closing_log(lambda: got.append(do()))
+    check(name, lg.count("\n--- ") == 1 and kind in lg and want(got[0]) and not any(w in lg for w in ("סודי", "secret", "http", "held")), (got, lg))
+
+
+_SECRET = PermissionError(13, "held", "הרצאה סודית https://x.example/secret")
+_watch = lambda: L.ScreenWatcher(_tf.mkdtemp(), "c/l", time.time(), lambda x: None)
+
+
+def _watch_once():
+    w = _watch()
+    w.stop_evt.set()
+    return w.run()
+
+
+_mss = _ty.ModuleType("mss")
+_mss.tools, _mss.mss = _ty.ModuleType("mss.tools"), lambda *a, **k: __import__("contextlib").nullcontext(_ty.SimpleNamespace(monitors=[{"left": 0, "top": 0, "width": 9, "height": 9}] * 2))
+_one_line("no screenshots, their part is missing: logged", lambda: _with({}, _watch_once, [("mss", None)]), "ModuleNotFoundError")
+_one_line("no screenshots, the picture part is missing: logged", lambda: _with({}, _watch_once, [("mss", _mss), ("mss.tools", _mss.tools), ("PIL", None)]), "ModuleNotFoundError")
+
+
+def _no_speakers():
+    name, os.name = os.name, "nt"
+    try:
+        return L.DefaultSpeakers().ok
+    finally:
+        os.name = name
+
+
+_one_line("which speakers are the default cannot be asked: logged, and the lecture goes on without it", lambda: _with({}, _no_speakers, [("comtypes", None)]), "ModuleNotFoundError", lambda r: r is False)
+_kd = _tf.mkdtemp()
+open(os.path.join(_kd, "0.wav"), "wb").write(b"not a sound")
+_one_line("kept sound that cannot be read: logged, and it counts as nothing", lambda: _with({"kept_jobs": lambda: [(_kd, {}, ["0.wav"])]}, L._kept_left), "Error (", lambda r: r == 0)
+check("kept sound that was just deleted: nothing in the log", _closing_log(lambda: _with({"kept_jobs": lambda: [(_kd, {}, ["9.wav"])]}, L._kept_left)) == "")
+
+
+class _CutOff:
+    headers = {"Content-Length": "100"}
+    read = _raises(ConnectionResetError(10054, "https://x.example/secret"))
+    __enter__, __exit__, close = lambda s: s, lambda s, *a: None, lambda s: None
+
+
+_quiet = {"problem": lambda t: None, "_progress_line": lambda *a, **k: None, "_room_for": lambda n: True, "_download_name": lambda r, u: "הקלטה סודית.mp4"}
+_one_line("a download that breaks off: logged with no link", lambda: _with(_quiet, lambda: L.save_download(_CutOff(), "https://x.example/secret")), "ConnectionResetError", lambda r: r is None)
+_one_line("a link that does not open: logged with no link", lambda: _with(dict(_quiet, _http=_raises(OSError("https://x.example/secret"))), lambda: L._fetch_link("https://x.example/secret.mp4")), "OSError", lambda r: r is None)
+_one_line("a syllabus that cannot be read: logged", lambda: _with({"read_secret": lambda k: "key", "_docx_text": _raises(ValueError("סילבוס סודי"))}, lambda: L.import_syllabus("קורס סודי", "a.docx", b"x")),
+          "ValueError", lambda r: r["ok"] is False and "לא הצלחתי לקרוא את הקובץ" in r["error"])
+_rec = _ty.SimpleNamespace(pos=10.0, lock=threading.Lock(), items=lambda: [(5.0, "say", "שלום"), (6.0, "shot", "s.png")], stem="הרצאה סודית", duration=60.0, shots_dir=_kd)
+_one_line("a question in a recording, the text of the slide fails: logged, and the question goes on", lambda: _with({"slide_text": _raises(_SECRET)}, lambda: L._mini_context_rec(_rec, "שאלה סודית", "")),
+          "PermissionError", lambda r: "שלום" in r)
+
+_ln = L.LiveNow("a/b.txt", datetime.datetime.now(), course="קורס סודי")
+_ln.add(time.time() - 20, "שלום")
+_ln.add(time.time() - 10, "[צילום מסך: s.png]")
+
+
+def _ask_live():
+    old, L.APP.live = L.APP.live, _ln
+    try:
+        return L.mini_context("שאלה סודית")
+    finally:
+        L.APP.live = old
+
+
+_one_line("a question in a live lecture, the text of the slide fails: logged, and the question goes on", lambda: _with({"slide_text": _raises(_SECRET), "safe_shot": lambda x: x}, _ask_live),
+          "PermissionError", lambda r: "שלום" in r)
+_od = _tf.mkdtemp()
+open(os.path.join(_od, L.OCR_NAME), "w", encoding="utf-8").write('{"s.png": "טקסט סודי')
+_one_line("the texts of the slides are damaged: logged, and read as none", lambda: L.slide_text(os.path.join(_od, "s.png")), "JSONDecodeError", lambda r: r == "")
+check("a lecture with no texts of slides yet: nothing in the log", _closing_log(lambda: L.slide_text(os.path.join(_kd, "s.png"))) == "")
+
+
+def _load(bad):
+    """load_model with an NVIDIA card on which the kinds of numbers in `bad` do not work -> what it loaded on."""
+    class M:
+        def __init__(self, path, device="", compute_type="", **k):
+            if device == "cuda" and compute_type in bad:
+                raise RuntimeError("held secret")
+
+        def transcribe(self, audio, language=None, hotwords=None):
+            return [], None
+    fw, ct = _ty.ModuleType("faster_whisper"), _ty.ModuleType("ctranslate2")
+    fw.WhisperModel = fw.BatchedInferencePipeline = M
+    ct.get_cuda_device_count = lambda: 1
+    keep = L.HOT_OK, L.HOT_OK_BATCH, dict(L.GPU)
+    try:
+        return _with({"_add_nvidia_dlls": lambda: 1, "_cuda_libs_ok": lambda: True, "model_path": lambda n: n, "log": lambda m: None, "MODEL_DIR": _kd},
+                     lambda: L.load_model(stub_av=False)[2], [("faster_whisper", fw), ("ctranslate2", ct)])
+    finally:
+        L.HOT_OK, L.HOT_OK_BATCH = keep[:2]
+        L.GPU.clear()
+        L.GPU.update(keep[2])
+
+
+_one_line("the graphics card does not work: logged, and the model runs on the processor", lambda: _load(("float16", "int8_float16", "int8")), "RuntimeError", lambda r: r.endswith("CPU"))
+check("the card only refuses one kind of numbers and works with the next: nothing in the log", _closing_log(lambda: check("...and it runs on the card", _load(("float16",)).endswith("GPU"))) == "")
 check("errors nobody caught (the program or a thread) are written to the log", "install_crash_log()" in _src and "threading.excepthook" in _src)
 
 # a download keeps the name a site gives, never its kind of file
@@ -1023,6 +1343,147 @@ try:
     check("deleting the course deletes the last recording too", rc.get("ok") and rc.get("videos_deleted") == 1 and not os.path.exists(_v2), rc)
 finally:
     L.to_recycle_bin = _orig_bin
+# another lecture whose .state.json cannot be read may use the same recording: it was taken as using nothing, and the recording was deleted (26.12.2026)
+def _shared_case(n, body=None, times=0):
+    """Two lectures share a downloaded recording; one is deleted while the other's state file holds `body` or is held `times` times.
+    -> (the answer, is the recording still there)."""
+    c = f"קורס משותף {n}"
+    v = os.path.join(L.VIDEO_DIR, f"both{n}.mp4")
+    with open(v, "wb") as f:
+        f.write(b"v" * 100)
+    _mk_lecture(c, "הרצאה א", v)
+    other = os.path.join(_mk_lecture(c, "הרצאה ב", v), L.STATE_NAME)
+    if body is not None:
+        with open(other, "wb") as f:
+            f.write(body)
+    if times:
+        L.open = held_open(other, times)
+    try:
+        r = L.APP.change_lecture("delete_lecture", {"f": c + "/הרצאה א"})
+    except Exception as ex:
+        r = {"ok": repr(ex)}
+    finally:
+        if times:
+            del L.open
+    there = os.path.exists(v)
+    _sh.rmtree(os.path.join(L.LIB_DIR, c))   # (so that one case does not decide for the next)
+    return r, there
+
+
+L.to_recycle_bin = lambda path: (_sh.rmtree(path), "bin")[1]
+real_sleep, L.time.sleep = L.time.sleep, lambda s: None
+try:
+    for n, name, body, times in ((1, "held for a moment", None, 2), (2, "held for good", None, 99), (3, "damaged", b'{"v": 2, "pa', 0),
+                                 (4, "empty", b"", 0), (5, "not a state file", b"[1]", 0),
+                                 (6, "with a damaged letter in the name", b'{"v": 2, "path": "C:/videos/both\xff.mp4"}', 0)):
+        r, there = _shared_case(n, body, times)
+        check(f"a recording two lectures share, the other's state file {name}: the lecture is deleted, the recording is kept",
+              r.get("ok") is True and r.get("videos_deleted") == 0 and there, (r, there))
+    _d5 = _mk_lecture("קורס מחיקה 2", "הרצאה א", os.path.join(L.VIDEO_DIR, "both1.mp4"))
+    with open(os.path.join(L.VIDEO_DIR, "both1.mp4"), "wb") as f:
+        f.write(b"v" * 100)
+    r = L.APP.change_lecture("delete_lecture", {"f": "קורס מחיקה 2/הרצאה א"})
+    check("...and once every state file can be read again, the last lecture's recording is deleted with it",
+          r.get("videos_deleted") == 1 and not os.path.exists(os.path.join(L.VIDEO_DIR, "both1.mp4")), r)
+    _v7 = os.path.join(L.VIDEO_DIR, "seven.mp4")
+    with open(_v7, "wb") as f:
+        f.write(b"v" * 100)
+    _mk_lecture("קורס מחיקה 3", "הרצאה א", _v7)
+    _d7 = _mk_lecture("קורס מחיקה 3", "הרצאה ב", _mine)
+    with open(os.path.join(_d7, L.STATE_NAME), "w", encoding="utf-8") as f:
+        json.dump({"v": 2, "path": _mine, "says": {"0": [[1.0, "מילה \ufffd"]]}}, f, ensure_ascii=False)
+    r = L.APP.change_lecture("delete_lecture", {"f": "קורס מחיקה 3/הרצאה א"})
+    check("a letter the model could not write, in another lecture's transcript, does not keep the deleted lecture's recording",
+          r.get("videos_deleted") == 1 and not os.path.exists(_v7), r)
+finally:
+    L.to_recycle_bin, L.time.sleep = _orig_bin, real_sleep
+# a lecture moves whole or not at all: with a file of it open in another program it was copied, and the old folder was left with some of its
+# files gone - two lectures, neither of them the whole one (26.12.2026)
+import errno as _errno
+MOVE = "קורס העברה"
+L.create_course(MOVE)
+L.create_course(MOVE + " 2")
+
+
+def _tree(folder):
+    return sorted(os.path.relpath(os.path.join(r, f), folder) for r, _d, fs in os.walk(folder) for f in fs)
+
+
+def _move_lecture_case(name):
+    """A new lecture with 3 slides, the only one in the two courses. -> (its folder, its files)."""
+    for c in (MOVE, MOVE + " 2"):
+        _sh.rmtree(L.course_dir(c), ignore_errors=True)
+        L.create_course(c)
+    d = _mk_lecture(MOVE, name, _mine)
+    os.makedirs(os.path.join(d, L.SLIDES_NAME))
+    for i in range(3):
+        with open(os.path.join(d, L.SLIDES_NAME, f"s{i}.png"), "wb") as f:
+            f.write(b"x")
+    return d, _tree(d)
+
+
+def _lectures():
+    return [(c, n) for c, n, _d in L.lecture_dirs() if c.startswith(MOVE)]
+
+
+def _rename_fails(err, when, times=99):
+    """os.rename that raises `err` for the renames `when`(from, to) picks, `times` times."""
+    left = [times]
+
+    def fake(a, b, *x, **k):
+        if left[0] > 0 and when(str(a), str(b)):
+            left[0] -= 1
+            raise OSError(err, "test")
+        return real_rename(a, b, *x, **k)
+    return fake
+
+
+real_rename, real_sleep, L.time.sleep = os.rename, L.time.sleep, lambda s: None
+_other_drive = _rename_fails(_errno.EXDEV, lambda a, b: os.path.dirname(a) != os.path.dirname(b))
+try:
+    for act, args in (("move_lecture", {"course": MOVE + " 2"}), ("rename_lecture", {"name": "תפוסה חדש"})):
+        d, files = _move_lecture_case("תפוסה " + act)
+        os.rename = _rename_fails(_errno.EACCES, lambda a, b: True)
+        r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+        os.rename = real_rename
+        check(f"{act}, a file of the lecture is open: said that it failed, and there is one lecture, whole, in its old place",
+              r.get("ok") is False and r.get("error") and _tree(d) == files and _lectures() == [(MOVE, "תפוסה " + act)], (r, _lectures()))
+        if os.name == "nt":   # (the same with a file that is really open)
+            d, files = _move_lecture_case("תפוסה " + act)
+            with open(os.path.join(d, L.SLIDES_NAME, "s1.png"), "rb"):
+                r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+            check(f"{act}, a slide really open: the same", r.get("ok") is False and _tree(d) == files and _lectures() == [(MOVE, "תפוסה " + act)], (r, _tree(d), _lectures()))
+        d, files = _move_lecture_case("תפוסה " + act)
+        renames = _rename_fails(_errno.EACCES, lambda a, b: True, 2)
+        copied = []
+        os.rename, real_copy, _sh.copytree = renames, _sh.copytree, lambda *a, **k: copied.append(a) or real_copy(*a, **k)
+        r = L.APP.change_lecture(act, dict(args, f=L.lib_rel(d)))
+        os.rename, _sh.copytree = real_rename, real_copy
+        check(f"{act}, a file held for a moment: tried again, and it is moved (not copied)", r.get("ok") is True and len(_lectures()) == 1 and not os.path.exists(d) and not copied, (r, _lectures(), copied))
+    d, files = _move_lecture_case("כונן אחר")
+    os.rename = _other_drive
+    r = L.APP.change_lecture("move_lecture", {"course": MOVE + " 2", "f": L.lib_rel(d)})
+    os.rename = real_rename
+    dest = os.path.join(L.course_dir(MOVE + " 2"), "כונן אחר")
+    check("a course on another drive: the lecture is copied there, whole, and the old folder goes",
+          r.get("ok") is True and _tree(dest) == files and _lectures() == [(MOVE + " 2", "כונן אחר")] and not [x for x in os.listdir(L.course_dir(MOVE)) if "כונן" in x], (r, _lectures(), os.listdir(L.course_dir(MOVE))))
+    d, files = _move_lecture_case("כונן תפוס")
+    os.rename = _rename_fails(_errno.EXDEV, lambda a, b: True)   # (another drive, and the old folder cannot be renamed either: a file in it is open)
+    r = L.APP.change_lecture("move_lecture", {"course": MOVE + " 2", "f": L.lib_rel(d)})
+    os.rename = real_rename
+    check("...and with a file of it open: one lecture, whole, in its old place", r.get("ok") is False and _tree(d) == files and _lectures() == [(MOVE, "כונן תפוס")], (r, _lectures()))
+    d, files = _move_lecture_case("מחיקה תפוסה")
+    os.rename = _rename_fails(_errno.EACCES, lambda a, b: True)
+    _real_name, os.name = os.name, "posix"   # (no Recycle Bin: the folder is moved to Hevanti's own "deleted" folder)
+    try:
+        where = L.to_recycle_bin(d)
+    finally:
+        os.name, os.rename = _real_name, real_rename
+    _bin = os.path.join(L.LOCAL_DIR, "deleted")
+    check("deleting a lecture with a file of it open, no Recycle Bin: not deleted, and still whole",
+          where == "" and _tree(d) == files and not [x for x in (os.listdir(_bin) if os.path.isdir(_bin) else []) if "מחיקה תפוסה" in x], (where, _tree(d)))
+finally:
+    os.rename, L.time.sleep = real_rename, real_sleep
 _bk_out = os.path.join(TMP, "backups")
 _saved_lib = L.LIB_DIR
 _empty_lib = os.path.join(TMP, "emptylib"); os.makedirs(_empty_lib)
@@ -1051,6 +1512,102 @@ check("backup: one ZIP with the lecture, the Q&A and the state, without temp fil
       _bk.get("ok") and any(n.endswith("שאלות ותשובות.md") for n in _names) and any(n.endswith("הרצאה 1.txt") for n in _names)
       and not any(n.endswith(".tmp") or n.endswith(".mp4") for n in _names) and not os.path.exists(_bk.get("path", "") + ".part"), (_bk, _names))
 check("backup does not change the library", os.path.isfile(L.lecture_txt(_d5)) and os.path.isfile(os.path.join(_d5, "x.tmp")))
+# a file another program holds, or that breaks off while it is read: in the backup whole or not at all, and never "saved" without a word
+import builtins as _bi, errno as _errno_b, io as _io
+_bk_lib = os.path.join(TMP, "bklib")
+_bk_dir = os.path.join(_bk_lib, "קורס סודי", "הרצאה סודית")
+os.makedirs(_bk_dir)
+_bk_body = {n: os.urandom(3 << 20) if n == "b.png" else n.encode() * 9 for n in ("a.txt", "b.png", "c.txt")}
+for _n, _b in _bk_body.items():
+    with open(os.path.join(_bk_dir, _n), "wb") as _f:
+        _f.write(_b)
+
+
+class _BreaksOff(_io.FileIO):
+    """A file that can be opened, and whose reading fails after the first part (a part of it is locked)."""
+    n = 0
+
+    def _next(self):
+        self.n += 1
+        if self.n > 1:
+            raise PermissionError(13, "locked part")
+
+    def read(self, size=-1):
+        self._next()
+        return super().read(size if size and size > 0 else 1 << 20)
+
+    def readinto(self, b):
+        self._next()
+        return super().readinto(b)
+
+
+class _FullOnce(_io.FileIO):
+    """The disk has no room for one write, and has room again after it."""
+    full = [False]
+
+    def write(self, b):
+        if len(b) > 1000 and not self.full[0]:
+            self.full[0] = True
+            raise OSError(_errno_b.ENOSPC, "No space left on device")
+        return super().write(b)
+
+
+def _backup_with(tag, held=(), times=99, breaks=(), gone=(), full=False):
+    """backup_library over _bk_lib while some files are held -> (its answer, {name: content} in the ZIP, files left, the log)."""
+    real, real_io, left, out = _bi.open, _io.open, {n: times for n in held}, os.path.join(TMP, "bk-" + tag)
+
+    def fake(f, mode="r", *a, **k):
+        n = os.path.basename(str(f))
+        if str(f).startswith(_bk_lib) and "r" in mode:
+            if n in gone:
+                raise FileNotFoundError(2, "gone")
+            if left.get(n, 0) > 0:
+                left[n] -= 1
+                raise PermissionError(13, "held", str(f))
+            if n in breaks:
+                return _BreaksOff(f)
+        return real(f, mode, *a, **k)
+
+    def fake_io(f, mode="r", *a, **k):
+        return _FullOnce(f, "w+") if full and str(f).endswith(".part") else real_io(f, mode, *a, **k)
+    log, lib, sleep, logger = [], L.LIB_DIR, L.time.sleep, L.append_error_log
+    L.LIB_DIR, L.time.sleep, L.append_error_log = _bk_lib, lambda s: None, log.append
+    _bi.open, _io.open = fake, fake_io
+    try:
+        with _disk.free_space(_disk.ROOMY):
+            r = L.backup_library(out)
+    finally:
+        _bi.open, _io.open = real, real_io
+        L.LIB_DIR, L.time.sleep, L.append_error_log = lib, sleep, logger
+    got = {}
+    if r.get("ok"):
+        with _zf.ZipFile(r["path"]) as z:
+            got = {"damaged": b""} if z.testzip() else {os.path.basename(n): z.read(n) for n in z.namelist()}
+    return r, got, os.listdir(out) if os.path.isdir(out) else [], "".join(log)
+
+
+def _bk_say(x):
+    return x[0], {n: len(b) for n, b in x[1].items()}, x[2], x[3][-300:]
+
+
+_x = _backup_with("whole")
+check("backup: nothing held, every file is in it and none is reported missing", _x[0]["ok"] and _x[1] == _bk_body and _x[0].get("skipped") == 0 and _x[3] == "", _bk_say(_x))
+_x = _backup_with("moment", held=["a.txt", "b.png"], times=2)
+check("backup: files held for a moment are tried again and are in it", _x[0]["ok"] and _x[1] == _bk_body and _x[0].get("skipped") == 0, _bk_say(_x))
+_x = _backup_with("held", held=["b.png"])
+check("backup: a file that stays held is reported missing, and the others are saved", _x[0]["ok"] and _x[0].get("skipped") == 1 and _x[0]["files"] == 2
+      and _x[1] == {n: b for n, b in _bk_body.items() if n != "b.png"}, _bk_say(_x))
+check("backup: the log says how many files are missing and why, with no name of a file, a lecture or a course",
+      "PermissionError" in _x[3] and "1" in _x[3] and not any(w in _x[3] for w in ("b.png", "סודי")), _x[3])
+_x = _backup_with("breaks", breaks=["b.png"])
+check("backup: a file whose reading breaks off is not in it cut, and is reported missing", _x[0]["ok"] and _x[0].get("skipped") == 1 and _x[0]["files"] == 2
+      and _x[1] == {n: b for n, b in _bk_body.items() if n != "b.png"}, _bk_say(_x))
+_x = _backup_with("all", held=list(_bk_body))
+check("backup: no file could be read, so it says it failed and leaves no ZIP", _x[0]["ok"] is False and "אי אפשר לקרוא את הקבצים" in _x[0].get("error", "") and _x[2] == [], _bk_say(_x))
+_x = _backup_with("gone", gone=["a.txt"])
+check("backup: a file deleted while it runs is not called missing", _x[0]["ok"] and _x[0].get("skipped") == 0 and _x[0]["files"] == 2, _bk_say(_x))
+_x = _backup_with("full", full=True)
+check("backup: the disk fills on the way, so it says it failed and leaves no ZIP", _x[0]["ok"] is False and "הדיסק התמלא" in _x[0].get("error", "") and _x[2] == [], _bk_say(_x))
 _pg = open(os.path.join(L.SCRIPT_DIR, "app.html"), encoding="utf-8").read()
 check("the page has the backup button and warns that a downloaded recording is deleted for good", 'id="libBackup"' in _pg and "נמחקת, לצמיתות" in _pg and "backup_status" in _pg)
 
@@ -1117,7 +1674,7 @@ _r1 = L.APP.command({"action": "new_course", "name": "קורס חדש א"})
 _r2 = L.APP.command({"action": "new_course", "name": "קורס חדש א"}); _r3 = L.APP.command({"action": "new_course", "name": "CON"})
 check("a new course says when it already existed, and when its name was changed",
       _r1.get("ok") and not _r1.get("existed") and _r2.get("existed") and _r3.get("renamed") and _r3.get("course") == "CON_", (_r1, _r2, _r3))
-_srcs = [open(os.path.join(L.SCRIPT_DIR, f), encoding="utf-8").read() for f in ("live_transcribe.py", "app.html", "ask.js", "mini.html", "quick.html")]
+_srcs = [_parts.source()] + [open(os.path.join(L.SCRIPT_DIR, f), encoding="utf-8").read() for f in ("app.html", "ask.js", "mini.html", "quick.html")]
 check("no message points to a 'gear' or an 'API key' setting that does not exist (it is Settings, then 'מפתח')",
       not any("גלגל השיניים" in x or "מפתח API" in x for x in _srcs) and "בהגדרות ← מפתח" in _srcs[0], "")
 _internals = os.path.join(os.path.dirname(L.SCRIPT_DIR), "..", "docs", "internals.md")
@@ -1230,7 +1787,7 @@ finally:
     L.open_app_window, L._minimize_app_then_front_quick = _q_open, _q_min
     if _q_env is not None:
         os.environ["BZM_NO_BROWSER"] = _q_env
-_qsrc = open(os.path.join(L.SCRIPT_DIR, "live_transcribe.py"), encoding="utf-8").read()
+_qsrc = _parts.source()
 _qfn = _qsrc[_qsrc.index("def _minimize_app_then_front_quick"):]
 _qfn = _qfn[:_qfn.index("\ndef ")]
 check("the app steps aside after the quick-start window is ready (with a limit), not as soon as the window exists",
@@ -1374,6 +1931,7 @@ _d = _tf.mkdtemp()
 _old_env = os.environ.get("LOCALAPPDATA")
 os.environ["LOCALAPPDATA"] = _d
 _rl = os.path.join(_d, "Hevanti", "run_log.txt")
+check("run log: on only when HEVANTI_RUN_LOG=1 is set on the computer", L.RUN_LOG_ON is (os.environ.get("HEVANTI_RUN_LOG") == "1"), L.RUN_LOG_ON)
 L.RUN_LOG_ON, L._RUN_LOG["path"], L._RUN_LOG["failed"] = False, None, False
 L._run_log("שורה ראשונה")
 check("run log: off by default, nothing is written for a student", not os.path.exists(_rl))
@@ -1446,6 +2004,48 @@ check("speakers muted for a moment: nothing yet", L.silenced_notice(_ms, True, 0
 _m = L.silenced_notice(_ms, True, L.SILENCED_WARN_S + 0.1)
 check("speakers muted for a few seconds: the floating window says so", bool(_m) and "מושתקים" in _m, _m)
 check("the sound is back: the message goes", L.silenced_notice(_ms, False, 20.0) is None and L.silenced_notice(_ms, None, 21.0) is None)
+
+# the sound on its way to the model: one channel, 16,000 samples a second, cut in a pause
+_np = L.np
+_st = _np.array([[16384, 0], [-16384, -16384], [32767, 32767]], dtype=_np.int16)
+check("two channels become one, between -1 and 1", _np.allclose(L.to_mono(_st.tobytes(), 2), [0.25, -0.5, 1.0], atol=1e-3), L.to_mono(_st.tobytes(), 2))
+check("...a buffer that was cut in the middle of a pair, and one channel, are fine too", len(L.to_mono(_st.tobytes()[:-2], 2)) == 2 and len(L.to_mono(_st.tobytes(), 1)) == 6)
+for _sr in (48000, 44100, 16000):   # (the same tone at each rate: it has to stay the same tone, for the same time)
+    _tone = _np.sin(2 * _np.pi * 200 * _np.arange(_sr) / _sr)
+    _got, _want = L.resample(_tone, _sr), _np.sin(2 * _np.pi * 200 * _np.arange(16000) / 16000)
+    check(f"a second of sound at {_sr} becomes a second at 16000, the same sound", len(_got) == 16000 and _got.dtype == _np.float32 and float(abs(_got - _want).max()) < 0.05, (len(_got), _got.dtype))
+_buf = _np.full(10 * 16000, 0.3, dtype=_np.float32)
+_buf[int(6.0 * 16000):int(6.6 * 16000)] = 0.0   # (a pause at 6 seconds, and an earlier one that is too early to cut in)
+_buf[int(1.0 * 16000):int(1.6 * 16000)] = 0.0
+check("a piece is cut inside the pause, not before the shortest piece", 6.0 <= L.find_cut(_buf, 16000, 3, 9) / 16000 <= 6.6, L.find_cut(_buf, 16000, 3, 9) / 16000)
+check("...and with no pause in reach, not after the longest", L.find_cut(_buf, 16000, 3, 5) / 16000 <= 5, L.find_cut(_buf, 16000, 3, 5) / 16000)
+
+# is something playing in Windows? a small PowerShell says so every 2 seconds, and run_live reads it all along the lecture
+check("what the PowerShell says is read", [L.parse_media_line(x) for x in ("session|chrome.exe|Playing\r\n", "none", "", "session|x")] ==
+      [("session", "chrome.exe", "Playing"), ("none", None, None), ("", None, None), ("session", None, None)])
+if os.name == "nt":
+    import subprocess as _sp
+    _where, _seen, _asked, _popen = L.media_status_loop.__globals__, [], [], _sp.Popen   # (where the loop keeps what it was told)
+
+    class _Media:
+        def __init__(self, args, **kw):
+            _asked.append((args, kw))
+            self.stdout = self.lines()
+
+        def lines(self):
+            for x in ("session|chrome.exe|Playing", "session|chrome.exe|Paused", "none", "session|vlc|Playing"):
+                yield x
+                _seen.append(_where["MEDIA_STATUS"])
+
+    _sp.Popen = _Media
+    try:
+        L.media_status_loop()
+    finally:
+        _sp.Popen = _popen
+    check("what plays in Windows is known all the time: playing, paused, nothing, playing again", _seen == ["Playing", "Paused", None, "Playing"], _seen)
+    check("...from one PowerShell, with no window, that is kept to be closed at the end", len(_asked) == 1 and _asked[0][0][0] == "powershell" and _asked[0][1].get("creationflags") == 0x08000000
+          and isinstance(_where["MEDIA_PROC"], _Media), _asked)
+    _where["MEDIA_PROC"] = _where["MEDIA_STATUS"] = None
 _z = np.zeros((300, 400, 4), np.uint8)
 check("a black screen (locked) is not a slide", L.empty_frame(_z))
 _g = np.full((300, 400, 4), 128, np.uint8); _g[:60] = 240
@@ -1501,9 +2101,9 @@ try:
     for _nm, _sent in (("grey.jpg", False), ("board.jpg", True)):
         L.safe_shot = lambda rel, _f=os.path.join(_ud, _nm): _f
         _d = {"img": "x/" + _nm, "context": "[00:00:01] משהו\nהשאלה שלי: מה זה?", "question": "מה זה?"}
-        _parts = L.tutor_body(_d)["contents"][-1]["parts"]
+        _sent_parts = L.tutor_body(_d)["contents"][-1]["parts"]
         check(f"unclear: a question {'takes' if _sent else 'does not take'} the slide ({_nm}), and the page is told when it does not",
-              any("inline_data" in x for x in _parts) == _sent and bool(_d.get("_unclear")) == (not _sent), [list(x) for x in _parts])
+              any("inline_data" in x for x in _sent_parts) == _sent and bool(_d.get("_unclear")) == (not _sent), [list(x) for x in _sent_parts])
 finally:
     L.safe_shot = _ss
 check("Google AI Studio (the page of the key) is painted grey", L.mask_title("API keys | Google AI Studio - Google Chrome")
@@ -1568,13 +2168,13 @@ for _pg in ("app.html", "mini.html", "quick.html", "player.html"):
 check("the ask box asks for no list of earlier entries (autocomplete off)", 'ta.autocomplete = "off"' in open(os.path.join(HERE, "System", "Program", "ask.js"), encoding="utf-8").read())
 
 # a mock exam and a formula sheet are not part of Hevanti, so nothing speaks of them (Roei, 24.12.2026; the version history is history)
-for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "ask.js", "live_transcribe.py", "hevanti_mcp.py")] + [
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "ask.js", "live_transcribe.py", "hevanti_mcp.py", *(n + ".py" for n in _parts.names()))] + [
         ("README.md",), ("README.txt",), ("PRODUCT.md",), ("site", "index.html")]:
     _t = open(os.path.join(HERE, *_f), encoding="utf-8").read()
     check("%s: no mock exam and no formula sheet" % "/".join(_f), not any(x in _t for x in ("מבחן דמה", "דף נוסחאות", "mock exam", "MOCK EXAM", "formula sheet")))
 
 # a limit is stated as it is, never "as of today" (Roei, 24.12.2026)
-for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "quick.html", "player.html", "ask.js", "live_transcribe.py")] + [
+for _f in [("System", "Program", x) for x in ("app.html", "mini.html", "quick.html", "player.html", "ask.js", "live_transcribe.py", *(n + ".py" for n in _parts.names()))] + [
         ("System", "VERSION.txt"), ("README.md",), ("README.txt",), ("PRIVACY.md",), ("TERMS.md",), ("site", "index.html")]:
     check("%s: no 'נכון להיום'" % "/".join(_f), "נכון להיום" not in open(os.path.join(HERE, *_f), encoding="utf-8").read())
 
