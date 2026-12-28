@@ -11,6 +11,7 @@ import tempfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ["BZM_DATA_DIR"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
 
 fails = []
@@ -22,8 +23,7 @@ def check(name, ok, detail=""):
         fails.append(name)
 
 
-with open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8") as f:
-    src = f.read()
+src = _parts.source()
 
 body = src[src.index("def _set_icons"):src.index("def set_window_icon")]
 check("_set_icons loads each icon once (cache) and asks WM_GETICON first", "cache" in body and "0x7F" in body)

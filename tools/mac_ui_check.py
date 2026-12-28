@@ -17,6 +17,9 @@ for k in ("BZM_NO_BROWSER", "BZM_NO_MAC"):
     os.environ.pop(k, None)
 sys.path.insert(0, os.path.join(ROOT, "System", "Program"))
 import live_transcribe as L  # noqa: E402
+import _parts  # noqa: E402
+
+_parts.whole(L)   # (what is put in L reaches the other files of the program too)
 M = L.MAC
 fails = []
 

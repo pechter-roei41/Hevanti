@@ -15,7 +15,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.update(BZM_DATA_DIR=tempfile.mkdtemp(), LOCALAPPDATA=tempfile.mkdtemp(), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import numpy as np  # noqa: E402
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -220,6 +222,44 @@ check("the device disconnects: Hevanti opens it again by itself", audio.opens ==
 check("...and says so in the transcript (a note, not a word)", any("התחברות מחדש" in x for x in tr), tr[-4:])
 check("...and the lecture goes on from the new device", len(spoken(tr)) >= 2 and "# סוף" in tr[-1], tr)
 check("...and tells the student", any("התחברתי מחדש" in x or "התקן השמע" in x for x in logged), logged[-4:])
+
+# ------------------------- C2: the first opening, a reconnection and the drafts fail: the lecture goes on, and each leaves one line in the error log
+class FlakyAudio(FakeAudio):
+    asked = 0
+
+    def open(self):
+        FlakyAudio.asked += 1
+        if FlakyAudio.asked in (1, 3, 4):
+            self.gen += 1
+            raise OSError("no device: הרצאה סודית")
+        super().open()
+
+
+class NoDrafts(FakeWhisper):
+    def transcribe(self, audio, **kw):
+        if kw.get("beam_size") == 1:
+            raise RuntimeError("no memory: הרצאה סודית")
+        return super().transcribe(audio, **kw)
+
+
+def unplugged(live, audio):
+    audio.dead = True
+    end = time.time() + 25
+    while time.time() < end and audio.opens < 2:
+        time.sleep(0.1)
+    FakeAudio.fed.clear()
+    FakeAudio.fed.wait(15)
+
+
+err_log, L.ERROR_LOG = L.ERROR_LOG, os.path.join(tempfile.mkdtemp(), "err.txt")
+L.AudioInput = FlakyAudio
+live, audio, tr = run("תקלות קול", [np.concatenate([speech(4.0), silence(0.5)] * 3), speech(3.0)], NoDrafts(), gpu=True, during=unplugged, wait_s=20)
+L.AudioInput = FakeAudio
+said = open(L.ERROR_LOG, encoding="utf-8").read() if os.path.exists(L.ERROR_LOG) else ""
+L.ERROR_LOG = err_log
+check("the sound and the drafts fail for a while: the lecture still goes on to its end", audio.opens == 2 and len(spoken(tr)) >= 2 and "# סוף" in tr[-1], (audio.opens, tr))
+check("...the first opening, the reconnection and the draft leave one line each", said.count("\n--- ") == 3 and said.count("OSError (") == 2 and said.count("RuntimeError (") == 1, said)
+check("...with no text of the error (it can name the lecture)", said and "סודית" not in said, said)
 
 # ----------------------------------------------------------------------------------------- D: the transcript falls behind
 L.LAG_WARN_S = 1
@@ -649,7 +689,7 @@ L.TAIL_BUDGET_S = 20
 check("stopped with a backlog: the last seconds are kept to transcribe after the lecture, and said",
       any(L.KEEP_NOTE in x and "אחרונות" in x for x in tr) and kept_now(), tr[-3:])
 check("...and the lecture is still saved within seconds", took < 15 and tr[-1].startswith("# סוף"), took)
-_src = open(L.__file__, encoding="utf-8").read()
+_src = _parts.source()
 _kb = _src[_src.index("kept.save(resample(rest, buf_sr), rest_t)"):][:400]
 check("...and only its newest piece is drafted: the rest is transcribed after the lecture anyway (the stop took 16.5 s on a no-GPU laptop)",
       "tail_draft(rest, buf_sr, TAIL_DRAFT_KEPT_BUDGET_S)" in _kb and L.TAIL_DRAFT_KEPT_BUDGET_S == 0, _kb[:200])
@@ -681,6 +721,68 @@ rs = [L.catchup_step(tries, model=FakeWhisper()) for _ in range(3)]
 L.os.path.isfile = real_isfile
 check("a transcript that cannot be written: tried 3 times, then the stretch is skipped (nothing waits forever)", rs == ["error"] * 3 and not kept_now(), (rs, kept_now()))
 
+# the model fails on a kept stretch (no memory for a moment): the sound stays and is tried again. It was deleted after one failure, and those
+# minutes of the lecture were lost (26.12.2026)
+class FailingWhisper(FakeWhisper):
+    """Fails on its first `times` calls."""
+
+    def __init__(self, times):
+        super().__init__()
+        self.times = times
+
+    def transcribe(self, audio, **kw):
+        if self.times > 0:
+            self.times -= 1
+            raise RuntimeError("out of memory")
+        return super().transcribe(audio, **kw)
+
+
+def kept_stretch(name):
+    """A saved lecture with one kept stretch of 5 seconds. -> its transcript."""
+    course = "בדיקה כישלון"
+    L.create_course(course)
+    d = os.path.join(L.course_dir(course), name)
+    os.makedirs(d)
+    path, t0 = L.lecture_txt(d), time.time() - 60
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"# תמלול הרצאה\n[{L._clock(t0 + 10)} | +0:00:10] [{L.keep_note(5, t0 + 10)}]\n# סוף: 10:00\n")
+    k = L.KeptAudio(path, "he", course, t0)
+    k.save(speech(5).astype(np.float32) / 32768.0, t0 + 10)
+    return path
+
+
+path = kept_stretch("כישלון חולף")
+before, tries, mF = lines_of(path), {}, FailingWhisper(1)
+r1 = L.catchup_step(tries, model=mF)
+check("the model fails once on kept sound: the sound stays, and the transcript still says it will come", r1 == "error" and kept_now() and lines_of(path) == before, (r1, kept_now(), lines_of(path)))
+r2 = L.catchup_step(tries, model=mF)
+check("...the next try puts its words in the transcript", r2 == "done" and len(spoken(lines_of(path))) == 1 and not kept_now(), (r2, lines_of(path)))
+
+path = kept_stretch("כישלון קבוע")
+tries, mF = {}, FailingWhisper(99)
+rs = [L.catchup_step(tries, model=mF) for _ in range(3)]
+check("the model fails every time: 3 tries, then the transcript says it was skipped (Hevanti does not wait forever)",
+      rs == ["error", "error", "failed"] and any("[דילגתי על 5 שניות" in x for x in lines_of(path)) and not kept_now(), (rs, lines_of(path)))
+
+path = kept_stretch("קול תפוס")
+real_wave_open, held_once = wave.open, [1]
+
+
+def wave_held(f, mode=None):
+    if mode == "rb" and held_once[0]:
+        held_once[0] -= 1
+        raise PermissionError(13, "held")
+    return real_wave_open(f, mode)
+
+
+tries, wave.open = {}, wave_held
+try:
+    rs = [L.catchup_step(tries, model=FakeWhisper())]
+    rs.append(L.catchup_step(tries, model=FakeWhisper()) if kept_now() else "lost")
+finally:
+    wave.open = real_wave_open
+check("the kept file cannot be read for a moment: tried again too", rs == ["error", "done"] and len(spoken(lines_of(path))) == 1, (rs, lines_of(path)))
+
 # a lecture deleted right after it started keeps nothing
 L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 60, 20
 live, audio, tr = run("שמירה ומחיקה", [speech(20.0)], FakeWhisper(delay=0.3), speed=20, wait_s=15, discard=True)
@@ -695,6 +797,73 @@ with _disk.free_space(_disk.FULL):
     live, audio, tr = run("שמירה בלי מקום", [speech(45.0)], FakeWhisper(delay=0.3), speed=20, wait_s=30)
 L.AUDIO_QUEUE_MAX, L.AUDIO_QUEUE_KEEP = 7000, 1400
 check("no room on the disk: nothing is kept, the gap is skipped and said as before", not kept_now() and any("[דילגתי על" in x for x in tr), tr[:5])
+
+# a YouTube lecture watched before, whose transcript another program holds at the moment it is opened again (an antivirus, OneDrive): it was
+# read as an empty lecture, and stopping before anything played deleted the whole folder, slides too (26.12.2026)
+Y_ID, Y_COURSE = "abcdefghijk", "יוטיוב"
+L.create_course(Y_COURSE)
+real_yt_read = L.read_yt_lecture
+
+
+def yt_again(held="", times=99, discard=False, before=True):
+    """Open the video, play nothing, stop. held: the file that cannot be opened while the old lecture is read, for its first `times` tries.
+    -> (the names left in the course folder, what was read)."""
+    import builtins
+    import shutil
+    cdir = L.course_dir(Y_COURSE)
+    shutil.rmtree(cdir, ignore_errors=True)
+    d = os.path.join(cdir, "סרטון")
+    os.makedirs(os.path.join(d, L.SLIDES_NAME) if before else cdir)
+    if before:
+        with open(L.lecture_txt(d), "w", encoding="utf-8") as f:
+            f.write(f"# תמלול סרטון יוטיוב (עברית) - https://www.youtube.com/watch?v={Y_ID} | מזהה: {Y_ID} | בדיקה\n[00:00:05] שורה ישנה\n")
+        with open(os.path.join(d, L.SLIDES_NAME, "a.jpg"), "wb") as f:
+            f.write(b"x")
+        L.save_yt_state(d, L.Coverage([[0, 900]]), 900)
+    got, left = [], [times]
+
+    def held_open(path, mode="r", *a, **k):
+        if held and "r" in mode and str(path).endswith(held) and left[0] > 0:
+            left[0] -= 1
+            raise PermissionError(13, "held")
+        return builtins.open(path, mode, *a, **k)
+
+    def read(ldir):
+        L.open = held_open   # (only while the old lecture is read)
+        try:
+            got.append(real_yt_read(ldir))
+        finally:
+            del L.open
+        return got[-1]
+
+    L.read_yt_lecture = read
+    FakeAudio.clips, FakeAudio.speed, FakeAudio.fed, FakeAudio.instances = [], 20, threading.Event(), []
+    L.get_model = lambda lang, stub_av=False: (FakeWhisper(), 1, "fake CPU")
+    try:
+        s = app.start("live", "he", L.run_live, "he", Y_COURSE, course=Y_COURSE, yt={"id": Y_ID, "url": "https://www.youtube.com/watch?v=" + Y_ID, "start": 0})
+        end = time.time() + 20
+        while time.time() < end and not (s.ready and app.live is not None):
+            time.sleep(0.05)
+        app.command({"action": "stop", "discard": True} if discard else {"action": "stop"})
+        s.thread.join(30)
+    finally:
+        L.read_yt_lecture = real_yt_read
+    return sorted(f for _, _, fs in os.walk(cdir) for f in fs if not f.startswith(".")), got[0] if got else None
+
+
+whole = ["a.jpg", "סרטון.txt"]
+names, got = yt_again()
+check("YouTube again, nothing played: the lecture from before stays", names == whole and got[0] == [(5, "שורה ישנה")], (names, got))
+names, got = yt_again(held=".txt")
+check("...also when its transcript could not be read", names == whole, names)
+names, got = yt_again(held=".txt", discard=True)
+check("...and when it is stopped at once and deleted", names == whole, names)
+names, got = yt_again(held=".txt", times=2)
+check("...a transcript held for a moment is read after all", got[0] == [(5, "שורה ישנה")], got)
+names, got = yt_again(held=L.YT_STATE, times=2)
+check("...and so is the place", got[3] == 900, got)
+names, got = yt_again(before=False)
+check("a new video that never played still leaves no empty lecture", names == [] and got is None, (names, got))
 
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.stdout.flush()

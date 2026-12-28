@@ -17,7 +17,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 import _disk  # noqa: E402  (tools/_disk.py: the tests' own free space, HEVANTI_TEST_DISK_FREE_MB)
 
 L.ERROR_LOG = os.path.join(TMP, "error_log.txt")   # (the real error log must not collect what these tests break on purpose)
@@ -184,7 +186,7 @@ L._DAMAGE.update(n=0, lost=False, at=0.0)
 L.load_settings()
 dm = L.settings_damage_public()
 check("P1 settings: a restore from the copy is told too, without saying the key is gone", bool(dm) and dm["lost"] is False and "שחזרתי" in dm["msg"], dm)
-check("P1 settings: the notice is in what the app polls (settings_damaged)", "settings_damaged" in open(os.path.join(PROG, "live_transcribe.py"), encoding="utf-8").read()
+check("P1 settings: the notice is in what the app polls (settings_damaged)", "settings_damaged" in _parts.source()
       and "settings_damaged" in published["app.html"] and "settings_damaged" in published["mini.html"])
 
 # ------------------------------------------------------------------------------------------------ 5. rename that fails halfway (P1)

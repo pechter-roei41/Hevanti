@@ -74,5 +74,35 @@ got = play(ck, seen, 0, 30)
 check("...so played again in view it is photographed", all(got) and seen.covered(5, 20) > 0.9, (got, seen.spans))
 check("...and a part already watched is not photographed again", not any(play(ck, seen, 5, 20)))
 
+
+def looks(first, seconds, seen, cover=None, shot=None):
+    """The looks at a video that plays for `seconds` from the look at `first`, one every 3 seconds."""
+    last, out = [None], []
+    ck.pos = first
+    while ck.pos < first + seconds:
+        out.append(L.yt_look(ck, seen, cover or L.Coverage(), lambda pos, within: shot is not None and abs(shot - pos) <= within, last))
+        ck.pos += 3
+    return out
+
+
+# the beginning of a video: there is nothing before second 0, and the first look comes up to 3 seconds after it began
+again = {}
+for first in (0.0, 0.4, 1.5, 2.9):
+    for back in (0.0, 0.4, 1.5, 2.9):
+        seen = L.Coverage()
+        if not all(looks(first, 30, seen)):
+            again[first, back] = "not photographed the first time"
+        elif any(looks(back, 20, seen)):
+            again[first, back] = "photographed again"
+check("back to the very beginning of a video: its first slide is not photographed again", not again, again)
+check("...but when the player was not in view at the beginning, it is photographed, also with a picture from a little later in the video",
+      looks(0.0, 1, L.Coverage([[12, 30]]), L.Coverage([[0, 30]]), 12) != [None])
+seen = L.Coverage()
+looks(20.0, 20, seen)
+check("a video that was begun in the middle: its beginning is photographed when it is played", all(looks(0.0, 15, seen)), seen.spans)
+seen = L.Coverage()
+looks(0.0, 1, seen)
+check("only a moment of the beginning was seen: it is photographed when it is played again", looks(0.0, 1, seen) != [None], seen.spans)
+
 print("\nall passed" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
