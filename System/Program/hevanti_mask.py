@@ -6,6 +6,8 @@ grey in a picture of the screen."""
 import os
 import re
 
+from hevanti_base import MAC
+
 # --- the AI's window and Hevanti's own windows are not the lecture ---
 # An answer being written in the floating window would look like a "new slide", and the chat would end up in the saved pictures. So the windows of
 # the AI apps/sites and of Hevanti that are in view are painted over (grey) before comparing and saving.
@@ -19,6 +21,8 @@ def mask_title(title):
     """True when a window's title is an AI app or site, or Hevanti itself."""
     return bool(MASK_TITLE.search(str(title or "").strip(_DIR_MARKS)))
 MASK_EXE = {"claude", "chatgpt"}    # the program (claude.exe)
+if MAC:
+    MASK_EXE.add(MAC.OWN)
 
 
 def pick_mask_rects(wins):
@@ -41,6 +45,8 @@ def pick_mask_rects(wins):
 
 def _visible_windows():
     """Windows only: the visible top-level windows with a title, the top one first: (title, exe, rect)."""
+    if MAC:
+        return MAC.visible_windows()
     import ctypes
     from ctypes import wintypes
     user32, dwm, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi"), ctypes.WinDLL("kernel32")
@@ -96,7 +102,7 @@ def _visible_windows():
 def mask_windows(arr, area, wins=None):
     """Grey out, in place, the AI/Hevanti windows that are in view inside the grabbed area (BGRA array)."""
     if wins is None:
-        if os.name == "nt":
+        if os.name == "nt" or MAC:
             wins = _visible_windows()
         else:
             return False
