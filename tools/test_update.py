@@ -19,7 +19,9 @@ os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
 os.environ["BZM_NO_BROWSER"] = "1"
 os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 

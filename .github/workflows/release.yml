@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check the Python compiles
-        run: python -m py_compile System/Program/live_transcribe.py System/Program/hevanti_mcp.py
+        run: python -m py_compile System/Program/*.py
       - name: Python for Windows (embeddable, from python.org)
         run: |
           curl -sSfL -o embed.zip https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
@@ -87,7 +87,9 @@ jobs:
           & $py build/app/python/get-pip.py --no-warn-script-location
           & $py -m pip install -r System/requirements.txt --require-hashes --only-binary=:all: --no-warn-script-location
           & $py -c "import faster_whisper, pyaudiowpatch, numpy, mss, PIL, comtypes, sherpa_onnx; print('packages OK')"
-          & $py -m py_compile build/app/System/Program/live_transcribe.py build/app/System/Program/hevanti_mcp.py
+          $files = (Get-ChildItem build/app/System/Program/*.py).FullName
+          & $py -m py_compile $files
+          if ($LASTEXITCODE -ne 0) { throw "a file of the program does not compile" }
           Remove-Item build/app/python/get-pip.py
       - name: Inno Setup
         shell: pwsh

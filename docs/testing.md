@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-56 tests in CI:
+63 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -51,12 +51,14 @@ python tools/test_course_ai.py
 | `test_review_1122` | Findings of the review of 22.11.2026 (P1) - the landing page menu stays hidden, the profile-kill helper spares a window opened during its pause | Windows, Linux |
 | `test_button_freeze` | The floating button logs its errors and recovers from a stuck turn (the guards are in place) | Windows, Linux |
 | `test_long_rename` | A rename that fails on a path over 260 characters keeps the lecture (Windows) | Windows, Linux |
+| `test_delete_privacy` | Deleting and hiding, as the pages ask for it - slide pictures for good, the pause and what is photographed, a lecture or a course deleted, moved or renamed | Windows, Linux |
 | `test_monitor` | Which screen is photographed when there are two or more | Windows, Linux |
 | `test_hardening` | Small hardening fixes - a context too long, a request too big, model order, a network in the way, a monotonic clock | Windows, Linux |
 | `test_privacy_gate` | The privacy gate - 127.0.0.1 only, the secret of the run, another site or Host refused | Windows, Linux |
 | `test_model_pins` | The pinned models and packages - a model that is not the pinned file is never used, requirements.txt matches pin_requirements.py | Windows, Linux |
 | `test_gemini_limits` | The waiting times and limits of a question to Gemini - the real numbers and the sums, the models tried, the light model, the quota | Windows, Linux |
 | `test_release_files` | The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place | Windows, Linux |
+| `test_parts` | The program's files (live_transcribe.py and its parts) - Hevanti's own Python finds them, what is said when one is missing, what a part may contain, all of them in the download, and the tests' stand-ins reach them | Windows, Linux |
 | `test_marks` | The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before | Windows, Linux |
 | `test_hotkeys` | The global shortcuts - each key's action on its own thread, the pause and the mark, the keys in the guide; on Windows the real registration and release | Windows, Linux |
 | `test_uninstall` | Removing Hevanti - "no" deletes nothing, the key always goes, the lectures only after their own "yes", the shared models folder keeps others' files | Windows, Linux |
@@ -70,6 +72,11 @@ python tools/test_course_ai.py
 | `test_icons` | Icons are not leaked | Windows, Linux |
 | `test_lag_run` | The lag test's own verdict (tools/lag-test) - on the edge, a cut run, a piped path | Windows, Linux |
 | `test_panopto` | Recordings from Panopto | Windows, Linux |
+| `test_starting` | Starting a lecture, a video or a recording - what starts and with which course, what is refused, the offer of a recording, the model's download button (nothing is transcribed or downloaded) | Windows, Linux |
+| `test_live_trouble` | A live lecture when something goes wrong - a piece that fails, a transcript held for a moment, other speakers, sleep, no sound, muted speakers, the last seconds (no model, no sound card) | Windows, Linux |
+| `test_youtube_live` | Transcribing a YouTube video while it plays - the video's own times, a part watched again, jumps, a pause, double speed, a mark, going on another day (no YouTube, no model, no sound card) | Windows, Linux |
+| `test_live_slides` | Slides in a live lecture and in a YouTube video - what is saved and listed, a pause, hidden parts, one window; the GPU's fast mode; a quarter of an hour of silence (no real screen, model or GPU) | Windows, Linux |
+| `test_commands` | The pages' other commands - glossary, syllabus, a course as one file, backup, starting twice, folders, connecting an AI app, installs, the small settings (nothing is opened or installed) | Windows, Linux |
 | `test_live_loop` | The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card) | Windows, Linux |
 | `test_av` | Reading a recording with a new PyAV | Windows, Linux |
 | `test_recording` | A recorded lecture - blocks, the watched part first, silence, the player's state and page (no model) | Windows, Linux |
@@ -83,6 +90,8 @@ python tools/test_course_ai.py
 In CI every test step runs through `tools/ci_step.py`: a time limit of its own (300 s; `--timeout` for a longer one), after which the test and everything it started are ended; a row per test (passed / failed / timed out, seconds) on the run's summary page; and `if: ${{ !cancelled() }}`, so one failing test does not hide the tests after it. A new test step in `tests.yml` follows the same pattern. On Windows the tests run in three jobs side by side (`matrix.shard`: `browser-a`, `browser-b`, `rest`, about 5-6 minutes each; Linux runs `rest`): a new browser test goes in the lighter browser half (`&& matrix.shard == 'browser-…'`), any other test in `rest`. After adding or renaming a test step, run `python tools/list_tests.py --write`.
 
 **On a Mac:** `.github/workflows/tests-mac.yml` runs `tools/run_mac_tests.py` on GitHub's Macs: `test_mac` (the Mac side, for real) and every test above that needs no Windows and no browser. It is a workflow of its own because GitHub is sometimes out of free Macs, and a Windows release waits only for `tests.yml`. A test that checks Windows' own way of doing something runs there with `BZM_NO_MAC=1` (the list and the reasons are in `run_mac_tests.py`).
+
+A test that puts a stand-in in the program (`L.log = ...`) calls `_parts.whole(L)` right after `import live_transcribe as L` (`tools/_parts.py`): the stand-in then reaches the parts of the program too (`hevanti_*.py`). A test that looks for something in the code reads `_parts.source()`, never `live_transcribe.py` alone. `test_parts` checks both.
 
 `tools/scan_secrets.py` looks for a real key in the tracked files (CI). The packages of the installer are pinned with SHA-256 in `System/requirements.txt` (update it with `tools/pin_requirements.py`, then test); the downloads in `get_python.ps1`, `install_ocr.ps1` and `release.yml` are checked by SHA-256 too, and the release runs every test before it builds.
 

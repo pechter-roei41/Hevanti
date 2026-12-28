@@ -10,7 +10,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("BZM_DATA_DIR", tempfile.mkdtemp())
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import numpy as np  # noqa: E402
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -72,7 +74,8 @@ def made(outputs=((0, 0, 200, 100), (200, 0, 400, 100))):
 
 said = []
 L.log = lambda m: said.append(m)
-L.save_error = lambda *a, **k: None
+logged = []
+L.save_error = lambda where, *a, **k: logged.append(where)
 L._DxOutput = FakeOut
 L._dx_release = lambda o: None
 
@@ -118,7 +121,7 @@ check("...one screen that cannot is not a failure of the whole method", not g.of
 FakeOut.broken = False
 
 # 5. failures: mss for that picture; after FAILS in a row, mss for the rest of the lecture, said once
-g, said[:] = made(), []
+g, said[:], logged[:] = made(), [], []
 FakeOut.fail_frames = 2
 g.grab({"left": 0, "top": 0, "width": 10, "height": 10})
 check("one failure: that picture comes from mss (no picture is lost)", g.used == "mss" and len(g.sct.asked) == 1 and not g.off)
@@ -131,6 +134,7 @@ for _ in range(L.SmoothGrab.FAILS):
 check(f"{L.SmoothGrab.FAILS} failures in a row: mss for the rest of the lecture", g.off and g.used == "mss")
 check("...said once in the black window, in Hebrew, with what the student may notice",
       len([m for m in said if "לשיטה הרגילה" in m]) == 1 and "קופץ" in said[0], said)
+check("...and every failure is in the error log", logged == ["smooth capture"] * (2 + L.SmoothGrab.FAILS), logged)
 asked = len(g.sct.asked)
 g.grab({"left": 0, "top": 0, "width": 10, "height": 10})
 check("...and it is not tried again", g.used == "mss" and len(g.sct.asked) == asked + 1 and FakeOut.fail_frames == 99 - L.SmoothGrab.FAILS)
@@ -176,10 +180,22 @@ check("close: the duplications are closed and nothing is kept", d.closed and g.o
 # 7. switched off, or not Windows: mss only
 os.environ["LT_SMOOTH_CAPTURE"] = "0"
 import importlib  # noqa: E402
-src = open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("LT_SMOOTH_CAPTURE=0 turns it off (for comparing, or a computer where it misbehaves)",
       'SMOOTH_CAPTURE = os.environ.get("LT_SMOOTH_CAPTURE", "1") != "0"' in src and 'or not SMOOTH_CAPTURE' in src)
 del os.environ["LT_SMOOTH_CAPTURE"]
+real_find, real_on, looked = L.SmoothGrab._find, L.SMOOTH_CAPTURE, []
+L.SmoothGrab._find = lambda self: looked.append(1)
+try:
+    L.SMOOTH_CAPTURE = False
+    g = L.SmoothGrab(FakeMss())
+    g.grab(A)
+    check("...the screens are not even looked for, and the picture comes from mss", g.off and not looked and g.used == "mss", (g.off, looked, g.used))
+    L.SMOOTH_CAPTURE = True
+    g = L.SmoothGrab(FakeMss())
+    check("...and turned on, on Windows, they are", (not g.off and looked == [1]) if sys.platform == "win32" else (g.off and not looked), (g.off, looked))
+finally:
+    L.SmoothGrab._find, L.SMOOTH_CAPTURE = real_find, real_on
 if sys.platform != "win32":
     g = L.SmoothGrab(FakeMss())
     check("not Windows: off, mss only", g.off and g.grab({"left": 0, "top": 0, "width": 4, "height": 4}) is not None and g.used == "mss")
@@ -197,7 +213,11 @@ except ImportError:
     mss = None
     print("SKIP the real picture: mss is not installed (pip install mss)")
 if sys.platform == "win32" and mss is not None:
+    for name in _parts.names():   # (the parts too: they hold the stand-ins from above)
+        importlib.reload(sys.modules[name])
     importlib.reload(L)
+    used = L.SmoothGrab.grab.__globals__
+    check("Windows: the made-up screens are gone, the real code takes the picture", used["_DxOutput"].__name__ == "_DxOutput" and used["_dx_release"].__name__ == "_dx_release", used["_DxOutput"])
     L.log = lambda m: said.append(m)
     with (getattr(mss, "MSS", None) or mss.mss)() as sct:
         mon = sct.monitors[1]
