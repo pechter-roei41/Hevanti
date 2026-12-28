@@ -14,7 +14,9 @@ TMP = tempfile.mkdtemp()
 os.environ.update(BZM_DATA_DIR=os.path.join(TMP, "data"), LOCALAPPDATA=os.path.join(TMP, "local"), BZM_NO_BROWSER="1", PYTHONUTF8="1")
 os.makedirs(os.environ["LOCALAPPDATA"], exist_ok=True)
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 L.ERROR_LOG = os.path.join(TMP, "error_log.txt")
 fails = []
@@ -35,7 +37,7 @@ def read(*parts):
 
 PROG = ("System", "Program")
 APP, PLAYER, MINI, QUICK, ASK = (read(*PROG, f) for f in ("app.html", "player.html", "mini.html", "quick.html", "ask.js"))
-PY = read(*PROG, "live_transcribe.py")
+PY = _parts.source()
 
 # 1. the backup goes to the real Documents folder (OneDrive may have moved it)
 check("backup: goes to _documents(), not ~/Documents", "out_dir = out_dir or _documents()" in PY)
