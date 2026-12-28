@@ -6385,7 +6385,7 @@ def create_course(name, terms=None):
     if not name:
         return None
     for have in course_names():   # (NTFS ignores case: "math" next to "Math" is the same folder)
-        if os.path.normcase(have) == os.path.normcase(name):
+        if os.path.normcase(have) == os.path.normcase(name) or (MAC and MAC.same_folder(course_dir(have), course_dir(name))):
             name = have
             break
     d = course_dir(name)
@@ -11070,6 +11070,8 @@ class App:
         if not os.path.isdir(src):
             return {"ok": False, "error": "הקורס לא נמצא."}
         same_name = os.path.normcase(src) == os.path.normcase(dest)   # only upper / lower case changed
+        if MAC:
+            same_name = MAC.same_folder(src, dest)
         if os.path.exists(dest) and not same_name:
             return {"ok": False, "error": "כבר יש קורס בשם הזה."}
         prefix = os.path.normcase(os.path.abspath(src)) + os.sep

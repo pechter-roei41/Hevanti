@@ -47,6 +47,14 @@ def hide_file(path):
         pass
 
 
+def same_folder(a, b):
+    """One folder under two names: a Mac's disk ignores upper and lower case, like Windows, but os.path.normcase knows only Windows."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:   # (one of them is not there)
+        return False
+
+
 def to_trash(path):
     """Move a folder to the Mac's Trash. True when it is there."""
     from Foundation import NSURL, NSFileManager
