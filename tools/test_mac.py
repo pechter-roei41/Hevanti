@@ -16,6 +16,9 @@ os.environ.pop("BZM_NO_MAC", None)
 sys.path.insert(0, os.path.join(ROOT, "System", "Program"))
 import live_transcribe as L  # noqa: E402
 import hevanti_mac as M  # noqa: E402
+import _parts  # noqa: E402
+
+_parts.whole(L)
 
 MAC = sys.platform == "darwin"
 fails = []
@@ -57,7 +60,12 @@ found = M.cloud_folders()
 M.os.path.expanduser = expand
 check("the cloud folders of a Mac: Google Drive first, then OneDrive, nothing else",
       found == [("Google Drive", os.path.join(drive, "GoogleDrive-x", "My Drive")), ("OneDrive", os.path.join(drive, "OneDrive-Personal"))], found)
+one = os.path.join(TMP, "Math")
+os.makedirs(one)
+check("one folder under two names is known, and another folder or none is not",
+      M.same_folder(one, os.path.join(TMP, ".", "Math")) and not M.same_folder(one, TMP) and not M.same_folder(one, os.path.join(TMP, "none")))
 if MAC:
+    check("a new course whose name differs only in upper and lower case is the course that is there", (L.create_course("Algebra"), L.create_course("ALGEBRA")) == ("Algebra", "Algebra"))
     code = ("import os, sys; sys.path.insert(0, sys.argv[1]); import live_transcribe as L; print(L.LOCAL_DIR); print(L.DATA_DIR); print(L.MODEL_DIR); "
             "print(L.MODEL_DIR_SHARED)")
     env = {k: v for k, v in os.environ.items() if k not in ("LOCALAPPDATA", "APPDATA", "BZM_DATA_DIR")}
@@ -155,6 +163,16 @@ M.sound_allowed = lambda: False
 check("... and when macOS says it is not, also before anything plays", M.no_sound() is True)
 playing.append(types.SimpleNamespace(is_outputting=True, pid=2, bundle_id="com.google.Chrome.helper", name="x"))
 check("a browser that plays counts as playing", M.media_status() == "Playing")
+import types  # noqa: E402
+import hevanti_sound as HS  # noqa: E402
+answers, real = iter(["Playing"]), (HS.MAC, HS.MEDIA_STATUS)
+HS.MAC = types.SimpleNamespace(media_status=lambda: next(answers))
+try:
+    HS.media_status_loop()
+except StopIteration:
+    pass
+check("... and the lecture is told: what the Mac side sees is what the shared code reads", HS.MEDIA_STATUS == "Playing", HS.MEDIA_STATUS)
+HS.MAC, HS.MEDIA_STATUS = real
 while not q.empty():
     q.get()
 inp.session.send(np.full(1024, 0.5))

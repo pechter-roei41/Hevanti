@@ -146,6 +146,9 @@ jobs:
       - name: A rename that fails on a path over 260 characters keeps the lecture (Windows)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_long_rename.py
+      - name: Deleting and hiding, as the pages ask for it - slide pictures for good, the pause and what is photographed, a lecture or a course deleted, moved or renamed
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_delete_privacy.py
       - name: Which screen is photographed when there are two or more
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_monitor.py
@@ -164,6 +167,9 @@ jobs:
       - name: The files of a release - one version number everywhere, the downloads pinned by SHA-256 the same way in every place
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_release_files.py
+      - name: The program's files (live_transcribe.py and its parts) - Hevanti's own Python finds them, what is said when one is missing, what a part may contain, all of them in the download, and the tests' stand-ins reach them
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_parts.py
       - name: The marks (star) - what the mark does for a live lecture, a video and a recording, the shortcut's action, and that a mark opens 8 seconds before
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_marks.py
@@ -203,6 +209,21 @@ jobs:
       - name: Recordings from Panopto
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_panopto.py
+      - name: Starting a lecture, a video or a recording - what starts and with which course, what is refused, the offer of a recording, the model's download button (nothing is transcribed or downloaded)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_starting.py
+      - name: A live lecture when something goes wrong - a piece that fails, a transcript held for a moment, other speakers, sleep, no sound, muted speakers, the last seconds (no model, no sound card)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_live_trouble.py
+      - name: Transcribing a YouTube video while it plays - the video's own times, a part watched again, jumps, a pause, double speed, a mark, going on another day (no YouTube, no model, no sound card)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_youtube_live.py
+      - name: Slides in a live lecture and in a YouTube video - what is saved and listed, a pause, hidden parts, one window; the GPU's fast mode; a quarter of an hour of silence (no real screen, model or GPU)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_live_slides.py
+      - name: The pages' other commands - glossary, syllabus, a course as one file, backup, starting twice, folders, connecting an AI app, installs, the small settings (nothing is opened or installed)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_commands.py
       - name: The live lecture loop - what is cut, written and kept; the device that disconnects; falling behind; the GPU (no model, no sound card)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_live_loop.py
