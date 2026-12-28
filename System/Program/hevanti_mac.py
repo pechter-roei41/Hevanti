@@ -399,6 +399,9 @@ class WhisperModel:
     """whisper.cpp behind the few calls of faster-whisper that Hevanti uses. The silence filter is the same one (Silero, from faster-whisper)."""
 
     def __init__(self, path, gpu=True):
+        with open(path, "rb") as f:   # (pywhispercpp only logs that a file is missing or is not a model, and the first transcription then ends all of Hevanti)
+            if f.read(4) != b"lmgg":
+                raise OSError("model.bin is not a whisper.cpp model")
         from pywhispercpp.model import Model
         self._lock = threading.Lock()   # (one transcription at a time: unlike faster-whisper, its state is not shared between threads)
         self._model = Model(path, context_params={"use_gpu": gpu, "flash_attn": True}, redirect_whispercpp_logs_to=None,

@@ -22,11 +22,10 @@ import list_tests  # noqa: E402
 SHARED = {**dict.fromkeys(("test_ai_flow", "test_gemini", "test_gemini_limits", "test_quota"), NO_KEYCHAIN),
           "test_model_pins": "a Mac pins other model files (test_mac checks them)",
           "test_youtube_rect": "a Mac works in points, and has no guess when the window is not found",
+          "test_core": "it loads the model on a made-up NVIDIA card, and takes away packages of Windows",
           "test_live_slides": "it shows pictures on a made-up screen through mss, and a Mac photographs its real one",
           "test_parts": "it runs copies of the program's files, and the Mac's own file is not one of them"}
 TWICE = {
-    "test_core": ("deleting a lecture with a file of it open, no Recycle Bin: not deleted, and still whole",   # (a Mac has a Trash, and takes a folder with an open file)
-                  "which speakers are the default cannot be asked: logged, and the lecture goes on without it"),   # (it takes away a package of Windows)
     "test_live_trouble": ("the speakers are muted: the window says so after a few seconds, not at once, and stops when they play again",   # (a Mac hears muted speakers too, and speaks of
                           "...and the transcript has one note of it"),                                                                      # the permission instead)
     "test_commands": ("a picture of the screen for the settings: small, in the right colours",   # (its made-up screen is given through mss)

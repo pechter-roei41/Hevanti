@@ -214,6 +214,17 @@ check("the Mac's models are pinned: a fixed version and a SHA-256", all(re.fullm
       and r in M.MODEL_REMOTE for r in M.MODEL_NAMES.values()) and set(M.MODEL_PINS) == set(M.MODEL_NAMES.values()))
 check("only the model itself is downloaded, as model.bin", M.model_files("ggerganov/whisper.cpp", {"README.md": 5, "ggml-tiny.bin": 7, "ggml-large-v3-turbo.bin": 9}) == {"model.bin": 9}
       and M.model_files("ggerganov/whisper.cpp", {"ggml-tiny.bin": 7}) == {})
+for what, there in (("missing", False), ("not a model", True)):
+    bad = os.path.join(TMP, "bad model.bin")
+    if there:
+        with open(bad, "wb") as f:
+            f.write(b"<html>an error page of a network</html>")
+    try:
+        M.WhisperModel(bad)
+        got = "loaded"
+    except OSError as e:
+        got = type(e).__name__
+    check(f"the model file is {what}: an error that Hevanti can handle, not a crash", got == ("OSError" if there else "FileNotFoundError"), got)
 if MAC:
     import hashlib
     import json
