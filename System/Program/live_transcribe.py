@@ -24,6 +24,45 @@ import traceback
 import collections
 import json
 
+# The other files of the program (its parts, hevanti_*.py) are beside this one. Hevanti's own Python does not look there by itself (its ._pth
+# file), so the folder is added before the first of them is imported.
+_PROGRAM_DIR = os.path.dirname(os.path.abspath(__file__))
+if _PROGRAM_DIR not in sys.path:
+    sys.path.insert(0, _PROGRAM_DIR)
+
+
+def _tell_missing(text, argv):
+    """A window, because the black one is minimized. Not in the quiet steps of the installer, where nobody could close it, nor in a test."""
+    if os.name != "nt" or os.environ.get("BZM_NO_BROWSER") == "1" or not {"--app", "--uninstall"} & set(argv):
+        return
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(None, text, "הבנתי", 0x10 | 0x80000 | 0x100000 | 0x10000)   # an error, right, right to left, in front
+
+
+def _part_missing(kind, error, tb):
+    """A file of Hevanti itself is not there (an antivirus took it, an installation that did not finish). The parts are imported before anything
+    else of the program exists, so this stands alone."""
+    name = getattr(error, "name", None) or ""
+    if isinstance(error, ImportError) and name.startswith("hevanti_"):
+        text = (f"חסר קובץ של הבנתי: {name}.py\n"
+                "ייתכן שתוכנת אנטי-וירוס הסירה אותו, או שההתקנה לא הסתיימה.\n"
+                "כדי לתקן: הורידו שוב את Hevanti-Setup והתקינו. ההתקנה לא מוחקת את ההרצאות.")
+        try:
+            with open(os.path.join(os.path.dirname(_PROGRAM_DIR), "error_log.txt"), "a", encoding="utf-8") as f:
+                f.write(f"\n--- {datetime.datetime.now()} a file of the program is missing: {name}.py ({kind.__name__}) ---\n")
+        except OSError:
+            pass
+        try:
+            print(text, flush=True)
+            _tell_missing(text, sys.argv)
+        except Exception:
+            pass   # (the error itself is still written below)
+    sys.__excepthook__(kind, error, tb)
+
+
+if __name__ == "__main__":
+    sys.excepthook = _part_missing   # (install_crash_log puts its own later)
+
 import warnings
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 warnings.filterwarnings("ignore", message=".*symlinks.*")
@@ -36,235 +75,29 @@ try:
 except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
+from hevanti_base import (
+    append_error_log, BATCH, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, DATA_DIR, _data_dir, _documents, draft_clear, DRAFT_EVERY_S,
+    DRAFT_MAX_LOAD, DRAFT_MAX_SHARE, DRAFT_MIN_S, DRAFTS, ERROR_LOG, ERROR_LOG_MAX, FAST_MAX_SWITCHES, FAST_OFF_LAG_S, FAST_ON_LAG_S,
+    GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS,
+    LAG_SHOW_MARGIN_S, LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, log, MAC,
+    MARK_HOLD_S, MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_MODEL_DIR, OUT_DIR, PLACE_SAVE_S,
+    PLACE_SAVE_STEP_S, PLAYER_SILENT_S, QUIET_RMS, QUIET_WARN_S, RTL_CONSOLE, _RUN_LOG, _run_log, RUN_LOG_MAX, RUN_LOG_ON, save_error,
+    SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC, SCREEN_SMALL_GAP_S,
+    SCRIPT_DIR, scrub_log, scrub_user, show, show_draft, show_lines, show_status, SILENCE_RMS, SILENCED_WARN_S, SLIDES_NAME, SNAP_GAP_S,
+    STATE_NAME, STUCK_LOG, SYSTEM_DIR, TARGET_SR, visual_rtl, wait_enter, wait_key, WHISPER_WINDOW_S, YT_SETTLE_S)
+from hevanti_capture import _dx_release, _DxOutput, DX_RETRY_S, DxBusy, DxShot, SMOOTH_CAPTURE, SmoothGrab
+import hevanti_sound
+from hevanti_mask import _DIR_MARKS, MASK_EXE, _visible_windows, mask_title, mask_windows
+from hevanti_sound import AUDIO_QUEUE_KEEP, AUDIO_QUEUE_MAX, AudioQueue, chunk_limits, find_cut, media_status_loop, parse_media_line, resample, to_mono
+
 VERSION = "2.34"
 VERSION_DATE = "18.12.2026"
 PRODUCT = "הבנתי"
+connect(version=lambda: VERSION, note=lambda text: APP.add_note(text), progress=lambda text: APP.set_progress(text))
 
-MAC = None   # on a Mac: hevanti_mac, everything that only a Mac does. On Windows it stays None and nothing below changes
-if sys.platform == "darwin" and os.environ.get("BZM_NO_MAC") != "1":   # (BZM_NO_MAC: a test of the code every system shares)
-    import hevanti_mac as MAC
-    MAC.setup_env()
-
-# ---------------- settings ----------------
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-
-
-def _tool_root(d):
-    """The tool folder: the script sits in System/Program (2.0), Program (1.3-1.4) or directly in it."""
-    if os.path.basename(d).lower() == "program":
-        d = os.path.dirname(d)
-        if os.path.basename(d).lower() == "system":
-            d = os.path.dirname(d)
-    return d
-
-
-HERE = _tool_root(SCRIPT_DIR)
-SYSTEM_DIR = os.path.dirname(SCRIPT_DIR) if os.path.basename(os.path.dirname(SCRIPT_DIR)).lower() == "system" else HERE
-ERROR_LOG = os.path.join(SYSTEM_DIR, "error_log.txt")
-STUCK_LOG = os.path.join(SYSTEM_DIR, "loading_stuck.txt")   # written only when loading the model hangs
-LIB_NAME = "הקורסים שלי"
-OLD_LIB_NAMES = ("ההרצאות שלי",)   # the folder's name before 16.10.2026 - renamed on the first start
-# Installed with Hevanti-Setup.exe (a Python of its own next to System\): the lectures go to Documents\הבנתי,
-# not into the program's folder. From the ZIP: next to Hevanti.bat.
-INSTALLED = MAC.installed() if MAC else os.path.isfile(os.path.join(HERE, "python", "python.exe"))
-
-
-def _documents():
-    if os.name == "nt":
-        try:
-            import ctypes
-            buf = ctypes.create_unicode_buffer(520)
-            if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:  # CSIDL_PERSONAL
-                return buf.value
-        except Exception:
-            pass
-    return os.path.join(os.path.expanduser("~"), "Documents")
-
-
-def _has_lectures(lib):
-    """True when this "הקורסים שלי" folder holds at least one lecture (or a course folder)."""
-    try:
-        return any(not n.startswith(".") and os.path.isdir(os.path.join(lib, n)) for n in os.listdir(lib))
-    except OSError:
-        return False
-
-
-def _earlier_library():
-    """The "הקורסים שלי" (or older "ההרצאות שלי") folder an earlier copy of Hevanti (the ZIP) used, from the AI connector it set up -
-    so moving to Hevanti-Setup keeps the student's lectures instead of starting with an empty library."""
-    found = []
-    homes = [os.environ.get("APPDATA", ""), os.path.join(os.path.expanduser("~"), ".gemini", "config"),
-             os.path.join(os.path.expanduser("~"), ".gemini")]
-    names = [os.path.join(homes[0], "Claude", "claude_desktop_config.json"),
-             os.path.join(homes[1], "mcp_config.json"), os.path.join(homes[2], "settings.json")]
-    for p in names:
-        try:
-            with open(p, encoding="utf-8-sig") as f:
-                entry = (json.load(f).get("mcpServers") or {}).get("hevanti") or {}
-            args = entry.get("args") or []
-            lib = args[args.index("--lib") + 1] if "--lib" in args else ""
-        except (OSError, ValueError, AttributeError, IndexError):
-            continue
-        if lib and os.path.basename(lib.rstrip("\\/")) in (LIB_NAME,) + OLD_LIB_NAMES and _has_lectures(lib):
-            found.append(os.path.dirname(lib.rstrip("\\/")))
-    return found[0] if found else None
-
-
-def _data_dir():
-    if os.environ.get("BZM_DATA_DIR"):
-        return os.environ["BZM_DATA_DIR"]
-    if not INSTALLED:
-        return HERE
-    # Hevanti-Setup: Documents\הבנתי - unless the student already has lectures from the ZIP version: keep using them.
-    keep = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "Hevanti", "data_dir.txt")
-    try:
-        with open(keep, encoding="utf-8") as f:
-            d = f.read().strip()
-        if d and os.path.isdir(d):
-            return d
-    except OSError:
-        pass
-    d = os.path.join(_documents(), "הבנתי")
-    if not any(_has_lectures(os.path.join(d, n)) for n in (LIB_NAME,) + OLD_LIB_NAMES):
-        d = _earlier_library() or d
-    try:
-        os.makedirs(os.path.dirname(keep), exist_ok=True)
-        with open(keep, "w", encoding="utf-8") as f:
-            f.write(d)
-    except OSError:
-        pass
-    return d
-
-
-DATA_DIR = _data_dir()
-
-
-def _lib_dir(data_dir):
-    """The courses folder. Its old name "ההרצאות שלי" is renamed to "הקורסים שלי" once; if Windows will not
-    rename it (a file open in it, OneDrive busy), the old folder keeps being used and the rename is tried next time."""
-    new = os.path.join(data_dir, LIB_NAME)
-    if os.path.isdir(new):
-        return new
-    for old in OLD_LIB_NAMES:
-        old = os.path.join(data_dir, old)
-        if os.path.isdir(old):
-            try:
-                os.rename(old, new)
-                return new
-            except OSError:
-                return old
-    return new
-
-
-LIB_DIR = _lib_dir(DATA_DIR)   # <course>/<lecture>/<lecture>.txt + שקופיות/
-NO_COURSE = "ללא קורס"
-SLIDES_NAME = "שקופיות"
-GLOSSARY_NAME = "מילון מונחים.txt"
-STATE_NAME = ".state.json"               # a recording's progress and your place, kept in its own folder
-PLACE_SAVE_STEP_S = 5   # a place in a recording this far from the one saved is saved again (the next opening goes on from it)
-PLACE_SAVE_S = 15       # ...at most this often while it plays (and at once when the player is left or the session ends)
-LEAVE_GRACE_S = 5       # the player was left (home, another screen, the window closed) this long ago and did not come back: the recording closes
-                        # (a reload of the player comes back within a second). What still transcribes goes on in the background (Session.detached).
-PLAYER_SILENT_S = 90    # the player has not reported for this long (it never loaded, or its window was killed with no pagehide): it counts
-                        # as left, and the recording closes the same way (10.12.2026: it stayed open for good, with no way back from home).
-                        # (a paused player in a hidden window still reports about once a minute: Rec.page_alive)
-OUT_DIR = os.path.join(HERE, "transcripts")  # the 1.x layout - moved into LIB_DIR on the first start
-# Where the speech models live. Until 2.21 it was C:\Users\Public\whisper_models: an ASCII path (CTranslate2 can fail on a path with
-# Hebrew letters), but any user of the computer can write there, so on a shared computer someone could replace the model (audit #26).
-# Now: %LOCALAPPDATA%\Hevanti\models, under its short (8.3) name, which is ASCII even for a Hebrew user name. Where Windows has no
-# short names, the old folder is kept - and the model is then checked in full at every start (verify_model).
-OLD_MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "whisper_models")
-
-
-def _pick_model_dir():
-    if os.environ.get("BZM_MODEL_DIR"):
-        return os.environ["BZM_MODEL_DIR"]
-    if MAC:
-        return MAC.model_dir()
-    if os.name != "nt":
-        return OLD_MODEL_DIR
-    try:
-        import ctypes
-        long_dir = os.path.join(os.environ.get("LOCALAPPDATA") or "", "Hevanti", "models")
-        if not os.environ.get("LOCALAPPDATA"):
-            return OLD_MODEL_DIR
-        os.makedirs(long_dir, exist_ok=True)
-        if long_dir.isascii():
-            return long_dir
-        buf = ctypes.create_unicode_buffer(1024)
-        n = ctypes.windll.kernel32.GetShortPathNameW(long_dir, buf, 1024)
-        if 0 < n < 1024 and buf.value.isascii() and os.path.isdir(buf.value):
-            return buf.value
-    except Exception:
-        pass
-    return OLD_MODEL_DIR
-
-
-MODEL_DIR = _pick_model_dir()
-MODEL_DIR_SHARED = os.path.normcase(os.path.abspath(MODEL_DIR)) == os.path.normcase(os.path.abspath(OLD_MODEL_DIR))
+# ---------- the lecture's language and its words ----------
 # Language: "he" or "en" - chosen on the page for each lecture
 LANG, MODELS = "he", []
-TARGET_SR = 16000
-MIN_CHUNK_S = 10     # earliest point to cut a chunk (seconds)
-MAX_CHUNK_S = 18     # latest point to cut a chunk
-GPU_MIN_CHUNK_S = 15 # on a GPU: longer chunks = more context = better accuracy
-GPU_MAX_CHUNK_S = 26 #   (Whisper looks at up to 30 s at once)
-WHISPER_WINDOW_S = 30  # Whisper always works on a window of this length: a longer piece is two windows (twice the work), a shorter one still pays for the whole window
-# On the CPU, a Hebrew lecture with the quick draft: longer pieces. Measured 22.11.2026 on an i5-1235U (tools/bench_chunks.py, the same 3 minutes,
-# the same words written): 10-18 s pieces cost 0.82 seconds of work for each second of lecture, 20-28 s pieces 0.50. (LT_CPU_MIN_CHUNK_S / LT_CPU_MAX_CHUNK_S: for tests.)
-CPU_MIN_CHUNK_S = 20
-CPU_MAX_CHUNK_S = 28
-IDLE_FLUSH_S = float(os.environ.get("LT_IDLE_FLUSH_S") or 4.0)   # no sound at all for this long (the speakers went idle: a paused video, the lecturer stopped and Zoom sends nothing): the piece that is still filling is written now, not when the next sound arrives (found 26.11.2026: the last sentence of an English lecture came a minute late, with a false "late by 60 seconds")
-SILENCE_RMS = 0.0002 # chunks quieter than this are skipped (was 0.0015: at 6% playback volume speech is 0.0006 and a whole lecture was skipped, 15.11.2026)
-QUIET_RMS = 0.0015   # sound that reaches us but is this quiet (and not silent): the playback volume is probably very low. Measured on the
-                     # loudest half-seconds of a piece (`loud_level`), not its average: a lecture's pauses pulled the average of a piece at a normal
-                     # volume under the old 0.003 (the warning showed twice at an ordinary YouTube volume, 30.11.2026; estimated with the Windows voice
-                     # and pauses on 7.12.2026, not on a real lecture: the real-lecture checklist says to look)
-QUIET_WARN_S = 45    # ... for this long: say so (once every 3 minutes)
-IDLE_ASK_S = 15 * 60   # a live lecture with no new line (nothing said, no new slide, no ★) for this long, and nothing playing: ask whether to stop
-MARK_HOLD_S = 90     # a ★ waits for the line of what was said before it at most this long, then is written anyway
-SILENCED_WARN_S = 8  # the speakers muted or at 0% for this long: the floating window says so (laptop test 12.12.2026)
-FAST_ON_LAG_S = 10   # on a GPU, falling this far behind -> fast mode (1 option per sentence instead of 5)
-FAST_OFF_LAG_S = 4   # caught up for 3 pieces in a row -> back to full accuracy
-FAST_MAX_SWITCHES = 2  # after this many slow-downs, stay in fast mode for the rest of the lecture
-LAG_WARN_S = 30      # warn when the transcript is this far behind (at most every 2 minutes)
-LAG_WARN_HOLD_S = 60  # ... and has stayed behind for this long: one jump that is gone within seconds is not "too slow" (laptop test 12.12.2026)
-LAG_SHOW_S = 10      # the floating window says "running late" over this many seconds (on a GPU)
-LAG_SHOW_MARGIN_S = 5   # on a CPU: over the longest piece plus this. Whisper writes a piece only when it has heard all of it and worked on it, so a lag of
-                        # about half a piece is the normal wait on a CPU that keeps up; it is "late" only when it needs more than a whole piece (decided 22.11.2026)
-
-
-def lag_warning(state, lag, now, on_gpu, nvidia_cards, limit=None):
-    """The black window's "the transcript is behind" warning, or None. Only a lag that stayed over the limit for LAG_WARN_HOLD_S
-    (a single jump that came back within seconds said "too slow for this computer" on a laptop that kept up: test of 12.12.2026),
-    at most every 2 minutes; NVIDIA is named only when the computer has an NVIDIA card. `state` keeps "lag_since" and "warned_at"."""
-    if lag <= (LAG_WARN_S if limit is None else limit):
-        state["lag_since"] = None
-        return None
-    if state.get("lag_since") is None:
-        state["lag_since"] = now
-    if now - state["lag_since"] < LAG_WARN_HOLD_S or now - state.get("warned_at", 0.0) <= 120:
-        return None
-    state["warned_at"] = now
-    if on_gpu:
-        return (f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות כבר יותר מדקה, גם על כרטיס המסך ובמצב מהיר. "
-                "כדאי לסגור תוכנות כבדות (משחקים, עריכת וידאו, הרבה לשוניות בדפדפן).")
-    msg = f"אזהרה: התמלול מאחר ב-{lag:.0f} שניות כבר יותר מדקה: הוא עובד על המעבד, והמחשב לא עומד בקצב. "
-    if nvidia_cards:
-        msg += ("יש במחשב כרטיס מסך של NVIDIA: עדכנו את הדרייבר שלו, הפעילו מחדש את המחשב והריצו install_gpu "
-                "(בתיקייה System של הבנתי; אם התקנת עם Hevanti-Setup.exe: התקינו אותו מחדש). ")
-    return msg + "כדאי לסגור תוכנות כבדות, ובמחשב נייד לחבר למטען."
-
-
-def lag_show_s(on_gpu, longest_piece_s):
-    """Over how many seconds of lag the windows say "running late"."""
-    return LAG_SHOW_S if on_gpu else longest_piece_s + LAG_SHOW_MARGIN_S
-DRAFTS = os.environ.get("LT_DRAFTS", "1") != "0"  # GPU only: quick draft line while a piece is still being heard
-DRAFT_EVERY_S = 3    # refresh the draft this often
-DRAFT_MIN_S = 2      # ...once at least this much new audio is waiting
-DRAFT_MAX_LOAD = 0.4   # no drafts while the real text alone keeps the GPU busy 40%+ of the time
-DRAFT_MAX_SHARE = 0.25  # drafts never take more than a quarter of the time
-BATCH = os.environ.get("LT_BATCH", "1") != "0"  # GPU: when behind, transcribe everything waiting in one batch
 PROMPTS = {
     "he": "הרצאה באוניברסיטה, בעברית, עם מונחים מקצועיים ומילים באנגלית.",
     "en": "University lecture.",
@@ -352,266 +185,6 @@ def set_language(lang):
 
 
 set_language(os.environ.get("LT_LANG", "he"))
-# Screen snapshots
-SCREEN_ENABLED = os.environ.get("LT_SCREENS", "1") != "0"
-SCREEN_DIR = os.path.join(HERE, "screenshots")
-SCREEN_MONITOR = int(os.environ.get("LT_MONITOR", "1"))  # 1 = main screen
-SCREEN_CHECK_S = 3       # look at the screen every 3 s
-SCREEN_BIG_FRAC = 0.15   # >=15% of the screen changed = new slide / page
-SCREEN_BIG_GAP_S = 5     #   ...save at most every 5 s
-SCREEN_SMALL_FRAC = 0.03 # >=3% changed = new writing, small change
-SCREEN_SMALL_GAP_S = 30  #   ...save at most every 30 s (avoids saving every frame of a video)
-SNAP_GAP_S = 8           # a picture when a question begins: at most this often (see ScreenWatcher.request_snapshot)
-YT_SETTLE_S = 1.2       # a video: wait this long after a change before saving (a seek is reported by then)
-# ------------------------------------------
-
-try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-except Exception:
-    pass
-if os.name == "nt":  # started from the installer's shortcut there is no "chcp 65001": set it here
-    try:
-        import ctypes as _ct
-        _ct.windll.kernel32.SetConsoleOutputCP(65001)
-        _ct.windll.kernel32.SetConsoleTitleW("Hevanti - הבנתי")
-    except Exception:
-        pass
-
-
-# ---------- Hebrew in the black window ----------
-# The Windows console draws every line left-to-right, so Hebrew comes out
-# reversed. show() reorders each line for display only (files stay normal),
-# wraps it to the window width and aligns it to the right.
-_MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
-RTL_CONSOLE = os.environ.get("LT_RTL_CONSOLE", "0" if MAC else "1") != "0"   # (the Mac's Terminal puts Hebrew in order by itself)
-
-
-def _is_rtl(ch):
-    return "\u0590" <= ch <= "\u05ff" or "\ufb1d" <= ch <= "\ufb4f"
-
-
-def _cls(ch):
-    if _is_rtl(ch):
-        return "R"
-    if ch.isalnum():
-        return "L"
-    return "N"
-
-
-def visual_rtl(line):
-    """Logical -> visual order for one line of mostly-Hebrew text."""
-    if not any(_is_rtl(c) for c in line):
-        return line
-    runs = []  # [cls, text]
-    for ch in line:
-        c = _cls(ch)
-        if runs and runs[-1][0] == c:
-            runs[-1][1] += ch
-        else:
-            runs.append([c, ch])
-    # neutrals between two LTR runs stay LTR (10:25:44, x1.5, Ctrl+C), others follow Hebrew
-    for i, r in enumerate(runs):
-        if r[0] == "N":
-            left = runs[i - 1][0] if i > 0 else "R"
-            right = runs[i + 1][0] if i + 1 < len(runs) else "R"
-            r[0] = "L" if (left == "L" and right == "L") else "R"
-    merged = []
-    for c, t in runs:
-        if merged and merged[-1][0] == c:
-            merged[-1][1] += t
-        else:
-            merged.append([c, t])
-    out = []
-    for c, t in reversed(merged):
-        out.append(t[::-1].translate(_MIRROR) if c == "R" else t)
-    return "".join(out)
-
-
-_CON_LOCK = threading.RLock()  # one writer at a time (draft line + messages from other threads)
-_DRAFT_ON = False
-
-
-def _con_width():
-    import shutil
-    return max(40, shutil.get_terminal_size((100, 30)).columns - 1)
-
-
-def draft_clear():
-    """Erase the draft line, if one is showing."""
-    global _DRAFT_ON
-    with _CON_LOCK:
-        if _DRAFT_ON:
-            w = _con_width()
-            sys.stdout.write("\r" + " " * w + "\r")
-            sys.stdout.flush()
-            _DRAFT_ON = False
-
-
-def show_draft(text):
-    """One line, rewritten in place, with the newest words of what is being said right now."""
-    global _DRAFT_ON
-    with _CON_LOCK:
-        w = _con_width()
-        body = " ".join(text.split())
-        room = w - len("טיוטה: ") - 1
-        if len(body) > room:
-            body = "…" + body[-(room - 1):]
-        line = "טיוטה: " + body
-        vis = visual_rtl(line).rjust(w) if RTL_CONSOLE else line.ljust(w)
-        sys.stdout.write("\r" + vis[:w])
-        sys.stdout.flush()
-        _DRAFT_ON = True
-
-
-def show_status(text):
-    """One line, rewritten in place (progress of a recording, "you are here")."""
-    global _DRAFT_ON
-    try:
-        APP.set_progress(text)
-    except NameError:
-        pass
-    with _CON_LOCK:
-        w = _con_width()
-        line = " ".join(text.split())[:w]
-        vis = visual_rtl(line).rjust(w) if RTL_CONSOLE else line.ljust(w)
-        sys.stdout.write("\r" + vis[:w])
-        sys.stdout.flush()
-        _DRAFT_ON = True
-
-
-# A copy of what the black window prints, for the developer only: it exists only when the environment variable HEVANTI_RUN_LOG=1 is set
-# on that computer (a student never has it, so nothing is written for a student). In %LOCALAPPDATA%\Hevanti\run_log.txt, not in the
-# library and not in any package; a new run starts a new file (the last one is kept as run_log.old.txt), scrubbed like error_log.txt, and without the user's own folder name and e-mail addresses; capped by RUN_LOG_MAX.
-RUN_LOG_ON = os.environ.get("HEVANTI_RUN_LOG") == "1"
-_RUN_LOG = {"path": None, "failed": False}
-RUN_LOG_MAX = 5_000_000   # bytes
-
-
-def _run_log(text):
-    if not RUN_LOG_ON or _RUN_LOG["failed"]:
-        return
-    try:
-        if _RUN_LOG["path"] is None:
-            d = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.dirname(os.path.abspath(__file__)), "Hevanti")
-            os.makedirs(d, exist_ok=True)
-            path = os.path.join(d, "run_log.txt")
-            if os.path.exists(path):
-                os.replace(path, os.path.join(d, "run_log.old.txt"))
-            _RUN_LOG["path"] = path
-        stamp = datetime.datetime.now().strftime("%H:%M:%S")
-        try:
-            if os.path.getsize(_RUN_LOG["path"]) > RUN_LOG_MAX:   # (one long run must not fill the disk: the old copy is replaced)
-                os.replace(_RUN_LOG["path"], os.path.splitext(_RUN_LOG["path"])[0] + ".old.txt")
-        except OSError:
-            pass
-        with open(_RUN_LOG["path"], "a", encoding="utf-8") as f:
-            f.write(scrub_user(scrub_log(f"{stamp} {text}")) + "\n")
-    except Exception:
-        _RUN_LOG["failed"] = True   # (a log must never stop the program)
-
-
-def show(text):
-    _run_log(text)
-    if text and not set(str(text).strip()) <= {"="}:
-        try:
-            APP.add_note(text)
-        except NameError:
-            pass  # very early, before the app exists
-    with _CON_LOCK:
-        draft_clear()
-        if not RTL_CONSOLE or not any(_is_rtl(c) for c in text):
-            print(text, flush=True)
-            return
-        import textwrap
-        width = _con_width()
-        for logical in text.split("\n"):
-            for part in (textwrap.wrap(logical, width) or [""]):
-                print(visual_rtl(part).rjust(width), flush=True)
-
-
-def log(msg):
-    show(f"[{datetime.datetime.now():%H:%M:%S}] {msg}")
-
-
-def show_lines(text):
-    """Line by line: Hebrew lines in reading order (show), others as they are (tracebacks)."""
-    for line in str(text).rstrip("\n").split("\n"):
-        if RTL_CONSOLE and any(_is_rtl(c) for c in line):
-            show(line)
-        else:
-            print(line, flush=True)
-
-
-CLOSE_MSG = "לחיצה על מקש כלשהו תסגור את החלון."
-
-
-def wait_key(text=CLOSE_MSG):
-    """'Press any key to close' in Hebrew (the launcher opens the tool in its own window)."""
-    show(text)
-    if MAC:
-        return MAC.wait_key()
-    try:
-        import msvcrt
-        msvcrt.getch()
-    except BaseException:
-        pass  # no keyboard (not Windows) or Ctrl+C again - just close
-
-
-def wait_enter(text):
-    """input() prints its prompt raw (reversed Hebrew) - print it with show() instead."""
-    show(text)
-    try:
-        input()
-    except Exception:
-        pass
-
-
-ERROR_LOG_MAX = 1_000_000   # bytes: then the log becomes error_log.old.txt (one old copy) and a new one starts - a failure that repeats every few seconds must not fill the disk (audit #23)
-_LOG_LOCK = threading.Lock()
-_URL_QUERY = re.compile(r"""(https?://[^\s?#"'<>]+)\?[^\s"'<>]*""")
-_KEY_LOOKS = re.compile(r"AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-]{16,}|(?:dpapi|plain):[A-Za-z0-9+/=_\-]{6,}")
-
-
-def scrub_log(text):
-    """What goes into error_log.txt: no key in any form, and no query string of a link (Panopto, Drive and signed links carry tokens there)."""
-    text = _KEY_LOOKS.sub("<מפתח הוסר>", str(text))
-    return _URL_QUERY.sub(lambda m: m.group(1) + "?…", text)
-
-
-def append_error_log(block):
-    """Add a block to error_log.txt (scrubbed), keeping it under ERROR_LOG_MAX."""
-    try:
-        with _LOG_LOCK:
-            try:
-                if os.path.getsize(ERROR_LOG) > ERROR_LOG_MAX:
-                    os.replace(ERROR_LOG, os.path.splitext(ERROR_LOG)[0] + ".old.txt")
-            except OSError:
-                pass
-            with open(ERROR_LOG, "a", encoding="utf-8") as f:
-                f.write(scrub_log(block))
-    except Exception:
-        pass
-
-
-def save_error(context):
-    """Add the current exception to error_log.txt (for problems the tool recovers from)."""
-    append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{traceback.format_exc()}")
-
-
-def _log_uncaught(kind, exc_type, exc, tb):
-    """A thread or the program died of an error nobody caught: it is written to the log (until now it vanished)."""
-    if exc_type is not None and issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
-        return
-    append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {kind} ---\n" + "".join(traceback.format_exception(exc_type, exc, tb)))
-
-
-def install_crash_log():
-    """Errors nobody caught (in the program or in a thread) go to the log too."""
-    def hook(t, e, tb):
-        _log_uncaught("לא נתפס", t, e, tb)
-        sys.__excepthook__(t, e, tb)
-    sys.excepthook = hook
-    threading.excepthook = lambda a: _log_uncaught(f"חוט {getattr(a.thread, 'name', '')}", a.exc_type, a.exc_value, a.exc_traceback)
 
 
 # ---------- Windows blocking a component (Smart App Control) ----------
@@ -656,125 +229,6 @@ def explain_block(tb):
     for line in block_text(tb):
         show(line)
     show("=" * 60)
-
-
-# ---------- audio helpers (pure numpy) ----------
-def to_mono(raw_bytes, channels):
-    a = np.frombuffer(raw_bytes, dtype=np.int16).astype(np.float32) / 32768.0
-    if channels > 1:
-        a = a[: len(a) - len(a) % channels].reshape(-1, channels).mean(axis=1)
-    return a
-
-
-def resample(x, sr_in, sr_out=TARGET_SR):
-    if sr_in == sr_out:
-        return x.astype(np.float32)
-    if sr_in % sr_out == 0:  # e.g. 48000 -> 16000: average then decimate
-        k = sr_in // sr_out
-        n = len(x) - len(x) % k
-        return x[:n].reshape(-1, k).mean(axis=1).astype(np.float32)
-    n_out = int(len(x) * sr_out / sr_in)
-    return np.interp(np.linspace(0, len(x) - 1, n_out),
-                     np.arange(len(x)), x).astype(np.float32)
-
-
-# Windows keeps "now playing" info for media in browsers/apps (the media flyout).
-# The live mode only asks whether something is playing: if it is, but no sound reaches
-# the tool, the sound probably goes to other speakers - worth telling the user.
-# A small PowerShell loop (signed by Microsoft, so Smart App Control allows it) prints it every 2 s.
-MEDIA_PS = r"""
-$ErrorActionPreference = 'SilentlyContinue'
-$parent = __PARENT__
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
-function Await($op, $type) { $t = $asTaskGeneric.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result }
-[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime] | Out-Null
-$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-if (-not $mgr) { [Console]::Out.WriteLine('error|nomanager'); [Console]::Out.Flush(); exit }
-while ($true) {
-  if (-not (Get-Process -Id $parent -ErrorAction SilentlyContinue)) { exit }
-  $s = $mgr.GetCurrentSession()
-  if ($s) {
-    $pi = $s.GetPlaybackInfo()
-    [Console]::Out.WriteLine(('session|{0}|{1}' -f $s.SourceAppUserModelId, $pi.PlaybackStatus))
-  } else {
-    [Console]::Out.WriteLine('none')
-  }
-  [Console]::Out.Flush()
-  Start-Sleep -Milliseconds 2000
-}
-"""
-
-
-def parse_media_line(line):
-    """'session|app|Playing' -> ('session', app, 'Playing')."""
-    parts = line.strip().split("|")
-    if not parts or parts[0] != "session" or len(parts) < 3:
-        return (parts[0] if parts else "", None, None)
-    return ("session", parts[1], parts[2])
-
-
-MEDIA_PROC = None
-MEDIA_STATUS = None  # "Playing" / "Paused" ... of the current media in Windows, if known
-
-
-def media_status_loop():
-    global MEDIA_PROC, MEDIA_STATUS
-    while MAC:
-        MEDIA_STATUS = MAC.media_status()
-        time.sleep(2)
-    if os.name != "nt":
-        return
-    import base64
-    import subprocess
-    script = MEDIA_PS.replace("__PARENT__", str(os.getpid()))
-    enc = base64.b64encode(script.encode("utf-16-le")).decode()
-    try:
-        MEDIA_PROC = subprocess.Popen(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-            text=True, encoding="utf-8", errors="replace", creationflags=0x08000000)  # no window
-    except Exception:
-        return  # only the "no sound reaches the tool" hint is lost
-    for line in MEDIA_PROC.stdout:
-        kind, app, status = parse_media_line(line)
-        MEDIA_STATUS = status if kind == "session" else None
-        if kind == "error":
-            return
-
-
-def chunk_limits(on_gpu, lang, yt=False, quick_draft=True, env=None):
-    """(shortest, longest) piece of sound for a live lecture, in seconds. On a GPU: as always. On the CPU, a Hebrew lecture with the quick draft
-    (it covers what was said since the last piece): the long pieces. Anything else - English, a YouTube video, no quick draft on this computer -
-    keeps the short ones, because a longer piece means a longer stretch with no text for a question (English and YouTube have no quick draft).
-    A piece never passes WHISPER_WINDOW_S, and the shortest is always shorter than the longest."""
-    if on_gpu:
-        return GPU_MIN_CHUNK_S, GPU_MAX_CHUNK_S
-    if lang != "he" or yt or not quick_draft:
-        return MIN_CHUNK_S, MAX_CHUNK_S
-    e = os.environ if env is None else env
-
-    def num(name, default):
-        try:
-            return float(e.get(name) or default)
-        except ValueError:
-            return default
-    hi = min(max(num("LT_CPU_MAX_CHUNK_S", CPU_MAX_CHUNK_S), 1.0), WHISPER_WINDOW_S)
-    lo = min(max(num("LT_CPU_MIN_CHUNK_S", CPU_MIN_CHUNK_S), 0.5), hi - 0.5)
-    return lo, hi
-
-
-def find_cut(buf, sr, min_s=MIN_CHUNK_S, max_s=MAX_CHUNK_S):
-    """Index of the quietest 0.3 s window between min_s and max_s,
-    so chunks are cut in a pause and not in the middle of a word."""
-    win = int(0.3 * sr)
-    lo, hi = int(min_s * sr), min(len(buf), int(max_s * sr))
-    best_i, best_e = hi, None
-    for i in range(lo, hi - win, win // 2):
-        e = float(np.mean(buf[i:i + win] ** 2))
-        if best_e is None or e < best_e:
-            best_i, best_e = i + win // 2, e
-    return best_i
 
 
 # ---------- model ----------
@@ -1857,6 +1311,7 @@ def load_model(stub_av=True):
                         return m, 5, f"{name} / GPU"
                     except Exception as e:
                         err = e
+                note_error("graphics card: the model runs on the processor", err)
                 if has_cuda_libs:
                     log(f"כרטיס מסך לא זמין ({err.__class__.__name__}) - עובד על המעבד.")
                 else:
@@ -2182,112 +1637,6 @@ def changed_fraction(a, b, thresh=25):
     if a is None or b is None or a.shape != b.shape:
         return 1.0
     return float(np.mean(np.abs(a - b) > thresh))
-
-
-# --- the AI's window and Hevanti's own windows are not the lecture ---
-# An answer being written in the floating window would look like a "new slide", and the chat would end up in the saved pictures. So the windows of
-# the AI apps/sites and of Hevanti that are in view are painted over (grey) before comparing and saving.
-# The name has to be a whole part of the title ("Claude", "My chat - Claude", "הבנתי · האפליקציה"), not a word inside it: a lecture
-# window called "Claude Shannon - Wikipedia" must not be painted grey (audit 12.11.2026, #9). Copilot, Perplexity, DeepSeek and NotebookLM too.
-MASK_TITLE = re.compile(r"(?:^|[-–—|·:]\s*)(?:claude|chatgpt|(?:google\s+)?gemini|(?:google\s+)?ai\s+studio|(?:microsoft\s+)?copilot|perplexity|deepseek|notebooklm|הבנתי)(?:\s*$|\s*[-–—|·:]|\s+(?:and|ועוד)\s+\d)", re.I)   # ("ChatGPT and 2 more pages - Microsoft Edge")
-_DIR_MARKS = "‎‏‪‫‬‭‮ "
-
-
-def mask_title(title):
-    """True when a window's title is an AI app or site, or Hevanti itself."""
-    return bool(MASK_TITLE.search(str(title or "").strip(_DIR_MARKS)))
-MASK_EXE = {"claude", "chatgpt"}    # the program (claude.exe)
-
-
-def pick_mask_rects(wins):
-    """wins: [(title, exe, (left, top, right, bottom))], the top window first. The AI/Hevanti windows that are in
-    view - not one whose middle is hidden behind another window that is above it (the lecture in front)."""
-    above, out = [], []
-    for title, exe, rc in wins:
-        l, t, r, b = rc
-        if r - l < 40 or b - t < 40:
-            continue
-        prog = os.path.splitext(os.path.basename(str(exe or "")))[0].lower()
-        if prog in MASK_EXE or mask_title(title):
-            cx, cy = (l + r) // 2, (t + b) // 2
-            if not any(a[0] <= cx < a[2] and a[1] <= cy < a[3] for a in above):
-                out.append(rc)
-        else:
-            above.append(rc)
-    return out
-
-
-def _visible_windows():
-    """Windows only: the visible top-level windows with a title, the top one first: (title, exe, rect)."""
-    import ctypes
-    from ctypes import wintypes
-    user32, dwm, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi"), ctypes.WinDLL("kernel32")
-    HWND = wintypes.HWND
-    for f, args in ((user32.IsWindowVisible, [HWND]), (user32.IsIconic, [HWND]), (user32.GetWindowTextLengthW, [HWND]),
-                    (user32.GetWindowTextW, [HWND, wintypes.LPWSTR, ctypes.c_int]),
-                    (user32.GetWindowRect, [HWND, ctypes.POINTER(wintypes.RECT)]),
-                    (user32.GetWindowThreadProcessId, [HWND, ctypes.POINTER(wintypes.DWORD)]),
-                    (dwm.DwmGetWindowAttribute, [HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]),
-                    (k32.OpenProcess, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]),
-                    (k32.QueryFullProcessImageNameW, [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]),
-                    (k32.CloseHandle, [wintypes.HANDLE])):
-        f.argtypes = args
-    k32.OpenProcess.restype = wintypes.HANDLE
-    out = []
-
-    def exe_of(hwnd):
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        h = k32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return ""
-        try:
-            buf, n = ctypes.create_unicode_buffer(520), wintypes.DWORD(520)
-            return os.path.basename(buf.value) if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
-        finally:
-            k32.CloseHandle(h)
-
-    def each(hwnd, _):
-        try:
-            if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
-                return True
-            cloaked = ctypes.c_int(0)   # DWMWA_CLOAKED: "visible" but not on the screen (other desktops, suspended apps)
-            if dwm.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked)) == 0 and cloaked.value:
-                return True
-            n = user32.GetWindowTextLengthW(hwnd)
-            if n <= 0:
-                return True
-            buf = ctypes.create_unicode_buffer(n + 1)
-            user32.GetWindowTextW(hwnd, buf, n + 1)
-            rc = wintypes.RECT()   # DWMWA_EXTENDED_FRAME_BOUNDS: the window as seen, in screen pixels
-            if dwm.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(rc), ctypes.sizeof(rc)) != 0:
-                user32.GetWindowRect(hwnd, ctypes.byref(rc))
-            out.append((buf.value, exe_of(hwnd), (rc.left, rc.top, rc.right, rc.bottom)))
-        except Exception:
-            pass
-        return True
-
-    user32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, HWND, wintypes.LPARAM)(each), 0)
-    return out
-
-
-def mask_windows(arr, area, wins=None):
-    """Grey out, in place, the AI/Hevanti windows that are in view inside the grabbed area (BGRA array)."""
-    if wins is None:
-        if os.name == "nt":
-            wins = _visible_windows()
-        else:
-            return False
-    h, w = arr.shape[:2]
-    sx, sy = w / max(1, area.get("width", w)), h / max(1, area.get("height", h))   # (a screen scaled above 100%: more pixels than points)
-    done = False
-    for l, t, r, b in pick_mask_rects(wins):
-        x0, y0 = max(0, int((l - area["left"]) * sx)), max(0, int((t - area["top"]) * sy))
-        x1, y1 = min(w, int((r - area["left"]) * sx)), min(h, int((b - area["top"]) * sy))
-        if x1 > x0 and y1 > y0:
-            arr[y0:y1, x0:x1, :3] = 128
-            done = True
-    return done
 
 
 # ---------- what the screenshots may see (version 2.2) ----------
@@ -2735,324 +2084,38 @@ def capture_preview(delay=0):
         return {"ok": False, "error": "Windows חסם את צילום המסך." if is_blocked(e) else "לא הצלחתי לצלם את המסך."}
 
 
+PURGE_WAIT_S = 1.5   # a picture that another program holds (a viewer, an antivirus, OneDrive) is tried again for this long, then it is said
+
+
 def purge_shots(lecture_dir, names, recording=False):
     """Delete slide pictures for good (not to the Recycle Bin: they may show private things). recording: the lecture
-    is still being written - the picture becomes a grey one and its line stays. Returns how many were deleted."""
+    is still being written - the picture becomes a grey one and its line stays. Returns how many were deleted, and how many
+    stayed because another program holds them."""
     sd = os.path.join(lecture_dir, SLIDES_NAME)
-    gone = []
-    for name in sorted(names):
-        p = os.path.join(sd, name)
-        try:
-            if recording:
-                grey_picture(p)
-            else:
-                os.remove(p)
-            gone.append(name)
-        except OSError:
-            pass
+    gone, left, end = [], sorted(names), time.monotonic() + PURGE_WAIT_S
+    while True:
+        held = []
+        for name in left:
+            p = os.path.join(sd, name)
+            try:
+                if recording:
+                    grey_picture(p)
+                else:
+                    os.remove(p)
+                gone.append(name)
+            except FileNotFoundError:
+                pass   # (deleted meanwhile, by someone else)
+            except OSError:
+                held.append(name)
+        left = held
+        if not left or time.monotonic() >= end:
+            break
+        time.sleep(0.2)
     if gone:
         drop_ocr(sd, gone)
         if not recording:
             strip_shot_lines(lecture_txt(lecture_dir), gone)
-    return len(gone)
-
-
-# ---------- smooth screen capture (DXGI Desktop Duplication) ----------
-# mss copies the screen with GDI (BitBlt), and while it copies Windows stops drawing the screen: a video on it skips
-# 3-4 frames every SCREEN_CHECK_S (measured 8.12.2026 on a 144 Hz laptop: one ~25 ms gap per picture). Desktop
-# Duplication reads the picture Windows has already drawn, without holding it up. Pure ctypes (no extra package).
-# Anything it cannot do (a picture across two screens, a rotated screen, an HDR format, a laptop where the screen
-# belongs to another graphics card than Windows lets us use) falls back to mss for that picture.
-import ctypes
-from ctypes import POINTER, byref, c_int, c_uint, c_void_p, c_wchar
-
-SMOOTH_CAPTURE = os.environ.get("LT_SMOOTH_CAPTURE", "1") != "0"   # 0: always mss (to compare, or if a computer misbehaves)
-
-_DX_WAIT_TIMEOUT = 0x887A0027
-_DX_ACCESS_LOST = 0x887A0026
-_DX_NOT_FOUND = 0x887A0002
-# Windows does not share the screen right now (the display went to sleep, the screen is locked, a UAC prompt, a mode
-# change): mss for these pictures, and the duplication is tried again later. Found 8.12.2026: a display that turned off
-# after 5 idle minutes gave E_ACCESSDENIED, and the screen was marked as one that cannot be duplicated for good.
-_DX_BUSY_CODES = {0x80070005, _DX_ACCESS_LOST, 0x887A0028, 0x887A0022}   # access denied, access lost, session disconnected, not available now
-DX_RETRY_S = 30   # after Windows refused to start a duplication, the next try is this much later (mss meanwhile)
-
-
-class DxBusy(OSError):
-    """Windows does not share the screen picture right now; it will again (not a failure of the method)."""
-_DX_BGRA8 = 87                     # DXGI_FORMAT_B8G8R8A8_UNORM: the only format read here (others: mss)
-
-
-class _DX_GUID(ctypes.Structure):
-    _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16), ("c", ctypes.c_uint16), ("d", ctypes.c_ubyte * 8)]
-
-    def __init__(self, s):
-        import uuid
-        u = uuid.UUID(s)
-        super().__init__(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_ubyte * 8)(*u.bytes[8:]))
-
-
-_DX_IID_FACTORY1 = _DX_GUID("770aae78-f26f-4dba-a829-253c83d1b387")
-_DX_IID_OUTPUT1 = _DX_GUID("00cddea8-939b-4b83-a340-a685226666cc")
-_DX_IID_TEX2D = _DX_GUID("6f15aaf2-d208-4e89-9ab4-489535d34f9c")
-
-
-class _DX_OUTPUT_DESC(ctypes.Structure):
-    _fields_ = [("name", c_wchar * 32), ("l", ctypes.c_long), ("t", ctypes.c_long), ("r", ctypes.c_long), ("b", ctypes.c_long), ("attached", c_int), ("rotation", c_uint),
-                ("monitor", c_void_p)]
-
-
-class _DX_MODE_DESC(ctypes.Structure):
-    _fields_ = [("w", c_uint), ("h", c_uint), ("num", c_uint), ("den", c_uint), ("fmt", c_uint), ("scan", c_uint), ("scale", c_uint)]
-
-
-class _DX_DUPL_DESC(ctypes.Structure):
-    _fields_ = [("mode", _DX_MODE_DESC), ("rotation", c_uint), ("sysmem", c_int)]
-
-
-class _DX_FRAME_INFO(ctypes.Structure):
-    _fields_ = [("present", ctypes.c_int64), ("mouse", ctypes.c_int64), ("frames", c_uint), ("coalesced", c_int),
-                ("protected", c_int), ("px", c_int), ("py", c_int), ("pvis", c_int), ("meta", c_uint), ("shape", c_uint)]
-
-
-class _DX_TEX_DESC(ctypes.Structure):
-    _fields_ = [("w", c_uint), ("h", c_uint), ("mips", c_uint), ("arr", c_uint), ("fmt", c_uint), ("count", c_uint), ("quality", c_uint),
-                ("usage", c_uint), ("bind", c_uint), ("cpu", c_uint), ("misc", c_uint)]
-
-
-class _DX_MAPPED(ctypes.Structure):
-    _fields_ = [("data", c_void_p), ("pitch", c_uint), ("depth", c_uint)]
-
-
-def _dx_com(obj, index, *argtypes):
-    """Method `index` of the COM object `obj` (a c_void_p), called through its vtable; returns the HRESULT as unsigned."""
-    vtbl = ctypes.cast(obj, POINTER(POINTER(c_void_p))).contents
-    fn = ctypes.WINFUNCTYPE(ctypes.c_long, c_void_p, *argtypes)(vtbl[index])
-    return lambda *a: fn(obj, *a) & 0xFFFFFFFF
-
-
-def _dx_release(obj):
-    if obj:
-        try:
-            _dx_com(obj, 2)()
-        except Exception:
-            pass
-
-
-class DxShot:
-    """What ScreenWatcher reads from a picture (the same names as mss's ScreenShot)."""
-
-    def __init__(self, bgra, width, height):
-        self.bgra, self.width, self.height = bgra, width, height
-
-    @property
-    def size(self):
-        return (self.width, self.height)
-
-    @property
-    def rgb(self):
-        import numpy as np
-        a = np.frombuffer(self.bgra, dtype=np.uint8).reshape(self.height, self.width, 4)
-        return a[:, :, 2::-1].tobytes()
-
-
-class _DxOutput:
-    """One screen being duplicated: its device, its duplication and the last picture it gave (a screen that did not
-    change gives no new picture, so the last one is the answer)."""
-
-    def __init__(self, adapter, output, rect):
-        self.rect = rect   # (left, top, right, bottom) in desktop pixels
-        self.adapter, self.output = adapter, output
-        self.device = self.context = self.dup = self.staging = None
-        self.last = None   # numpy (h, w, 4) of the whole screen
-        self._open()
-
-    def _open(self):
-        try:
-            self._open_once()
-        except Exception:
-            self.close()   # (a device made before the failure is not left behind)
-            raise
-
-    def _open_once(self):
-        d3d = ctypes.WinDLL("d3d11")
-        dev, ctx, lvl = c_void_p(), c_void_p(), c_uint()
-        hr = d3d.D3D11CreateDevice(self.adapter, 0, None, 0x20, None, 0, 7, byref(dev), byref(lvl), byref(ctx)) & 0xFFFFFFFF
-        if hr:
-            raise OSError(f"D3D11CreateDevice {hr:#x}")
-        self.device, self.context = dev, ctx
-        out1 = c_void_p()
-        hr = _dx_com(self.output, 0, POINTER(_DX_GUID), POINTER(c_void_p))(byref(_DX_IID_OUTPUT1), byref(out1))
-        if hr:
-            raise OSError(f"IDXGIOutput1 {hr:#x}")
-        try:
-            dup = c_void_p()
-            hr = _dx_com(out1, 22, c_void_p, POINTER(c_void_p))(self.device, byref(dup))
-            if hr in _DX_BUSY_CODES:
-                raise DxBusy(f"DuplicateOutput {hr:#x}")
-            if hr:
-                raise OSError(f"DuplicateOutput {hr:#x}")
-        finally:
-            _dx_release(out1)
-        self.dup = dup
-        desc = _DX_DUPL_DESC()
-        _dx_com(self.dup, 7, POINTER(_DX_DUPL_DESC))(byref(desc))
-        if desc.rotation not in (0, 1) or desc.mode.fmt != _DX_BGRA8:   # (0 unspecified, 1 identity)
-            raise OSError(f"rotation {desc.rotation} format {desc.mode.fmt}")
-
-    def close(self):
-        for name in ("staging", "dup", "context", "device"):
-            _dx_release(getattr(self, name))
-            setattr(self, name, None)
-
-    def frame(self, wait_ms):
-        """The whole screen as numpy (h, w, 4) BGRA: a new picture if Windows drew one, else the last one."""
-        import numpy as np
-        info, res = _DX_FRAME_INFO(), c_void_p()
-        hr = _dx_com(self.dup, 8, c_uint, POINTER(_DX_FRAME_INFO), POINTER(c_void_p))(wait_ms, byref(info), byref(res))
-        if hr == _DX_WAIT_TIMEOUT:
-            return self.last
-        if hr in _DX_BUSY_CODES:   # a mode change, the secure desktop (UAC), a full-screen game, the display asleep
-            raise DxBusy(f"AcquireNextFrame {hr:#x}")
-        if hr:
-            raise OSError(f"AcquireNextFrame {hr:#x}")
-        try:
-            if info.present == 0 and self.last is not None:   # only the mouse moved
-                return self.last
-            tex = c_void_p()
-            if _dx_com(res, 0, POINTER(_DX_GUID), POINTER(c_void_p))(byref(_DX_IID_TEX2D), byref(tex)):
-                raise OSError("texture")
-            try:
-                td = _DX_TEX_DESC()
-                _dx_com(tex, 10, POINTER(_DX_TEX_DESC))(byref(td))
-                if self.staging is None:
-                    sd = _DX_TEX_DESC(td.w, td.h, 1, 1, td.fmt, 1, 0, 3, 0, 0x20000, 0)   # staging, CPU read
-                    st = c_void_p()
-                    hr = _dx_com(self.device, 5, POINTER(_DX_TEX_DESC), c_void_p, POINTER(c_void_p))(byref(sd), None, byref(st))
-                    if hr:
-                        raise OSError(f"CreateTexture2D {hr:#x}")
-                    self.staging, self.size = st, (td.w, td.h)
-                _dx_com(self.context, 47, c_void_p, c_void_p)(self.staging, tex)   # CopyResource
-            finally:
-                _dx_release(tex)
-        finally:
-            _dx_release(res)
-            _dx_com(self.dup, 14)()   # ReleaseFrame
-        m = _DX_MAPPED()
-        hr = _dx_com(self.context, 14, c_void_p, c_uint, c_uint, c_uint, POINTER(_DX_MAPPED))(self.staging, 0, 1, 0, byref(m))
-        if hr:
-            raise OSError(f"Map {hr:#x}")
-        try:
-            w, h = self.size
-            raw = np.ctypeslib.as_array(ctypes.cast(m.data, POINTER(ctypes.c_ubyte)), shape=(h, m.pitch))
-            self.last = raw[:, :w * 4].reshape(h, w, 4).copy()
-        finally:
-            _dx_com(self.context, 15, c_void_p, c_uint)(self.staging, 0)   # Unmap
-        return self.last
-
-
-class SmoothGrab:
-    """grab(area) like mss's: area {"left","top","width","height"} in desktop pixels. Desktop Duplication when the
-    area is inside one screen it can duplicate; otherwise (or on any failure) mss, for that picture. After
-    FAILS failures in a row it stops trying for this lecture and uses mss only (and says so once)."""
-    FAILS = 3
-
-    def __init__(self, sct):
-        self.sct, self.outputs, self.fails, self.off = sct, [], 0, sys.platform != "win32" or not SMOOTH_CAPTURE
-        self.factory, self.adapters = None, []
-        self.used = None   # "dxgi" / "mss": what took the last picture (for the log and the tests)
-        if not self.off:
-            try:
-                self._find()
-            except Exception:
-                self.off = True
-
-    def _find(self):
-        dxgi = ctypes.WinDLL("dxgi")
-        fac = c_void_p()
-        if dxgi.CreateDXGIFactory1(byref(_DX_IID_FACTORY1), byref(fac)) & 0xFFFFFFFF:
-            raise OSError("factory")
-        self.factory = fac
-        i = 0
-        while True:
-            ad = c_void_p()
-            if _dx_com(fac, 12, c_uint, POINTER(c_void_p))(i, byref(ad)) == _DX_NOT_FOUND:
-                break
-            self.adapters.append(ad)
-            j = 0
-            while True:
-                out = c_void_p()
-                if _dx_com(ad, 7, c_uint, POINTER(c_void_p))(j, byref(out)) == _DX_NOT_FOUND:
-                    break
-                d = _DX_OUTPUT_DESC()
-                _dx_com(out, 7, POINTER(_DX_OUTPUT_DESC))(byref(d))
-                if d.attached:
-                    self.outputs.append({"rect": (d.l, d.t, d.r, d.b), "adapter": ad, "output": out, "dup": None, "bad": False, "retry": 0.0})
-                else:
-                    _dx_release(out)
-                j += 1
-            i += 1
-
-    def _dup_for(self, area):
-        if not isinstance(area, dict) or area.get("width", 0) <= 0 or area.get("height", 0) <= 0:
-            return None, None   # (mss takes a tuple too, and says what is wrong with an empty area)
-        l, t = area["left"], area["top"]
-        r, b = l + area["width"], t + area["height"]
-        for o in self.outputs:
-            ol, ot, orr, ob = o["rect"]
-            if ol <= l and ot <= t and r <= orr and b <= ob:
-                if o["bad"] or time.time() < o["retry"]:
-                    return None, None
-                if o["dup"] is None:
-                    try:
-                        o["dup"] = _DxOutput(o["adapter"], o["output"], o["rect"])
-                    except DxBusy:
-                        o["retry"] = time.time() + DX_RETRY_S   # Windows does not share it now: mss, and again later
-                        return None, None
-                    except Exception:
-                        o["bad"] = True   # this screen cannot be duplicated here (another graphics card, HDR, rotated): mss
-                        return None, None
-                return o, (l - ol, t - ot, r - ol, b - ot)
-        return None, None
-
-    def grab(self, area):
-        if not self.off:
-            try:
-                o, box = self._dup_for(area)
-                if o is not None:
-                    try:
-                        full = o["dup"].frame(0)
-                        if full is None:   # the first picture of a new duplication
-                            full = o["dup"].frame(250)
-                    except DxBusy:   # it stopped sharing (asleep, locked, UAC, a mode change): start it again at the next look
-                        o["dup"].close()
-                        o["dup"] = None
-                        full = None
-                    if full is not None:
-                        x0, y0, x1, y1 = box
-                        part = full[y0:y1, x0:x1]
-                        self.fails, self.used = 0, "dxgi"
-                        return DxShot(part.tobytes(), x1 - x0, y1 - y0)
-            except Exception:
-                self.fails += 1
-                save_error("smooth capture")
-                if self.fails >= self.FAILS:
-                    self.off = True
-                    self.close()
-                    log("צילום המסך עבר לשיטה הרגילה (השיטה החלקה לא עובדת במחשב הזה). אם וידאו על המסך קופץ קצת כל כמה שניות, זה בגלל הצילום.")
-        self.used = "mss"
-        return self.sct.grab(area)
-
-    def close(self):
-        """Let go of everything (the end of the lecture, or the switch to mss)."""
-        for o in self.outputs:
-            if o["dup"] is not None:
-                o["dup"].close()
-            _dx_release(o["output"])
-        for ad in self.adapters:
-            _dx_release(ad)
-        _dx_release(self.factory)
-        self.outputs, self.adapters, self.factory = [], [], None
+    return len(gone), len(left)
 
 
 # ---------- the text on the slides (OCR) ----------
@@ -3240,7 +2303,10 @@ def read_ocr(slides_dir):
         with open(os.path.join(slides_dir, OCR_NAME), encoding="utf-8") as f:
             d = json.load(f)
         return d if isinstance(d, dict) else {}
+    except FileNotFoundError:   # (no slide was read yet)
+        return {}
     except (OSError, ValueError):
+        note_error("the texts of the slides")
         return {}
 
 
@@ -5309,6 +4375,7 @@ class ScreenWatcher(threading.Thread):
             import mss
             import mss.tools
         except Exception as e:
+            note_error("no screenshots")
             if is_blocked(e):
                 log("Windows חסם את רכיב צילום המסך (Smart App Control) - התמלול ממשיך כרגיל, בלי צילומים")
             else:
@@ -5317,6 +4384,7 @@ class ScreenWatcher(threading.Thread):
         try:
             from PIL import Image
         except Exception:
+            note_error("screenshots without the picture part")
             Image = None
         os.makedirs(self.session_dir, exist_ok=True)
         prev, last_save = None, 0.0
@@ -5627,6 +4695,15 @@ YT_HEAD = re.compile(r"# תמלול סרטון יוטיוב \((עברית|אנג
 YT_TITLE = "# כותרת: "
 
 
+def link_parts(url):
+    """urlsplit, and an empty address for text that is not one ("https://[x" raises ValueError)."""
+    import urllib.parse
+    try:
+        return urllib.parse.urlsplit(str(url))
+    except ValueError:
+        return urllib.parse.urlsplit("")
+
+
 def youtube_id(url):
     """A YouTube link -> (video id, start second) or (None, 0)."""
     import urllib.parse
@@ -5635,7 +4712,7 @@ def youtube_id(url):
         return None, 0
     if "://" not in url:
         url = "https://" + url
-    u = urllib.parse.urlsplit(url)
+    u = link_parts(url)
     host = (u.hostname or "").lower()
     q = urllib.parse.parse_qs(u.query)
     vid = None
@@ -5710,6 +4787,18 @@ class Coverage:
         got = sum(max(0.0, min(b, e) - max(a, s)) for s, e in self.spans)
         return got / (b - a)
 
+    def left(self, a, b):
+        """The parts of [a, b] that are not transcribed yet, in order. An overlap of less than JUMP_S is the player's reports being a little
+        off, not a part that was heard: cutting there would cut words."""
+        out = []
+        for s, e in self.spans:
+            if min(e, b) - max(s, a) < YtClock.JUMP_S:
+                continue
+            if s > a:
+                out.append((a, s))
+            a = min(e, b)
+        return out + [(a, b)] if a < b else out
+
     def total(self):
         return sum(e - s for s, e in self.spans)
 
@@ -5717,6 +4806,8 @@ class Coverage:
 class YtClock:
     """The player's time, as the page reports it: wall time -> video time."""
     STALE_S = 12    # no report for this long: we don't know what is playing
+    JUMP_S = 1.5    # the place differs by this much from where the video should be: it jumped
+    BLINK_S = 1.0   # stopped for less than this (the player loads for a moment) and went on from there: it did not stop
 
     def __init__(self, start=0.0):
         self.lock = threading.Lock()
@@ -5795,6 +4886,30 @@ class YtClock:
                     return rate
         return 1.0
 
+    def _goes_on(self, x, y):
+        """The report y is what is expected after the report x: the same speed, and no jump."""
+        if not x[2] and not y[2]:
+            return True
+        return x[2] == y[2] and x[3] == y[3] and y[0] - x[0] <= self.STALE_S and abs(y[1] - x[1] - (y[0] - x[0]) * x[3]) < self.JUMP_S
+
+    def breaks(self, a, b):
+        """The moments between a and b (wall times) at which the video did not simply go on: it stopped, started, jumped or changed its speed."""
+        with self.lock:
+            rows = [x for x in self.anchors if x[0] < b]
+        first = next((i for i in range(len(rows) - 1, -1, -1) if rows[i][0] <= a + 0.05), -1)
+        last, rows, out, i = rows[first] if first >= 0 else None, rows[first + 1:], [], 0
+        while i < len(rows):
+            x = rows[i]
+            if last is None or not self._goes_on(last, x):
+                again = next((k for k in range(i, len(rows)) if rows[k][2]), None) if last is not None and last[2] and not x[2] else None
+                if again is not None and rows[again][0] - x[0] < self.BLINK_S and self._goes_on(last, rows[again]):
+                    i, x = again, rows[again]
+                else:
+                    out.append(x[0])
+            last = x
+            i += 1
+        return out
+
     def capture_rect(self):
         """Where to photograph: the player's rectangle, the whole screen (full screen), or None (not visible)."""
         with self.lock:
@@ -5806,10 +4921,54 @@ class YtClock:
         return screen_rect(view)
 
 
+SOUND_GAP_S = 1.0   # sound that comes this much later than the sound before it ends: nothing was heard between them
+
+
+def sound_spans(times, t0, sr):
+    """The sound that waits, by when it was heard: [(first sample, its time of day)], a new row after every break in which no sound came.
+    times: [(first sample, time it arrived)] of its buffers. Until 27.12.2026 the time was counted from the length of the sound alone, so after
+    every break shorter than IDLE_FLUSH_S all the times were early by its length. A buffer that is only late (a busy computer: the ones after it
+    come at once) is no break, so a row begins only when everything after it is later too."""
+    low, rows = float("inf"), []
+    for k, t in reversed(times):
+        low = min(low, t - k / sr)
+        rows.append((k, low))
+    out, begun = [(0, t0)], t0
+    for k, low in reversed(rows):
+        if low - begun > SOUND_GAP_S:
+            out.append((k, low + k / sr))
+            begun = low
+    return out
+
+
+def heard_at(spans, i, sr):
+    """The time of day at which sample i was heard."""
+    k, t = [x for x in spans if x[0] <= i][-1]
+    return t + (i - k) / sr
+
+
+def video_parts(clock, cover, spans, end, sr):
+    """The pieces of the sound that waits that are the video's and not transcribed yet: [(first sample, end, time of day)]. The sound is cut
+    where the video jumped, stopped or changed its speed, so every piece has one place in the video (27.12.2026: a piece with a jump in it was
+    lost, or written at the place before the jump)."""
+    out = []
+    for (k, t), stop in zip(spans, [x[0] for x in spans[1:]] + [end]):
+        cuts = sorted({k} | {k + int(np.ceil((b - t) * sr)) for b in clock.breaks(t, t + (stop - k) / sr)})
+        cuts = [c for c in cuts if k <= c < stop]
+        for c, d in zip(cuts, cuts[1:] + [stop]):
+            at = t + (c - k) / sr
+            m = clock.pos_at(at)
+            if m is None or not m[1]:
+                continue   # the video was not playing: this sound is another program's
+            rate = clock.rate_at(at)
+            a, b = m[0], m[0] + (d - c) / sr * rate
+            for x, y in cover.left(a, b):
+                first = c + int((x - a) / rate * sr)
+                out.append((first, d if y == b else c + int((y - a) / rate * sr), t + (first - k) / sr))
+    return out
+
+
 PAGE_TITLE = "הבנתי · האפליקציה"   # app.html's <title>: the browser window that shows it is named after it
-
-
-_DIR_MARKS = "".join(chr(c) for c in (0x202a, 0x202b, 0x202c, 0x200e, 0x200f)) + " "   # (the marks Edge puts around a Hebrew title)
 
 
 def is_page_title(title):
@@ -5922,17 +5081,22 @@ def screen_rect(v, wins=None):
     return {"left": int(round(left)), "top": int(round(top)), "width": int(round(w * dpr)), "height": int(round(h * dpr))}
 
 
+YT_FIRST_LOOK_S = 3   # (the screen is looked at every SCREEN_CHECK_S)
+
+
 def yt_look(clock, seen, cover, shot_near, last_look):
     """Where to photograph the video - nothing while it is paused (the player's controls appear when the
     mouse is over it - not a new slide), nor in a part already watched for slides. Watching marks the part
     since the last look as watched: a slide that changed in it was seen (and saved) then. A part played while the player could
     not be photographed (scrolled away, another tab) is not marked: its slides are saved when it is played again.
+    The beginning: nothing comes before second 0, and the first look is up to YT_FIRST_LOOK_S after it (going back there saved the
+    first slide again each time, 27.12.2026).
     `last_look`: [the video's time at the last look, or None]."""
     pos, playing, _alive = clock.now()
     if not playing:
         last_look[0] = None
         return None
-    already = seen.covered(pos - 2, pos + 2) > 0.9 or \
+    already = seen.covered(max(0.0, pos - 2), pos + 2) > 0.9 or \
         (cover.covered(pos - 2, pos + 2) > 0.9 and shot_near(pos, 20))
     where = None if already else clock.capture_rect()
     if where is None and not already:
@@ -5942,7 +5106,7 @@ def yt_look(clock, seen, cover, shot_near, last_look):
     if before is not None and 0 <= pos - before <= 8:
         seen.add(before, pos)
     else:
-        seen.add(pos - 0.5, pos + 0.5)
+        seen.add(0.0 if pos <= YT_FIRST_LOOK_S else pos - 0.5, pos + 0.5)
     return where
 
 
@@ -6023,36 +5187,54 @@ class YtNow(LiveNow):
                        f"הסרטון האחרון: {self.clock.title or self.url} - נעצר ב-{hms(pos)}. תמלול: {transcript_rel}\n")
 
 
+def read_held(path):
+    """The text of a file, or "" when there is none. One that is held for a moment (an antivirus, OneDrive) is tried again, as run_live's write_line
+    does; still held: OSError."""
+    for attempt in range(5):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.4)
+
+
 def read_yt_lecture(ldir):
-    """An existing YouTube lecture -> (lines [(sec, text)], shots [(sec, rel)], coverage, last place, title)."""
-    lines, shots, title = [], [], ""
+    """An existing YouTube lecture -> (lines [(sec, text)], shots [(sec, rel)], coverage, last place, title, watched for slides,
+    unread: the transcript is there and could not be read - no lines here does not mean an empty lecture)."""
+    lines, shots, title, unread = [], [], "", False
     rel = lib_rel(ldir)
+    text = ""
     try:
-        with open(lecture_txt(ldir), encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.rstrip("\n")
-                if line.startswith(YT_TITLE):
-                    title = line[len(YT_TITLE):].strip()
-                    continue
-                m = REC_LINE.match(line)
-                if not m:
-                    continue
-                t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
-                x = m.group(4)
-                sm = SHOT_RE.match(x)
-                if sm:
-                    r = f"{rel}/{SLIDES_NAME}/{os.path.basename(sm.group(1))}"
-                    shots.append((t, r))
-                    lines.append((t, f"[צילום מסך: {r}]"))
-                else:
-                    lines.append((t, x))
+        text = read_held(lecture_txt(ldir))
     except OSError:
-        pass
+        unread = True
+        save_error("read youtube transcript")
+    for line in text.split("\n"):
+        if line.startswith(YT_TITLE):
+            title = line[len(YT_TITLE):].strip()
+            continue
+        m = REC_LINE.match(line)
+        if not m:
+            continue
+        t = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+        x = m.group(4)
+        sm = SHOT_RE.match(x)
+        if sm:
+            r = f"{rel}/{SLIDES_NAME}/{os.path.basename(sm.group(1))}"
+            shots.append((t, r))
+            lines.append((t, f"[צילום מסך: {r}]"))
+        else:
+            lines.append((t, x))
     st = {}
     try:
-        with open(os.path.join(ldir, YT_STATE), encoding="utf-8") as f:
-            st = json.load(f)
-    except (OSError, ValueError):
+        st = json.loads(read_held(os.path.join(ldir, YT_STATE)) or "{}")
+    except OSError:
+        save_error("read youtube place")
+    except ValueError:
         pass
     cov = Coverage(st.get("covered") if isinstance(st, dict) else None)
     if not cov.spans:  # no state file: assume what has text is done
@@ -6068,20 +5250,32 @@ def read_yt_lecture(ldir):
             seen.add(a, b)
         for t, _rel in shots:
             seen.add(t - 3, t + 3)
-    return lines, shots, cov, pos, title, seen
+    return lines, shots, cov, pos, title, seen, unread
+
+
+def yt_place(clock):
+    """Where the video goes on from the next time. One left in its last 10 seconds (as resume() in player.html) starts over: opened at its end,
+    nothing would play."""
+    pos = clock.now()[0]
+    return 0.0 if clock.duration and pos >= clock.duration - 10 else pos
 
 
 def save_yt_state(ldir, cov, pos, seen=None):
+    """A temporary file, then one replace: Windows does not open a hidden file for writing, so writing over it failed in silence and only the
+    first save was kept (26.12.2026)."""
     path = os.path.join(ldir, YT_STATE)
+    tmp = path + ".tmp"
     try:
-        if os.path.exists(path):
-            os.chmod(path, 0o666)
-        with open(path, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"covered": [[round(a, 1), round(b, 1)] for a, b in cov.spans], "pos": round(pos, 1),
                        "seen": [[round(a, 1), round(b, 1)] for a, b in (seen.spans if seen else [])]}, f)
+        if os.path.exists(path):
+            os.chmod(path, 0o666)   # (a read-only file, from a backup, cannot be replaced)
+        os.replace(tmp, path)
         hide_file(path)
     except OSError:
-        pass
+        save_error("save youtube place")   # (the place kept before stays; the next save tries again)
+        _remove_quietly(tmp)
 
 
 def tidy_yt_transcript(path):
@@ -6107,55 +5301,6 @@ def tidy_yt_transcript(path):
         os.replace(tmp, path)
     except OSError:
         save_error("tidy youtube transcript")
-
-
-# ---------- audio capture ----------
-# The sound waiting to be transcribed has a ceiling. A computer too slow for the lecture would otherwise keep every second it
-# could not keep up with in memory (about 11 MB for every minute of delay, stereo at 48 kHz) and fall further behind until the end.
-AUDIO_QUEUE_MAX = 7000    # buffers of 2048 frames: about 5 minutes of sound. Past it, the oldest waiting sound is skipped...
-AUDIO_QUEUE_KEEP = 1400   # ...down to the newest about minute, so the transcript goes on from nearly "now"
-
-
-class AudioQueue(queue.Queue):
-    """The queue between the sound card and the transcription, with a ceiling: when it is full the oldest waiting sound is dropped
-    (all but the newest AUDIO_QUEUE_KEEP buffers). The reader finds out through gap_seen (how many buffers were dropped before the
-    buffer it just took), so it can say so and give the words after the gap their own times."""
-
-    def __init__(self, max_chunks=None, keep_chunks=None):
-        super().__init__()
-        self.max = AUDIO_QUEUE_MAX if max_chunks is None else max_chunks
-        self.keep = AUDIO_QUEUE_KEEP if keep_chunks is None else keep_chunks
-        self.gap_chunks = 0     # dropped, and the next buffer to be taken is the first one after them
-        self.gap_seen = 0       # dropped before the buffer the reader just took (the reader sets it back to 0)
-        self.dropped_total = 0
-        self.spill = False      # keep what is dropped for the reader (a live lecture keeps it to transcribe after the lecture: KeptAudio)
-        self.spilled = []
-
-    def put(self, item, block=True, timeout=None):
-        with self.mutex:
-            if len(self.queue) >= self.max:
-                drop = max(1, len(self.queue) - self.keep)
-                for _ in range(drop):
-                    gone = self.queue.popleft()
-                    if self.spill:
-                        self.spilled.append(gone)
-                self.gap_chunks += drop
-                self.dropped_total += drop
-        super().put(item, block, timeout)
-
-    def take_spilled(self):
-        """The dropped buffers kept since the last call (spill on), oldest first."""
-        with self.mutex:
-            out, self.spilled = self.spilled, []
-        return out
-
-    def _get(self):   # (under the queue's lock: no buffer is dropped between taking one and marking the gap before it)
-        item = self.queue.popleft()
-        if self.gap_chunks:
-            self.gap_seen += self.gap_chunks
-            self.gap_chunks = 0
-        return item
-
 
 
 # ---------- the sound a slow computer could not transcribe in time: kept, and transcribed after the lecture (17.12.2026) ----------
@@ -6249,11 +5394,16 @@ class KeptAudio:
             shutil.rmtree(self.dir, ignore_errors=True)
 
 
-def kept_moved(old_txt, new_txt):
-    """A lecture was moved to another course or renamed: its kept sound goes into the transcript at the new place."""
+def kept_moved(old, new, course=None):
+    """A lecture was moved to another course or renamed: its kept sound goes into the transcript at the new place. old and new are its
+    transcript, or the folder of a whole course that was renamed (then course is its new name)."""
+    old = os.path.abspath(old)
     for d, job, _wavs in kept_jobs():
-        if os.path.normcase(os.path.abspath(job.get("transcript") or "")) == os.path.normcase(os.path.abspath(old_txt)):
-            job["transcript"] = new_txt
+        txt = os.path.abspath(job.get("transcript") or "")
+        if (os.path.normcase(txt) + os.sep).startswith(os.path.normcase(old) + os.sep):
+            job["transcript"] = new + txt[len(old):]
+            if course:
+                job["course"] = course
             tmp = os.path.join(d, "job.json.part")
             try:
                 with open(tmp, "w", encoding="utf-8") as f:
@@ -6341,6 +5491,7 @@ CATCHUP = {"left_s": 0.0, "working": False}   # (/api/app "catchup": how many se
 _CATCHUP_EVT = threading.Event()
 _CATCHUP_THREAD = [None]
 _CATCHUP_LOCK = threading.Lock()
+CATCHUP_TRIES = 3   # a kept stretch that fails (the model, its file, the transcript) is tried this many times, then skipped
 
 
 def kick_catchup():
@@ -6371,8 +5522,10 @@ def _kept_left():
             try:
                 with wave.open(os.path.join(d, w), "rb") as f:
                     total += f.getnframes() / f.getframerate()
+            except FileNotFoundError:
+                pass   # (transcribed and deleted meanwhile)
             except Exception:
-                pass
+                note_error("kept sound: its length")
     CATCHUP["left_s"] = total
     return total
 
@@ -6394,18 +5547,18 @@ def _catchup_loop():
 
 
 def catchup_step(tries, model=None):
-    """One stretch of the oldest lecture with kept sound. An error is tried again later, and after 3 the stretch is skipped."""
+    """One stretch of the oldest lecture with kept sound. An error is tried again later, and after CATCHUP_TRIES the stretch is skipped."""
     jobs = kept_jobs()
     if not jobs:
         return "none"
     d, job, wavs = jobs[0]
     key = os.path.join(d, wavs[0]) if wavs else d
     try:
-        return catchup_one(d, job, wavs, model=model)
+        return catchup_one(d, job, wavs, model=model, last=tries.get(key, 0) >= CATCHUP_TRIES - 1)
     except Exception:
         save_error("transcribe the kept sound")
         tries[key] = tries.get(key, 0) + 1
-        if tries[key] >= 3 and wavs:
+        if tries[key] >= CATCHUP_TRIES and wavs:
             log("לא הצלחתי להכניס לתמלול קטע שנשמר מההרצאה (הקובץ תפוס?) - דילגתי עליו.")
             _remove_quietly(key)
             if len(wavs) == 1:
@@ -6414,9 +5567,11 @@ def catchup_step(tries, model=None):
         return "error"
 
 
-def catchup_one(d, job, wavs, model=None):
+def catchup_one(d, job, wavs, model=None, last=False):
     """Transcribe the oldest kept stretch of one lecture and put its lines in the transcript. A lecture that starts in the meantime
-    stops it (it is done again later, from its start). Returns "done", "paused", "gone" or "failed"."""
+    stops it (it is done again later, from its start). Returns "done", "paused", "gone" or "failed".
+    The model or the kept file failing is raised and nothing is touched, so it can be tried again (catchup_step); on the `last` try the
+    transcript says that the stretch was skipped, and its sound is deleted ("failed")."""
     import shutil
     import wave
     path = job.get("transcript") or ""
@@ -6435,6 +5590,8 @@ def catchup_one(d, job, wavs, model=None):
             sr = f.getframerate()
             a = np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
     except Exception:
+        if not last:
+            raise
         save_error("read the kept sound")
         a, sr = None, TARGET_SR
     secs = 0.0 if a is None else len(a) / sr
@@ -6465,6 +5622,8 @@ def catchup_one(d, job, wavs, model=None):
                         prev = (prev + " " + text)[-400:]
                 pos += c
         except Exception:
+            if not last:
+                raise
             save_error("transcribe the kept sound")
             ok, said = False, []
     with open(path, encoding="utf-8") as f:
@@ -6546,6 +5705,7 @@ class DefaultSpeakers:
             self._wstr = ctypes.wstring_at
             self.ok = self.current() is not None
         except Exception:
+            note_error("which speakers are the default")
             self.ok = False
 
     def current(self):
@@ -6784,6 +5944,27 @@ def lecture_dir(course, name):
     return os.path.join(course_dir(course), clean_name(name, "הרצאה"))
 
 
+LEFT_OUT_NAME = "שורות שלא נכנסו לתמלול.txt"   # beside a live lecture's transcript, only when another program held it until after the end (run_live)
+TRANSCRIPT_WAIT_S = 1.6      # a held transcript, at the end: how long to wait (short: Windows gives a black window that closes about 5 seconds)
+TRANSCRIPT_TELL_S = 10       # ...during the lecture: the student is told after this long
+
+
+def append_whole(path, lines):
+    """Add lines to a text file, all of them or none: when it fails half way (a full disk), the half line is taken off, so trying again does not double it.
+    A character that cannot be written (half an emoji in a title that was cut) becomes "?": it must not stop the lines after it."""
+    size = os.path.getsize(path) if os.path.isfile(path) else 0
+    try:
+        with open(path, "a", encoding="utf-8", errors="replace") as f:
+            f.write("".join(x + "\n" for x in lines))
+    except OSError:
+        try:
+            if os.path.getsize(path) > size:
+                os.truncate(path, size)
+        except OSError:
+            pass
+        raise
+
+
 def lecture_txt(d):
     return os.path.join(d, os.path.basename(d) + ".txt")
 
@@ -6840,10 +6021,43 @@ def lecture_from_rel(rel):
     return d
 
 
+def move_folder(src, dst):
+    """Move a lecture's folder whole, or leave it whole where it is (OSError). Windows does not move a folder with an open file in it, and
+    shutil.move then copies it and deletes the old one file by file, up to the open one. A file held for a moment (an antivirus, OneDrive)
+    is waited for."""
+    import errno
+    import shutil
+    if os.path.exists(dst):
+        raise FileExistsError(errno.EEXIST, "the folder to move to is there already")
+
+    def rename(a, b):
+        for attempt in range(5):
+            try:
+                os.rename(a, b)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.4)
+    try:
+        rename(src, dst)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV and os.stat(src).st_dev == os.stat(os.path.dirname(dst)).st_dev:
+            raise
+    aside = f"{src}.moved-{int(time.time())}"   # another drive: copied, and the old folder goes only once it can be renamed (no file in it is open)
+    try:
+        shutil.copytree(src, dst, symlinks=True)
+        rename(src, aside)
+    except OSError:
+        shutil.rmtree(dst, ignore_errors=True)
+        raise
+    shutil.rmtree(aside, ignore_errors=True)
+
+
 def to_recycle_bin(path):
     """Delete a folder so it can still be restored: the Windows Recycle Bin, or (if that fails / not Windows)
     a copy kept in %LOCALAPPDATA%\\Hevanti\\deleted. Returns "bin", "kept" or "" (failed)."""
-    import shutil
     path = os.path.abspath(path)
     if os.name == "nt":
         try:
@@ -6870,7 +6084,7 @@ def to_recycle_bin(path):
     try:
         keep = os.path.join(LOCAL_DIR, "deleted")
         os.makedirs(keep, exist_ok=True)
-        shutil.move(path, os.path.join(keep, free_folder(keep, time.strftime("%Y-%m-%d %H-%M ") + os.path.basename(path))))
+        move_folder(path, os.path.join(keep, free_folder(keep, time.strftime("%Y-%m-%d %H-%M ") + os.path.basename(path))))
         return "kept"
     except OSError:
         save_error("delete lecture")
@@ -6887,13 +6101,16 @@ def free_folder(parent, name):
 
 
 def _state_files(folder):
-    """The media files a recording's folder points to (from its .state.json)."""
+    """The media files a recording's folder points to (from its .state.json), or None when it cannot be read (held by another program,
+    damaged): then nobody knows which files it uses."""
     try:
-        with open(os.path.join(folder, STATE_NAME), encoding="utf-8") as f:
-            d = json.load(f)
+        d = json.loads(read_held(os.path.join(folder, STATE_NAME)))
     except (OSError, ValueError):
-        return []
-    return [str(d[k]) for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
+        return None
+    if not isinstance(d, dict):
+        return None
+    files = [d[k] for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
+    return None if any("\ufffd" in f for f in files) else files   # (a letter that could not be read: the name is wrong)
 
 
 def lecture_downloads(folder):
@@ -6901,7 +6118,7 @@ def lecture_downloads(folder):
     A file the student opened from somewhere else is never in the list: it is theirs, not ours to delete."""
     root = os.path.realpath(VIDEO_DIR) + os.sep
     out = []
-    for f in _state_files(folder):
+    for f in _state_files(folder) or []:
         try:
             real = os.path.realpath(f)
         except OSError:
@@ -6912,15 +6129,20 @@ def lecture_downloads(folder):
 
 
 def delete_downloads(files, gone):
-    """Delete downloaded files that no remaining lecture uses (two lectures can share one file).
-    `gone` = folders of the lectures that were just deleted. Returns how many files were deleted."""
+    """Delete downloaded files that no remaining lecture uses (two lectures can share one file). When a remaining lecture's state file
+    cannot be read, nothing is deleted: it may use them. `gone` = folders of the lectures that were just deleted. Returns how many files
+    were deleted."""
     if not files:
         return 0
     skip = {os.path.normcase(os.path.abspath(g)) for g in gone}
     keep = set()
     for root, dirs, names in os.walk(LIB_DIR):
         if STATE_NAME in names and os.path.normcase(os.path.abspath(root)) not in skip:
-            for f in _state_files(root):
+            used = _state_files(root)
+            if used is None:
+                save_error_text("delete downloads", "a lecture's .state.json could not be read: the downloaded recording of the deleted lecture is kept")
+                return 0
+            for f in used:
                 try:
                     keep.add(os.path.normcase(os.path.realpath(f)))
                 except OSError:
@@ -7037,6 +6259,7 @@ SYLLABUS_NAME = "סילבוס.txt"
 SYLLABUS_ORIG = "סילבוס (המקור)"
 SYLLABUS_EXTS = (".pdf", ".docx", ".txt", ".md")
 SYLLABUS_MAX = 15 << 20
+DROP_WAIT_S = 5   # how long a refused request may stop sending before its connection is closed (_refuse_body)
 SYLLABUS_PROMPT = (
     "זה הסילבוס (תכנית הקורס) של קורס אוניברסיטאי. החזר JSON בלבד, בלי טקסט נוסף, במבנה:\n"
     '{"summary": "...", "terms": ["..."]}\n'
@@ -7117,6 +6340,7 @@ def import_syllabus(course, filename, data):
         try:
             text = _docx_text(data) if ext == ".docx" else data.decode("utf-8", "replace")
         except Exception:
+            note_error("syllabus file")
             return {"ok": False, "error": "לא הצלחתי לקרוא את הקובץ. אפשר לנסות לשמור אותו כ-PDF."}
         parts = [{"text": "הסילבוס:\n" + text[:60000]}]
     parts.append({"text": SYLLABUS_PROMPT})
@@ -7169,7 +6393,7 @@ def create_course(name, terms=None):
     if not name:
         return None
     for have in course_names():   # (NTFS ignores case: "math" next to "Math" is the same folder)
-        if os.path.normcase(have) == os.path.normcase(name):
+        if os.path.normcase(have) == os.path.normcase(name) or (MAC and MAC.same_folder(course_dir(have), course_dir(name))):
             name = have
             break
     d = course_dir(name)
@@ -8702,6 +7926,7 @@ def _mini_context_rec(rec, q, hint, minutes=ASK_MINUTES):
         try:
             texts[name] = slide_text(os.path.join(rec.shots_dir, name))[:700].replace("\n", " | ")
         except Exception:
+            note_error("a question in a recording: the text of a slide")
             texts[name] = ""
     n = 0
     for t, kind, v in items:
@@ -8746,6 +7971,7 @@ def mini_context(q, minutes=ASK_MINUTES):
         try:
             texts[x] = slide_text(f)[:700].replace("\n", " | ") if f else ""
         except Exception:
+            note_error("a question in a live lecture: the text of a slide")
             texts[x] = ""
     out = f"אני בהרצאה חיה. זה התמלול האוטומטי של {minutes} הדקות האחרונות (יכולות להיות בו טעויות תמלול):\n\n"
     for t, x in items:
@@ -9915,17 +9141,6 @@ def scrub_secrets(text):
     return text
 
 
-def scrub_user(text):
-    """The user's own folder, user name and e-mail addresses out of a text (the report to copy, the developer run log)."""
-    home, user = os.path.expanduser("~"), os.environ.get("USERNAME") or ""
-    for a in (home, home.replace("\\", "/")):
-        if a and len(a) > 3:
-            text = re.sub(re.escape(a), lambda m: "%USERPROFILE%", text, flags=re.I)
-    if user:
-        text = re.sub(r"(?<![\w])" + re.escape(user) + r"(?![\w])", "<user>", text, flags=re.I)
-    return re.sub(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", "<email>", text)
-
-
 def cpu_name():
     """The processor's name as Windows shows it ("12th Gen Intel(R) Core(TM) i5-1235U"), not "Intel64 Family 6 Model 154": "" if unknown."""
     if MAC:
@@ -10054,7 +9269,8 @@ def save_download(resp, url):
                     _progress_line(f"מוריד את ההקלטה: {got * 100 // size}% ({got >> 20}/{size >> 20}MB) {_fmt_eta((size - got) / max(rate, 1))}")
                 else:
                     _progress_line(f"מוריד את ההקלטה: {got >> 20}MB")
-    except Exception as e:
+    except Exception:
+        note_error("a recording's download")
         _progress_line("", end=True)
         problem("ההורדה נקטעה באמצע. נסו שוב.")
         return None
@@ -10080,8 +9296,7 @@ YOUTUBE_MSG = ("הבנתי לא מוריד סרטונים מיוטיוב (התנ
 
 
 def is_youtube(url):
-    import urllib.parse
-    host = (urllib.parse.urlsplit(str(url)).hostname or "").lower()
+    host = (link_parts(url).hostname or "").lower()
     return any(host == h or host.endswith("." + h) for h in YOUTUBE_HOSTS)
 
 
@@ -10099,18 +9314,21 @@ def fetch_link(url):
 
 
 def _fetch_link(url):
-    import urllib.parse
     if is_youtube(url):
         problem(YOUTUBE_MSG)
         return None
-    parts = urllib.parse.urlsplit(url)
+    parts = link_parts(url)
+    if not parts.scheme:
+        problem("לא הצלחתי להוריד מהקישור. בדקו את הקישור ואת החיבור לאינטרנט.")
+        return None
     host = (parts.hostname or "").lower()
     is_file = parts.path.lower().endswith((".mp4", ".m4a", ".mp3", ".m4v", ".webm", ".mov", ".wav"))
     if (any(h in host for h in SITE_HOSTS) and not is_file) or parts.path.lower().endswith(".m3u8"):
         return site_download(url)   # a video site, or a stream in pieces (HLS) - yt-dlp puts it together
     try:
         resp = _http(direct_link(url), headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
-    except Exception as e:
+    except Exception:
+        note_error("a recording's link")
         problem("לא הצלחתי להוריד מהקישור. בדקו את הקישור ואת החיבור לאינטרנט.")
         return None
     ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -10547,6 +9765,8 @@ class Recording:
         self.saved_pos = None       # the place written in .state.json (a place is kept when it is PLACE_SAVE_STEP_S away from it)
         self.left_at = None         # when the player page said it was left (pagehide); cleared when it reports again
         self.closed = False
+        self.unread = False         # what was kept from before is there and could not be read: it is put aside, never written over
+        self.save_failed = False    # the last save did not reach the disk (logged once, not at every try)
 
     # --- what is ready ---
     def complete(self):
@@ -10619,15 +9839,43 @@ class Recording:
         tail = [f"# סוף - {len(self.shots)} צילומי מסך"] if self.finished() else []
         return "\n".join(head + lines + tail) + "\n"
 
-    def save(self, force=False):
-        with self.save_lock:
-            self._save(force)
+    def save(self, force=False, tries=1):
+        """tries: the last save of a recording is tried again for a moment when a file is held (an antivirus, OneDrive); any other is
+        tried again by the next save."""
+        for attempt in range(tries):
+            if attempt:
+                time.sleep(0.4)
+            with self.save_lock:
+                if self._save(force):
+                    return
+
+    def _put_aside(self):
+        """Files from before that could not be read (restore) are renamed before the first save, so nothing is written over them."""
+        for p, name in ((self.cache_path, "state"), (self.out_path, "transcript")):   # (the progress first: it holds all the text)
+            if os.path.exists(p):
+                old = os.path.join(self.dir, f".{name}.old-{int(time.time())}{os.path.splitext(p)[1]}")
+                os.replace(p, old)
+                hide_file(old)
+        self.unread = False
+
+    def _save_failed(self):
+        if not self.save_failed:
+            self.save_failed = True
+            save_error("save recording")
 
     def _save(self, force):
+        """-> False when something is still not on the disk (it stays marked, so the next save writes it)."""
         with self.lock:
             if not self.blocks or not (self.changed or self.place_changed) or \
                     (not force and time.time() - self.saved_at < 2):
-                return
+                return True
+            if self.unread:
+                try:
+                    self._put_aside()
+                except OSError:
+                    self.saved_at = time.time()
+                    self._save_failed()
+                    return False
             text = self.transcript_text() if self.changed else None
             self.saved_at, self.changed, self.place_changed = time.time(), False, False
             data = {"v": 2, "audio": os.path.abspath(self.media.audio), "path": os.path.abspath(self.media.path),
@@ -10637,7 +9885,7 @@ class Recording:
                     "says": {str(i): self.says.get(i, []) for i in sorted(self.done)},
                     "shots": self.shots, "slides_done": self.slides_done, "pos": self.pos,
                     "model": self.model_desc}
-            self.saved_pos = self.pos
+        ok = True
         if text is not None:
             try:
                 os.makedirs(self.dir, exist_ok=True)
@@ -10646,6 +9894,8 @@ class Recording:
                     f.write(text)
                 os.replace(tmp, self.out_path)
             except OSError:
+                ok = False
+                self._save_failed()
                 with self.lock:
                     self.changed = True  # open in another program right now - the next save writes it
         try:
@@ -10655,27 +9905,50 @@ class Recording:
                 json.dump(data, f, ensure_ascii=False)
             os.replace(tmp, self.cache_path)
             hide_file(self.cache_path)
+            with self.lock:
+                self.saved_pos = data["pos"]
         except OSError:
-            pass
+            ok = False
+            self._save_failed()
+            with self.lock:
+                self.place_changed = True   # (the next save writes it)
+        if ok:
+            self.save_failed = False
+        return ok
 
     def restore(self):
-        """A finished transcript, or one that stopped in the middle -> 'done' / 'resumed' / None (start fresh)."""
+        """A finished transcript, or one that stopped in the middle -> 'done' / 'resumed' / None (start fresh; `unread` says that there is
+        something from before that could not be read)."""
+        self.unread, state = False, ""
+        try:
+            state = read_held(self.cache_path)
+        except OSError:
+            self.unread = True
+            save_error("read recording progress")
+        try:
+            read_held(self.out_path)   # (transcript_done and read_transcript try once)
+        except OSError:
+            self.unread = True
+            save_error("read recording transcript")
         if transcript_done(self.out_path):
             try:
                 says, shots = read_transcript(self.out_path)
             except OSError:
+                self.unread = True
                 return None
             with self.lock:
                 end = max(self.duration, says[-1][0] + 1 if says else 1.0)
                 self.blocks, self.done = [(0.0, end)], {0}
                 self.says, self.shots, self.slides_done = {0: says}, shots, True
                 self.phase = "done"
+            self.unread = False   # (the whole text was read: only the place may be missing)
             self._load_place()
             return "done"
         try:
-            with open(self.cache_path, encoding="utf-8") as f:
-                d = json.load(f)
-        except (OSError, ValueError):
+            d = json.loads(state)
+        except ValueError:
+            return None
+        if not isinstance(d, dict):   # (damaged)
             return None
         cached = float(d.get("duration") or 0)
         if self.duration <= 0:  # some files do not say how long they are
@@ -10691,6 +9964,7 @@ class Recording:
             self.model_desc = d.get("model") or ""
             if d.get("pos") is not None:
                 self.resume_at = float(d["pos"])
+        self.unread = False   # (the progress holds all the text that was ready)
         return "resumed"
 
     def _load_place(self):
@@ -11752,14 +11026,18 @@ class App:
             names = {n for n in (os.listdir(sd) if os.path.isdir(sd) else []) if re.fullmatch(r"[\w\-]+\.(jpg|png)", n)}
             if names:
                 by_lecture[ld] = names
-        n = 0
+        n = held = 0
         for ld, names in by_lecture.items():
-            n += purge_shots(ld, names, recording=os.path.normcase(os.path.abspath(ld)) == rec_dir)
+            done, stayed = purge_shots(ld, names, recording=os.path.normcase(os.path.abspath(ld)) == rec_dir)
+            n, held = n + done, held + stayed
         with self.lock:
             self.lib_rev += 1
+        if not n and held:
+            return {"ok": False, "error": ("הצילום לא נמחק, אולי הוא פתוח" if held == 1 else "הצילומים לא נמחקו, אולי הם פתוחים")
+                    + " בתוכנה אחרת. סגרו אותה ונסו שוב."}
         if not n:
             return {"ok": False, "error": "לא נמצאו צילומים למחיקה."}
-        return {"ok": True, "deleted": n}
+        return {"ok": True, "deleted": n, "held": held} if held else {"ok": True, "deleted": n}
 
     def delete_course(self, name):
         """Delete a whole course folder (its lectures, slides and glossary) - to the Recycle Bin when possible."""
@@ -11800,6 +11078,8 @@ class App:
         if not os.path.isdir(src):
             return {"ok": False, "error": "הקורס לא נמצא."}
         same_name = os.path.normcase(src) == os.path.normcase(dest)   # only upper / lower case changed
+        if MAC:
+            same_name = MAC.same_folder(src, dest)
         if os.path.exists(dest) and not same_name:
             return {"ok": False, "error": "כבר יש קורס בשם הזה."}
         prefix = os.path.normcase(os.path.abspath(src)) + os.sep
@@ -11819,6 +11099,7 @@ class App:
         except OSError:
             save_error("rename course")
             return {"ok": False, "error": "לא הצלחתי (אולי קובץ מהקורס פתוח בתוכנה אחרת)."}
+        kept_moved(src, dest, new)   # (sound kept from its lectures, not transcribed yet, follows them)
         if clean_name(load_settings().get("course"), NO_COURSE) == old:
             save_settings(course=new)
         try:
@@ -11832,7 +11113,6 @@ class App:
         return {"ok": True, "name": new}
     def change_lecture(self, a, d):
         """Move a lecture to another course, rename it (its folder and its transcript file), or delete it."""
-        import shutil
         src = lecture_from_rel(d.get("f"))
         if src is None:
             return {"ok": False, "error": "ההרצאה לא נמצאה."}
@@ -11871,7 +11151,7 @@ class App:
             if name != old:   # (the transcript first, inside the old folder: if the move then fails, it is put back - never a folder with no transcript)
                 os.replace(os.path.join(src, old + ".txt"), new_txt)
             try:
-                shutil.move(src, dest)
+                move_folder(src, dest)
             except OSError:
                 if name != old:
                     try:
@@ -11901,7 +11181,7 @@ class App:
                 try:
                     s.closing()
                 except Exception:
-                    pass
+                    note_error("black window closed: saving the lecture")
         _remove_quietly(APP_FILE)
         MIRROR.close(2)   # (Windows gives a closing black window about 5 seconds for all of this)
 
@@ -12026,28 +11306,56 @@ def display_name(src):
     return os.path.splitext(os.path.basename(s))[0] or s
 
 
+def _zip_whole(z, path, name):
+    """Put one file in an open ZIP, whole or not at all. Returns the problem when the file could not be read (OSError), or None.
+    A problem with writing the ZIP itself (a full disk) is raised: that is not about this file."""
+    import zipfile
+    try:
+        info, src = zipfile.ZipInfo.from_file(path, name), open(path, "rb")
+    except OSError as e:
+        return e
+    info.compress_type, bad = z.compression, None
+    with src, z.open(info, "w") as dst:
+        while True:
+            try:
+                part = src.read(1 << 20)
+            except OSError as e:
+                bad = e
+                break
+            if not part:
+                break
+            dst.write(part)
+    if bad:   # (the first part of it was written: taken out of the ZIP's list, so nobody finds a cut file there)
+        z.filelist.remove(info)
+        del z.NameToInfo[info.filename]
+    return bad
+
+
 def backup_library(out_dir=None):
     """Copy the whole library (transcripts, slides, Q&A, glossaries) into one ZIP file, so a lost or replaced computer
     does not take a semester with it. Goes to the Documents folder unless out_dir says otherwise; never touches the
     library. Downloaded recordings are not included (they can be fetched again and are large).
-    Returns {"ok": True, "path", "files", "bytes"} or {"ok": False, "error"}."""
+    A file that is held is tried again for about 2 seconds; "skipped" says how many stayed out, and the page tells the student.
+    Returns {"ok": True, "path", "files", "skipped", "bytes"} or {"ok": False, "error"}."""
     import shutil
     import zipfile
     if not os.path.isdir(LIB_DIR):
         return {"ok": False, "error": "עוד אין ספרייה לגבות."}
     out_dir = out_dir or _documents()   # (the real Documents folder, which OneDrive may have moved)
-    files, total = [], 0
-    for root, dirs, names in os.walk(LIB_DIR):
+    files, total, problems = [], 0, []   # (problems: what could not be read; a file deleted meanwhile is not one)
+    for root, dirs, names in os.walk(LIB_DIR, onerror=lambda e: isinstance(e, FileNotFoundError) or problems.append(e)):
         for n in names:
             if n.endswith((".tmp", ".part")):
                 continue
             f = os.path.join(root, n)
             try:
                 total += os.path.getsize(f)
-            except OSError:
+            except FileNotFoundError:
                 continue
+            except OSError:
+                pass   # (held: tried again below)
             files.append(f)
-    if not files:
+    if not files and not problems:
         return {"ok": False, "error": "הספרייה ריקה, אין מה לגבות."}
     out = os.path.join(out_dir, "הבנתי-גיבוי-" + time.strftime("%Y-%m-%d-%H%M") + ".zip")
     try:
@@ -12060,18 +11368,32 @@ def backup_library(out_dir=None):
     tmp, n = out + ".part", 0
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for f in files:
-                try:
-                    z.write(f, os.path.relpath(f, os.path.dirname(LIB_DIR)))
-                    n += 1
-                except OSError:
-                    pass   # a file that changed or is locked right now: the rest is still saved
+            for attempt in range(5):
+                held = []
+                for f in files:
+                    bad = _zip_whole(z, f, os.path.relpath(f, os.path.dirname(LIB_DIR)))
+                    if bad is None:
+                        n += 1
+                    elif not isinstance(bad, FileNotFoundError):
+                        held.append((f, bad))
+                files = [f for f, _ in held]
+                if not files:
+                    break
+                if attempt < 4:
+                    time.sleep(0.4)
+        problems += [bad for _, bad in held]
+        if problems:   # (types only: the text of the error has the name of the lecture)
+            save_error_text("backup library", f"{len(problems)} not saved, {n} saved: " + ", ".join(sorted({type(e).__name__ for e in problems})))
+        if not n:
+            _remove_quietly(tmp)
+            return {"ok": False, "error": "לא הצלחתי לשמור עותק: אי אפשר לקרוא את הקבצים כרגע. כדאי לסגור תוכנות שפתוחים בהן קבצים מהספרייה ולנסות שוב."
+                    if problems else "הספרייה ריקה, אין מה לגבות."}
         os.replace(tmp, out)
     except (OSError, zipfile.BadZipFile):
         save_error("backup library")
         _remove_quietly(tmp)
         return {"ok": False, "error": "הגיבוי לא הושלם (אולי הדיסק התמלא)."}
-    return {"ok": True, "path": out, "files": n, "bytes": os.path.getsize(out)}
+    return {"ok": True, "path": out, "files": n, "skipped": len(problems), "bytes": os.path.getsize(out)}
 
 
 def open_in_explorer(what, fname=None):
@@ -12151,6 +11473,7 @@ def library_entry(d, course):
          "length": "", "complete": False, "mtime": st.st_mtime, "has_media": False, "progress": None, "marks": 0,
          "slides_at": [], "marks_at": []}   # (seconds from the start: the time band of the lecture in the app)
     last_elapsed = None
+    whole = True   # (False: a file was held by another program just now. What was read is not remembered, and the next look reads it again)
 
     def at(line):
         m = LIVE_LINE.match(line)
@@ -12216,13 +11539,17 @@ def library_entry(d, course):
                     if e["kind"] == "yt":
                         last_elapsed = max(last_elapsed or 0, int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3)))
     except OSError:
-        pass
+        whole = False
     if e["kind"] in ("live", "yt") and last_elapsed is not None:
         e["length"] = hms(last_elapsed)
     if e["kind"] == "rec":
-        media, _, _ = recording_from_library(e["f"])
-        e["has_media"] = media is not None
-    _LIB_CACHE[key] = e
+        try:
+            media, _, _ = recording_from_library(e["f"], wait=False)
+            e["has_media"] = media is not None
+        except OSError:
+            whole = False
+    if whole:
+        _LIB_CACHE[key] = e
     return dict(e)
 
 
@@ -12407,11 +11734,39 @@ def transcript_view(fname):
 
 
 MARKS_NAME = "סימונים.json"
+_MARKS_LOCK = threading.Lock()   # (the button and Ctrl+Alt+M at once: each adds to what the other wrote)
+
+
+def _marks_in(d):
+    """The marks in what a marks file holds, or None when it is not a marks file (damaged)."""
+    marks = (d.get("marks") or []) if isinstance(d, dict) else None
+    if not isinstance(marks, list):
+        return None
+    return [m for m in marks if isinstance(m, dict) and isinstance(m.get("t"), (int, float))]
 
 
 def read_marks(lecture_dir):
-    d = _read_json(os.path.join(lecture_dir, MARKS_NAME)) or {}
-    return [m for m in (d.get("marks") or []) if isinstance(m, dict) and isinstance(m.get("t"), (int, float))]
+    return _marks_in(_read_json(os.path.join(lecture_dir, MARKS_NAME))) or []
+
+
+def _marks_before_adding(lecture_dir):
+    """The marks a new one is added to. A file that cannot be read is not an empty one: held by another program - tried again, then OSError;
+    damaged - renamed (hidden, beside it), so nothing is written over it."""
+    path = os.path.join(lecture_dir, MARKS_NAME)
+    text = read_held(path)
+    if not text:
+        return []
+    try:
+        marks = _marks_in(json.loads(text.lstrip("\ufeff")))
+    except ValueError:
+        marks = None
+    if marks is None:
+        old = os.path.join(lecture_dir, f".marks.old-{int(time.time())}.json")
+        os.replace(path, old)
+        hide_file(old)
+        save_error_text("marks damaged", f"the marks file of a recording could not be read; it is kept as {os.path.basename(old)}")
+        return []
+    return marks
 
 
 def mark_recording(rec, kind):
@@ -12419,16 +11774,17 @@ def mark_recording(rec, kind):
     pos = rec.pos
     if pos is None:
         return {"ok": False, "error": "אין עדיין מקום בהקלטה. מפעילים אותה בנגן ואז מסמנים."}
-    marks = read_marks(rec.dir)
-    marks.append({"t": round(float(pos), 1), "kind": kind})
-    try:
-        os.makedirs(rec.dir, exist_ok=True)
-        _write_text(os.path.join(rec.dir, MARKS_NAME), json.dumps({"marks": marks}, ensure_ascii=False))
-    except OSError:
-        save_error("mark recording")
-        return {"ok": False, "error": "לא הצלחתי לשמור את הסימון."}
-    with rec.lock:
-        rec.marks = marks
+    with _MARKS_LOCK:
+        try:
+            marks = _marks_before_adding(rec.dir)
+            marks.append({"t": round(float(pos), 1), "kind": kind})
+            os.makedirs(rec.dir, exist_ok=True)
+            _write_text(os.path.join(rec.dir, MARKS_NAME), json.dumps({"marks": marks}, ensure_ascii=False))
+        except OSError:
+            save_error("mark recording")
+            return {"ok": False, "error": "לא הצלחתי לשמור את הסימון."}
+        with rec.lock:
+            rec.marks = marks
     with APP.lock:
         APP.lib_rev += 1
     return {"ok": True, "kind": kind}
@@ -12510,17 +11866,29 @@ def course_text(course):
     return head + "\n\n" + "\n\n".join(parts), len(parts)
 
 
-def recording_from_library(fname):
-    """A lecture ("<course>/<lecture>") -> (Media, language, course) if the recording is still on this computer."""
+def recording_from_library(fname, wait=True):
+    """A lecture ("<course>/<lecture>") -> (Media, language, course) if the recording is still on this computer. A progress file that another
+    program holds is waited for a moment; wait=False (the list of lectures, which must not be slow): OSError at once."""
     ld = lecture_from_rel(fname)
     if ld is None:
         return None, "he", NO_COURSE
     course = os.path.basename(os.path.dirname(ld))
     try:
-        with open(os.path.join(ld, STATE_NAME), encoding="utf-8") as f:
-            d = json.load(f)
-    except (OSError, ValueError):
+        if wait:
+            d = json.loads(read_held(os.path.join(ld, STATE_NAME)))
+        else:
+            with open(os.path.join(ld, STATE_NAME), encoding="utf-8") as f:
+                d = json.load(f)
+    except (FileNotFoundError, ValueError):
         return None, "he", course
+    except OSError:
+        if not wait:
+            raise
+        return None, "he", course
+    if not isinstance(d, dict):   # (a damaged file. One such file emptied the whole list of lectures, 27.12.2026)
+        return None, "he", course
+    # what is not text is damage too: as if it were not written
+    d = {k: v for k, v in d.items() if isinstance(v, str) or k == "video" and v is None}
     lang = d.get("lang") or "he"
     path = d.get("path") or d.get("audio")
     if not path or not os.path.isfile(path):
@@ -12733,6 +12101,20 @@ def _app_handler():
             n = max(0, min(int(self.headers.get("Content-Length") or 0), limit))   # (a negative length read until the connection closed)
             return self.rfile.read(n) if n else b""
 
+        def _refuse_body(self, error, code=413):
+            """A refusal of a request that is still being sent: the answer goes at once, then the rest is read and thrown away. Closing with
+            unread data made Windows cut the connection (10053), and the explanation was lost. A sender that stops for DROP_WAIT_S is let go."""
+            self.close_connection = True
+            self._send(code, json.dumps({"ok": False, "error": error}, ensure_ascii=False).encode("utf-8"),
+                       "application/json; charset=utf-8", {"Connection": "close"})
+            self.connection.settimeout(DROP_WAIT_S)
+            left = int(self.headers.get("Content-Length") or 0)
+            while left > 0:
+                buf = self.rfile.read1(min(1 << 20, left))   # (read1: each wait is one piece, not the whole of it; a timeout is an OSError: do_POST)
+                if not buf:
+                    break
+                left -= len(buf)
+
         def _body_json(self, limit=65536):
             try:
                 if int(self.headers.get("Content-Length") or 0) > limit:
@@ -12892,11 +12274,9 @@ def _app_handler():
                     c = clean_name(q.get("c", [""])[0])
                     size = int(self.headers.get("Content-Length") or 0)
                     if not c or not os.path.isdir(course_dir(c)):
-                        self.close_connection = True
-                        return self._json({"ok": False, "error": "הקורס לא נמצא."}, 404)
+                        return self._refuse_body("הקורס לא נמצא.", 404)
                     if size > SYLLABUS_MAX:
-                        self.close_connection = True
-                        return self._json({"ok": False, "error": "הקובץ גדול מדי (עד 15MB)."}, 413)
+                        return self._refuse_body("הקובץ גדול מדי (עד 15MB).")
                     data = self._body(SYLLABUS_MAX)
                     out = import_syllabus(c, q.get("name", [""])[0], data)
                     if out.get("ok"):
@@ -12906,13 +12286,11 @@ def _app_handler():
                 if p == "/api/ask":   # the built-in tutor (a whole lecture can be sent with a task: a bigger body)
                     d = self._body_json(limit=8 << 20)
                     if d.get("_too_big"):   # (not an empty question: say it)
-                        self.close_connection = True
-                        return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר."}, 413)
+                        return self._refuse_body("הבקשה גדולה מדי (יותר מ-8MB). שאלו על קטע קצר יותר.")
                     return self._ask(d)
                 d = self._body_json()  # always read it: the connection is reused
                 if d.get("_too_big"):
-                    self.close_connection = True   # (the rest of the body is unread)
-                    return self._json({"ok": False, "error": "הבקשה גדולה מדי (יותר מ-64KB). קצרו את הטקסט ונסו שוב."}, 413)
+                    return self._refuse_body("הבקשה גדולה מדי (יותר מ-64KB). קצרו את הטקסט ונסו שוב.")
                 if p == "/api/place":
                     rec, live = APP.rec, APP.live
                     if d.get("yt") and live is not None and getattr(live, "clock", None) is not None:
@@ -13678,14 +13056,15 @@ def on_window_close(fn):
                 try:
                     fn()
                 except Exception:
-                    pass
+                    note_error("black window closed")
             return 0  # Windows (and Ctrl+C) carry on as usual
 
         h = proto(handler)
         _CLOSE_HANDLERS.append(h)  # must stay alive
-        ctypes.windll.kernel32.SetConsoleCtrlHandler(h, True)
+        if not ctypes.windll.kernel32.SetConsoleCtrlHandler(h, True):
+            raise OSError("refused")
     except Exception:
-        pass
+        note_error("closing the black window will not save first")
 
 
 # ----- a recording -----
@@ -13737,7 +13116,7 @@ def run_recording(sess, source, lang, course=""):
 
     def closing():
         rec.closed = True
-        rec.save(force=True)
+        rec.save(force=True, tries=5)
         where = f"המקום האחרון בהקלטה: {hms(rec.pos)}\n" if rec.pos is not None else ""
         write_now_file(f"מצב: לא צופים עכשיו בהקלטה.\nההקלטה האחרונה: {rec.stem}\n"
                        f"{where}תמלול מלא: {rec.rel_transcript}\n")
@@ -13771,6 +13150,10 @@ def run_recording(sess, source, lang, course=""):
                 raise loaded["e"]
             model, beam, model_desc = loaded["m"]
             on_gpu = model_desc.endswith("GPU")
+            if rec.unread and not rec.blocks and rec.restore():   # (held when it was opened: the model took a while to load, so once more)
+                with rec.lock:
+                    rec.rev += 1   # (the player is open since before: it asks only for what is new)
+                log(f"ממשיך את התמלול מאיפה שנעצר ({rec.progress()}% כבר מוכן).")
             rec.model_desc = model_desc
             if not rec.blocks:
                 rec.blocks = make_blocks(len(audio16), BLOCK_S["gpu" if on_gpu else "cpu"], audio16)
@@ -14132,6 +13515,7 @@ def run_live(sess, lang, course=""):
             if is_blocked(e) or isinstance(e, ImportError):
                 raise
             if not told:
+                note_error("live: the sound does not open")
                 log(f"לא נמצא התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 told = True
             sess.stop.wait(5)
@@ -14142,7 +13526,7 @@ def run_live(sess, lang, course=""):
     speakers_id = speakers.current() if speakers.ok else None
 
     start = datetime.datetime.now()
-    ldir, old = None, ([], [], Coverage(), 0.0, "", Coverage())
+    ldir, old = None, ([], [], Coverage(), 0.0, "", Coverage(), False)
     if yt:
         ldir = find_yt_lecture(course, yt["id"])  # started before: continue in the same lecture
         if ldir:
@@ -14152,6 +13536,7 @@ def run_live(sess, lang, course=""):
                            + (" באנגלית" if LANG == "en" and not yt else ""))
         ldir = os.path.join(course_dir(course), name)
     os.makedirs(ldir, exist_ok=True)
+    yt_before = bool(yt and (old[0] or old[6]))   # a video watched before, or one whose transcript could not be read: its folder is never deleted
     cover, seen = old[2], old[5]   # transcribed / watched for slides (video seconds)
     path = lecture_txt(ldir)
     lecture_rel = lib_rel(ldir)
@@ -14173,17 +13558,63 @@ def run_live(sess, lang, course=""):
                        f"+{datetime.timedelta(seconds=int(max(0, t - start.timestamp())))}] {text}")
             now_file.add(t, text)
 
+    unwritten = []   # lines another program's hold on the transcript keeps waiting (OneDrive, an antivirus, Word), in order
+    held = {"since": None, "tried": 0.0, "told": False, "error": None}
+
     def write_line(line):
+        """Add a line to the transcript. It never fails: while the file is held the line waits (the loop tries again), and the lecture goes on.
+        (Until 26.12.2026 about 3 seconds lost a line, and 5 seconds ended the lecture.)"""
         with write_lock:
-            for attempt in range(5):   # (an antivirus or OneDrive may hold the file for a moment: tried again, a line is not lost for that)
-                try:
-                    with open(path, "a", encoding="utf-8") as f:
-                        f.write(line + "\n")
-                    return
-                except OSError:
-                    if attempt == 4:
-                        raise
-                    time.sleep(0.4)
+            unwritten.append(line)
+        write_waiting()
+
+    def write_waiting():
+        """Write the lines that wait. False: the file is still held."""
+        tell = None
+        with write_lock:
+            if not unwritten:
+                return True
+            now = held["tried"] = time.monotonic()
+            try:
+                append_whole(path, unwritten)
+                unwritten.clear()
+                held.update(since=None, told=False)
+                return True
+            except OSError as ex:
+                held["error"] = ex
+                if held["since"] is None:
+                    held["since"] = now
+                elif not held["told"] and now - held["since"] >= TRANSCRIPT_TELL_S:
+                    held["told"], tell = True, ex
+                    note_error("live: the transcript is held")
+        if tell is not None:
+            log(("קובץ התמלול תפוס בתוכנה אחרת, למשל Word. כדאי לסגור אותו שם." if isinstance(tell, PermissionError)
+                 else "אי אפשר לכתוב עכשיו לקובץ התמלול. כדאי לבדוק שיש מקום פנוי בדיסק.")
+                + " ההרצאה ממשיכה, ומה שנאמר ייכתב בו ברגע שיהיה אפשר.")
+        return False
+
+    def wait_to_write():
+        """At the end: wait a moment for a held transcript. False: it is still held."""
+        until = time.monotonic() + TRANSCRIPT_WAIT_S
+        while not write_waiting():
+            if time.monotonic() >= until:
+                return False
+            time.sleep(0.2)
+        return True
+
+    def write_beside():
+        """The transcript is held even at the end: what is missing from it goes to a file of its own beside it."""
+        if wait_to_write():
+            return
+        with write_lock:
+            try:
+                append_whole(os.path.join(os.path.dirname(path), LEFT_OUT_NAME), unwritten)
+                unwritten.clear()
+                note_error("live: the transcript is held at the end", held["error"])
+                log(f"קובץ התמלול עדיין תפוס. מה שלא נכנס אליו נשמר לידו, בתיקיית ההרצאה, בקובץ \"{LEFT_OUT_NAME}\".")
+            except OSError:
+                save_error("live: the end of the transcript")
+                log("לא הצלחתי לשמור את סוף התמלול: אי אפשר לכתוב לתיקיית ההרצאה.")
 
     lang_he = 'אנגלית' if LANG == 'en' else 'עברית'
     if yt and os.path.isfile(path):
@@ -14263,7 +13694,7 @@ def run_live(sess, lang, course=""):
         if ended[0]:
             return
         ended[0] = True
-        if sess.discard and not (yt and old[0]):
+        if sess.discard and not yt_before:
             # stopped right after starting, and the student chose to delete it (a video watched before is kept)
             import shutil
             now_file.finish(transcript_rel)
@@ -14274,7 +13705,7 @@ def run_live(sess, lang, course=""):
             with APP.lock:
                 APP.lib_rev += 1
             return
-        if yt and not old[0] and not now_file.all:
+        if yt and not yt_before and not now_file.all:
             # nothing was played (e.g. the owner doesn't allow playing the video outside YouTube): no empty lecture
             import shutil
             now_file.finish(transcript_rel)
@@ -14283,11 +13714,13 @@ def run_live(sess, lang, course=""):
                 APP.lib_rev += 1
             return
         if yt:
-            save_yt_state(ldir, cover, clock.now()[0], seen)
+            write_beside()
+            save_yt_state(ldir, cover, yt_place(clock), seen)
             tidy_yt_transcript(path)
         else:
             flush_marks()
             write_line(f"# סוף: {datetime.datetime.now():%H:%M}")
+            write_beside()
         now_file.finish(transcript_rel)
     sess.closing = closing
     if yt:
@@ -14306,6 +13739,7 @@ def run_live(sess, lang, course=""):
             mark("חשוב", t)
 
     blocks, n, t0 = [], 0, None
+    times = []   # (for each block that waits: its first sample, when it arrived)
     heard_end = None   # (when the newest sound we have arrived)
     inflight = []  # the sound being transcribed right now - done again if Ctrl+C stops it in the middle
     state = {"prev_text": "", "fast": False, "calm": 0, "fast_count": 0, "warned_at": 0.0,
@@ -14364,7 +13798,7 @@ def run_live(sess, lang, course=""):
                 show_draft(text)
                 now_file.set_draft(text)
         except Exception:
-            pass  # a draft is optional; the final text still comes
+            note_error("live: a draft")   # a draft is optional; the final text still comes
 
     def draft_fits():
         """A draft only when the GPU has time to spare - it must never make the real text late."""
@@ -14381,9 +13815,6 @@ def run_live(sess, lang, course=""):
             b = a + (dur or 6.0) * clock.rate_at(line_t)
             if cover.covered(a, b) > 0.5:
                 return  # watched again: already transcribed
-            e = clock.pos_at(line_t + (dur or 6.0))
-            if e is not None and abs(e[0] - b) > 1.5 and cover.covered(max(0.0, e[0] - 2), e[0]) > 0.5:
-                return  # a jump inside this piece, to a part already transcribed: its sound is mostly a repeat
             cover.add(a, b)
             state["prev_text"] = (state["prev_text"] + " " + text)[-400:]
             write_line(f"[{hms(a)}] {text}")
@@ -14391,7 +13822,7 @@ def run_live(sess, lang, course=""):
             now_file.add(a, text)
             if time.time() - saved_at[0] > 30:
                 saved_at[0] = time.time()
-                save_yt_state(ldir, cover, clock.now()[0], seen)
+                save_yt_state(ldir, cover, yt_place(clock), seen)
             return
         flush_marks(line_t)   # a ★ pressed before this line began goes above it
         state["prev_text"] = (state["prev_text"] + " " + text)[-400:]
@@ -14477,7 +13908,7 @@ def run_live(sess, lang, course=""):
             return True
         t1 = time.time()
         try:
-            parts = transcribe_batch(model, 1 if state["fast"] else beam, resample(buf, buf_sr), state["prev_text"])
+            lines = transcribe_batch(model, 1 if state["fast"] else beam, resample(buf, buf_sr), state["prev_text"])
         except Exception:
             save_error("batch")
             state["batch_ok"] = False  # not possible on this computer - back to one piece at a time
@@ -14490,9 +13921,9 @@ def run_live(sess, lang, course=""):
         note(f"השלמת פיגור: {dur:.0f} שניות בבת אחת")
         draft_clear()
         now_file.set_draft("")
-        for start_s, text in parts:
-            if text:
-                say(buf_t + start_s, text)
+        for (start_s, text), stop_s in zip(lines, [x[0] for x in lines[1:]] + [dur]):
+            if text:   # (its length: until the next line. Six seconds for every line made a video drop the short lines after it as already heard)
+                say(buf_t + start_s, text, max(0.1, stop_s - start_s))
         track_lag(lag)
         warn_lag(lag)
         return True
@@ -14561,6 +13992,60 @@ def run_live(sess, lang, course=""):
             pos += c
         inflight.clear()
 
+    def add_sound(t, a):
+        """One more buffer of sound waits."""
+        nonlocal n, t0
+        if t0 is None:
+            t0 = t
+        times.append((n, t))
+        blocks.append(a)
+        n += len(a)
+
+    def spans():
+        """When the sound that waits was heard (sound_spans). A live lecture: less than a second before a break counts with what came after it
+        (a beep in a long break gave the words after it the time of the beep)."""
+        rows = sound_spans(times, t0, sr)
+        while not yt and len(rows) > 1 and rows[1][0] < sr:
+            rows[:2] = [(0, rows[1][1] - rows[1][0] / sr)]
+        return rows
+
+    def parts(end, split=False):
+        """The first `end` samples that wait, as pieces [(first sample, end, time of day)]. A video: see video_parts. split: a live lecture is cut at
+        its breaks too (a long stretch of sound, whose lines get their time by the sound's length)."""
+        rows = spans()
+        rows = [x for x in rows if x[0] < end]
+        if yt:
+            return video_parts(clock, cover, rows, end, sr)
+        if split:
+            rows = rows[:1] + [x for x in rows[1:] if end - x[0] >= sr]
+        else:
+            rows = rows[:1]
+        return [(k, stop, t) for (k, t), stop in zip(rows, [x[0] for x in rows[1:]] + [end])]
+
+    def keep_from(i, t=None):
+        """Sample i and what comes after it go on waiting (t: its time of day); what is before it was taken."""
+        nonlocal blocks, n, t0, times
+        if i >= n:
+            blocks, n, t0, times = [], 0, None, []
+            return
+        t = heard_at(spans(), i, sr) if t is None else t
+        blocks, n, t0, times = [np.concatenate(blocks)[i:]], n - i, t, [(k - i, x) for k, x in times if k >= i]
+
+    def take(split=False):
+        """All the sound that waits, as pieces to transcribe; nothing waits after it."""
+        if n == 0:
+            return []
+        buf = np.concatenate(blocks)
+        out = [(buf[a:b], t, sr) for a, b, t in parts(n, split)]
+        keep_from(n)
+        return out
+
+    def do_pieces(pieces, heard_until=None):
+        for i, (chunk, chunk_t, chunk_sr) in enumerate(pieces):
+            inflight[:] = pieces[i:]
+            handle_chunk(chunk, chunk_t, chunk_sr, heard_until)
+        inflight.clear()
+
     def note(line):
         if yt:
             return  # the video's transcript has only the video's times
@@ -14573,13 +14058,10 @@ def run_live(sess, lang, course=""):
         """The sound that waited was too much (the computer is too slow for this lecture) and the oldest of it was dropped:
         keep it to transcribe after the lecture (or, when it cannot be kept, say what was skipped), and start the words after the
         gap with their own time."""
-        nonlocal blocks, n, t0
         chunks, q.gap_seen = q.gap_seen, 0
         secs = chunks * frames / sr
         spilled = [(t, d) for g, t, d in q.take_spilled() if g == audio.gen]
-        if n > 0:   # what came before the gap is transcribed first
-            handle_chunk(np.concatenate(blocks), t0, sr)
-        blocks, n, t0 = [], 0, None
+        do_pieces(take())   # what came before the gap is transcribed first
         if kept is not None and spilled:
             gap_t = spilled[0][0]
             gap = np.concatenate([to_mono(d, ch) for _, d in spilled])
@@ -14595,15 +14077,14 @@ def run_live(sess, lang, course=""):
 
     def reconnect(reason, loud):
         """Reopen the audio device (new default device, after sleep, after an error)."""
-        nonlocal blocks, n, t0, sr, ch
-        if n > 0:  # transcribe what we already have before switching
-            handle_chunk(np.concatenate(blocks), t0, sr)
-        blocks, n, t0 = [], 0, None
+        nonlocal sr, ch
+        do_pieces(take())   # transcribe what we already have before switching
         old = audio.name
         try:
             audio.open()
         except Exception as e:
             if not state.get("down"):
+                note_error("live: the sound does not open again")
                 log(f"{reason} - אין כרגע התקן שמע פעיל ({e.__class__.__name__}). חברו רמקולים או אוזניות - ממשיך לנסות...")
                 state["down"] = True
             return False
@@ -14634,19 +14115,14 @@ def run_live(sess, lang, course=""):
         now_file.info["stopping"] = True
         try:
             rest = list(inflight)
-            more = [np.concatenate(blocks)] if n > 0 else []
-            first_t = t0
             while True:
                 try:
                     g2, t2, d2 = q.get_nowait()
                 except queue.Empty:
                     break
                 if g2 == audio.gen:
-                    if first_t is None:
-                        first_t = t2
-                    more.append(to_mono(d2, ch))
-            if more:
-                rest.append((np.concatenate(more), first_t, sr))
+                    add_sound(t2, to_mono(d2, ch))
+            rest += take(split=True)
             deadline = time.time() + TAIL_BUDGET_S
             for buf, bt, bsr in rest:
                 in_pieces(buf, bt, bsr, deadline)
@@ -14657,6 +14133,8 @@ def run_live(sess, lang, course=""):
 
     try:
         while not sess.stop.is_set():
+            if unwritten and time.monotonic() - held["tried"] >= 0.5:
+                write_waiting()
             if pending_marks and not yt:   # nothing transcribed for a while (silence): a ★ waits at most MARK_HOLD_S
                 flush_marks(time.time() - MARK_HOLD_S)
             if not yt:   # nothing has happened for a quarter of an hour: the floating window and the live screen ask whether to stop
@@ -14664,7 +14142,7 @@ def run_live(sess, lang, course=""):
                     last_t = now_file.all[-1][0] if now_file.all else start.timestamp()
                 if pending_marks:
                     last_t = max(last_t, pending_marks[-1][0])
-                due = idle_ask_due(last_t, now_file.info.get("idle_from") or start.timestamp(), time.time(), MEDIA_STATUS == "Playing")
+                due = idle_ask_due(last_t, now_file.info.get("idle_from") or start.timestamp(), time.time(), hevanti_sound.MEDIA_STATUS == "Playing")
                 if due and not now_file.info.get("idle_ask"):
                     log("כבר רבע שעה לא נשמע כלום. אם ההרצאה נגמרה, אפשר לעצור את ההקלטה בחלון הצף או במסך ההרצאה.")
                     with APP.lock:
@@ -14676,7 +14154,7 @@ def run_live(sess, lang, course=""):
                 reconnect("המחשב חזר ממצב שינה", True); last_reconnect = now; last_audio = now
             elif not audio.alive() and now - last_reconnect > 3:
                 reconnect("התקן השמע התנתק", True); last_reconnect = now; last_audio = now
-            elif MEDIA_STATUS == "Playing" and now - last_audio > 8 and now - last_reconnect > 15 and q.qsize() == 0:
+            elif hevanti_sound.MEDIA_STATUS == "Playing" and now - last_audio > 8 and now - last_reconnect > 15 and q.qsize() == 0:
                 # something is playing but no sound reaches us -> the sound went to another device
                 # (only when nothing waits in the queue: while a slow piece is transcribed the loop does not read, so "last_audio" gets old although the sound arrives. A reconnect then threw away everything that waited - audit 12.11.2026, #1)
                 reconnect("משהו מתנגן אבל לא מגיע סאונד", False); last_reconnect = now
@@ -14711,12 +14189,9 @@ def run_live(sess, lang, course=""):
                 g = None
             if g is None and n >= sr // 2 and not inflight and q.qsize() == 0 and now - last_audio >= IDLE_FLUSH_S:
                 # the speakers are idle (no sound arrives at all): what is waiting is the end of what was said. Write it now.
-                chunk, chunk_t = np.concatenate(blocks), t0
-                blocks, n, t0 = [], 0, None
+                pieces = take()
                 now_file.pending_s = 0.0
-                inflight[:] = [(chunk, chunk_t, sr)]
-                handle_chunk(chunk, chunk_t, sr, heard_until=heard_end)
-                inflight.clear()
+                do_pieces(pieces, heard_end)
                 if quick[0] is not None:
                     quick[3] = ""
                     quick_draft(restart=True)
@@ -14730,10 +14205,7 @@ def run_live(sess, lang, course=""):
             a = to_mono(data, ch)
             if q.gap_seen:
                 skip_gap(len(a))
-            if t0 is None:
-                t0 = t
-            blocks.append(a)
-            n += len(a)
+            add_sound(t, a)
             heard_end = t + len(a) / sr
             now_file.pending_s = n / sr
             now_file.block_s = len(a) / sr
@@ -14748,34 +14220,41 @@ def run_live(sess, lang, course=""):
             buf = np.concatenate(blocks)
             if on_gpu and BATCH and state["batch_ok"] and q.qsize() * len(a) >= max_s * sr:
                 # behind by more than a whole piece: take everything that is waiting and do it in one go
-                more = [buf]
                 while True:
                     try:
-                        g2, _, d2 = q.get_nowait()
+                        g2, t2, d2 = q.get_nowait()
                     except queue.Empty:
                         break
                     if g2 == audio.gen:
-                        more.append(to_mono(d2, ch))
-                buf = np.concatenate(more)
+                        add_sound(t2, to_mono(d2, ch))
+                buf = np.concatenate(blocks)
                 tail = min(len(buf), int(max_s * sr))
                 cut = len(buf) - tail + find_cut(buf[-tail:], sr, 0.5, max_s)  # keep the last words for the next piece
-                back_t = t0
-                blocks, n, t0 = [buf[cut:]], len(buf) - cut, t0 + cut / sr
-                inflight[:] = [(buf[:cut], back_t, sr)]
-                if not handle_backlog(buf[:cut], back_t, sr):
-                    in_pieces(buf[:cut], back_t, sr)
+                pieces = [(buf[a:b], x, sr) for a, b, x in parts(cut, split=True)]
+                keep_from(cut)
+                for i, piece in enumerate(pieces):
+                    inflight[:] = pieces[i:]
+                    if len(pieces) > 1 and len(piece[0]) <= max_s * sr:
+                        handle_chunk(*piece)
+                    elif not handle_backlog(*piece):
+                        in_pieces(*piece)
                 inflight.clear()
                 last_loop = time.monotonic()
                 continue
+            found = parts(n)
+            if yt and [x[:2] for x in found] != [(0, n)]:
+                # the video jumped or stopped, or was heard before: what is over is transcribed, and what plays now goes on filling
+                now_on = found.pop() if found and found[-1][1] == n else None
+                pieces = [(buf[a:b], x, sr) for a, b, x in found]
+                keep_from(*((now_on[0], now_on[2]) if now_on else (n,)))
+                do_pieces(pieces, heard_end)
+                last_loop = time.monotonic()
+                continue
             cut = find_cut(buf, sr, *piece_limits())
-            chunk, rest = buf[:cut], buf[cut:]
-            chunk_t = t0
-            blocks, n, t0 = [rest], len(rest), t0 + cut / sr
-
-            inflight[:] = [(chunk, chunk_t, sr)]
+            chunk_t = found[0][2]
+            keep_from(cut)
             # (while Whisper works on this piece the quick draft still has it, with what came after: nothing is missing)
-            handle_chunk(chunk, chunk_t, sr, heard_until=t + len(a) / sr)
-            inflight.clear()
+            do_pieces([(buf[:cut], chunk_t, sr)], heard_end)
             if quick[0] is not None:   # the piece is in the transcript now: the draft goes on from what is left
                 quick[3] = ""
                 quick_draft(restart=True)
@@ -14791,9 +14270,9 @@ def run_live(sess, lang, course=""):
         step("התמלול של הרגעים האחרונים הסתיים")
         audio.close()
         step("התקן השמע נסגר")
-        if MEDIA_PROC is not None:
+        if hevanti_sound.MEDIA_PROC is not None:
             try:
-                MEDIA_PROC.terminate()
+                hevanti_sound.MEDIA_PROC.terminate()
             except Exception:
                 pass
         if watcher is not None:
@@ -14803,17 +14282,18 @@ def run_live(sess, lang, course=""):
             step("הצילומים הסתיימו")
         if getattr(sess, "hotkey", None) is not None:
             sess.hotkey.stop()
+        if not sess.discard:
+            wait_to_write()   # (closing() waits again: a stop has more time than a black window that closes)
         closing()
         step("סוף התמלול נכתב")
         if sess.pending_course and sess.pending_course != course and os.path.isdir(ldir):   # the student chose another course while it recorded
-            import shutil
             try:
                 new_parent = course_dir(sess.pending_course)
                 os.makedirs(new_parent, exist_ok=True)
                 old_name = os.path.basename(ldir)
                 new_name = free_folder(new_parent, old_name)
                 new_dir = os.path.join(new_parent, new_name)
-                shutil.move(ldir, new_dir)
+                move_folder(ldir, new_dir)
                 if new_name != old_name:
                     os.replace(os.path.join(new_dir, old_name + ".txt"), lecture_txt(new_dir))
                 ldir, path = new_dir, lecture_txt(new_dir)
@@ -14824,16 +14304,16 @@ def run_live(sess, lang, course=""):
             except OSError:
                 save_error("move the lecture to the chosen course")
                 log(f"לא הצלחתי להעביר את ההרצאה לקורס \"{sess.pending_course}\": היא נשארה ב\"{course}\". אפשר להעביר אותה מדף ההרצאה.")
-        if sess.discard and not (yt and old[0]) and os.path.isdir(ldir):   # (the student chose to delete it: a folder that is still there is removed again, never reported as saved)
+        if sess.discard and not yt_before and os.path.isdir(ldir):   # (the student chose to delete it: a folder that is still there is removed again, never reported as saved)
             remove_lecture_dir(ldir)
-        if os.path.isdir(ldir) and not (sess.discard and not (yt and old[0])):   # (a lecture that was deleted right after it started is not "saved")
+        if os.path.isdir(ldir) and not (sess.discard and not yt_before):   # (a lecture that was deleted right after it started is not "saved")
             sess.saved = {"course": sess.course, "minutes": int(round(max(0.0, time.time() - (sess.ready_at or sess.started)) / 60)),
                           "slides": int(getattr(watcher, "count", 0) or 0) if watcher is not None else 0, "f": lib_rel(ldir)}
             with APP.lock:
                 APP.saved_n += 1
         now_file.ended = True
         if kept is not None:   # (after the course change: the kept sound goes into the transcript at its final place)
-            if os.path.isfile(path) and not (sess.discard and not (yt and old[0])):
+            if os.path.isfile(path) and not (sess.discard and not yt_before):
                 kept.finish(path)
             else:
                 kept.drop()

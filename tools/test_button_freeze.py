@@ -6,8 +6,10 @@ import os
 import re
 import sys
 
+import _parts
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src = open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8").read().replace("\r\n", "\n")
+src = _parts.source()
 fails = []
 
 

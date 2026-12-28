@@ -18,7 +18,9 @@ os.environ["LOCALAPPDATA"] = os.path.join(TMP, "local")
 os.environ["BZM_NO_BROWSER"] = "1"
 os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -133,7 +135,7 @@ check("...with Hevanti's own Python first (the ZIP's, then the installer's), the
       bat.index("%~dp0python\\python.exe") < bat.index("%~dp0..\\python\\python.exe") < bat.index("py -%%V") < bat.index("python -c"))
 check("...in UTF-8 (the questions are in Hebrew)", "chcp 65001" in bat and "PYTHONIOENCODING=utf-8" in bat)
 check("...and with no Python it names the folders to delete by hand, and stops", "Python not found" in bat and "Hevanti\\models" in bat and "exit /b 1" in bat)
-src = open(os.path.join(ROOT, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("--uninstall in the command line runs uninstall()", '"--uninstall" in sys.argv' in src and "uninstall()" in src[src.index('"--uninstall" in sys.argv'):][:200])
 iss = open(os.path.join(ROOT, "installer", "hevanti.iss"), encoding="utf-8").read()
 check("the installer's own uninstall takes Hevanti out of the AI apps too (--disconnect-ai)", "--disconnect-ai" in iss)
