@@ -22,7 +22,9 @@ os.environ["BZM_DATA_DIR"] = os.path.join(_tmp, "data")
 os.environ["LOCALAPPDATA"] = os.path.join(_tmp, "local")
 os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -88,7 +90,7 @@ check("...and the black window says the pictures are paused and back", len(logge
 
 # 4. the keys the student reads are the keys that are registered
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-src = open(os.path.join(ROOT, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("the names of the keys", (L.PAUSE_HOTKEY, L.MARK_HOTKEY, L.MINI_HOTKEY) == ("Ctrl+Alt+P", "Ctrl+Alt+M", "Ctrl+Alt+Q"))
 check("the codes registered are P, M and Q with Ctrl+Alt (and no repeat)",
       "RegisterHotKey(None, 0x4856, mods, 0x50)" in src and "RegisterHotKey(None, 0x4857, mods, 0x4D)" in src

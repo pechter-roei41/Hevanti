@@ -16,7 +16,9 @@ os.environ["BZM_GEMINI_DIR"] = os.path.join(tmp, "gemini")
 os.environ["LOCALAPPDATA"] = os.path.join(tmp, "local")
 os.environ["HOME"] = os.environ["USERPROFILE"] = os.path.join(tmp, "home")
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -189,8 +191,10 @@ if os.path.exists(bad):
 # text is in the cloud, the "no lecture now" text waits for MIN_S - and the process ends with os._exit, like the app.
 CLOSER = r"""
 import os, sys, threading, time
-sys.path.insert(0, sys.argv[1])
+sys.path[:0] = [sys.argv[1], os.path.join(sys.argv[1], "..", "..", "tools")]
+import _parts
 import live_transcribe as L
+_parts.whole(L)
 mode, drive, course, live = sys.argv[2:6]
 with open(live, encoding="utf-8") as f:
     live = f.read()

@@ -363,6 +363,28 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     check("course guess: no guess, no note and nothing changed", not pg.is_visible("#courseAuto"))
 
+    # ---- a copy of the library: the message says when files are missing from it ----
+    for skipped, said in ((0, "נשמר עותק: 7 קבצים. הקובץ נפתח בתיקיית המסמכים. כדאי להעתיק אותו גם לכונן חיצוני או לענן."),
+                          (1, "נשמר עותק, אבל קובץ אחד לא נכנס אליו, אולי כי הוא פתוח בתוכנה אחרת. כדאי לסגור אותה ולשמור עותק שוב."),
+                          (3, "נשמר עותק, אבל 3 קבצים לא נכנסו אליו, אולי כי הם פתוחים בתוכנה אחרת. כדאי לסגור אותה ולשמור עותק שוב.")):
+        pg = page()
+
+        def bk_cmd(route):
+            a = json.loads(route.request.post_data or "{}").get("action")
+            if a in ("backup_library", "backup_status"):
+                route.fulfill(status=200, content_type="application/json", body=json.dumps(
+                    {"ok": True, "state": "running"} if a == "backup_library" else {"ok": True, "state": "done", "files": 7, "skipped": skipped}))
+            else:
+                route.continue_()
+        pg.route("**/api/cmd", bk_cmd)
+        pg.evaluate("document.querySelector('#libBackup').click()")
+        try:
+            pg.wait_for_function("document.querySelector('#toast').textContent.startsWith('נשמר עותק')", timeout=10000)
+        except Exception:
+            pass   # (the check below says what was shown)
+        shown = pg.evaluate("document.querySelector('#toast').textContent")
+        check(f"library backup, {skipped} files missing: the message", shown == said, shown)
+
     # ---- the first-time consent before a lecture starts ----
     pg = page()
     pg.evaluate("localStorage.removeItem('bzm.consent')")
@@ -402,7 +424,10 @@ with sync_playwright() as p:
     typed = pg.evaluate("document.querySelector('#notesIn').value")
     check("own instructions: an example adds its text", typed != "" and pg.evaluate("document.querySelector('#notesCount').textContent") == f"{len(typed)}/500", typed)
     pg.click("#notesSave")
-    pg.wait_for_timeout(600)
+    try:   # (the page says so when the save is done; a fixed 0.6 s was too short once on CI, 26.12.2026)
+        pg.wait_for_function("document.querySelector('#toast').textContent.startsWith('ההוראות נשמרו')", timeout=10000)
+    except Exception:
+        pass   # (the check below says what was saved)
     check("own instructions: saved by Hevanti", L.math_settings().get("notes") == typed.strip(), (typed, L.math_settings().get("notes")))
     pg.reload()
     pg.wait_for_timeout(1200)

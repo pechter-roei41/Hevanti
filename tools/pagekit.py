@@ -26,7 +26,9 @@ def boot(app=True):
     os.makedirs(os.environ["BZM_DATA_DIR"])
     os.makedirs(os.environ["LOCALAPPDATA"])
     sys.path.insert(0, PROGRAM)
+    import _parts
     import live_transcribe as L
+    _parts.whole(L)
     for i, (c, name, when, marks) in enumerate(LECS):
         d = os.path.join(L.LIB_DIR, c, name)
         os.makedirs(os.path.join(d, "שקופיות"), exist_ok=True)
