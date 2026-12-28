@@ -1,6 +1,7 @@
 """Run by the installed Python (tools/smoke_install.ps1): the installed program starts its server and serves its pages.
 No model, no sound card, nothing downloaded: only what a student gets with Hevanti-Setup.exe.
   <install>\\python\\python.exe tools/smoke_server.py <install folder>"""
+import importlib.util
 import os
 import sys
 import tempfile
@@ -9,7 +10,6 @@ import urllib.request
 root = sys.argv[1]
 tmp = tempfile.mkdtemp(prefix="data ", dir=os.environ.get("SMOKE_DATA_UNDER") or None)   # (smoke_install.ps1 -Under: a Hebrew folder with spaces)
 os.environ.update(BZM_DATA_DIR=os.path.join(tmp, "data"), LOCALAPPDATA=os.path.join(tmp, "local"), BZM_NO_BROWSER="1")
-sys.path.insert(0, os.path.join(root, "System", "Program"))
 fails = []
 
 
@@ -19,7 +19,10 @@ def check(name, ok, detail=""):
         fails.append(name)
 
 
-import live_transcribe as L  # noqa: E402
+# loaded by its path, and its folder is not added here: the program has to find its own files, as when the student opens it
+spec = importlib.util.spec_from_file_location("live_transcribe", os.path.join(root, "System", "Program", "live_transcribe.py"))
+L = sys.modules["live_transcribe"] = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(L)
 
 check("it imports from the installed folder", os.path.dirname(os.path.abspath(L.__file__)).lower().startswith(root.lower()), L.__file__)
 app = L.APP if getattr(L, "APP", None) is not None else L.App()

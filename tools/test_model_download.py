@@ -13,7 +13,9 @@ PROG = os.path.join(HERE, "System", "Program")
 os.environ["BZM_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp()
 sys.path.insert(0, PROG)
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 REAL_HTTP = L._http
 
 fails = []

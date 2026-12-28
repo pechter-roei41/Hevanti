@@ -93,7 +93,9 @@ threading.Thread(target=fake.serve_forever, daemon=True).start()
 os.environ["HEVANTI_GEMINI_URL"] = f"http://127.0.0.1:{fake.server_address[1]}/v1beta"
 
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
+import _parts  # noqa: E402
 import live_transcribe as L  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
@@ -116,7 +118,7 @@ check("the silence limit between pieces of an answer is 45 seconds, apart from t
 check("the start limit fits in the total (a live try may start as late as the total allows)", L.GEMINI_START_S < L.GEMINI_LIVE_DEADLINE_S and L.GEMINI_TASK_START_S < L.GEMINI_TASK_DEADLINE_S)
 check("finding the models and one start fit in the live total (8 + 15 <= 25)", L.PROBE_LIVE_S + L.GEMINI_START_S <= L.GEMINI_LIVE_DEADLINE_S)
 check("a whole lecture may wait longer than a live question, in start and in total", L.GEMINI_TASK_START_S > L.GEMINI_START_S and L.GEMINI_TASK_DEADLINE_S > L.GEMINI_LIVE_DEADLINE_S)
-src = open(os.path.join(HERE, "System", "Program", "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 ask_src = src[src.index("def _ask(self, d):"):src.index("def _upload(self, name):")]
 check("the question handler uses the start limits, the models limit and the total (not numbers of its own)",
       all(w in ask_src for w in ("GEMINI_TASK_START_S", "GEMINI_START_S", "GEMINI_LIVE_MODELS", "GEMINI_LIVE_DEADLINE_S", "GEMINI_TASK_DEADLINE_S", "quick=not task")))

@@ -11,6 +11,7 @@ import time
 import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _parts  # noqa: E402
 import pagekit  # noqa: E402
 
 L = pagekit.boot()
@@ -155,7 +156,7 @@ with APP.lock:
 hk.mark()
 time.sleep(0.4)
 check("the shortcut with no lecture running: nothing counted, and no error", n() == n2 + 1)
-src = open(os.path.join(pagekit.PROGRAM, "live_transcribe.py"), encoding="utf-8").read()
+src = _parts.source()
 check("the shortcut is Ctrl+Alt+M (registered with Alt, Ctrl and no repeat, on the key M)",
       L.MARK_HOTKEY == "Ctrl+Alt+M" and "mods = 0x0001 | 0x0002 | 0x4000" in src and "RegisterHotKey(None, 0x4857, mods, 0x4D)" in src, L.MARK_HOTKEY)
 
