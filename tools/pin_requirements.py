@@ -21,7 +21,7 @@ HEADER = """# The Python packages of Hevanti, exactly (Windows, Python 3.12, the
 
 OUT_MAC = os.path.join(ROOT, "System", "requirements-mac.txt")
 MAC_FRAMEWORKS = ["Cocoa", "Quartz", "WebKit", "Security", "CoreAudio", "CoreMedia", "ScreenCaptureKit", "Vision", "libdispatch"]
-WANTED_MAC = ["faster-whisper>=1.1", "numpy", "mss", "pillow", "sherpa-onnx", "yt-dlp", "catap", "pywhispercpp"] + \
+WANTED_MAC = ["faster-whisper>=1.1", "numpy", "mss", "pillow", "sherpa-onnx", "yt-dlp", "catap", "pywhispercpp", "tesserocr"] + \
     ["pyobjc-framework-" + f for f in MAC_FRAMEWORKS]
 HEADER_MAC = """# The Python packages of Hevanti on a Mac, exactly (Apple silicon, macOS 15 and up, Python 3.12).
 # Installed with: python -m pip install -r System/requirements-mac.txt --require-hashes --only-binary=:all:
