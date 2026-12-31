@@ -13,7 +13,7 @@ except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
 from hevanti_base import (
-    CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, MAX_CHUNK_S, MIN_CHUNK_S, TARGET_SR, WHISPER_WINDOW_S)
+    CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, MAC, MAX_CHUNK_S, MIN_CHUNK_S, TARGET_SR, WHISPER_WINDOW_S)
 
 
 # ---------- audio helpers (pure numpy) ----------
@@ -78,6 +78,10 @@ MEDIA_STATUS = None  # "Playing" / "Paused" ... of the current media in Windows,
 
 def media_status_loop():
     global MEDIA_PROC, MEDIA_STATUS
+    while MAC:
+        import time
+        MEDIA_STATUS = MAC.media_status()
+        time.sleep(2)
     if os.name != "nt":
         return
     import base64

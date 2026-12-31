@@ -5812,6 +5812,10 @@ class AudioInput:
         self.p = self.stream = None
 
 
+if MAC:   # the same two, over a Core Audio tap
+    DefaultSpeakers, AudioInput = MAC.DefaultSpeakers, MAC.AudioInput
+
+
 # ---------- recorded lecture: all of it in advance, then a player that knows where you are ----------
 # The page (or a recording dragged onto BeZmanEmet). The recording - a file, or a
 # link - is transcribed with its own times ([00:12:34]), and every new slide is saved from the video
@@ -13510,11 +13514,13 @@ def run_live(sess, lang, course=""):
             if speakers.ok and now - last_mute_check >= 2.0:
                 last_mute_check = now
                 msg = silenced_notice(mute_state, speakers.silenced(), now)
+                if msg and MAC:   # (a Mac hears muted speakers too; what it cannot hear without is the student's permission)
+                    msg = MAC.NO_SOUND_NOTICE
                 if msg != now_file.info.get("sound_warn"):
                     now_file.info["sound_warn"] = msg   # (the floating window shows it: /api/live info)
                     if msg:
                         log("אזהרה: " + msg)
-                        note("הרמקולים מושתקים")
+                        note(MAC.NO_SOUND_NOTE if MAC else "הרמקולים מושתקים")
             last_loop = now
             try:
                 g, t, data = q.get(timeout=0.5)
