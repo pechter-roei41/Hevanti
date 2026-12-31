@@ -47,6 +47,7 @@ for c in ("אלגוריתמים", "חדוא 2", "פיזיקה 1"):
             f.write("[09:01:00 | +0:01:00] שלום" + chr(10))
 L.save_settings(course="פיזיקה 1", consent_ok=True)
 L.MODEL_DL["he"]["state"] = L.MODEL_DL["en"]["state"] = "ready"   # (no model here: the pages are not on the first-run download step)
+L.window_choices = lambda: []   # (a window open on this computer with a course's name in its title would choose that course at home, 31.12.2026)
 srv = L.AppServer()
 assert srv.start()
 url = srv.url.rstrip("/")
