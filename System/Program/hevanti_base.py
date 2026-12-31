@@ -183,6 +183,11 @@ def _pick_model_dir():
 
 MODEL_DIR = _pick_model_dir()
 MODEL_DIR_SHARED = os.path.normcase(os.path.abspath(MODEL_DIR)) == os.path.normcase(os.path.abspath(OLD_MODEL_DIR))
+LOCAL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "Hevanti")
+OLD_LOCAL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "BeZmanEmet")  # 1.x
+VIDEO_DIR = os.path.join(LOCAL_DIR, "videos")  # downloads: not in the tool folder, which is often synced to the cloud
+CACHE_DIR = os.path.join(OLD_LOCAL_DIR, "progress")  # 1.x: unfinished transcriptions (2.0 keeps them in the lecture folder)
+SETTINGS_FILE = os.path.join(LOCAL_DIR, "settings.json")
 TARGET_SR = 16000
 MIN_CHUNK_S = 10     # earliest point to cut a chunk (seconds)
 MAX_CHUNK_S = 18     # latest point to cut a chunk
@@ -499,6 +504,11 @@ def append_error_log(block):
 def save_error(context):
     """Add the current exception to error_log.txt (for problems the tool recovers from)."""
     append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {_MAIN['version']()}) {context} ---\n{traceback.format_exc()}")
+
+
+def save_error_text(context, text):
+    """Like save_error, for a problem that is not a Python exception (e.g. what a helper program said)."""
+    append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {_MAIN['version']()}) {context} ---\n{str(text)[-4000:]}\n")
 
 
 _NOTED = set()   # what note_error already wrote in this run

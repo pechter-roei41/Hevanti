@@ -76,17 +76,26 @@ except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
 from hevanti_base import (
-    append_error_log, BATCH, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, DATA_DIR, _data_dir, _documents, draft_clear, DRAFT_EVERY_S,
+    append_error_log, BATCH, CACHE_DIR, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, DATA_DIR, _data_dir, _documents, draft_clear, DRAFT_EVERY_S,
     DRAFT_MAX_LOAD, DRAFT_MAX_SHARE, DRAFT_MIN_S, DRAFTS, ERROR_LOG, ERROR_LOG_MAX, FAST_MAX_SWITCHES, FAST_OFF_LAG_S, FAST_ON_LAG_S,
-    GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS,
-    LAG_SHOW_MARGIN_S, LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, log, MAC,
-    MARK_HOLD_S, MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_MODEL_DIR, OUT_DIR, PLACE_SAVE_S,
+    GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS, LAG_SHOW_MARGIN_S,
+    LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, LOCAL_DIR, log, MAC, MARK_HOLD_S,
+    MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_LOCAL_DIR, OLD_MODEL_DIR, OUT_DIR, PLACE_SAVE_S,
     PLACE_SAVE_STEP_S, PLAYER_SILENT_S, QUIET_RMS, QUIET_WARN_S, RTL_CONSOLE, _RUN_LOG, _run_log, RUN_LOG_MAX, RUN_LOG_ON, save_error,
-    SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC, SCREEN_SMALL_GAP_S,
-    SCRIPT_DIR, scrub_log, scrub_user, show, show_draft, show_lines, show_status, SILENCE_RMS, SILENCED_WARN_S, SLIDES_NAME, SNAP_GAP_S,
-    STATE_NAME, STUCK_LOG, SYSTEM_DIR, TARGET_SR, visual_rtl, wait_enter, wait_key, WHISPER_WINDOW_S, YT_SETTLE_S)
+    save_error_text, SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC,
+    SCREEN_SMALL_GAP_S, SCRIPT_DIR, scrub_log, scrub_user, SETTINGS_FILE, show, show_draft, show_lines, show_status, SILENCE_RMS,
+    SILENCED_WARN_S, SLIDES_NAME, SNAP_GAP_S, STATE_NAME, STUCK_LOG, SYSTEM_DIR, TARGET_SR, VIDEO_DIR, visual_rtl, wait_enter, wait_key,
+    WHISPER_WINDOW_S, YT_SETTLE_S)
 from hevanti_capture import _dx_release, _DxOutput, DX_RETRY_S, DxBusy, DxShot, SMOOTH_CAPTURE, SmoothGrab
+from hevanti_connect import (
+    _mcp_entry, _read_json, _toml_str, _write_text, AI_APPS, antigravity_config_path, chatgpt_connected, chatgpt_set, claude_connected, claude_set,
+    codex_config_path, connect_app, CONNECT_NEXT, connect_status, gemini_config_path, gemini_connected, gemini_set, MCP_SCRIPT, refresh_connections)
 import hevanti_sound
+from hevanti_courses import (
+    append_whole, clean_name, course_dir, course_names, course_terms_db, delete_downloads, delete_syllabus, free_folder, GLOSSARY_MAX,
+    glossary_path, glossary_text, hide_file, lecture_dir, lecture_dirs, lecture_downloads, lecture_from_rel, lecture_txt, lib_rel, move_folder,
+    read_glossary, read_held, read_syllabus, _remove_quietly, suggest_terms, syllabus_info, SYLLABUS_NAME, SYLLABUS_ORIG, syllabus_path,
+    to_recycle_bin, write_glossary)
 from hevanti_mask import _DIR_MARKS, MASK_EXE, _visible_windows, mask_title, mask_windows
 from hevanti_sound import AUDIO_QUEUE_KEEP, AUDIO_QUEUE_MAX, AudioQueue, chunk_limits, find_cut, media_status_loop, parse_media_line, resample, to_mono
 
@@ -5187,21 +5196,6 @@ class YtNow(LiveNow):
                        f"הסרטון האחרון: {self.clock.title or self.url} - נעצר ב-{hms(pos)}. תמלול: {transcript_rel}\n")
 
 
-def read_held(path):
-    """The text of a file, or "" when there is none. One that is held for a moment (an antivirus, OneDrive) is tried again, as run_live's write_line
-    does; still held: OSError."""
-    for attempt in range(5):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                return f.read()
-        except FileNotFoundError:
-            return ""
-        except OSError:
-            if attempt == 4:
-                raise
-            time.sleep(0.4)
-
-
 def read_yt_lecture(ldir):
     """An existing YouTube lecture -> (lines [(sec, text)], shots [(sec, rel)], coverage, last place, title, watched for slides,
     unread: the transcript is there and could not be read - no lines here does not mean an empty lecture)."""
@@ -5824,11 +5818,6 @@ class AudioInput:
 # itself. It plays in the tool's own page in the browser: the transcript follows the video, and the
 # page tells the tool exactly where you are (at any playback speed), so now_watching.txt always says
 # which part of the lecture you are asking about. The part you are watching is transcribed first.
-LOCAL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "Hevanti")
-OLD_LOCAL_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or HERE, "BeZmanEmet")  # 1.x
-VIDEO_DIR = os.path.join(LOCAL_DIR, "videos")  # downloads: not in the tool folder, which is often synced to the cloud
-CACHE_DIR = os.path.join(OLD_LOCAL_DIR, "progress")  # 1.x: unfinished transcriptions (2.0 keeps them in the lecture folder)
-SETTINGS_FILE = os.path.join(LOCAL_DIR, "settings.json")
 PLAYER_HTML = os.path.join(SCRIPT_DIR, "player.html")
 PLAYER_PORTS = (8765, 8766, 8767, 8768, 8769, 0)  # 0 = any free port
 SLIDE_LOOK_S = 1.0        # full decoding: look at one frame per second
@@ -5914,345 +5903,15 @@ def safe_stem(name):
     return s[:80].strip(" .") or "video"
 
 
-# ---------- "הקורסים שלי": a folder per course, a folder per lecture ----------
-_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
-
-
-def clean_name(name, fallback=""):
-    """A course or lecture name that is safe as a Windows folder name (no / \\ : * ? " < > |, no '..')."""
-    n = str(name or "").replace('"', "״").replace(":", " - ")   # (a name like חדו"א keeps its gershayim; a colon becomes " - ")
-    n = re.sub(r'[\\/*?<>|\x00-\x1f]', " ", n)
-    n = " ".join(n.split()).strip(" .")[:80].strip(" .")
-    if n.upper() in _RESERVED:
-        n += "_"
-    return n or fallback
-
-
-def course_dir(course):
-    raw = str(course or "")
-    plain = raw and raw == raw.strip() and not raw.startswith(".") and all(ord(ch) >= 32 and ch not in '/:*?"<>|' + chr(92) for ch in raw)
-    if plain and os.path.isdir(os.path.join(LIB_DIR, raw)):
-        return os.path.join(LIB_DIR, raw)   # (a folder that exists as it is - a double space, 90 characters, from Explorer - keeps its name)
-    return os.path.join(LIB_DIR, clean_name(course, NO_COURSE))
-
-
-def lecture_dir(course, name):
-    return os.path.join(course_dir(course), clean_name(name, "הרצאה"))
-
-
+# ---------- a course: its syllabus, a new one (the folders themselves: hevanti_courses.py) ----------
 LEFT_OUT_NAME = "שורות שלא נכנסו לתמלול.txt"   # beside a live lecture's transcript, only when another program held it until after the end (run_live)
 TRANSCRIPT_WAIT_S = 1.6      # a held transcript, at the end: how long to wait (short: Windows gives a black window that closes about 5 seconds)
 TRANSCRIPT_TELL_S = 10       # ...during the lecture: the student is told after this long
 
 
-def append_whole(path, lines):
-    """Add lines to a text file, all of them or none: when it fails half way (a full disk), the half line is taken off, so trying again does not double it.
-    A character that cannot be written (half an emoji in a title that was cut) becomes "?": it must not stop the lines after it."""
-    size = os.path.getsize(path) if os.path.isfile(path) else 0
-    try:
-        with open(path, "a", encoding="utf-8", errors="replace") as f:
-            f.write("".join(x + "\n" for x in lines))
-    except OSError:
-        try:
-            if os.path.getsize(path) > size:
-                os.truncate(path, size)
-        except OSError:
-            pass
-        raise
-
-
-def lecture_txt(d):
-    return os.path.join(d, os.path.basename(d) + ".txt")
-
-
-def lib_rel(path):
-    return os.path.relpath(path, LIB_DIR).replace(os.sep, "/")
-
-
-def hide_file(path):
-    """Windows: a hidden file (the lecture folder shows only the transcript and the slides)."""
-    if MAC:
-        MAC.hide_file(path)
-    if os.name == "nt":
-        try:
-            import ctypes
-            ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x2)
-        except Exception:
-            pass
-
-
-def course_names():
-    try:
-        names = [n for n in os.listdir(LIB_DIR) if not n.startswith(".") and os.path.isdir(os.path.join(LIB_DIR, n))]
-    except OSError:
-        names = []
-    return sorted(names, key=lambda n: (n == NO_COURSE, n.casefold(), n))   # (a small letter does not fall after every capital)
-
-
-def lecture_dirs():
-    """(course, lecture, folder) for every lecture: a folder holding "<its name>.txt"."""
-    out = []
-    for c in course_names():
-        cd = os.path.join(LIB_DIR, c)
-        try:
-            names = os.listdir(cd)
-        except OSError:
-            continue
-        for n in names:
-            d = os.path.join(cd, n)
-            if not n.startswith(".") and os.path.isdir(d) and os.path.isfile(lecture_txt(d)):
-                out.append((c, n, d))
-    return out
-
-
-def lecture_from_rel(rel):
-    """"<course>/<lecture>" from the page -> the lecture folder, only inside "הקורסים שלי"."""
-    parts = [x for x in str(rel or "").replace("\\", "/").split("/") if x]
-    if len(parts) != 2 or any(x.startswith(".") or x != x.strip() for x in parts):   # (a name that exists as it is - a double space, 90 characters, from Explorer - is opened; ".." and hidden names never)
-        return None
-    d = os.path.join(LIB_DIR, *parts)
-    root = os.path.realpath(LIB_DIR)
-    if not os.path.realpath(d).startswith(root + os.sep) or not os.path.isfile(lecture_txt(d)):
-        return None
-    return d
-
-
-def move_folder(src, dst):
-    """Move a lecture's folder whole, or leave it whole where it is (OSError). Windows does not move a folder with an open file in it, and
-    shutil.move then copies it and deletes the old one file by file, up to the open one. A file held for a moment (an antivirus, OneDrive)
-    is waited for."""
-    import errno
-    import shutil
-    if os.path.exists(dst):
-        raise FileExistsError(errno.EEXIST, "the folder to move to is there already")
-
-    def rename(a, b):
-        for attempt in range(5):
-            try:
-                os.rename(a, b)
-                return
-            except PermissionError:
-                if attempt == 4:
-                    raise
-                time.sleep(0.4)
-    try:
-        rename(src, dst)
-        return
-    except OSError as e:
-        if e.errno != errno.EXDEV and os.stat(src).st_dev == os.stat(os.path.dirname(dst)).st_dev:
-            raise
-    aside = f"{src}.moved-{int(time.time())}"   # another drive: copied, and the old folder goes only once it can be renamed (no file in it is open)
-    try:
-        shutil.copytree(src, dst, symlinks=True)
-        rename(src, aside)
-    except OSError:
-        shutil.rmtree(dst, ignore_errors=True)
-        raise
-    shutil.rmtree(aside, ignore_errors=True)
-
-
-def to_recycle_bin(path):
-    """Delete a folder so it can still be restored: the Windows Recycle Bin, or (if that fails / not Windows)
-    a copy kept in %LOCALAPPDATA%\\Hevanti\\deleted. Returns "bin", "kept" or "" (failed)."""
-    path = os.path.abspath(path)
-    if os.name == "nt":
-        try:
-            import ctypes
-            from ctypes import wintypes
-
-            class SHFILEOPSTRUCTW(ctypes.Structure):
-                _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
-                            ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
-                            ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
-            # FO_DELETE, FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
-            op = SHFILEOPSTRUCTW(None, 3, path + "\0", None, 0x40 | 0x10 | 0x04 | 0x400, False, None, None)
-            r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
-            if r == 0 and not op.fAnyOperationsAborted and not os.path.exists(path):
-                return "bin"
-        except Exception:
-            save_error("recycle bin")
-    if MAC:
-        try:
-            if MAC.to_trash(path):
-                return "bin"
-        except Exception:
-            save_error("trash")
-    try:
-        keep = os.path.join(LOCAL_DIR, "deleted")
-        os.makedirs(keep, exist_ok=True)
-        move_folder(path, os.path.join(keep, free_folder(keep, time.strftime("%Y-%m-%d %H-%M ") + os.path.basename(path))))
-        return "kept"
-    except OSError:
-        save_error("delete lecture")
-        return ""
-
-
-def free_folder(parent, name):
-    """name, or "name (2)", "name (3)"... - whichever is not taken in parent."""
-    for n in range(1, 1000):
-        cand = name if n == 1 else f"{name} ({n})"
-        if not os.path.exists(os.path.join(parent, cand)):
-            return cand
-    return name + " " + str(int(time.time()))
-
-
-def _state_files(folder):
-    """The media files a recording's folder points to (from its .state.json), or None when it cannot be read (held by another program,
-    damaged): then nobody knows which files it uses."""
-    try:
-        d = json.loads(read_held(os.path.join(folder, STATE_NAME)))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(d, dict):
-        return None
-    files = [d[k] for k in ("path", "video", "audio") if isinstance(d.get(k), str) and d.get(k)]
-    return None if any("\ufffd" in f for f in files) else files   # (a letter that could not be read: the name is wrong)
-
-
-def lecture_downloads(folder):
-    """Files in the videos folder (the ones Hevanti downloaded or received by drag and drop) that this lecture uses.
-    A file the student opened from somewhere else is never in the list: it is theirs, not ours to delete."""
-    root = os.path.realpath(VIDEO_DIR) + os.sep
-    out = []
-    for f in _state_files(folder) or []:
-        try:
-            real = os.path.realpath(f)
-        except OSError:
-            continue
-        if real.startswith(root) and os.path.isfile(real) and real not in out:
-            out.append(real)
-    return out
-
-
-def delete_downloads(files, gone):
-    """Delete downloaded files that no remaining lecture uses (two lectures can share one file). When a remaining lecture's state file
-    cannot be read, nothing is deleted: it may use them. `gone` = folders of the lectures that were just deleted. Returns how many files
-    were deleted."""
-    if not files:
-        return 0
-    skip = {os.path.normcase(os.path.abspath(g)) for g in gone}
-    keep = set()
-    for root, dirs, names in os.walk(LIB_DIR):
-        if STATE_NAME in names and os.path.normcase(os.path.abspath(root)) not in skip:
-            used = _state_files(root)
-            if used is None:
-                save_error_text("delete downloads", "a lecture's .state.json could not be read: the downloaded recording of the deleted lecture is kept")
-                return 0
-            for f in used:
-                try:
-                    keep.add(os.path.normcase(os.path.realpath(f)))
-                except OSError:
-                    pass
-    n = 0
-    for f in files:
-        if os.path.normcase(f) in keep:
-            continue
-        _remove_quietly(f)
-        if not os.path.exists(f):
-            n += 1
-    return n
-
-
-GLOSSARY_HEAD = ("# מילון המונחים של הקורס: מילה או מונח בכל שורה.\n"
-                 "# התמלול משתמש בהם כדי לכתוב נכון מונחים מקצועיים, שמות ומילים באנגלית.\n"
-                 "# הכי חשובים למעלה: נכנסים רק בערך 25-30 המונחים הראשונים. שורה שמתחילה ב-# לא נקראת.\n")
-# Suggested terms PER COURSE (not per degree): course_terms.json, matched by the course's name - "סטטיקה של גוף
-# קשיח" gets the statics list. The student adds each term with one click ("+"); nothing is added by itself.
-TERMS_FILE = os.path.join(SCRIPT_DIR, "course_terms.json")
-_TERMS_DB = None
-
-
-def _course_key(text):
-    """Compare course names without case, spaces, quotes or punctuation ("מד\"ר" = "מד ר" = "מדר")."""
-    return re.sub(r"[\s\"'`\u05f3\u05f4.,:;()\[\]{}\-\u2013\u2014_/\\+&]+", "", str(text or "").lower())
-
-
-def course_terms_db():
-    global _TERMS_DB
-    if _TERMS_DB is None:
-        try:
-            with open(TERMS_FILE, encoding="utf-8") as f:
-                _TERMS_DB = [c for c in json.load(f).get("courses", []) if isinstance(c, dict)]
-        except (OSError, ValueError):
-            _TERMS_DB = []
-    return _TERMS_DB
-
-
-def suggest_terms(name):
-    """{"courses": [the lists that fit this course name], "terms": [...]} - the best match, and a second list only
-    when another part of the name fits it too ("סטטיקה וחוזק חומרים")."""
-    key = _course_key(name)
-    found = []
-    for c in course_terms_db():
-        if any(_course_key(x) and _course_key(x) in key for x in c.get("exclude", [])):
-            continue
-        hits = [k for k in map(_course_key, c.get("match", [])) if len(k) >= 3 and k in key]
-        if hits:
-            kw = max(hits, key=len)
-            found.append((len(kw), kw, c))
-    found.sort(key=lambda x: -x[0])
-    picked = []
-    for n, kw, c in found:
-        if not picked or n == found[0][0] or all(kw not in k and k not in kw for _, k, _c in picked):
-            picked.append((n, kw, c))
-        if len(picked) == 2:
-            break
-    terms, seen = [], set()
-    for _, _, c in picked:
-        for t in c.get("terms", []):
-            t = " ".join(str(t).split())[:60]
-            if t and t.lower() not in seen:
-                seen.add(t.lower())
-                terms.append(t)
-    return {"courses": [c.get("name", "") for _, _, c in picked], "terms": terms}
-
-
-def glossary_path(course):
-    return os.path.join(course_dir(course), GLOSSARY_NAME)
-
-
-def read_glossary(course):
-    try:
-        with open(glossary_path(course), encoding="utf-8", errors="replace") as f:
-            return [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
-    except OSError:
-        return []
-
-
-def glossary_text(course):
-    try:
-        with open(glossary_path(course), encoding="utf-8", errors="replace") as f:
-            return "\n".join(ln.rstrip("\n") for ln in f if not ln.lstrip().startswith("#")).strip()
-    except OSError:
-        return ""
-
-
-GLOSSARY_MAX = 300
-
-
-def write_glossary(course, text):
-    words = [" ".join(w.split()) for w in re.split(r"[\n;]+", str(text or ""))]   # (a comma stays: f(x,y) is one term)
-    seen, kept = set(), []
-    for w in words:
-        w = w[:60]
-        if w and not w.startswith("#") and w.lower() not in seen:   # (Newton / newton / NEWTON are one term)
-            seen.add(w.lower())
-            kept.append(w)
-    write_glossary.dropped = max(0, len(kept) - GLOSSARY_MAX)
-    words = kept[:GLOSSARY_MAX]
-    os.makedirs(course_dir(course), exist_ok=True)
-    tmp = glossary_path(course) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(GLOSSARY_HEAD + "\n".join(words) + ("\n" if words else ""))
-    os.replace(tmp, glossary_path(course))
-    return words
-
-
 # ----- the course's syllabus: the student uploads it, Gemini reads it once -----
 # It gives the glossary its terms (names of the lecturers too) and is added to the course's text, so that a mock
 # exam / summary follows the topics the lecturer really listed. The original file is kept next to the text.
-SYLLABUS_NAME = "סילבוס.txt"
-SYLLABUS_ORIG = "סילבוס (המקור)"
 SYLLABUS_EXTS = (".pdf", ".docx", ".txt", ".md")
 SYLLABUS_MAX = 15 << 20
 DROP_WAIT_S = 5   # how long a refused request may stop sending before its connection is closed (_refuse_body)
@@ -6263,28 +5922,6 @@ SYLLABUS_PROMPT = (
     "ספרי לימוד וחומרי קריאה, מבנה הציון ופרטי המבחן אם כתוב. רק מה שכתוב במסמך, בלי להמציא.\n"
     "terms: עד 60 מונחים שכדאי שתמלול של ההרצאות יכתוב נכון: מונחים מקצועיים (באנגלית אם כך הם נאמרים בהרצאה), "
     "שמות חוקרים ושמות הנוסחאות או החוקים, ושמות המרצה והמתרגלים. הכי חשובים קודם. כל מונח קצר, עד 5 מילים.")
-
-
-def syllabus_path(course):
-    return os.path.join(course_dir(course), SYLLABUS_NAME)
-
-
-def read_syllabus(course):
-    try:
-        with open(syllabus_path(course), encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
-
-
-def syllabus_info(course):
-    text = read_syllabus(course)
-    orig = ""
-    try:
-        orig = next((n for n in os.listdir(course_dir(course)) if n.startswith(SYLLABUS_ORIG)), "")
-    except OSError:
-        pass
-    return {"has": bool(text), "chars": len(text), "file": orig}
 
 
 def _docx_text(data):
@@ -6369,17 +6006,6 @@ def import_syllabus(course, filename, data):
     return {"ok": True, "terms": new, "chars": len(summary)}
 
 
-def delete_syllabus(course):
-    cd = course_dir(course)
-    try:
-        for n in os.listdir(cd):
-            if n == SYLLABUS_NAME or n.startswith(SYLLABUS_ORIG):
-                _remove_quietly(os.path.join(cd, n))
-    except OSError:
-        pass
-    return {"ok": True}
-
-
 CREATED_COURSE = {"existed": False}   # (what the last create_course found: the page says "already there")
 
 
@@ -6400,283 +6026,6 @@ def create_course(name, terms=None):
         write_glossary(name, "\n".join(terms))
     write_course_ai_files(name)
     return name
-
-
-# ---------- connecting the student's AI app to Hevanti ----------
-# Hevanti has no AI of its own. The student's own AI app on this computer gets a small "connector"
-# (an MCP server: hevanti_mcp.py) that lets it read what is happening in the lecture right now - the last
-# minutes, the slide on the screen, the whole transcript - so a question can be asked straight in the AI's
-# own window. One button per app, the same for all three:
-#   Claude  - Claude for desktop reads its MCP servers from claude_desktop_config.json
-#   ChatGPT - ChatGPT for Windows (Codex) reads them from ~/.codex/config.toml
-#   Gemini  - the Gemini app for Windows cannot use local files or connectors yet (Sept 2026)
-SUMMARY_NAME = "סיכום.txt"
-MCP_SCRIPT = os.path.join(SCRIPT_DIR, "hevanti_mcp.py")
-MCP_NAME = "hevanti"
-AI_APPS = ("claude", "chatgpt", "gemini")
-
-
-def _mcp_entry():
-    return {"command": sys.executable, "args": [MCP_SCRIPT, "--lib", LIB_DIR],
-            "env": {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}}
-
-
-def claude_config_paths():
-    """Claude for desktop's config: the usual installer, and the Microsoft Store (MSIX) copy."""
-    import glob
-    out = []
-    appdata = os.environ.get("APPDATA")
-    if appdata:
-        out.append(os.path.join(appdata, "Claude", "claude_desktop_config.json"))
-    local = os.environ.get("LOCALAPPDATA")
-    if local:
-        # the folder, not the file: a Store copy that has not written its config yet was not found, so it could not be connected (7.12.2026)
-        out += [os.path.join(d, "claude_desktop_config.json")
-                for d in glob.glob(os.path.join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude")) if os.path.isdir(d)]
-    return out
-
-
-def gemini_config_path():
-    """Gemini CLI's user settings (~/.gemini/settings.json). Gemini CLI stopped serving
-    personal Google accounts on 18.6.2026; it is still written for school/work accounts that use it."""
-    home = os.environ.get("BZM_GEMINI_DIR") or os.path.join(os.path.expanduser("~"), ".gemini")
-    return os.path.join(home, "settings.json")
-
-
-def antigravity_config_path():
-    """Antigravity CLI (agy) - Google's terminal Gemini since June 2026 - reads its MCP servers from
-    ~/.gemini/config/mcp_config.json ({"mcpServers": {...}}, the same shape as Claude's)."""
-    home = os.environ.get("BZM_GEMINI_DIR") or os.path.join(os.path.expanduser("~"), ".gemini")
-    return os.path.join(home, "config", "mcp_config.json")
-
-
-def gemini_cli_found():
-    import shutil
-    return bool(shutil.which("agy") or shutil.which("gemini")) or os.path.isdir(os.path.dirname(gemini_config_path()))
-
-
-def gemini_connected():
-    for p in (antigravity_config_path(), gemini_config_path()):
-        d = _read_json(p) or {}
-        if isinstance(d.get("mcpServers"), dict) and MCP_NAME in d["mcpServers"]:
-            return True
-    return False
-
-
-def _json_servers_set(p, entry, on, name):
-    d = _read_json(p)
-    if d is None:
-        return {"ok": False, "error": f"קובץ ההגדרות של {name} לא תקין, אז לא שיניתי אותו: {p}"}
-    servers = d.get("mcpServers") if isinstance(d.get("mcpServers"), dict) else {}
-    if on:
-        servers[MCP_NAME] = entry
-    elif MCP_NAME in servers:
-        del servers[MCP_NAME]
-    else:
-        return {"ok": True}
-    d["mcpServers"] = servers
-    try:
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        if os.path.exists(p):
-            _backup_once(p)
-        _write_text(p, json.dumps(d, ensure_ascii=False, indent=2) + "\n")
-    except OSError:
-        save_error("gemini config")
-        return {"ok": False, "error": f"לא הצלחתי לכתוב את ההגדרות של {name}."}
-    return {"ok": True}
-
-
-def gemini_set(on):
-    """Antigravity CLI (agy) first, and Gemini CLI too (school/work accounts); other settings are kept."""
-    a = _json_servers_set(antigravity_config_path(), _mcp_entry(), on, "Antigravity CLI")
-    g = {"ok": True}
-    if on or os.path.exists(gemini_config_path()):
-        g = _json_servers_set(gemini_config_path(), dict(_mcp_entry(), timeout=60000), on, "Gemini CLI")
-    return a if not a.get("ok") else g if not g.get("ok") else {"ok": True}
-
-
-def codex_config_path():
-    home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
-    return os.path.join(home, "config.toml")
-
-
-def _backup_once(path):
-    import shutil
-    bak = path + ".before-hevanti"
-    if os.path.isfile(path) and not os.path.exists(bak):
-        try:
-            shutil.copy2(path, bak)
-        except OSError:
-            pass
-
-
-def _read_json(path):
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            d = json.load(f)
-        return d if isinstance(d, dict) else None
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError):
-        return None  # there but not readable as JSON - don't touch it
-
-
-def _write_text(path, text):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp-hevanti"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
-
-
-def claude_connected():
-    for p in claude_config_paths():
-        d = _read_json(p)
-        if d and isinstance(d.get("mcpServers"), dict) and MCP_NAME in d["mcpServers"]:
-            return True
-    return False
-
-
-def claude_installed():
-    return any(os.path.isdir(os.path.dirname(p)) for p in claude_config_paths())
-
-
-def claude_set(on):
-    paths = [p for p in claude_config_paths() if os.path.isdir(os.path.dirname(p))]
-    if on and not paths:
-        return {"ok": False, "error": "לא מצאתי את Claude למחשב. התקינו אותו מ-claude.ai/download, היכנסו לחשבון, "
-                                      "ואז לחצו שוב על \"חיבור\"."}
-    for p in paths:
-        d = _read_json(p)
-        if d is None:
-            return {"ok": False, "error": f"קובץ ההגדרות של Claude לא תקין, אז לא שיניתי אותו: {p}"}
-        servers = d.get("mcpServers") if isinstance(d.get("mcpServers"), dict) else {}
-        if on:
-            servers[MCP_NAME] = _mcp_entry()
-        elif MCP_NAME in servers:
-            del servers[MCP_NAME]
-        else:
-            continue
-        d["mcpServers"] = servers
-        _backup_once(p)
-        try:
-            _write_text(p, json.dumps(d, ensure_ascii=False, indent=2) + "\n")
-        except OSError:
-            save_error("claude config")
-            return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של Claude. סגרו את Claude ונסו שוב."}
-    return {"ok": True}
-
-
-_TOML_HEAD = re.compile(r"^\s*\[mcp_servers\.(?:hevanti|\"hevanti\")\]\s*$")
-
-
-def _toml_without_hevanti(text):
-    """config.toml without our [mcp_servers.hevanti] table (and its sub-tables)."""
-    out, skip = [], False
-    for line in text.splitlines():
-        s = line.strip()
-        if s.startswith("["):
-            skip = bool(_TOML_HEAD.match(line)) or s.startswith("[mcp_servers.hevanti.")
-        if not skip:
-            out.append(line)
-    return "\n".join(out).rstrip("\n")
-
-
-def _toml_str(s):
-    s = str(s)
-    if "'" not in s and "\n" not in s:
-        return "'" + s + "'"  # a literal string: Windows backslashes stay as they are
-    return json.dumps(s, ensure_ascii=False)
-
-
-def chatgpt_connected():
-    try:
-        with open(codex_config_path(), encoding="utf-8-sig") as f:
-            return any(_TOML_HEAD.match(line) for line in f)
-    except OSError:
-        return False
-
-
-def chatgpt_set(on):
-    path = codex_config_path()
-    try:
-        with open(path, encoding="utf-8-sig") as f:
-            text = f.read()
-    except FileNotFoundError:
-        text = ""
-    except OSError:
-        return {"ok": False, "error": "לא הצלחתי לקרוא את ההגדרות של ChatGPT (Codex)."}
-    base = _toml_without_hevanti(text)
-    if on:
-        e = _mcp_entry()
-        block = ["[mcp_servers.hevanti]", f"command = {_toml_str(e['command'])}",
-                 "args = [" + ", ".join(_toml_str(a) for a in e["args"]) + "]",
-                 "env = { " + ", ".join(f"{k} = {_toml_str(v)}" for k, v in e["env"].items()) + " }"]
-        new = (base + "\n\n" if base else "") + "\n".join(block) + "\n"
-    else:
-        if base == text.rstrip("\n"):
-            return {"ok": True}
-        new = base + "\n" if base else ""
-    _backup_once(path)
-    try:
-        _write_text(path, new)
-    except OSError:
-        save_error("codex config")
-        return {"ok": False, "error": "לא הצלחתי לכתוב את ההגדרות של ChatGPT. סגרו את ChatGPT ונסו שוב."}
-    return {"ok": True}
-
-
-def connect_status():
-    return {"claude": claude_connected(), "chatgpt": chatgpt_connected(), "gemini": gemini_connected(),
-            "claude_found": claude_installed(), "gemini_found": gemini_cli_found()}
-
-
-CONNECT_NEXT = {
-    "claude": "מחובר. עכשיו סגרו את Claude למחשב לגמרי (גם מהאייקון ליד השעון) ופתחו אותו שוב. "
-              "מהפעם הבאה אפשר פשוט לשאול אותו \"מה המרצה אמר עכשיו?\" או \"מה כתוב בשקף?\".",
-    "chatgpt": "מחובר. עכשיו סגרו את ChatGPT למחשב ופתחו אותו שוב, עברו למצב Codex, ושאלו שם "
-               "\"מה המרצה אמר עכשיו?\". (צריך את ChatGPT ל-Windows מ-chatgpt.com/download.)",
-    "gemini": "מחובר ל-Antigravity CLI (Gemini בחלון פקודות, agy). בדף של כל קורס יש \"פתיחת Gemini בקורס\": "
-              "חלון פקודות נפתח כבר בתוך הקורס. בפעם הראשונה הוא שואל אם לאשר את הכלים של הבנתי - אשרו תמיד. "
-              "אין עדיין Antigravity CLI? פעם אחת ב-PowerShell: irm https://antigravity.google/cli/install.ps1 | iex . "
-}
-
-
-def connect_app(app, on=True):
-    app = str(app or "")
-    if app not in AI_APPS:
-        return {"ok": False, "error": "לא מוכר."}
-    out = {"claude": claude_set, "chatgpt": chatgpt_set, "gemini": gemini_set}[app](on)
-    out["status"] = connect_status()
-    if out.get("ok"):
-        out["next"] = CONNECT_NEXT[app] if on else "החיבור הוסר. כדי שזה ייכנס לתוקף: סגרו ופתחו שוב את " + \
-            {"claude": "Claude", "chatgpt": "ChatGPT", "gemini": "Gemini (agy)"}[app] + "."
-    return out
-
-
-def refresh_connections():
-    """The Hevanti folder moved (or Python changed) since connecting: point the connections at the new place."""
-    want = _mcp_entry()
-    try:
-        for p in claude_config_paths():
-            d = _read_json(p)
-            cur = d.get("mcpServers", {}).get(MCP_NAME) if d else None
-            if isinstance(cur, dict) and (cur.get("command"), cur.get("args")) != (want["command"], want["args"]):
-                claude_set(True)
-                break
-        if chatgpt_connected():
-            with open(codex_config_path(), encoding="utf-8-sig") as f:
-                text = f.read()
-            if _toml_str(MCP_SCRIPT) not in text or _toml_str(want["command"]) not in text or _toml_str(LIB_DIR) not in text:
-                chatgpt_set(True)
-        for gp in (antigravity_config_path(), gemini_config_path()):
-            g = (_read_json(gp) or {}).get("mcpServers") or {}
-            cur = g.get(MCP_NAME) if isinstance(g, dict) else None
-            if isinstance(cur, dict) and (cur.get("command"), cur.get("args")) != (want["command"], want["args"]):
-                gemini_set(True)
-                break
-    except Exception:
-        save_error("refresh connections")
 
 
 # ---------- the AI of each course: Claude, ChatGPT and Gemini, each in a project of its own for the course ----------
@@ -8854,6 +8203,9 @@ def check_update():
     return APP.update
 
 
+SUMMARY_NAME = "סיכום.txt"
+
+
 def lecture_summary(f):
     ld = lecture_from_rel(f)
     try:
@@ -9096,11 +8448,6 @@ def migrate_old_layout():
             pass
     _remove_quietly(os.path.join(HERE, "now_watching.txt"))
     return moved
-
-
-def save_error_text(context, text):
-    """Like save_error, for a problem that is not a Python exception (e.g. what a helper program said)."""
-    append_error_log(f"\n--- {datetime.datetime.now()} (גרסה {VERSION}) {context} ---\n{str(text)[-4000:]}\n")
 
 
 def _ram_gb():
@@ -9602,14 +8949,6 @@ def site_download(url):
         save_error("merge")
         log("לא הצלחתי לחבר את הקול והתמונה. בנגן יהיה הקול, והשקפים יופיעו כתמונות.")
         return Media(audio, video=video, title=title)
-
-
-def _remove_quietly(*paths):
-    for p in paths:
-        try:
-            os.remove(p)
-        except OSError:
-            pass
 
 
 def problem(text):
