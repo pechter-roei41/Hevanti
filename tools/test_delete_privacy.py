@@ -357,9 +357,14 @@ check("rename a course: sound kept from its lecture belongs to the lecture at th
       and [(j["transcript"], j["course"]) for _d, j, _w in jobs] == [(L.lecture_txt(now_in), "פיזיקה"), (L.lecture_txt(kept["Physics 2"]), "Physics 2")], (r, jobs))
 real_tr, L.transcribe = L.transcribe, lambda *a, **k: "סוף ההרצאה"
 try:
-    done = [L.catchup_one(*j, model=object()) for j in jobs]
+    the_app, rev = L.APP, L.APP.lib_rev
+    done = [L.catchup_one(*jobs[0], model=object())]
+    rev = L.APP.lib_rev - rev
+    del L.APP   # (the second one with no App)
+    done.append(L.catchup_one(*jobs[1], model=object()))
 finally:
-    L.transcribe = real_tr
+    L.transcribe, L.APP = real_tr, the_app
+check("...and the page is told that the library changed (31.12.2026: also when there is no page to tell, it is transcribed)", rev == 1 and len(done) == 2, (rev, done))
 check("...and it is transcribed into it, not deleted", done == ["done", "done"] and "סוף ההרצאה" in read(L.lecture_txt(now_in))
       and "סוף ההרצאה" in read(L.lecture_txt(kept["Physics 2"])) and L.kept_jobs() == [], (done, read(L.lecture_txt(now_in))))
 del bin_[:]

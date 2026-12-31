@@ -933,6 +933,32 @@ check("...of the App that is there now, and a line of === is not a message", _ne
 check("...and before there is an App a message only goes to the black window", L.visual_rtl("לפני שהדף קיים") in _black or "לפני שהדף קיים" in _black, _black[-200:])
 check("the log says the version and the place, with no query string of a link", f"(גרסה {L.VERSION}) בדיקת היומן ---" in _logged and f"(גרסה {L.VERSION}) בדיקת היומן בקצרה ---" in _logged
       and "Traceback" in _logged and "ValueError (<module>:" in _logged and "SECRET" not in _logged, _logged)
+# is there an App, and what is running in it (31.12.2026): asked by code that also runs before the App is made, or with none (a download from the installer)
+_app, _out, _lines = L.APP, sys.stdout, io.StringIO()
+_job = lambda **k: type("Session", (), k)()
+_had = _app.session, _app.progress
+try:
+    sys.stdout = _lines
+    _app.session = _job(done=False)
+    _runs = [L.session_running()]
+    _app.session = _job(done=True)
+    _runs.append(L.session_running())
+    _app.session = None
+    _runs.append(L.session_running())
+    L._progress_line("מוריד 5%")
+    _line = _app.progress
+    del L.APP
+    _runs.append(L.session_running())
+    L._progress_line("מוריד 6%")
+    L.APP = None
+    _runs.append(L.session_running())
+finally:
+    L.APP, sys.stdout = _app, _out
+    _app.session = _had[0]
+    _app.set_progress(_had[1])
+check("a lecture is running only while its session is, and never when there is no App", _runs == [True, False, False, False, False], _runs)
+check("a download's line reaches the page, and before there is an App only the black window", _line == "מוריד 5%" and _app.progress != "מוריד 6%" and all(x in _lines.getvalue() or L.visual_rtl(x) in _lines.getvalue()
+      for x in ("מוריד 5%", "מוריד 6%")), (_line, _lines.getvalue()[-200:]))
 _prog = os.path.dirname(os.path.abspath(L.__file__))
 check("the program's folders are worked out from where its files are", (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE) == (_prog, os.path.dirname(_prog), os.path.dirname(os.path.dirname(_prog)))
       and L.STUCK_LOG == os.path.join(L.SYSTEM_DIR, "loading_stuck.txt"), (L.SCRIPT_DIR, L.SYSTEM_DIR, L.HERE, L.STUCK_LOG))
