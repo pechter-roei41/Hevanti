@@ -150,10 +150,10 @@ def all_text():
 before = all_text()
 L.refresh_connections()
 check("a start with nothing connected: no app's settings are touched", all_text() == before)
-for app in FILES:
-    check(f"{app}: connected again", L.connect_app(app, True)["ok"])
-state = L.connect_status()
-check("the settings page is told that the three are connected", [state[a] for a in L.AI_APPS] == [True] * 3 and state["claude_found"] and state["gemini_found"], state)
+for i, app in enumerate(L.AI_APPS):
+    r = L.connect_app(app, True)
+    check(f"{app}: connected again, and the settings page is told exactly which are connected", r["ok"] and [r["status"][a] for a in L.AI_APPS] == [k <= i for k in range(3)], r)
+check("...and that Claude and Gemini are on this computer", r["status"]["claude_found"] and r["status"]["gemini_found"], r)
 before, writes = all_text(), []
 os.replace = lambda a, b: (writes.append(b), real_replace(a, b))[1]
 try:
