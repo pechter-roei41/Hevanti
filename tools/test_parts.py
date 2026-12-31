@@ -106,6 +106,8 @@ def rules(trees):
                     for m in imported(ast.Module([x], [])):
                         if m not in sys.stdlib_module_names and m not in trees:
                             wrong.append(f"{n} needs the package {m} to be imported at all: removing Hevanti has to work without packages (try:)")
+            if any(isinstance(x, ast.Name) and x.id == "APP" or isinstance(x, ast.Constant) and x.value == "APP" for x in ast.walk(tree)):
+                wrong.append(f"{n} uses APP, which is in live_transcribe only ('\"APP\" in globals()' would be False for ever, with no error): use current_app()")
         for x in tree.body:
             for name in [x.name] if isinstance(x, (ast.FunctionDef, ast.ClassDef)) else [t.id for t in getattr(x, "targets", []) if isinstance(t, ast.Name)]:
                 if name in where:   # (twice in one file too: the later one wins for all the code, so moving one of them changes what the code does)
@@ -121,8 +123,8 @@ def rules(trees):
 
 
 check("the parts keep the rules (docs/internals.md)", not rules(trees), rules(trees))
-bad = rules({"live_transcribe": ast.parse("from hevanti_x import A, log\ndef log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\nA = 1\nA = 2\ndef log():\n    global A\n    import live_transcribe\n")})
-check("...and a part that breaks them is found", len(bad) == 5, bad)
+bad = rules({"live_transcribe": ast.parse("from hevanti_x import A, log\ndef log(): pass"), "hevanti_x": ast.parse("import os\nimport numpy\nA = 1\nA = 2\ndef log():\n    global A\n    import live_transcribe\n    if 'APP' in globals(): pass\n")})
+check("...and a part that breaks them is found", len(bad) == 6, bad)
 
 # ------------------------------------------------------------------------------- 3. every file is in what students download
 out_zip = os.path.join(TMP, "Hevanti.zip")

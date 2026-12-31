@@ -13,18 +13,28 @@ import threading
 import traceback
 
 # What live_transcribe.py gives the parts, which may not import it: the version (for the log and the transcripts), the page that messages and the
-# progress line go to, the language of the lecture, and the copy of now_watching.txt in the course's folder.
+# progress line go to, the App, the language of the lecture, and the copy of now_watching.txt in the course's folder.
 # They are functions, so what is used is the App, the version and the language of that moment. (NameError: there is no App yet.)
-_MAIN = {"version": lambda: "?", "note": lambda text: None, "progress": lambda text: None, "language": lambda: "he", "course_now": lambda text: None}
+_MAIN = {"version": lambda: "?", "note": lambda text: None, "progress": lambda text: None, "app": lambda: None, "language": lambda: "he",
+         "course_now": lambda text: None}
 
 
-def connect(version, note, progress, language, course_now):
-    _MAIN.update(version=version, note=note, progress=progress, language=language, course_now=course_now)
+def connect(version, note, progress, app, language, course_now):
+    _MAIN.update(version=version, note=note, progress=progress, app=app, language=language, course_now=course_now)
 
 
 def program_version():
     """VERSION of live_transcribe.py (it is there because the release is built from it)."""
     return _MAIN["version"]()
+
+
+def current_app():
+    """APP of live_transcribe.py: what runs now (the session, the recording, the live lecture) and what the page is told. None before it is made.
+    Asked for each time it is used, never kept in a name at the top of a part: the part is imported before there is an App."""
+    try:
+        return _MAIN["app"]()
+    except NameError:
+        return None
 
 
 def lecture_language():

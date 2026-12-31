@@ -76,16 +76,15 @@ except Exception:  # lets "uninstall" run even if the install never finished
     np = None
 
 from hevanti_base import (
-    append_error_log, BATCH, CACHE_DIR, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, DATA_DIR, _data_dir, _documents, draft_clear, DRAFT_EVERY_S,
-    DRAFT_MAX_LOAD, DRAFT_MAX_SHARE, DRAFT_MIN_S, DRAFTS, ERROR_LOG, ERROR_LOG_MAX, FAST_MAX_SWITCHES, FAST_OFF_LAG_S, FAST_ON_LAG_S,
-    GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS, LAG_SHOW_MARGIN_S,
-    LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, LOCAL_DIR, log, MARK_HOLD_S,
-    MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_LOCAL_DIR, OLD_MODEL_DIR, OUT_DIR, PLACE_SAVE_S,
-    PLAYER_SILENT_S, QUIET_RMS, QUIET_WARN_S, RTL_CONSOLE, _RUN_LOG, _run_log, RUN_LOG_MAX, RUN_LOG_ON, save_error,
-    save_error_text, SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC,
-    SCREEN_SMALL_GAP_S, SCRIPT_DIR, scrub_log, scrub_user, SETTINGS_FILE, show, show_draft, show_lines, show_status, SILENCE_RMS,
-    SILENCED_WARN_S, SLIDES_NAME, SNAP_GAP_S, STATE_NAME, STUCK_LOG, SYSTEM_DIR, TARGET_SR, VIDEO_DIR, visual_rtl, wait_enter, wait_key,
-    WHISPER_WINDOW_S, YT_SETTLE_S)
+    append_error_log, BATCH, CACHE_DIR, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, current_app, DATA_DIR, _data_dir, _documents, draft_clear,
+    DRAFT_EVERY_S, DRAFT_MAX_LOAD, DRAFT_MAX_SHARE, DRAFT_MIN_S, DRAFTS, ERROR_LOG, ERROR_LOG_MAX, FAST_MAX_SWITCHES, FAST_OFF_LAG_S,
+    FAST_ON_LAG_S, GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS,
+    LAG_SHOW_MARGIN_S, LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, _lib_dir, LIB_DIR, LIB_NAME, LOCAL_DIR,
+    log, MARK_HOLD_S, MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_LOCAL_DIR, OLD_MODEL_DIR, OUT_DIR,
+    PLACE_SAVE_S, PLAYER_SILENT_S, QUIET_RMS, QUIET_WARN_S, RTL_CONSOLE, _run_log, _RUN_LOG, RUN_LOG_MAX, RUN_LOG_ON, save_error, save_error_text,
+    SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC, SCREEN_SMALL_GAP_S,
+    SCRIPT_DIR, scrub_log, scrub_user, SETTINGS_FILE, show, show_draft, show_lines, show_status, SILENCE_RMS, SILENCED_WARN_S, SLIDES_NAME,
+    SNAP_GAP_S, STATE_NAME, STUCK_LOG, SYSTEM_DIR, TARGET_SR, VIDEO_DIR, visual_rtl, wait_enter, wait_key, WHISPER_WINDOW_S, YT_SETTLE_S)
 from hevanti_capture import _dx_release, _DxOutput, DX_RETRY_S, DxBusy, DxShot, SMOOTH_CAPTURE, SmoothGrab
 from hevanti_connect import (
     _mcp_entry, _read_json, _toml_str, _write_text, AI_APPS, antigravity_config_path, chatgpt_connected, chatgpt_set, claude_connected, claude_set,
@@ -110,8 +109,8 @@ from hevanti_youtube import (
 VERSION = "2.34"
 VERSION_DATE = "18.12.2026"
 PRODUCT = "הבנתי"
-connect(version=lambda: VERSION, note=lambda text: APP.add_note(text), progress=lambda text: APP.set_progress(text), language=lambda: LANG,
-        course_now=lambda text: course_now_write(text))
+connect(version=lambda: VERSION, note=lambda text: APP.add_note(text), progress=lambda text: APP.set_progress(text), app=lambda: APP,
+        language=lambda: LANG, course_now=lambda text: course_now_write(text))
 
 # ---------- the lecture's language and its words ----------
 # Language: "he" or "en" - chosen on the page for each lecture
@@ -448,11 +447,9 @@ def _http(url, headers=None, timeout=30):
 def _progress_line(text, end=False):
     """A progress line (model download...) - in the black window and on the page."""
     import shutil
-    if text:
-        try:
-            APP.set_progress(text)
-        except NameError:
-            pass
+    app = current_app()
+    if text and app is not None:
+        app.set_progress(text)
     width = max(40, shutil.get_terminal_size((100, 30)).columns - 1)
     line = visual_rtl(text).rjust(width) if RTL_CONSOLE else text.ljust(width)
     sys.stdout.write("\r" + line[:width] + ("\n" if end else ""))
@@ -2394,8 +2391,7 @@ class OcrWorker(threading.Thread):
         return clean_ocr(r.stdout.decode("utf-8", "replace")) if r.returncode == 0 else None
 
     def busy(self):
-        s = APP.session if "APP" in globals() else None
-        return s is not None and not s.done
+        return session_running()
 
     def run(self):
         if not self.setup():
@@ -4756,7 +4752,7 @@ def kick_catchup():
 
 def session_running():
     """A lecture, a video or a recording is running: kept sound waits (it would make that one late)."""
-    s = getattr(APP, "session", None) if "APP" in globals() and APP is not None else None
+    s = getattr(current_app(), "session", None)
     return s is not None and not s.done
 
 
@@ -4883,9 +4879,10 @@ def catchup_one(d, job, wavs, model=None, last=False):
     _remove_quietly(wav)
     if len(wavs) == 1:
         shutil.rmtree(d, ignore_errors=True)
-    if "APP" in globals() and APP is not None:
-        with APP.lock:
-            APP.lib_rev += 1
+    app = current_app()
+    if app is not None:
+        with app.lock:
+            app.lib_rev += 1
     log(f"התמלול הושלם: {secs:.0f} שניות מ-{_clock(t0)} נוספו להרצאה." if ok else
         f"לא הצלחתי לתמלל {secs:.0f} שניות מ-{_clock(t0)} שנשמרו - דילגתי עליהן.")
     return "done" if ok else "failed"

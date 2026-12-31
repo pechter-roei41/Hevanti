@@ -937,18 +937,27 @@ check("the log says the version and the place, with no query string of a link", 
 _app, _out, _lines = L.APP, sys.stdout, io.StringIO()
 _job = lambda **k: type("Session", (), k)()
 _had = _app.session, _app.progress
+_ocr = []   # (the text of old slides is read only while nothing runs)
+import hevanti_base  # noqa: E402
+_seen, _other = [hevanti_base.current_app() is _app], object()
 try:
     sys.stdout = _lines
     _app.session = _job(done=False)
     _runs = [L.session_running()]
+    _ocr.append(L.OcrWorker.busy(None))
     _app.session = _job(done=True)
     _runs.append(L.session_running())
+    _ocr.append(L.OcrWorker.busy(None))
     _app.session = None
     _runs.append(L.session_running())
     L._progress_line("מוריד 5%")
     _line = _app.progress
+    L.APP = _other
+    _seen.append(hevanti_base.current_app() is _other)
     del L.APP
+    _seen.append(hevanti_base.current_app() is None)
     _runs.append(L.session_running())
+    _ocr.append(L.OcrWorker.busy(None))
     L._progress_line("מוריד 6%")
     L.APP = None
     _runs.append(L.session_running())
@@ -956,7 +965,9 @@ finally:
     L.APP, sys.stdout = _app, _out
     _app.session = _had[0]
     _app.set_progress(_had[1])
+check("a part reaches the App of this moment, and None while there is none", _seen == [True, True, True], _seen)
 check("a lecture is running only while its session is, and never when there is no App", _runs == [True, False, False, False, False], _runs)
+check("...the text of old slides waits for the lecture to end, and only for that", _ocr == [True, False, False], _ocr)
 check("a download's line reaches the page, and before there is an App only the black window", _line == "מוריד 5%" and _app.progress != "מוריד 6%" and all(x in _lines.getvalue() or L.visual_rtl(x) in _lines.getvalue()
       for x in ("מוריד 5%", "מוריד 6%")), (_line, _lines.getvalue()[-200:]))
 _prog = os.path.dirname(os.path.abspath(L.__file__))
