@@ -12,14 +12,19 @@ import sys
 import threading
 import traceback
 
-# What live_transcribe.py gives the parts, which may not import it: the version for the log, the page that messages and the progress line go to, the
-# language of the lecture, and the copy of now_watching.txt in the course's folder.
+# What live_transcribe.py gives the parts, which may not import it: the version (for the log and the transcripts), the page that messages and the
+# progress line go to, the language of the lecture, and the copy of now_watching.txt in the course's folder.
 # They are functions, so what is used is the App, the version and the language of that moment. (NameError: there is no App yet.)
 _MAIN = {"version": lambda: "?", "note": lambda text: None, "progress": lambda text: None, "language": lambda: "he", "course_now": lambda text: None}
 
 
 def connect(version, note, progress, language, course_now):
     _MAIN.update(version=version, note=note, progress=progress, language=language, course_now=course_now)
+
+
+def program_version():
+    """VERSION of live_transcribe.py (it is there because the release is built from it)."""
+    return _MAIN["version"]()
 
 
 def lecture_language():
