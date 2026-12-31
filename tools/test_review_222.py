@@ -27,6 +27,8 @@ os.makedirs(os.environ["BZM_DATA_DIR"])
 os.makedirs(os.environ["LOCALAPPDATA"])
 sys.path.insert(0, os.path.join(HERE, "System", "Program"))
 import live_transcribe as L  # noqa: E402
+import _parts  # noqa: E402
+_parts.whole(L)
 
 fails = []
 
