@@ -201,7 +201,7 @@ if sys.platform != "win32":
     check("not Windows: off, mss only", g.off and g.grab({"left": 0, "top": 0, "width": 4, "height": 4}) is not None and g.used == "mss")
 
 # 8. ScreenWatcher takes its pictures through it (both places), and lets go at the end
-body = src[src.index("class ScreenWatcher"):src.index("# ---------- now_watching.txt")]
+body = src[src.index("class ScreenWatcher"):src.index("# ---------- a YouTube video, watched")]
 check("ScreenWatcher takes every picture through SmoothGrab (none straight from mss)",
       "grab = SmoothGrab(sct)" in body and body.count("grab.grab(") == 2 and "sct.grab(" not in body, body.count("grab.grab("))
 check("...and closes it when the lecture ends", "grab.close()" in body)
