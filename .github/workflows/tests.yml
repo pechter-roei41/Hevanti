@@ -131,6 +131,9 @@ jobs:
       - name: What is happening right now, for the AI (now_watching.txt) - what it says during a live lecture, written whole, how often, and that it says when the lecture ended
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_now.py
+      - name: A YouTube video, piece by piece - which video a link means, the player's reports, what the AI is told, and the lecture's files read and put in order (no YouTube)
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_youtube.py
       - name: The AI of each course
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_course_ai.py

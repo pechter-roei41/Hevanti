@@ -1,4 +1,4 @@
-"""Where Hevanti photographs the YouTube player (System/Program/live_transcribe.py: screen_rect and friends).
+"""Where Hevanti photographs the YouTube player (System/Program/hevanti_youtube.py: screen_rect and friends).
 The bug of 14.10.2026: on a computer whose monitors have different scaling, window.screenX is in a mixed scale,
 so the picture was taken beside the player - half the player, half Hevanti's own transcript - and every new line
 of the transcript looked like a new slide. Any OS:  python3 tools/test_youtube_rect.py"""
