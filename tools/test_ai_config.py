@@ -7,6 +7,7 @@ only when it changed, and nothing when it is off.
 """
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -119,6 +120,66 @@ L.gemini_set(False)
 check("Gemini: both files lose only our entry", not L.gemini_connected() and json.loads(read(L.gemini_config_path())).get("theme") == "dark")
 
 check("connect_app: an app that is not known is refused", L.connect_app("copilot", True).get("ok") is False)
+
+# ---------------------------------------------------------------------------------------------------------------- the settings file is held by its app
+FILES = {"claude": cfg, "chatgpt": toml_path, "gemini": L.antigravity_config_path()}
+for p in (cfg, store):
+    write(p, json.dumps(orig, ensure_ascii=False))
+logged, real_error, real_replace = [], L.save_error, os.replace
+
+
+def held(a, b):
+    raise PermissionError("held")
+
+
+L.save_error, os.replace = lambda what: logged.append(what), held
+try:
+    for app, path in FILES.items():
+        before = read(path)
+        r = L.connect_app(app, True)
+        check(f"{app}: its settings file is held: the student is told, and the file is as it was", not r["ok"] and "לא הצלחתי לכתוב" in r["error"] and "next" not in r and read(path) == before, r)
+finally:
+    L.save_error, os.replace = real_error, real_replace
+check("...and each is in the error log (Gemini has two files)", logged == ["claude config", "codex config", "gemini config", "gemini config"], logged)
+
+# ---------------------------------------------------------------------------------------------------------------- Hevanti's folder moved (at every start)
+def all_text():
+    return {p: read(p) for p in list(FILES.values()) + [store, L.gemini_config_path()]}
+
+
+before = all_text()
+L.refresh_connections()
+check("a start with nothing connected: no app's settings are touched", all_text() == before)
+for app in FILES:
+    check(f"{app}: connected again", L.connect_app(app, True)["ok"])
+state = L.connect_status()
+check("the settings page is told that the three are connected", [state[a] for a in L.AI_APPS] == [True] * 3 and state["claude_found"] and state["gemini_found"], state)
+before, writes = all_text(), []
+os.replace = lambda a, b: (writes.append(b), real_replace(a, b))[1]
+try:
+    L.refresh_connections()
+finally:
+    os.replace = real_replace
+check("a start from the same place: nothing is written", not writes and all_text() == before, writes)
+for name, value in (("LIB_DIR", os.path.join(TMP, "ספרייה אחרת")), ("MCP_SCRIPT", os.path.join(TMP, "new place", "hevanti_mcp.py"))):
+    was = getattr(L, name)
+    setattr(L, name, value)
+    try:
+        L.refresh_connections()
+        now = all_text()
+        check(f"{name} is somewhere else: the three connections point there", all((value in t or json.dumps(value, ensure_ascii=False)[1:-1] in t) and str(was) not in t
+              and json.dumps(was, ensure_ascii=False)[1:-1] not in t for t in now.values()), [p for p, t in now.items() if value not in t])
+        check("...and the rest of their settings is as it was", json.loads(now[cfg])["globalShortcut"] == "Ctrl+Space" and "[profiles.p]" in now[toml_path] and json.loads(now[L.gemini_config_path()])["theme"] == "dark")
+    finally:
+        setattr(L, name, was)
+    L.refresh_connections()
+check("...and back again", all_text() == before)
+
+# ---------------------------------------------------------------------------------------------------------------- the installer's uninstaller, quietly
+p = subprocess.run([sys.executable, L.__file__, "--disconnect-ai"], capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+state = L.connect_status()
+check("Hevanti is removed: it is taken out of the three apps, and what is theirs stays", p.returncode == 0 and [state[a] for a in L.AI_APPS] == [False] * 3
+      and json.loads(read(cfg))["mcpServers"] == orig["mcpServers"] and "[mcp_servers.other]" in read(toml_path), (p.returncode, state, p.stderr[-300:]))
 check("no half-written file is left anywhere", not leftovers(TMP), leftovers(TMP))
 
 # ---------------------------------------------------------------------------------------------------------------- the cloud copy
