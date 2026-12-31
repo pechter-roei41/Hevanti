@@ -79,6 +79,16 @@ def lecture_txt(d):
     return os.path.join(d, os.path.basename(d) + ".txt")
 
 
+# (the lines of a transcript: a recording's and a video's, "[00:01:16] ...", and a picture's; hevanti_mcp.py has its own copy of the two patterns)
+REC_LINE = re.compile(r"\[(\d+):(\d\d):(\d\d)\] (.*)$")
+SHOT_RE = re.compile(r"\[צילום מסך: (.+)\]$")
+
+
+def hms(t):
+    t = max(0, int(t))
+    return f"{t // 3600:02d}:{t % 3600 // 60:02d}:{t % 60:02d}"
+
+
 def lib_rel(path):
     return os.path.relpath(path, LIB_DIR).replace(os.sep, "/")
 

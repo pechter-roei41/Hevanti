@@ -16,6 +16,7 @@ from hevanti_base import course_now, LAG_SHOW_S, lecture_language, LIB_DIR, NO_C
 # what was said, a draft of what is being said right now, the newest screenshot) or a
 # recording (where you are in it, what was said just before, the slide on the screen).
 NOW_FILE = os.path.join(LIB_DIR, "now_watching.txt")
+NOW_BEFORE_S = 240        # a recording or a video: what was said in the 4 minutes before your place
 
 
 def write_now_file(text):

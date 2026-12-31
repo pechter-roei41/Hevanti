@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-65 tests in CI:
+67 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -46,6 +46,8 @@ python tools/test_course_ai.py
 | `test_contrast` | Colours - the pages use the tokens of DESIGN.md, and every colour pair keeps its contrast (computed) | Windows, Linux |
 | `test_mcp` | The AI connector | Windows, Linux |
 | `test_now` | What is happening right now, for the AI (now_watching.txt) - what it says during a live lecture, written whole, how often, and that it says when the lecture ended | Windows, Linux |
+| `test_youtube` | A YouTube video, piece by piece - which video a link means, the player's reports, what the AI is told, and the lecture's files read and put in order (no YouTube) | Windows, Linux |
+| `test_recorded` | The transcript of a recording, piece by piece - how it is cut, which part comes next, its file and progress (damaged or held), opened again, what the player and the AI are told | Windows, Linux |
 | `test_course_ai` | The AI of each course | Windows, Linux |
 | `test_review_p1` | Findings of the review of 16.11.2026 (P0/P1) - known bugs are listed, a fixed one must lose its mark | Windows, Linux |
 | `test_review_p2` | Findings of the review of 16.11.2026 (P2) - the backup folder, settings log, report cleaner, uninstall, course names, glossary, player, tabs, headings, wording (the browser part runs where Edge or Chrome exists) | Windows, Linux |
