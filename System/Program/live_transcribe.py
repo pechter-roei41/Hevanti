@@ -79,7 +79,7 @@ from hevanti_base import (
     append_error_log, BATCH, CACHE_DIR, connect, CPU_MAX_CHUNK_S, CPU_MIN_CHUNK_S, DATA_DIR, _data_dir, _documents, draft_clear, DRAFT_EVERY_S,
     DRAFT_MAX_LOAD, DRAFT_MAX_SHARE, DRAFT_MIN_S, DRAFTS, ERROR_LOG, ERROR_LOG_MAX, FAST_MAX_SWITCHES, FAST_OFF_LAG_S, FAST_ON_LAG_S,
     GLOSSARY_NAME, GPU_MAX_CHUNK_S, GPU_MIN_CHUNK_S, HERE, IDLE_ASK_S, IDLE_FLUSH_S, install_crash_log, INSTALLED, _KEY_LOOKS, LAG_SHOW_MARGIN_S,
-    LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, LOCAL_DIR, log, MARK_HOLD_S,
+    LAG_SHOW_S, lag_show_s, LAG_WARN_HOLD_S, LAG_WARN_S, lag_warning, LEAVE_GRACE_S, LIB_DIR, _lib_dir, LIB_NAME, LOCAL_DIR, log, MAC, MARK_HOLD_S,
     MAX_CHUNK_S, MIN_CHUNK_S, MODEL_DIR, MODEL_DIR_SHARED, NO_COURSE, note_error, _NOTED, OLD_LOCAL_DIR, OLD_MODEL_DIR, OUT_DIR, PLACE_SAVE_S,
     PLAYER_SILENT_S, QUIET_RMS, QUIET_WARN_S, RTL_CONSOLE, _RUN_LOG, _run_log, RUN_LOG_MAX, RUN_LOG_ON, save_error,
     save_error_text, SCREEN_BIG_FRAC, SCREEN_BIG_GAP_S, SCREEN_CHECK_S, SCREEN_DIR, SCREEN_ENABLED, SCREEN_MONITOR, SCREEN_SMALL_FRAC,
@@ -5251,7 +5251,7 @@ def create_course(name, terms=None):
     if not name:
         return None
     for have in course_names():   # (NTFS ignores case: "math" next to "Math" is the same folder)
-        if os.path.normcase(have) == os.path.normcase(name):
+        if os.path.normcase(have) == os.path.normcase(name) or (MAC and MAC.same_folder(course_dir(have), course_dir(name))):
             name = have
             break
     d = course_dir(name)
@@ -5481,6 +5481,8 @@ def forget_old_now():
 
 def find_cloud_folders():
     """Folders of Google Drive for desktop / OneDrive on this computer: [(label, path)], Google Drive first."""
+    if MAC:
+        return MAC.cloud_folders()
     out = []
     home = os.path.expanduser("~")
     my = ("My Drive", "האחסון שלי", "Mi unidad", "Meine Ablage", "Mon Drive")
@@ -7685,6 +7687,8 @@ def migrate_old_layout():
 
 
 def _ram_gb():
+    if MAC:
+        return MAC.ram_gb()
     try:
         import ctypes
 
@@ -7718,6 +7722,8 @@ def scrub_secrets(text):
 
 def cpu_name():
     """The processor's name as Windows shows it ("12th Gen Intel(R) Core(TM) i5-1235U"), not "Intel64 Family 6 Model 154": "" if unknown."""
+    if MAC:
+        return MAC.cpu_name()
     if os.name != "nt":
         return ""
     try:
@@ -9133,6 +9139,8 @@ class App:
         if not os.path.isdir(src):
             return {"ok": False, "error": "הקורס לא נמצא."}
         same_name = os.path.normcase(src) == os.path.normcase(dest)   # only upper / lower case changed
+        if MAC:
+            same_name = MAC.same_folder(src, dest)
         if os.path.exists(dest) and not same_name:
             return {"ok": False, "error": "כבר יש קורס בשם הזה."}
         prefix = os.path.normcase(os.path.abspath(src)) + os.sep
@@ -9450,7 +9458,7 @@ def backup_library(out_dir=None):
 
 
 def open_in_explorer(what, fname=None):
-    if os.name != "nt":
+    if os.name != "nt" and not MAC:
         return
     paths = {"tool": DATA_DIR, "lib": LIB_DIR, "videos": VIDEO_DIR}
     p = paths.get(what, LIB_DIR)
@@ -9463,6 +9471,8 @@ def open_in_explorer(what, fname=None):
     try:
         if what != "file":
             os.makedirs(p, exist_ok=True)
+        if MAC:
+            return MAC.open_path(p)
         os.startfile(p)
     except Exception:
         save_error("open folder")
@@ -9484,6 +9494,8 @@ def pick_file():
     """Windows' own "open file" window. Returns the chosen path, or ''."""
     if os.environ.get("BZM_FAKE_PICK") is not None:  # tests
         return os.environ["BZM_FAKE_PICK"]
+    if MAC:
+        return MAC.pick_file()
     if os.name != "nt":
         return ""
     import base64
@@ -11291,6 +11303,8 @@ _INSTANCE = None  # keeps the "already running" marker alive while the tool runs
 def another_window_open():
     """True if the tool is already running (two copies = double work, slower)."""
     global _INSTANCE
+    if MAC:
+        return MAC.another_running()
     if os.name != "nt":
         return os.environ.get("BZM_FAKE_RUNNING") == "1"
     try:
@@ -12469,6 +12483,9 @@ def hard_exit(code=0):
             pass
     os._exit(code)
 
+
+if MAC:
+    MAC.bind(sys.modules[__name__])
 
 if __name__ == "__main__":
     if "--set-update-check" in sys.argv:   # Hevanti-Setup: the "check for updates" box of the installer

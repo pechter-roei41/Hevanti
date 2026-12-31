@@ -12,7 +12,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = "Hevanti_v2.0"  # the folder inside the ZIP
 SKIP_DIRS = {"__pycache__", "python"}   # local copies of Python, never from the working tree
-SKIP_FILES = {"error_log.txt"}
+SKIP_FILES = {"error_log.txt", "hevanti_mac.py", "requirements-mac.txt"}   # (the Mac's own files stay out of the Windows package)
 
 
 def add_file(z, full, arc):

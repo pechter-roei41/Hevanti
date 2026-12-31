@@ -11,12 +11,13 @@ import types
 
 PROGRAM = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "System", "Program")
 NOT_PARTS = ("hevanti_mcp",)
+MAC_ONLY = "hevanti_mac"   # loaded on a Mac only, and not in the Windows packages (tools/test_mac.py checks it)
 
 
 def names(program=PROGRAM):
     """The parts' module names, in order."""
     found = (os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(glob.escape(program), "hevanti_*.py")))
-    return sorted(n for n in found if n not in NOT_PARTS)
+    return sorted(n for n in found if n not in NOT_PARTS and n != MAC_ONLY)
 
 
 def source(program=PROGRAM):

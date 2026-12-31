@@ -37,6 +37,11 @@ def course_now(text):
     _MAIN["course_now"](text)
 
 
+MAC = None   # on a Mac: hevanti_mac, everything that only a Mac does. On Windows it stays None and nothing below changes
+if sys.platform == "darwin" and os.environ.get("BZM_NO_MAC") != "1":   # (BZM_NO_MAC: a test of the code every system shares)
+    import hevanti_mac as MAC
+    MAC.setup_env()
+
 # ---------------- settings ----------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,7 +63,7 @@ LIB_NAME = "הקורסים שלי"
 OLD_LIB_NAMES = ("ההרצאות שלי",)   # the folder's name before 16.10.2026 - renamed on the first start
 # Installed with Hevanti-Setup.exe (a Python of its own next to System\): the lectures go to Documents\הבנתי,
 # not into the program's folder. From the ZIP: next to Hevanti.bat.
-INSTALLED = os.path.isfile(os.path.join(HERE, "python", "python.exe"))
+INSTALLED = MAC.installed() if MAC else os.path.isfile(os.path.join(HERE, "python", "python.exe"))
 
 
 def _documents():
@@ -171,6 +176,8 @@ OLD_MODEL_DIR = os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "whis
 def _pick_model_dir():
     if os.environ.get("BZM_MODEL_DIR"):
         return os.environ["BZM_MODEL_DIR"]
+    if MAC:
+        return MAC.model_dir()
     if os.name != "nt":
         return OLD_MODEL_DIR
     try:
@@ -289,7 +296,7 @@ if os.name == "nt":  # started from the installer's shortcut there is no "chcp 6
 # reversed. show() reorders each line for display only (files stay normal),
 # wraps it to the window width and aligns it to the right.
 _MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
-RTL_CONSOLE = os.environ.get("LT_RTL_CONSOLE", "1") != "0"
+RTL_CONSOLE = os.environ.get("LT_RTL_CONSOLE", "0" if MAC else "1") != "0"   # (the Mac's Terminal puts Hebrew in order by itself)
 
 
 def _is_rtl(ch):
@@ -454,6 +461,8 @@ CLOSE_MSG = "לחיצה על מקש כלשהו תסגור את החלון."
 def wait_key(text=CLOSE_MSG):
     """'Press any key to close' in Hebrew (the launcher opens the tool in its own window)."""
     show(text)
+    if MAC:
+        return MAC.wait_key()
     try:
         import msvcrt
         msvcrt.getch()

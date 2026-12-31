@@ -24,9 +24,10 @@ foreach ($f in "python\python.exe", "System\Program\live_transcribe.py", "System
                "System\Program\mini.html", "System\Program\ask.js", "System\Program\hevanti_mcp.py", "hevanti.ico", "unins000.exe") {
     Check "installed: $f" (Test-Path (Join-Path $root $f)) "missing"
 }
-foreach ($f in Get-ChildItem (Join-Path $here "..\System\Program\*.py")) {   # every file of the program (its parts too)
+foreach ($f in Get-ChildItem (Join-Path $here "..\System\Program\*.py") -Exclude "hevanti_mac.py") {   # every file of the program (its parts too)
     Check "installed: $($f.Name)" (Test-Path (Join-Path $root "System\Program\$($f.Name)")) "missing"
 }
+Check "the Mac's own file is not installed" (-not (Test-Path (Join-Path $root "System\Program\hevanti_mac.py"))) "it is there"
 $py = Join-Path $root "python\python.exe"
 
 # --- the packages are inside (no Install step for the student)

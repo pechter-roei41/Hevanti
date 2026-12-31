@@ -17,7 +17,7 @@ python tools/test_course_ai.py
 
 <!-- tests:start (made by tools/list_tests.py --write) -->
 
-66 tests in CI:
+67 tests in CI:
 
 | test | what it checks | runs on |
 |---|---|---|
@@ -87,10 +87,13 @@ python tools/test_course_ai.py
 | `test_course_guess` | Which course is the lecture about to start - from a window's title or the weekly schedule | Windows, Linux |
 | `test_slides` | Slides and questions - only stable slides, a picture when a question begins, "what I missed" (3, 7, 15 minutes) | Windows, Linux |
 | `test_smooth_capture` | Smooth screen capture - Desktop Duplication, and mss when it cannot (a video does not jump at every look) | Windows, Linux |
+| `test_mac` | The Mac side (hevanti_mac.py) - here only what needs no Mac, and that Windows is left as it was; all of it runs in tests-mac.yml | Windows, Linux |
 
 <!-- tests:end -->
 
 In CI every test step runs through `tools/ci_step.py`: a time limit of its own (300 s; `--timeout` for a longer one), after which the test and everything it started are ended; a row per test (passed / failed / timed out, seconds) on the run's summary page; and `if: ${{ !cancelled() }}`, so one failing test does not hide the tests after it. A new test step in `tests.yml` follows the same pattern. On Windows the tests run in three jobs side by side (`matrix.shard`: `browser-a`, `browser-b`, `rest`, about 5-6 minutes each; Linux runs `rest`): a new browser test goes in the lighter browser half (`&& matrix.shard == 'browser-…'`), any other test in `rest`. After adding or renaming a test step, run `python tools/list_tests.py --write`.
+
+**On a Mac:** `.github/workflows/tests-mac.yml` runs `tools/run_mac_tests.py` on GitHub's Macs: `test_mac` (the Mac side, for real) and every test above that needs no Windows and no browser. It is a workflow of its own because GitHub is sometimes out of free Macs, and a Windows release waits only for `tests.yml`. A test that checks Windows' own way of doing something runs there with `BZM_NO_MAC=1` (the list and the reasons are in `run_mac_tests.py`).
 
 A test that puts a stand-in in the program (`L.log = ...`) calls `_parts.whole(L)` right after `import live_transcribe as L` (`tools/_parts.py`): the stand-in then reaches the parts of the program too (`hevanti_*.py`). A test that looks for something in the code reads `_parts.source()`, never `live_transcribe.py` alone. `test_parts` checks both.
 

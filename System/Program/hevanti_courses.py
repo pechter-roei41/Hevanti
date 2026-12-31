@@ -8,7 +8,7 @@ import os
 import re
 import time
 
-from hevanti_base import GLOSSARY_NAME, LIB_DIR, LOCAL_DIR, NO_COURSE, save_error, save_error_text, SCRIPT_DIR, STATE_NAME, VIDEO_DIR
+from hevanti_base import GLOSSARY_NAME, LIB_DIR, LOCAL_DIR, MAC, NO_COURSE, save_error, save_error_text, SCRIPT_DIR, STATE_NAME, VIDEO_DIR
 
 # ---------- "הקורסים שלי": a folder per course, a folder per lecture ----------
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -101,6 +101,8 @@ def hide_file(path):
             ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x2)
         except Exception:
             pass
+    if MAC:
+        MAC.hide_file(path)
 
 
 def course_names():
@@ -193,6 +195,12 @@ def to_recycle_bin(path):
                 return "bin"
         except Exception:
             save_error("recycle bin")
+    if MAC:
+        try:
+            if MAC.to_trash(path):
+                return "bin"
+        except Exception:
+            save_error("trash")
     try:
         keep = os.path.join(LOCAL_DIR, "deleted")
         os.makedirs(keep, exist_ok=True)
