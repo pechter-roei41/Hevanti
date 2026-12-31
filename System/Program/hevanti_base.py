@@ -12,13 +12,24 @@ import sys
 import threading
 import traceback
 
-# What live_transcribe.py gives this file, which may not import it: the version for the log, and the page that messages and the progress line go to.
-# They are functions, so what is used is the App and the version of that moment. (NameError: there is no App yet.)
-_MAIN = {"version": lambda: "?", "note": lambda text: None, "progress": lambda text: None}
+# What live_transcribe.py gives the parts, which may not import it: the version for the log, the page that messages and the progress line go to, the
+# language of the lecture, and the copy of now_watching.txt in the course's folder.
+# They are functions, so what is used is the App, the version and the language of that moment. (NameError: there is no App yet.)
+_MAIN = {"version": lambda: "?", "note": lambda text: None, "progress": lambda text: None, "language": lambda: "he", "course_now": lambda text: None}
 
 
-def connect(version, note, progress):
-    _MAIN.update(version=version, note=note, progress=progress)
+def connect(version, note, progress, language, course_now):
+    _MAIN.update(version=version, note=note, progress=progress, language=language, course_now=course_now)
+
+
+def lecture_language():
+    """"he" or "en": LANG of live_transcribe.py, which changes from lecture to lecture."""
+    return _MAIN["language"]()
+
+
+def course_now(text):
+    """now_watching.txt was written: course_now_write of live_transcribe.py copies it to the course's folder (and from there to the cloud)."""
+    _MAIN["course_now"](text)
 
 
 MAC = None   # on a Mac: hevanti_mac, everything that only a Mac does. On Windows it stays None and nothing below changes

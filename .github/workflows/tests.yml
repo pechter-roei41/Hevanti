@@ -128,6 +128,9 @@ jobs:
       - name: The AI connector
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_mcp.py
+      - name: What is happening right now, for the AI (now_watching.txt) - what it says during a live lecture, written whole, how often, and that it says when the lecture ended
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_now.py
       - name: The AI of each course
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_course_ai.py
