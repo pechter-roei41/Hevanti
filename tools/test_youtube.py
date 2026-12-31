@@ -122,9 +122,9 @@ try:
     # ---------------------------------------------------------------- 4. what the AI is told
     REL, START = "פיזיקה/מבוא/מבוא.txt", datetime.datetime(2026, 12, 31, 9, 5)
     k = L.YtClock(0)
-    old = [(400, "אחרי"), (10, "ישנה מאוד"), (170, "לפני ארבע דקות")]
+    old = [(400, "אחרי"), (150, "ישנה"), (170, "לפני ארבע דקות")]
     n = L.YtNow(REL, START, k, f"{Y}/watch?v={VID}", course=C, lines=old, shots=[(300, "פיזיקה/מבוא/שקופיות/b.jpg"), (100, "פיזיקה/מבוא/שקופיות/a.jpg")])
-    check("what was there from before is there, in order", [t for t, _ in n.all] == [10, 170, 400] and [t for t, _ in n.shots] == [100, 300], (n.all, n.shots))
+    check("what was there from before is there, in order", [t for t, _ in n.all] == [150, 170, 400] and [t for t, _ in n.shots] == [100, 300], (n.all, n.shots))
     t0 = n.text()
     check("the player is not open yet: said, with no name and no length", "\nסרטון: סרטון יוטיוב (https://" in t0 and "\nאתה כאן: 00:00:00 (בהשהיה) - הנגן סגור\n" in t0 and "השקופית" not in t0
           and t0.endswith("(עוד אין כאן תמלול - החלק הזה עוד לא נוגן)"), t0)
@@ -233,6 +233,14 @@ check("held by another program: that is said, it is not an empty lecture", got[6
 
 L.save_yt_state(d, L.Coverage([[0, 12.345]]), 12.345, L.Coverage([[1, 2]]))
 check("the place is kept in tenths of a second", json.loads(L.read_held(os.path.join(d, L.YT_STATE))) == {"covered": [[0.0, 12.3]], "pos": 12.3, "seen": [[1.0, 2.0]]}, L.read_held(os.path.join(d, L.YT_STATE)))
+
+ends = {}
+for at, length in ((589, 600), (590, 600), (600, 600), (590, 0)):
+    k = L.YtClock()
+    k.set({"pos": at, "duration": length})
+    ends[at, length] = L.yt_place(k)
+check("left in the last 10 seconds it opens at the beginning the next time; before them, or when the length is not known, at its place",
+      ends == {(589, 600): 589, (590, 600): 0, (600, 600): 0, (590, 0): 590}, ends)
 
 messy = [HEAD.format(VID), "[00:00:09] ג", "[00:00:05] א", L.YT_TITLE + "מבוא", "[00:00:05] ב", "# סוף: 09:00", "[01:00:00] ד", L.YT_TITLE + "ישן", "[00:59:59] לפני", "# סוף: 10:00"]
 p = os.path.join(TMP, "t.txt")
