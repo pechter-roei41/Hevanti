@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import list_tests  # noqa: E402
 
-SHARED = {"test_parts": "it runs copies of the program's files, and the Mac's own file is not one of them"}
+SHARED = {"test_courses": "it deletes as on a computer with no Recycle Bin, and a Mac has a Trash (test_mac checks it)",
+          "test_parts": "it runs copies of the program's files, and the Mac's own file is not one of them"}
 TWICE = {"test_core": "deleting a lecture with a file of it open, no Recycle Bin: not deleted, and still whole"}   # (a Mac has a Trash, and takes a folder with an open file)
 ALONE = {"test_live_loop"}     # needs the computer for itself (a lecture in real time, with a computer that is too slow on purpose)
 
