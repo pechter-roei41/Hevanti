@@ -134,6 +134,9 @@ jobs:
       - name: A YouTube video, piece by piece - which video a link means, the player's reports, what the AI is told, and the lecture's files read and put in order (no YouTube)
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_youtube.py
+      - name: The transcript of a recording, piece by piece - how it is cut, which part comes next, its file and progress (damaged or held), opened again, what the player and the AI are told
+        if: ${{ !cancelled() && matrix.shard == 'rest' }}
+        run: python tools/ci_step.py tools/test_recorded.py
       - name: The AI of each course
         if: ${{ !cancelled() && matrix.shard == 'rest' }}
         run: python tools/ci_step.py tools/test_course_ai.py
