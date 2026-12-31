@@ -264,9 +264,9 @@ n = L.delete_downloads(got, [d])   # (the folder of the deleted lecture is still
 check("deleting: a recording that another lecture uses stays, and the deleted lecture itself does not count", n == 1 and not os.path.exists(one) and os.path.exists(both) and os.path.exists(mine), (n, os.listdir(L.VIDEO_DIR)))
 write(os.path.join(other, L.STATE_NAME), "{ damaged")
 n = L.delete_downloads([os.path.realpath(both)], [d])
-log = read(L.ERROR_LOG)
+log = read(L.ERROR_LOG).split("\n--- ")[-1]
 check("...and when nobody knows what another lecture uses, nothing is deleted", n == 0 and os.path.exists(both), n)
-check("...with a line in the error log, that says the version and what happened", "delete downloads" in log and L.VERSION in log and "could not be read" in log, log[-300:])
+check("...with a line in the error log, that says the version and what happened", f"(גרסה {L.VERSION}) delete downloads" in log and "could not be read" in log, log[-300:])
 check("nothing to delete", L.delete_downloads([], [d]) == 0)
 
 # ---------------------------------------------------------------- 8. the terms that are suggested
